@@ -1565,38 +1565,29 @@ body::after {
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
-  padding: 12px var(--gutter) 4px;
+  padding: 16px var(--gutter) 4px;
   touch-action: pan-y pinch-zoom;
   cursor: pointer;
 }
-/* The slide is what the article's resident is saying, in the same bubble the island uses. */
+/* The slide is what the article's resident is saying; a ▼ over its head makes the bubble's tail. */
 .flash-reader__bubble {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   min-height: 0;
-  margin-bottom: 15px;
-  padding: clamp(12px, 2.6cqw, 20px) clamp(14px, 3.2cqw, 26px);
-  border: 3px solid #f8f0d8;
-  border-radius: 8px;
-  background: #181818eb;
-  box-shadow:
-    inset 0 0 0 2px #797568,
-    0 0 0 2px #181818,
-    0 0 0 4px #b8b0a0,
-    4px 6px 0 4px #18181860;
+  padding-bottom: 14px;
 }
 .flash-reader__bubble::after {
   position: absolute;
-  left: calc(var(--resident-inset) + var(--resident-w) / 2 - 3px);
-  bottom: -15px;
-  width: 20px;
-  height: 12px;
-  background: #f8f0d8;
+  left: calc(var(--resident-inset) + var(--resident-w) / 2);
+  bottom: 0;
+  width: 14px;
+  height: 8px;
+  background: #faf9ff;
   clip-path: polygon(
-    0 0, 100% 0, 100% 3px, 80% 3px, 80% 6px, 65% 6px, 65% 9px, 55% 9px,
-    55% 100%, 45% 100%, 45% 9px, 35% 9px, 35% 6px, 20% 6px, 20% 3px, 0 3px
+    0 0, 100% 0, 100% 2px, 86% 2px, 86% 4px, 71% 4px, 71% 6px, 57% 6px,
+    57% 100%, 43% 100%, 43% 6px, 29% 6px, 29% 4px, 14% 4px, 14% 2px, 0 2px
   );
   transform: translateX(-50%);
   pointer-events: none;
@@ -2004,8 +1995,7 @@ ol.flash-card__list {
     padding-block: 6px 2px;
   }
   .flash-reader__bubble {
-    margin-bottom: 13px;
-    padding-block: 8px;
+    padding-bottom: 10px;
   }
   .flash-card--text[data-density="long"] {
     font-size: 19px;
