@@ -63,10 +63,16 @@ describe('post modal routes', () => {
     expect(html).toContain('The requested page could not be found.')
   })
 
-  it('renders the article on direct visits with non-navigable tags', async () => {
+  it('opens direct visits in the short reader with the full article folded below it', async () => {
     const html = await renderRoute('/blog/sample')
     expect(html).toContain('<dialog')
-    expect(html).toContain('Article body')
+    const details = html.match(/<details([^>]*)>([\s\S]*?)<\/details>/)
+    expect(html.match(/<dialog\b/g)).toHaveLength(1)
+    expect(html.indexOf('aria-label="記事ショート"')).toBeGreaterThan(-1)
+    expect(html.indexOf('aria-label="記事ショート"')).toBeLessThan(html.indexOf('<details'))
+    expect(details?.[1]).not.toMatch(/\bopen\b/)
+    expect(details?.[2]).toContain('文章で読む')
+    expect(details?.[2]).toContain('Article body')
     expect(html.replaceAll('<!-- -->', '')).toContain('<li>#CSS</li>')
     expect(html).not.toContain('?topic=')
   })

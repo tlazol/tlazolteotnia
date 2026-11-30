@@ -1,5 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react'
 import { getPostAccent } from '#/lib/post-accent'
+import { PixelIcon } from './island-icons'
 
 export function PostModal({
   slug,
@@ -29,9 +30,9 @@ export function PostModal({
     // reopen it as a modal. The resulting close event is ignored below.
     if (element?.open) element.close()
     element?.showModal()
-    // Focus the scrollable panel, not the close button: a programmatic focus on page load
-    // shows a focus ring, and the panel lets arrow keys scroll the article.
-    panel.current?.focus({ preventScroll: true })
+    const initialFocus =
+      panel.current?.querySelector<HTMLElement>('[data-post-initial-focus]') ?? panel.current
+    initialFocus?.focus({ preventScroll: true })
     document.body.style.overflow = 'hidden'
     return () => {
       element?.close()
@@ -71,6 +72,8 @@ export function PostModal({
         tabIndex={-1}
       >
         <div className="post-modal__toolbar">
+          <PixelIcon name="camera" size={22} />
+          <span className="post-modal__title">{title}</span>
           <button
             className="post-modal__close"
             type="button"
