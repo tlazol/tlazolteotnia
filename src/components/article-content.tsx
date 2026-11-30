@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
+import { getRelatedPosts } from '#/lib/related-posts'
 import { authorName, getBlogPostOgImagePath } from '#/lib/site'
 import { ArticleSticker } from './article-sticker'
 import { FlashReader } from './flash-reader'
@@ -7,13 +8,21 @@ import { MarkdownBody } from './markdown-body'
 
 export function ArticleContent({
   post,
-  relatedPosts = []
+  posts = []
 }: {
   post: BlogPost
-  relatedPosts?: BlogPostSummary[]
+  posts?: BlogPostSummary[]
 }) {
+  const relatedPosts = getRelatedPosts(post, posts)
+  const recommendations = relatedPosts.slice(0, 2)
+  if (recommendations.length < 2) {
+    const excluded = new Set([post.slug, ...recommendations.map((item) => item.slug)])
+    recommendations.push(
+      ...posts.filter((item) => !excluded.has(item.slug)).slice(0, 2 - recommendations.length)
+    )
+  }
   return (
-    <FlashReader post={post}>
+    <FlashReader post={post} recommendations={recommendations}>
       <article>
         <header className="article-heading">
           <ArticleSticker post={post} />

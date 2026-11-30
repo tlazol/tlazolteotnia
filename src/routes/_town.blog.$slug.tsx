@@ -2,7 +2,6 @@ import { createFileRoute, getRouteApi, notFound } from '@tanstack/react-router'
 import { ArticleContent } from '#/components/article-content'
 import { getPostData } from '#/lib/blog.functions'
 import { isValidSlug } from '#/lib/blog-slug'
-import { getRelatedPosts } from '#/lib/related-posts'
 import { requireRouteData } from '#/lib/route-helpers'
 import { getPostHead } from '#/lib/seo'
 
@@ -21,7 +20,7 @@ export const Route = createFileRoute('/_town/blog/$slug')({
 function BlogPost() {
   const { post } = Route.useLoaderData()
   const { posts } = getRouteApi('/_town').useLoaderData()
-  return <ArticleContent key={post.slug} post={post} relatedPosts={getRelatedPosts(post, posts)} />
+  return <ArticleContent key={post.slug} post={post} posts={posts} />
 }
 
 function BlogPostError() {

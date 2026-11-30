@@ -1590,6 +1590,52 @@ body::after {
   color: var(--foil-lilac);
   text-shadow: none;
 }
+.flash-reader__end h2 {
+  margin: 0 0 10px;
+  color: #f8efff;
+  font: 400 clamp(22px, 4cqw, 30px) / 1.2 "WDXL Lubrifont JP N", sans-serif;
+}
+.flash-reader__suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.flash-reader__suggestions a {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 3px;
+  color: inherit;
+  font: 650 15px / 1.45 var(--font-ui);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.flash-reader__suggestions a:is(:hover, :focus-visible) {
+  color: var(--foil-lilac);
+  text-decoration: underline;
+}
+.flash-reader__suggestions a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.flash-reader__suggestions img {
+  width: 100%;
+  height: auto;
+  max-height: 16dvh;
+  border-radius: 6px;
+  object-fit: cover;
+}
+@container (max-width: 520px) {
+  .flash-reader__suggestions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .flash-reader__suggestions a {
+    grid-template-columns: 36% minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+}
 .flash-card--text {
   white-space: pre-line;
 }

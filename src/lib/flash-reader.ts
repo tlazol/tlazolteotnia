@@ -18,9 +18,9 @@ export type FlashCard =
 export type FlashSpeed = 'slow' | 'normal' | 'fast'
 
 export const flashSpeeds: Record<FlashSpeed, { label: string; scale: number }> = {
-  slow: { label: 'ゆっくり', scale: 1 },
-  normal: { label: 'ふつう', scale: 0.65 },
-  fast: { label: 'はやい', scale: 0.42 }
+  slow: { label: 'ゆっくり', scale: 2 },
+  normal: { label: 'ふつう', scale: 1.3 },
+  fast: { label: 'はやい', scale: 0.84 }
 }
 
 // Blocks wait for the reader, so the estimate assumes a short look at each one.

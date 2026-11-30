@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -8,7 +9,7 @@ import {
   useRef,
   useState
 } from 'react'
-import type { BlogPost } from '#/lib/blog-post'
+import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
 import {
   buildFlashCards,
   codeClose,
@@ -22,14 +23,22 @@ import {
   strongClose,
   strongOpen
 } from '#/lib/flash-reader'
-import { authorName, siteName } from '#/lib/site'
+import { authorName, getBlogPostOgImagePath, siteName } from '#/lib/site'
 import { MarkdownBody } from './markdown-body'
 
 const speedStorageKey = 'flash-reader-speed'
 const speedOrder: FlashSpeed[] = ['slow', 'normal', 'fast']
 const swipeThreshold = 48
 
-export function FlashReader({ post, children }: { post: BlogPost; children: ReactNode }) {
+export function FlashReader({
+  post,
+  recommendations,
+  children
+}: {
+  post: BlogPost
+  recommendations: BlogPostSummary[]
+  children: ReactNode
+}) {
   const cards = useMemo(() => buildFlashCards(post.title, post.body), [post.title, post.body])
   const [speed, setSpeed] = useState<FlashSpeed>('normal')
   const [index, setIndex] = useState(0)
@@ -235,7 +244,31 @@ export function FlashReader({ post, children }: { post: BlogPost; children: Reac
             <div key={index} className="flash-reader__sheet">
               {done ? (
                 <div className="flash-reader__end">
-                  <p>おしまい</p>
+                  {recommendations.length ? (
+                    <nav aria-label="次に読む">
+                      <h2>次に読む</h2>
+                      <div className="flash-reader__suggestions">
+                        {recommendations.map((item) => (
+                          <Link
+                            key={item.slug}
+                            to="/blog/$slug"
+                            params={{ slug: item.slug }}
+                            preload={false}
+                          >
+                            <img
+                              src={getBlogPostOgImagePath(item.slug)}
+                              alt=""
+                              width={1200}
+                              height={630}
+                            />
+                            <span>{item.title}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    </nav>
+                  ) : (
+                    <p>おしまい</p>
+                  )}
                 </div>
               ) : (
                 <FlashCardView card={card} />
