@@ -1,5 +1,6 @@
 import handler from '@tanstack/react-start/server-entry'
 import { handleIslandRequest } from '#/lib/island-api.server'
+import { getLegacyRedirect } from '#/lib/legacy-redirect'
 import { createCspNonce, createHtmlSecurityHeaders } from '#/lib/security-headers'
 
 export { IslandRoom } from '#/lib/island-room.server'
@@ -10,6 +11,9 @@ export default {
     // before the app; its responses (101 included) are returned as they are.
     const island = await handleIslandRequest(request, env)
     if (island) return island
+
+    const legacy = getLegacyRedirect(request)
+    if (legacy) return legacy
 
     const nonce = createCspNonce()
     const response = await handler.fetch(request, {
