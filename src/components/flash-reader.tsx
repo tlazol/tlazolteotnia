@@ -142,10 +142,12 @@ export function FlashReader({
     swipeStart.current = { x, y, scrolling: !!sheet && sheet.scrollHeight > sheet.clientHeight + 1 }
   }
 
-  function finishGesture(x: number, y: number, stage: HTMLElement) {
+  // Returns whether the gesture moved the reader, so the caller can suppress the click
+  // a touch would synthesize on whatever the new card put under the finger.
+  function finishGesture(x: number, y: number, stage: HTMLElement): boolean {
     const start = swipeStart.current
     swipeStart.current = null
-    if (!start) return
+    if (!start) return false
     const dx = x - start.x
     const dy = y - start.y
     const vertical = Math.abs(dy) > Math.abs(dx)
@@ -153,14 +155,13 @@ export function FlashReader({
     if (Math.abs(travel) < 10) {
       const { left, width } = stage.getBoundingClientRect()
       step(x < left + width / 2 ? -1 : 1)
-    } else if (
-      !waiting &&
-      !done &&
-      Math.abs(travel) > swipeThreshold &&
-      !(vertical && start.scrolling)
-    ) {
-      step(travel < 0 ? 1 : -1)
+      return true
     }
+    if (!waiting && !done && Math.abs(travel) > swipeThreshold && !(vertical && start.scrolling)) {
+      step(travel < 0 ? 1 : -1)
+      return true
+    }
+    return false
   }
 
   function changeSpeed() {
@@ -226,8 +227,12 @@ export function FlashReader({
             }}
             onTouchEnd={(event) => {
               const touch = event.changedTouches[0]
-              if (event.touches.length === 0)
-                finishGesture(touch.clientX, touch.clientY, event.currentTarget)
+              if (
+                event.touches.length === 0 &&
+                finishGesture(touch.clientX, touch.clientY, event.currentTarget) &&
+                event.cancelable
+              )
+                event.preventDefault()
             }}
             onPointerDown={(event) => {
               if (event.pointerType !== 'touch' && event.isPrimary && event.button === 0)
