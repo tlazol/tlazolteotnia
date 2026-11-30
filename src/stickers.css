@@ -1569,29 +1569,44 @@ body::after {
   touch-action: pan-y pinch-zoom;
   cursor: pointer;
 }
-/* The slide is what the article's resident is saying; a ▼ over its head makes the bubble's tail. */
+/* The slide is what the article's resident is saying. Under it runs the bottom edge of a speech
+   bubble, drawn in the resident's own pixel size, with a solid tail hanging down onto its head. */
 .flash-reader__bubble {
+  --pixel: calc(1px * var(--resident-scale));
+  /* The tail's left edge; its tip sits 1.5 pixels in, over the resident's head. */
+  --tail-x: calc(var(--resident-inset) + var(--resident-w) / 2 - var(--pixel) * 1.5);
+  --ink: #faf9ff;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   min-height: 0;
-  padding-bottom: 14px;
+  padding-bottom: calc(var(--pixel) * 7 + 8px);
 }
+.flash-reader__bubble::before,
 .flash-reader__bubble::after {
   position: absolute;
-  left: calc(var(--resident-inset) + var(--resident-w) / 2);
-  bottom: 0;
-  width: 14px;
-  height: 8px;
-  background: #faf9ff;
-  clip-path: polygon(
-    0 0, 100% 0, 100% 2px, 86% 2px, 86% 4px, 71% 4px, 71% 6px, 57% 6px,
-    57% 100%, 43% 100%, 43% 6px, 29% 6px, 29% 4px, 14% 4px, 14% 2px, 0 2px
-  );
-  transform: translateX(-50%);
   pointer-events: none;
   content: "";
+}
+.flash-reader__bubble::before {
+  left: 0;
+  right: 0;
+  bottom: calc(var(--pixel) * 6);
+  height: var(--pixel);
+  background: linear-gradient(
+    90deg,
+    var(--ink) calc(var(--tail-x) + var(--pixel) * 9),
+    transparent 70%
+  );
+}
+.flash-reader__bubble::after {
+  left: var(--tail-x);
+  bottom: 0;
+  width: calc(var(--pixel) * 9);
+  height: calc(var(--pixel) * 6);
+  background: var(--ink);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 6' shape-rendering='crispEdges'%3E%3Crect x='3' y='0' width='6' height='1'/%3E%3Crect x='3' y='1' width='5' height='1'/%3E%3Crect x='2' y='2' width='4' height='1'/%3E%3Crect x='2' y='3' width='3' height='1'/%3E%3Crect x='1' y='4' width='3' height='1'/%3E%3Crect x='1' y='5' width='2' height='1'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 .flash-reader__sheet {
   max-height: 100%;
@@ -1994,9 +2009,6 @@ ol.flash-card__list {
     --resident-scale: 2;
     padding-block: 6px 2px;
   }
-  .flash-reader__bubble {
-    padding-bottom: 10px;
-  }
   .flash-card--text[data-density="long"] {
     font-size: 19px;
   }
@@ -2012,8 +2024,11 @@ ol.flash-card__list {
   .flash-reader__seek {
     appearance: auto;
   }
+  .flash-reader__bubble {
+    --ink: CanvasText;
+  }
+  .flash-reader__bubble::before,
   .flash-reader__bubble::after {
     forced-color-adjust: none;
-    background: CanvasText;
   }
 }
