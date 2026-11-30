@@ -1521,7 +1521,7 @@ body::after {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
-  height: clamp(240px, 49dvh, 428px);
+  height: clamp(300px, 58dvh, 500px);
   background: linear-gradient(112deg, #14131f52, transparent);
 }
 .flash-reader__top {
@@ -1557,13 +1557,50 @@ body::after {
   transform-origin: left;
 }
 .flash-reader__stage {
+  --resident-scale: 3;
+  --resident-w: calc(18px * var(--resident-scale));
+  --resident-h: calc(19px * var(--resident-scale));
+  --resident-inset: 10px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  padding: 12px var(--gutter) 4px;
+  touch-action: pan-y pinch-zoom;
+  cursor: pointer;
+}
+/* The slide is what the article's resident is saying, in the same bubble the island uses. */
+.flash-reader__bubble {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   min-height: 0;
-  padding: 16px var(--gutter);
-  touch-action: pan-y pinch-zoom;
-  cursor: pointer;
+  margin-bottom: 15px;
+  padding: clamp(12px, 2.6cqw, 20px) clamp(14px, 3.2cqw, 26px);
+  border: 3px solid #f8f0d8;
+  border-radius: 8px;
+  background: #181818eb;
+  box-shadow:
+    inset 0 0 0 2px #797568,
+    0 0 0 2px #181818,
+    0 0 0 4px #b8b0a0,
+    4px 6px 0 4px #18181860;
+}
+.flash-reader__bubble::after {
+  position: absolute;
+  left: calc(var(--resident-inset) + var(--resident-w) / 2 - 3px);
+  bottom: -15px;
+  width: 20px;
+  height: 12px;
+  background: #f8f0d8;
+  clip-path: polygon(
+    0 0, 100% 0, 100% 3px, 80% 3px, 80% 6px, 65% 6px, 65% 9px, 55% 9px,
+    55% 100%, 45% 100%, 45% 9px, 35% 9px, 35% 6px, 20% 6px, 20% 3px, 0 3px
+  );
+  transform: translateX(-50%);
+  pointer-events: none;
+  content: "";
 }
 .flash-reader__sheet {
   max-height: 100%;
@@ -1571,6 +1608,28 @@ body::after {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+.flash-reader__resident {
+  justify-self: start;
+  width: var(--resident-w);
+  height: var(--resident-h);
+  margin-inline-start: var(--resident-inset);
+  background: var(--resident-art) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 #10111866);
+}
+.flash-reader__resident[data-talking] {
+  animation: flash-resident-talk 0.5s steps(1) infinite;
+}
+@keyframes flash-resident-talk {
+  50% {
+    translate: 0 calc(-1px * var(--resident-scale));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash-reader__resident[data-talking] {
+    animation: none;
+  }
 }
 .flash-card, .flash-reader__end > p {
   margin: 0;
@@ -1691,6 +1750,9 @@ ol.flash-card__list {
   align-items: stretch;
   touch-action: auto;
   cursor: auto;
+}
+.flash-reader__film[data-kind="block"] .flash-reader__bubble {
+  align-items: stretch;
 }
 .flash-card__scroll-hint {
   margin-bottom: 6px;
@@ -1920,7 +1982,10 @@ ol.flash-card__list {
 }
 @media (max-width: 600px) {
   .flash-reader__film {
-    height: clamp(230px, 54dvh, 460px);
+    height: clamp(290px, 62dvh, 520px);
+  }
+  .flash-reader__stage {
+    --resident-inset: 2px;
   }
   .post-modal__toolbar {
     gap: 10px;
@@ -1935,7 +2000,12 @@ ol.flash-card__list {
     padding-top: 6px;
   }
   .flash-reader__stage {
-    padding-block: 6px;
+    --resident-scale: 2;
+    padding-block: 6px 2px;
+  }
+  .flash-reader__bubble {
+    margin-bottom: 13px;
+    padding-block: 8px;
   }
   .flash-card--text[data-density="long"] {
     font-size: 19px;
@@ -1951,5 +2021,9 @@ ol.flash-card__list {
   }
   .flash-reader__seek {
     appearance: auto;
+  }
+  .flash-reader__bubble::after {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }

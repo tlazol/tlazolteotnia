@@ -23,8 +23,10 @@ import {
   strongClose,
   strongOpen
 } from '#/lib/flash-reader'
+import type { ResidentDesign } from '#/lib/island-residents'
 import { authorName, getBlogPostOgImagePath, siteName } from '#/lib/site'
 import { MarkdownBody } from './markdown-body'
+import { SpeakingResident } from './speaking-resident'
 
 const speedStorageKey = 'flash-reader-speed'
 const speedOrder: FlashSpeed[] = ['slow', 'normal', 'fast']
@@ -33,10 +35,12 @@ const swipeThreshold = 48
 export function FlashReader({
   post,
   recommendations,
+  resident,
   children
 }: {
   post: BlogPost
   recommendations: BlogPostSummary[]
+  resident?: ResidentDesign
   children: ReactNode
 }) {
   const cards = useMemo(() => buildFlashCards(post.title, post.body), [post.title, post.body])
@@ -246,52 +250,57 @@ export function FlashReader({
                 finishGesture(event.clientX, event.clientY, event.currentTarget)
             }}
           >
-            <div key={index} className="flash-reader__sheet">
-              {done ? (
-                <div className="flash-reader__end">
-                  {recommendations.length ? (
-                    <nav aria-label="次に読む">
-                      <h2>次に読む</h2>
-                      <div className="flash-reader__suggestions">
-                        {recommendations.map((item) => (
-                          <Link
-                            key={item.slug}
-                            to="/blog/$slug"
-                            params={{ slug: item.slug }}
-                            preload={false}
-                          >
-                            <img
-                              src={getBlogPostOgImagePath(item.slug)}
-                              alt=""
-                              width={1200}
-                              height={630}
-                            />
-                            <span>{item.title}</span>
-                          </Link>
-                        ))}
-                      </div>
-                    </nav>
-                  ) : (
-                    <p>おしまい</p>
-                  )}
-                </div>
-              ) : (
-                <FlashCardView card={card} />
-              )}
-              {card?.kind === 'title' && (
-                <p className="flash-reader__byline">
-                  {authorName} <time dateTime={post.date}>{post.date.replaceAll('-', '.')}</time>
-                </p>
-              )}
-              {still && (
-                <img
-                  className="flash-reader__illustration"
-                  src={still.src}
-                  alt={still.alt}
-                  draggable={false}
-                />
-              )}
+            <div className="flash-reader__bubble">
+              <div key={index} className="flash-reader__sheet">
+                {done ? (
+                  <div className="flash-reader__end">
+                    {recommendations.length ? (
+                      <nav aria-label="次に読む">
+                        <h2>次に読む</h2>
+                        <div className="flash-reader__suggestions">
+                          {recommendations.map((item) => (
+                            <Link
+                              key={item.slug}
+                              to="/blog/$slug"
+                              params={{ slug: item.slug }}
+                              preload={false}
+                            >
+                              <img
+                                src={getBlogPostOgImagePath(item.slug)}
+                                alt=""
+                                width={1200}
+                                height={630}
+                              />
+                              <span>{item.title}</span>
+                            </Link>
+                          ))}
+                        </div>
+                      </nav>
+                    ) : (
+                      <p>おしまい</p>
+                    )}
+                  </div>
+                ) : (
+                  <FlashCardView card={card} />
+                )}
+                {card?.kind === 'title' && (
+                  <p className="flash-reader__byline">
+                    {authorName} <time dateTime={post.date}>{post.date.replaceAll('-', '.')}</time>
+                  </p>
+                )}
+                {still && (
+                  <img
+                    className="flash-reader__illustration"
+                    src={still.src}
+                    alt={still.alt}
+                    draggable={false}
+                  />
+                )}
+              </div>
             </div>
+            {resident && (
+              <SpeakingResident design={resident} talking={playing && !waiting && !done} />
+            )}
           </div>
           <div className="flash-reader__transport">
             <input

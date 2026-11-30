@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
+import { designResidents } from '#/lib/island-residents'
 import { getRelatedPosts } from '#/lib/related-posts'
 import { authorName, getBlogPostOgImagePath } from '#/lib/site'
 import { ArticleSticker } from './article-sticker'
@@ -21,8 +22,12 @@ export function ArticleContent({
       ...posts.filter((item) => !excluded.has(item.slug)).slice(0, 2 - recommendations.length)
     )
   }
+  // The same resident that stands for this article on the island reads it aloud.
+  const resident = designResidents(
+    posts.some((item) => item.slug === post.slug) ? posts : [...posts, post]
+  ).get(post.slug)
   return (
-    <FlashReader post={post} recommendations={recommendations}>
+    <FlashReader post={post} recommendations={recommendations} resident={resident}>
       <article>
         <header className="article-heading">
           <ArticleSticker post={post} />
