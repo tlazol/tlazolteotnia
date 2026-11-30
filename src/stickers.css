@@ -1640,7 +1640,7 @@ body::after {
 }
 .flash-card, .flash-reader__end > p {
   margin: 0;
-  font: 650 clamp(22px, 4.1cqw, 34px) / 1.55 var(--font-ui);
+  font: 500 clamp(22px, 4.1cqw, 34px) / 1.55 var(--font-ui);
   line-break: strict;
   overflow-wrap: anywhere;
   word-break: auto-phrase;
@@ -1723,13 +1723,13 @@ body::after {
   border-radius: 4px;
   background: #0e111c77;
   color: var(--foil-blue);
-  font: 600 0.88em / 1.45 var(--font-mono);
+  font: 500 0.88em / 1.45 var(--font-mono);
 }
 .flash-card__list {
   margin: 0;
   padding-inline-start: 1.5em;
   list-style: disc outside;
-  font: 600 clamp(18px, 3.3cqw, 25px) / 1.55 var(--font-ui);
+  font: 500 clamp(18px, 3.3cqw, 25px) / 1.55 var(--font-ui);
 }
 ol.flash-card__list {
   list-style-type: decimal;
