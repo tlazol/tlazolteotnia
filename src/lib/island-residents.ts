@@ -131,6 +131,16 @@ export type ResidentDesign = {
 
 // Hand-picked looks for the newest regulars.
 const designOverrides: Record<string, Partial<ResidentDesign>> = {
+  'ai-agents-without-ssot': {
+    hair: 'braid',
+    accessory: 'beret',
+    outfit: 'apron',
+    hairColor: '#6a4535',
+    top: '#3fa79a',
+    bottom: '#f4f0e6',
+    accent: '#e3b867',
+    backpack: true
+  },
   'anti-poem-skill': {
     hair: 'bob',
     accessory: 'beret',

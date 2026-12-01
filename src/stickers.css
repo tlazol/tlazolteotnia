@@ -1931,7 +1931,8 @@ ol.flash-card__list {
     animation-name: flash-type, flash-caret;
     animation-duration: 1ms, var(--stagger);
     animation-timing-function: step-end;
-    animation-fill-mode: both, none;
+    /* Hide each glyph during its delay, then let its normal opacity take over. */
+    animation-fill-mode: backwards, none;
   }
   [data-reveal="type"] .reveal__char[data-last] {
     animation-name: flash-type, flash-caret-blink;
