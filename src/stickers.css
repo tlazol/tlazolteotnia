@@ -1919,35 +1919,24 @@ ol.flash-card__list {
     animation: flash-underline 700ms cubic-bezier(0.3, 0.8, 0.2, 1) 380ms both;
   }
 
-  /* Prose is typed; a caret rides on the newest character, then blinks at the end. */
+  /* Prose is typed; a caret rides on the newest character, then blinks at the end.
+     The caret is a box shadow so that, at the end of a line, it paints past the
+     text box without making the slide scroll sideways. */
   [data-reveal="type"] .reveal {
     --step: 34ms;
     --span: 1200ms;
+    --caret: 3px 0 0 -1px var(--foil-blue), 5px 0 6px -3px var(--foil-blue);
   }
   [data-reveal="type"] .reveal__char {
-    position: relative;
-    animation-name: flash-type;
-    animation-duration: 90ms;
-    animation-timing-function: ease-out;
+    animation-name: flash-type, flash-caret;
+    animation-duration: 1ms, var(--stagger);
+    animation-timing-function: step-end;
+    animation-fill-mode: both, none;
   }
-  [data-reveal="type"] .reveal__char::after {
-    content: "";
-    position: absolute;
-    top: 0.18em;
-    bottom: 0.12em;
-    left: 100%;
-    width: 2px;
-    margin-left: 1px;
-    background: var(--foil-blue);
-    box-shadow: 0 0 6px var(--foil-blue);
-    opacity: 0;
-    pointer-events: none;
-    animation: flash-caret var(--stagger) step-end;
-    animation-delay: calc(var(--i) * var(--stagger));
-  }
-  [data-reveal="type"] .reveal__char[data-last]::after {
-    animation: flash-caret 0.5s step-end 4;
-    animation-delay: calc(var(--i) * var(--stagger));
+  [data-reveal="type"] .reveal__char[data-last] {
+    animation-name: flash-type, flash-caret-blink;
+    animation-duration: 1ms, 0.5s;
+    animation-iteration-count: 1, 4;
   }
 
   /* A quote rises out of a haze. */
@@ -2051,12 +2040,18 @@ ol.flash-card__list {
     }
   }
   @keyframes flash-caret {
+    from,
+    to {
+      box-shadow: var(--caret);
+    }
+  }
+  @keyframes flash-caret-blink {
     0% {
-      opacity: 1;
+      box-shadow: var(--caret);
     }
     50%,
     100% {
-      opacity: 0;
+      box-shadow: none;
     }
   }
   @keyframes flash-float {
