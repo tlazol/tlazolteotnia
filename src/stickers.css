@@ -1662,14 +1662,6 @@ body::after {
 .flash-card--text[data-density="short"] {
   font-size: clamp(30px, 6.8cqw, 48px);
 }
-/* On a phone the slide reads at the same size as the article text. */
-@container (max-width: 520px) {
-  .flash-card--text,
-  .flash-card--text[data-density],
-  .flash-card__list {
-    font-size: 1rem;
-  }
-}
 .flash-card[data-quote] {
   padding-inline-start: 0.7em;
   border-inline-start: 3px solid var(--foil-lilac);
@@ -1698,6 +1690,15 @@ ol.flash-card__list {
 }
 .flash-card__list .flash-card--text {
   font: inherit;
+}
+/* On a phone the slide reads at the same size as the article text. Kept after
+   the list rule above, whose font shorthand would otherwise win. */
+@container (max-width: 520px) {
+  .flash-card--text,
+  .flash-card--text[data-density],
+  .flash-card__list {
+    font-size: 1rem;
+  }
 }
 .flash-reader__byline {
   display: flex;
