@@ -20,6 +20,8 @@
 
 .claude/*
 !.claude/skills/
+!.claude/settings.json
+!.claude/hooks/
 .codex
 offline_bundle*
 .agents*
