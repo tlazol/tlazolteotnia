@@ -1851,6 +1851,244 @@ ol.flash-card__list {
     }
   }
 }
+/* Slide entrances. Each card kind arrives its own way: the title flies in letter
+   by letter like an enchanted note, a heading slides in, prose is typed, and a
+   quote surfaces from a blur. --tempo follows the reading speed. */
+@media (prefers-reduced-motion: no-preference) {
+  .flash-reader__sheet {
+    animation: flash-sheet-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .flash-reader__sheet[data-direction="back"] {
+    --from: -18px;
+  }
+  .reveal {
+    --stagger: calc(min(var(--step), var(--span) / var(--count)) * var(--tempo, 1));
+  }
+  .reveal__char {
+    animation-delay: calc(var(--i) * var(--stagger));
+    animation-fill-mode: both;
+  }
+  [data-reveal="letter"] :is(.reveal__unit, .reveal__char) {
+    display: inline-block;
+    white-space: nowrap;
+  }
+  /* Let the title's letters fly in from outside the text box. */
+  .flash-reader__film[data-kind="title"] .flash-reader__sheet {
+    overflow: visible;
+  }
+
+  /* The title: each letter tumbles in from somewhere above and lands glowing. */
+  [data-reveal="letter"] .reveal {
+    --step: 45ms;
+    --span: 1300ms;
+  }
+  [data-reveal="letter"] .reveal__char {
+    position: relative;
+    animation-name: flash-letter;
+    animation-duration: calc(950ms * var(--tempo, 1));
+    animation-timing-function: cubic-bezier(0.2, 0.85, 0.3, 1.12);
+  }
+  [data-reveal="letter"] .reveal__char:nth-child(3n + 1)::after {
+    content: "✦";
+    position: absolute;
+    top: -0.35em;
+    right: -0.3em;
+    color: var(--foil-gold);
+    font-size: 0.42em;
+    opacity: 0;
+    pointer-events: none;
+    animation: flash-sparkle 700ms ease-out both;
+    animation-delay: calc(var(--i) * var(--stagger) + 650ms * var(--tempo, 1));
+  }
+
+  /* A heading wipes in from the left while a sheen runs across its foil, then
+     an underline is drawn under it. */
+  .flash-card--heading[data-reveal="slide"] {
+    animation:
+      flash-wipe calc(620ms * var(--tempo, 1)) cubic-bezier(0.2, 0.85, 0.25, 1) both,
+      flash-sheen calc(1400ms * var(--tempo, 1)) ease-out both;
+  }
+  .flash-card--heading[data-reveal="slide"]::after {
+    content: "";
+    display: block;
+    height: 3px;
+    margin-top: 0.12em;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--foil-blue), var(--foil-lilac), transparent);
+    transform-origin: left;
+    animation: flash-underline 700ms cubic-bezier(0.3, 0.8, 0.2, 1) 380ms both;
+  }
+
+  /* Prose is typed; a caret rides on the newest character, then blinks at the end. */
+  [data-reveal="type"] .reveal {
+    --step: 34ms;
+    --span: 1200ms;
+  }
+  [data-reveal="type"] .reveal__char {
+    position: relative;
+    animation-name: flash-type;
+    animation-duration: 90ms;
+    animation-timing-function: ease-out;
+  }
+  [data-reveal="type"] .reveal__char::after {
+    content: "";
+    position: absolute;
+    top: 0.18em;
+    bottom: 0.12em;
+    left: 100%;
+    width: 2px;
+    margin-left: 1px;
+    background: var(--foil-blue);
+    box-shadow: 0 0 6px var(--foil-blue);
+    opacity: 0;
+    pointer-events: none;
+    animation: flash-caret var(--stagger) step-end;
+    animation-delay: calc(var(--i) * var(--stagger));
+  }
+  [data-reveal="type"] .reveal__char[data-last]::after {
+    animation: flash-caret 0.5s step-end 4;
+    animation-delay: calc(var(--i) * var(--stagger));
+  }
+
+  /* A quote rises out of a haze. */
+  [data-reveal="float"] .reveal {
+    --step: 22ms;
+    --span: 900ms;
+  }
+  [data-reveal="float"] .reveal__char {
+    animation-name: flash-float;
+    animation-duration: calc(700ms * var(--tempo, 1));
+    animation-timing-function: ease-out;
+  }
+
+  .flash-card__list > li {
+    animation: flash-item 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--item, 0) * 160ms * var(--tempo, 1));
+  }
+  .flash-reader__byline {
+    animation: flash-rise 600ms ease-out 900ms both;
+  }
+  .flash-reader__illustration {
+    animation: flash-pop 600ms cubic-bezier(0.2, 0.9, 0.3, 1.2) 150ms both;
+  }
+  .flash-reader__suggestions > a {
+    animation: flash-rise 500ms ease-out both;
+  }
+  .flash-reader__suggestions > a + a {
+    animation-delay: 140ms;
+  }
+
+  /* Until the script splits the title, keep the server's copy out of sight so the
+     letters do not appear twice. It shows anyway if the script never runs. */
+  @media (scripting: enabled) {
+    .flash-reader__film:not([data-hydrated]) .flash-card--title {
+      animation: flash-await 2s step-end both;
+    }
+  }
+
+  @keyframes flash-sheet-in {
+    from {
+      opacity: 0;
+      transform: translateX(var(--from, 18px));
+    }
+  }
+  @keyframes flash-letter {
+    0% {
+      opacity: 0;
+      transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.2);
+      filter: blur(2px);
+    }
+    55% {
+      opacity: 1;
+      text-shadow: 0 0 12px #fff, 0 0 26px var(--foil-lilac);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes flash-sparkle {
+    0% {
+      opacity: 0;
+      transform: scale(0.2) rotate(0);
+    }
+    40% {
+      opacity: 1;
+      transform: scale(1.4) rotate(90deg);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(0.6) rotate(180deg);
+    }
+  }
+  @keyframes flash-wipe {
+    from {
+      clip-path: inset(-0.2em 100% -0.4em 0);
+      transform: translateX(-0.6em);
+      filter: blur(3px);
+    }
+    to {
+      clip-path: inset(-0.2em -0.2em -0.4em 0);
+    }
+  }
+  @keyframes flash-sheen {
+    from {
+      background-size: 100% 100%, 300% 100%;
+      background-position: 0 0, 100% 0;
+    }
+    to {
+      background-size: 100% 100%, 100% 100%;
+      background-position: 0 0, 0 0;
+    }
+  }
+  @keyframes flash-underline {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes flash-type {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes flash-caret {
+    0% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes flash-float {
+    from {
+      opacity: 0;
+      filter: blur(6px);
+    }
+  }
+  @keyframes flash-item {
+    from {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+  }
+  @keyframes flash-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes flash-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.8) rotate(-3deg);
+    }
+  }
+  @keyframes flash-await {
+    from {
+      opacity: 0;
+    }
+  }
+}
 @container (max-width: 360px) {
   .flash-reader__controls:has([data-action="continue"]) {
     grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
