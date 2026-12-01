@@ -4,8 +4,8 @@ import json
 import re
 import sys
 
-MIN_LATIN = 30       # これより英字が少ない短い返事は判定しない
-MAX_JA_RATIO = 0.15  # 日本語文字の割合がこれ未満なら英語とみなす
+MIN_PROSE_WORDS = 8  # 英語の文章がこれより少ない返事は判定しない
+JA_PER_WORD = 1.0    # 日本語文字数 < 英文の単語数 × これ なら英語とみなす
 
 
 def last_reply_text(data):
@@ -42,16 +42,32 @@ def last_reply_text(data):
     return "\n".join(reversed(parts))
 
 
+JA_CHAR = r"[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ]"
+# 英語の「文章」とみなす連続単語（スペース区切りで MIN_RUN 語以上続くもの）
+WORD = r"[A-Za-z][a-z]*(?:'[a-z]+)?"
+PROSE_RUN = re.compile(WORD + r"(?:[,;:]?[ \t]{1,2}" + WORD + r"){3,}")  # 4 語以上
+
+
+def strip_non_prose(text):
+    t = re.sub(r"```.*?```", " ", text, flags=re.S)           # コードブロック
+    t = re.sub(r"`[^`\n]*`", " ", t)                           # インラインコード
+    t = re.sub(r"https?://\S+|[\w.+-]+@[\w.-]+", " ", t)      # URL・メール
+    t = re.sub(r"[\w.~-]*(?:/[\w.~-]+)+/?", " ", t)            # パス（ASCII のみ）
+    t = re.sub(r"\b\w*(?:[._]\w+)+\b", " ", t)                 # file.ext, snake_case, a.b.c
+    t = re.sub(r"\b[A-Za-z]*[a-z][A-Z]\w*\b", " ", t)          # camelCase / PascalCase
+    t = re.sub(r"\b[A-Z0-9]{2,}\b", " ", t)                    # 略語・定数
+    t = re.sub(r"^\s*\|.*\|\s*$", " ", t, flags=re.M)          # 表の行
+    return t
+
+
 def is_english(text):
-    t = re.sub(r"```.*?```", " ", text, flags=re.S)  # コードブロック
-    t = re.sub(r"`[^`]*`", " ", t)                    # インラインコード
-    t = re.sub(r"https?://\S+", " ", t)               # URL
-    t = re.sub(r"\S+/\S+", " ", t)                    # パス
-    ja = len(re.findall(r"[぀-ヿ一-鿿ｦ-ﾟ]", t))
-    latin = len(re.findall(r"[A-Za-z]", t))
-    if latin < MIN_LATIN:
+    t = strip_non_prose(text)
+    ja = len(re.findall(JA_CHAR, t))
+    prose_words = sum(len(m.group(0).split()) for m in PROSE_RUN.finditer(t))
+    if prose_words < MIN_PROSE_WORDS:
         return False
-    return ja / (ja + latin) < MAX_JA_RATIO
+    # 日本語の文なら、英単語 1 語あたり日本語文字が数文字はある
+    return ja < prose_words * JA_PER_WORD
 
 
 def main():
@@ -59,7 +75,7 @@ def main():
         data = json.load(sys.stdin)
     except ValueError:
         return
-    if data.get("stop_hook_active"):
+    if not isinstance(data, dict) or data.get("stop_hook_active"):
         return  # 書き直し後の再チェックで無限ループしないように
     if is_english(last_reply_text(data)):
         print(json.dumps({
@@ -69,4 +85,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        pass  # フックの不具合で返事を止めない
