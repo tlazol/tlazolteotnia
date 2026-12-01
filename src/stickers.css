@@ -1930,7 +1930,9 @@ ol.flash-card__list {
   [data-reveal="type"] .reveal__char {
     animation-name: flash-type, flash-caret;
     animation-duration: 1ms, var(--stagger);
-    animation-timing-function: step-end;
+    /* Linear, not step-end: with a fractional --stagger the finished progress can
+       round to just under 1, and step-end would then hold the letter invisible. */
+    animation-timing-function: linear, step-end;
     animation-fill-mode: both, none;
   }
   [data-reveal="type"] .reveal__char[data-last] {
