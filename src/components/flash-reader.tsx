@@ -26,7 +26,7 @@ import {
 import type { ResidentDesign } from '#/lib/island-residents'
 import { authorName, getBlogPostOgImagePath, siteName } from '#/lib/site'
 import { MarkdownBody } from './markdown-body'
-import { SpeakingResident } from './speaking-resident'
+import { SlideResident } from './slide-resident'
 
 const speedStorageKey = 'flash-reader-speed'
 const speedOrder: FlashSpeed[] = ['slow', 'normal', 'fast']
@@ -206,7 +206,12 @@ export function FlashReader({
 
   return (
     <>
-      <section className="flash-reader" aria-label="記事ショート" onKeyDown={onKeyDown}>
+      <section
+        className="flash-reader"
+        aria-label="記事ショート"
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+      >
         <div className="flash-reader__film" data-kind={done ? 'end' : card.kind}>
           <div className="flash-reader__top">
             <span className="flash-reader__context">{context}</span>
@@ -250,7 +255,7 @@ export function FlashReader({
                 finishGesture(event.clientX, event.clientY, event.currentTarget)
             }}
           >
-            <div className="flash-reader__bubble">
+            <div className="flash-reader__caption">
               <div key={index} className="flash-reader__sheet">
                 {done ? (
                   <div className="flash-reader__end">
@@ -298,9 +303,7 @@ export function FlashReader({
                 )}
               </div>
             </div>
-            {resident && (
-              <SpeakingResident design={resident} talking={playing && !waiting && !done} />
-            )}
+            {resident && <SlideResident design={resident} playing={playing && !waiting && !done} />}
           </div>
           <div className="flash-reader__transport">
             <input
@@ -330,7 +333,8 @@ export function FlashReader({
               <button
                 className="flash-reader__skip"
                 type="button"
-                aria-label="前へ"
+                aria-label="前のスライドへ"
+                title="前のスライドへ"
                 disabled={index === 0}
                 onClick={() => step(-1)}
               >
@@ -347,13 +351,13 @@ export function FlashReader({
               >
                 {done || waiting ? (
                   <>
+                    {playbackLabel}
                     {waiting && (
                       <span
                         aria-hidden="true"
-                        className="flash-reader__glyph flash-reader__glyph--play"
+                        className="flash-reader__glyph flash-reader__glyph--next"
                       />
                     )}
-                    {playbackLabel}
                   </>
                 ) : (
                   <span
@@ -365,7 +369,8 @@ export function FlashReader({
               <button
                 className="flash-reader__skip"
                 type="button"
-                aria-label="次へ"
+                aria-label="次のスライドへ"
+                title="次のスライドへ"
                 disabled={done}
                 onClick={() => step(1)}
               >

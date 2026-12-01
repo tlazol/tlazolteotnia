@@ -1558,8 +1558,6 @@ body::after {
 }
 .flash-reader__stage {
   --resident-scale: 3;
-  --resident-w: calc(18px * var(--resident-scale));
-  --resident-h: calc(19px * var(--resident-scale));
   --resident-inset: 10px;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -1569,45 +1567,11 @@ body::after {
   touch-action: pan-y pinch-zoom;
   cursor: pointer;
 }
-/* The slide is what the article's resident is saying. Under it runs the bottom edge of a speech
-   bubble, drawn in the resident's own pixel size, with a solid tail hanging down onto its head. */
-.flash-reader__bubble {
-  --pixel: calc(1px * var(--resident-scale));
-  /* The tail's left edge; its tip sits 1.5 pixels in, over the resident's head. */
-  --tail-x: calc(var(--resident-inset) + var(--resident-w) / 2 - var(--pixel) * 1.5);
-  --ink: #faf9ff;
-  position: relative;
+.flash-reader__caption {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   min-height: 0;
-  padding-bottom: calc(var(--pixel) * 7 + 22px);
-}
-.flash-reader__bubble::before,
-.flash-reader__bubble::after {
-  position: absolute;
-  opacity: 0.5;
-  pointer-events: none;
-  content: "";
-}
-.flash-reader__bubble::before {
-  left: 0;
-  right: 0;
-  bottom: calc(var(--pixel) * 6);
-  height: var(--pixel);
-  background: linear-gradient(
-    90deg,
-    var(--ink) calc(var(--tail-x) + var(--pixel) * 9),
-    transparent 70%
-  );
-}
-.flash-reader__bubble::after {
-  left: var(--tail-x);
-  bottom: 0;
-  width: calc(var(--pixel) * 9);
-  height: calc(var(--pixel) * 6);
-  background: var(--ink);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 6' shape-rendering='crispEdges'%3E%3Crect x='3' y='0' width='6' height='1'/%3E%3Crect x='3' y='1' width='5' height='1'/%3E%3Crect x='2' y='2' width='4' height='1'/%3E%3Crect x='2' y='3' width='3' height='1'/%3E%3Crect x='1' y='4' width='3' height='1'/%3E%3Crect x='1' y='5' width='2' height='1'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 .flash-reader__sheet {
   max-height: 100%;
@@ -1618,25 +1582,12 @@ body::after {
 }
 .flash-reader__resident {
   justify-self: start;
-  width: var(--resident-w);
-  height: var(--resident-h);
+  width: calc(80px * var(--resident-scale));
+  max-width: 100%;
+  height: auto;
   margin-inline-start: var(--resident-inset);
-  background: var(--resident-art) center / 100% 100% no-repeat;
   image-rendering: pixelated;
-  filter: drop-shadow(0 3px 0 #10111866);
-}
-.flash-reader__resident[data-talking] {
-  animation: flash-resident-talk 0.5s steps(1) infinite;
-}
-@keyframes flash-resident-talk {
-  50% {
-    translate: 0 calc(-1px * var(--resident-scale));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .flash-reader__resident[data-talking] {
-    animation: none;
-  }
+  pointer-events: none;
 }
 .flash-card, .flash-reader__end > p {
   margin: 0;
@@ -1766,7 +1717,7 @@ ol.flash-card__list {
   touch-action: auto;
   cursor: auto;
 }
-.flash-reader__film[data-kind="block"] .flash-reader__bubble {
+.flash-reader__film[data-kind="block"] .flash-reader__caption {
   align-items: stretch;
 }
 .flash-card__scroll-hint {
@@ -1931,11 +1882,12 @@ ol.flash-card__list {
 .flash-reader__glyph--pause {
   background: linear-gradient(to right, currentColor 0 32%, transparent 32% 68%, currentColor 68%);
 }
-.flash-reader__glyph--prev {
-  clip-path: polygon(0 4%, 18% 4%, 18% 43%, 96% 4%, 96% 96%, 18% 57%, 18% 96%, 0 96%);
-}
+.flash-reader__glyph--prev,
 .flash-reader__glyph--next {
-  clip-path: polygon(4% 4%, 82% 43%, 82% 4%, 100% 4%, 100% 96%, 82% 96%, 82% 57%, 4% 96%);
+  clip-path: polygon(29% 4%, 77% 50%, 29% 96%, 16% 82%, 50% 50%, 16% 18%);
+}
+.flash-reader__glyph--prev {
+  transform: scaleX(-1);
 }
 .flash-reader :is(button, input, [tabindex]):focus-visible, .article-transcript > summary:focus-visible {
   outline: 2px solid var(--foil-lilac);
@@ -2032,12 +1984,5 @@ ol.flash-card__list {
   }
   .flash-reader__seek {
     appearance: auto;
-  }
-  .flash-reader__bubble {
-    --ink: CanvasText;
-  }
-  .flash-reader__bubble::before,
-  .flash-reader__bubble::after {
-    forced-color-adjust: none;
   }
 }
