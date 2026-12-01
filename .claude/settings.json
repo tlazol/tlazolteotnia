@@ -1,11 +1,23 @@
 {
+  "language": "japanese",
   "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-japanese-reply.py\" pretool",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-japanese-reply.py\"",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-japanese-reply.py\" stop",
             "timeout": 10
           }
         ]
