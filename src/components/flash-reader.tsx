@@ -23,6 +23,7 @@ import {
   strongClose,
   strongOpen
 } from '#/lib/flash-reader'
+import { getRevealEffect, scatter, splitForReveal } from '#/lib/flash-reveal'
 import type { ResidentDesign } from '#/lib/island-residents'
 import { authorName, getBlogPostOgImagePath, siteName } from '#/lib/site'
 import { MarkdownBody } from './markdown-body'
@@ -47,9 +48,14 @@ export function FlashReader({
   const [speed, setSpeed] = useState<FlashSpeed>('normal')
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
+  // Which way the last move went, so a slide enters from the side it came from.
+  const [direction, setDirection] = useState<'forward' | 'back'>('forward')
+  // Characters are split only in the browser, after the server's plain text has hydrated.
+  const [hydrated, setHydrated] = useState(false)
   const details = useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
+    setHydrated(true)
     setSpeed(readStoredSpeed())
     setPlaying(
       !document.hidden &&
@@ -109,7 +115,10 @@ export function FlashReader({
       { duration, fill: 'forwards' }
     )
     clock.pause()
-    clock.onfinish = () => setIndex(index + 1)
+    clock.onfinish = () => {
+      setDirection('forward')
+      setIndex(index + 1)
+    }
     animation.current = clock
     return () => {
       clock.onfinish = null
@@ -123,14 +132,20 @@ export function FlashReader({
     else animation.current?.pause()
   }, [playing, index, duration])
 
+  function moveTo(next: number) {
+    setDirection(next < index ? 'back' : 'forward')
+    setIndex(next)
+  }
+
   function step(delta: number) {
-    setIndex(Math.max(0, Math.min(cards.length, index + delta)))
+    moveTo(Math.max(0, Math.min(cards.length, index + delta)))
     if (done) setPlaying(false)
   }
 
   function togglePlaying() {
     if (done || waiting) {
       setPlaying(true)
+      setDirection('forward')
       setIndex(done ? 0 : index + 1)
     } else {
       setPlaying(!playing)
@@ -212,7 +227,14 @@ export function FlashReader({
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
-        <div className="flash-reader__film" data-kind={done ? 'end' : card.kind}>
+        <div
+          className="flash-reader__film"
+          data-kind={done ? 'end' : card.kind}
+          data-hydrated={hydrated || undefined}
+          style={
+            { '--tempo': flashSpeeds[speed].scale / flashSpeeds.normal.scale } as CSSProperties
+          }
+        >
           <div className="flash-reader__top">
             <span className="flash-reader__context">{context}</span>
             <span className="flash-reader__folio" aria-hidden="true">
@@ -256,7 +278,7 @@ export function FlashReader({
             }}
           >
             <div className="flash-reader__caption">
-              <div key={index} className="flash-reader__sheet">
+              <div key={index} className="flash-reader__sheet" data-direction={direction}>
                 {done ? (
                   <div className="flash-reader__end">
                     {recommendations.length ? (
@@ -286,7 +308,7 @@ export function FlashReader({
                     )}
                   </div>
                 ) : (
-                  <FlashCardView card={card} />
+                  <FlashCardView card={card} animate={hydrated} />
                 )}
                 {card?.kind === 'title' && (
                   <p className="flash-reader__byline">
@@ -319,7 +341,7 @@ export function FlashReader({
                   '--progress': `${((current - 1) / Math.max(cards.length - 1, 1)) * 100}%`
                 } as CSSProperties
               }
-              onChange={(event) => setIndex(Number(event.currentTarget.value) - 1)}
+              onChange={(event) => moveTo(Number(event.currentTarget.value) - 1)}
             />
             <div className="flash-reader__controls">
               <button
@@ -410,7 +432,7 @@ export function FlashReader({
   )
 }
 
-function FlashCardView({ card }: { card: FlashCard }) {
+function FlashCardView({ card, animate = false }: { card: FlashCard; animate?: boolean }) {
   if (card.kind === 'block') {
     return <FlashBlock card={card} />
   }
@@ -419,7 +441,7 @@ function FlashCardView({ card }: { card: FlashCard }) {
     return (
       <List className="flash-card__list" start={card.start}>
         {card.items.map((item, index) => (
-          <li key={index}>
+          <li key={index} style={{ '--item': index } as CSSProperties}>
             {item.map((child, childIndex) => (
               <FlashCardView key={childIndex} card={child} />
             ))}
@@ -429,15 +451,81 @@ function FlashCardView({ card }: { card: FlashCard }) {
     )
   }
   const length = getVisibleLength(card.text)
+  const quote = card.kind === 'text' && card.quote
+  const effect = animate ? getRevealEffect(card.kind, quote) : undefined
+  // A heading's foil is clipped to its text, which moving letters would escape,
+  // so it slides in whole; the other kinds bring each letter in on its own.
+  const split = effect && effect !== 'slide'
   return (
     <p
       className={`flash-card flash-card--${card.kind}`}
-      data-quote={(card.kind === 'text' && card.quote) || undefined}
+      data-quote={quote || undefined}
       data-density={length > 38 ? 'long' : length <= 12 ? 'short' : undefined}
+      data-reveal={effect}
     >
-      {renderMarkedText(card.text)}
+      {split ? (
+        <>
+          <span className="sr-only">{renderMarkedText(card.text)}</span>
+          <RevealText text={card.text} letter={card.kind === 'title'} />
+        </>
+      ) : (
+        renderMarkedText(card.text)
+      )}
     </p>
   )
+}
+
+// Every character gets its turn (--i) to arrive; the effect itself is in CSS.
+function RevealText({ text, letter }: { text: string; letter: boolean }) {
+  const units = useMemo(() => splitForReveal(text), [text])
+  const count = countChars(units)
+  let turn = 0
+  const charProps = () => {
+    const i = turn++
+    return {
+      'data-last': i === count - 1 || undefined,
+      style: { '--i': i, ...(letter && toScatter(i)) } as CSSProperties
+    }
+  }
+  return (
+    <span aria-hidden="true" className="reveal" style={{ '--count': count } as CSSProperties}>
+      {units.map((unit, index) => {
+        if (unit.kind === 'gap') return unit.text
+        if (unit.kind === 'code') {
+          const code = (
+            <code className="reveal__unit reveal__char" {...charProps()}>
+              {unit.text}
+            </code>
+          )
+          return unit.strong ? <strong key={index}>{code}</strong> : <span key={index}>{code}</span>
+        }
+        return (
+          <span key={index} className="reveal__unit">
+            {unit.chars.map((char, charIndex) => {
+              const glyph = (
+                <span key={charIndex} className="reveal__char" {...charProps()}>
+                  {char.text}
+                </span>
+              )
+              return char.strong ? <strong key={charIndex}>{glyph}</strong> : glyph
+            })}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+function countChars(units: ReturnType<typeof splitForReveal>) {
+  return units.reduce(
+    (sum, unit) => sum + (unit.kind === 'word' ? unit.chars.length : unit.kind === 'code' ? 1 : 0),
+    0
+  )
+}
+
+function toScatter(index: number) {
+  const { dx, dy, rot } = scatter(index)
+  return { '--dx': `${dx}px`, '--dy': `${dy}px`, '--rot': `${rot}deg` }
 }
 
 function FlashBlock({ card }: { card: Extract<FlashCard, { kind: 'block' }> }) {
