@@ -132,14 +132,17 @@ export function FlashReader({
     else animation.current?.pause()
   }, [playing, index, duration])
 
-  function moveTo(next: number) {
+  // A manual move (buttons, keys, taps, swipes, the seek bar) hands control to the reader,
+  // so auto-advance stops until they press play again. Moving on from a card that waits
+  // for the reader is the same as "つづける", so it leaves playback as it was.
+  function moveTo(next: number, keepPlaying = false) {
     setDirection(next < index ? 'back' : 'forward')
     setIndex(next)
+    if (!keepPlaying) setPlaying(false)
   }
 
   function step(delta: number) {
-    moveTo(Math.max(0, Math.min(cards.length, index + delta)))
-    if (done) setPlaying(false)
+    moveTo(Math.max(0, Math.min(cards.length, index + delta)), waiting && delta > 0)
   }
 
   function togglePlaying() {
