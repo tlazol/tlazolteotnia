@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef } from 'react'
 import {
+  type Facing,
   facings,
   paintResidentSheet,
   RESIDENT_FRAME,
-  type Facing,
   type ResidentDesign
 } from '#/lib/island-residents'
 
@@ -69,7 +69,7 @@ function drawLap(ctx: CanvasRenderingContext2D, sheet: HTMLCanvasElement, tick: 
   ctx.restore()
 }
 
-export function SlideResident({ design, playing }: { design: ResidentDesign; playing: boolean }) {
+export function SlideResident({ design }: { design: ResidentDesign }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const sheet = useRef<HTMLCanvasElement | null>(null)
   const tick = useRef(0)
@@ -99,7 +99,7 @@ export function SlideResident({ design, playing }: { design: ResidentDesign; pla
     let timer: number | undefined
     function sync() {
       window.clearInterval(timer)
-      if (playing && !motion.matches && ctx && art) {
+      if (!motion.matches && ctx && art) {
         timer = window.setInterval(() => drawLap(ctx, art, ++tick.current), 125)
       }
     }
@@ -109,7 +109,7 @@ export function SlideResident({ design, playing }: { design: ResidentDesign; pla
       window.clearInterval(timer)
       motion.removeEventListener('change', sync)
     }
-  }, [playing, look])
+  }, [look])
 
   return <canvas className="flash-reader__resident" ref={canvas} width={80} height={22} inert />
 }

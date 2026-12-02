@@ -328,7 +328,7 @@ export function FlashReader({
                 )}
               </div>
             </div>
-            {resident && <SlideResident design={resident} playing={playing && !waiting && !done} />}
+            {resident && <SlideResident design={resident} />}
           </div>
           <div className="flash-reader__transport">
             <input
