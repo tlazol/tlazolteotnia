@@ -37,6 +37,13 @@ describe('OG image generation', () => {
     expect(first.equals(second)).toBe(false)
   }, 20_000)
 
+  it('updates the PNG when only the article title changes', async () => {
+    const original = await renderOgPng(published)
+    const renamed = await renderOgPng({ ...published, title: '変更後の記事タイトル' })
+
+    expect(original.equals(renamed)).toBe(false)
+  }, 20_000)
+
   it('names changed slugs and the regeneration command in check errors', () => {
     const message = formatOgCheckError([
       'example-slug: generated image differs from public/images/og/example-slug.png'
