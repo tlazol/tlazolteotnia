@@ -1,6 +1,7 @@
 // Runs the island's Worker and Durable Object in workerd (wrangler's test
 // harness): storage, transactions, hibernation and WebSockets are real.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ACTOR_MAX_TOKENS as FULL } from '../src/lib/island-policy'
 import { parseServerMessage } from '../src/lib/island-protocol'
 import { decodeIsland, SEA_LEVEL_CODE } from '../src/lib/island-world'
 import { type Client, startIsland, tiles } from './runtime/island-harness'
@@ -115,16 +116,16 @@ describe('shared island in workerd', () => {
     a.send({ ...request, requestId: 'same-request-again' })
     const second = await a.result('same-request-again')
     expect(second).toMatchObject({ status: 'rejected', code: 'ACTOR_STALE' })
-    expect(second.actor.available).toBe(28)
+    expect(second.actor.available).toBe(FULL - 2)
     const rows = await island.sql('SELECT tokens, revision FROM island_actor')
-    expect(rows).toEqual([{ tokens: 28, revision: 1 }])
+    expect(rows).toEqual([{ tokens: FULL - 2, revision: 1 }])
   })
 
   it('lets only one of two tabs spend the last tile', async () => {
     const cookie = await island.newCookie()
     const a = await connect(cookie)
     const b = await connect(cookie)
-    expect((await a.edit(land(GRASS), tiles(29, 6))).status).toBe('applied')
+    expect((await a.edit(land(GRASS), tiles(FULL - 1, 6))).status).toBe('applied')
     // b hears about it through a quota message.
     const quota = await b.next('quota')
     expect(quota.actor.available).toBe(1)
@@ -182,7 +183,7 @@ describe('shared island in workerd', () => {
     const again = await connect(cookie)
     const snapshot = again.messages[0]
     expect(snapshot.revision).toBe(1)
-    expect(snapshot.actor).toMatchObject({ actorRevision: 1, available: 27 })
+    expect(snapshot.actor).toMatchObject({ actorRevision: 1, available: FULL - 3 })
   })
 
   it('never drops a patch between the snapshot and the subscription', async () => {
@@ -234,7 +235,7 @@ describe('shared island in workerd', () => {
     const b = await connect(cookie)
     const snapshot = b.messages[0]
     expect(snapshot.revision).toBe(1)
-    expect(snapshot.actor.available).toBe(25)
+    expect(snapshot.actor.available).toBe(FULL - 5)
     expect(snapshot.global.used).toBe(5)
   })
 
@@ -324,19 +325,19 @@ describe('shared island in workerd', () => {
   })
 
   it('splits refusals for the daily limit by what is left', async () => {
-    // The test Worker caps the island at 40 tiles a day.
+    // The test Worker caps the island at 400 tiles a day.
     const day = Date.UTC(2026, 10, 12, 23, 59)
     await island.control(`/__test/clock?at=${day}`)
     const a = await connect()
     const b = await connect()
-    expect((await a.edit(land(GRASS), tiles(30, 6))).status).toBe('applied')
-    expect((await b.edit(land(GRASS), tiles(5, 12))).status).toBe('applied')
-    const tooMany = await b.edit(land(GRASS), tiles(10, 14))
+    expect((await a.edit(land(GRASS), tiles(FULL, 6))).status).toBe('applied')
+    expect((await b.edit(land(GRASS), tiles(65, 36))).status).toBe('applied')
+    const tooMany = await b.edit(land(GRASS), tiles(100, 6, 20))
     expect(tooMany).toMatchObject({ status: 'rejected', code: 'INSUFFICIENT_GLOBAL_QUOTA' })
-    expect(tooMany.global).toMatchObject({ used: 35, limit: 40 })
-    expect(tooMany.actor.available).toBe(25)
-    expect((await b.edit(land(GRASS), tiles(5, 14))).status).toBe('applied')
-    const done = await b.edit(land(GRASS), tiles(1, 16))
+    expect(tooMany.global).toMatchObject({ used: 365, limit: 400 })
+    expect(tooMany.actor.available).toBe(FULL - 65)
+    expect((await b.edit(land(GRASS), tiles(35, 44))).status).toBe('applied')
+    const done = await b.edit(land(GRASS), tiles(1, 48))
     expect(done).toMatchObject({ status: 'rejected', code: 'DAILY_LIMIT' })
     // After midnight UTC only the island-wide count is fresh.
     await island.control(`/__test/clock?at=${day + 60_000}`)
@@ -344,7 +345,8 @@ describe('shared island in workerd', () => {
     b.send({ v: 1, type: 'sync' })
     const snapshot = await b.next('snapshot')
     expect(snapshot.global).toMatchObject({ dayUtc: '2026-11-13', used: 0 })
-    expect(snapshot.actor.available).toBe(21)
+    // A minute later, ten 6 s refills have come in.
+    expect(snapshot.actor.available).toBe(FULL - 90)
     expect((await b.edit(land(SAND), tiles(1, 16))).status).toBe('applied')
   }, 20_000)
 

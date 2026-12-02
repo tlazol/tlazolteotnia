@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { PixelBuffer } from '#/lib/island-art'
 import { type EditOptions, type IslandTool, toolNames } from '#/lib/island-edit'
+import { ACTOR_MAX_TOKENS } from '#/lib/island-policy'
 import { type ConnectionState, type EditBlock, editBlock, estimateActor } from '#/lib/island-status'
 import type { ThumbnailRequest, ThumbnailResponse } from '#/lib/island-thumbnails.worker'
 import {
@@ -384,7 +385,7 @@ function IslandStatus({
   const monotonic = now()
   const serverNow = monotonic + (shared?.serverOffset ?? 0)
   const actor = shared?.actor ? estimateActor(shared.actor, serverNow) : null
-  const max = 30
+  const max = ACTOR_MAX_TOKENS
   const available = actor?.available ?? 0
   const refillIn = actor?.nextRefillAt ? actor.nextRefillAt - serverNow : null
   const global = shared?.global ?? null
