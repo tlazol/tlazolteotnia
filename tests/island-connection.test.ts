@@ -37,7 +37,7 @@ const DAY_END = Date.UTC(2026, 10, 13)
 const global = (used = 0) => ({ dayUtc: '2026-11-12', used, limit: 100, resetsAt: DAY_END })
 const actor = (overrides: Record<string, unknown> = {}) => ({
   actorRevision: 0,
-  available: 30,
+  available: 300,
   nextRefillAt: null,
   expiresAt: DAY_END + 1e9,
   admission: { allowed: true } as const,
@@ -430,10 +430,10 @@ describe('island connection', () => {
 })
 
 describe('quota estimates', () => {
-  it('counts refills since the message without exceeding 30', () => {
+  it('counts refills since the message without exceeding 300', () => {
     const quota = { ...actor(), available: 3, nextRefillAt: 1_000 } as ActorQuota
     expect(estimateActor(quota, 999)).toEqual({ available: 3, nextRefillAt: 1_000 })
     expect(estimateActor(quota, 1_000)).toEqual({ available: 4, nextRefillAt: 61_000 })
-    expect(estimateActor(quota, 10_000_000).available).toBe(30)
+    expect(estimateActor(quota, 100_000_000).available).toBe(300)
   })
 })

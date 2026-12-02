@@ -46,8 +46,8 @@ const T0 = Date.UTC(2026, 10, 12, 3, 0, 0)
 
 describe('personal quota', () => {
   it('starts full and refills one tile per full minute', () => {
-    expect(refillTokens(null, T0).available).toBe(30)
-    const spent = spendTokens(null, 30, T0)
+    expect(refillTokens(null, T0).available).toBe(300)
+    const spent = spendTokens(null, 300, T0)
     expect(spent).toEqual({ tokens: 0, refillBaseMs: T0 })
     expect(refillTokens(spent, T0 + 59_999).available).toBe(0)
     expect(refillTokens(spent, T0 + 60_000).available).toBe(1)
@@ -56,14 +56,14 @@ describe('personal quota', () => {
 
   it('does not bank waiting time while full', () => {
     // Full for an hour, then one tile is spent: the next refill is a minute away.
-    const full = { tokens: 30, refillBaseMs: T0 - 3_600_000 }
+    const full = { tokens: 300, refillBaseMs: T0 - 3_600_000 }
     const after = spendTokens(full, 1, T0)
-    expect(after).toEqual({ tokens: 29, refillBaseMs: T0 })
-    expect(refillTokens(after, T0 + 59_999).available).toBe(29)
-    expect(refillTokens(after, T0 + 60_000).available).toBe(30)
+    expect(after).toEqual({ tokens: 299, refillBaseMs: T0 })
+    expect(refillTokens(after, T0 + 59_999).available).toBe(299)
+    expect(refillTokens(after, T0 + 60_000).available).toBe(300)
   })
 
-  it('keeps the remainder of a minute and never exceeds 30', () => {
+  it('keeps the remainder of a minute and never exceeds 300', () => {
     const state = { tokens: 10, refillBaseMs: T0 }
     const later = spendTokens(state, 1, T0 + 90_000)
     // One refill happened at +60 s; the next is due at +120 s, not +150 s.
@@ -282,7 +282,7 @@ describe('edit request validation', () => {
     ['fractional index', { indices: [1.5] }],
     ['non-number index', { indices: ['810'] }],
     ['index past the island', { indices: [4800] }],
-    ['31 indices', { indices: Array.from({ length: 31 }, (_, i) => 900 + i) }],
+    ['301 indices', { indices: Array.from({ length: 301 }, (_, i) => 900 + i) }],
     ['no indices', { indices: [] }],
     ['unknown tool', { command: { tool: 'paint' } }],
     ['sea as land', { command: { tool: 'land', ground: WATER } }],

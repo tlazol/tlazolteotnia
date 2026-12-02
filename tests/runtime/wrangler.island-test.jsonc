@@ -7,7 +7,7 @@
   "vars": {
     "ISLAND_COOKIE_SECRET": "runtime-test-secret-not-used-anywhere-else",
     "TEST_CONTROL": "runtime-test-control",
-    "ISLAND_DAILY_TILE_LIMIT": "40"
+    "ISLAND_DAILY_TILE_LIMIT": "400"
   },
   "ratelimits": [
     {
