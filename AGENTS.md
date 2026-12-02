@@ -3,3 +3,75 @@
 ## 本番環境
 
 - 本番環境: https://0rga.org/
+- TanStack Start で作り、Cloudflare Workers にデプロイしている。
+- Cloudflare の設定、カスタムドメイン、Durable Object のマイグレーションは `wrangler.jsonc` にある。
+- **`main` へのマージで自動デプロイされる。** Cloudflare の Git 連携が `main` の変更を検知してビルドとデプロイを行うため、`main` に入ったものは手作業なしで本番に出る。マージ前に下記の検証コマンドを実行すること。`npm run deploy` はローカルからデプロイするときだけ使う。
+
+## ローカル開発
+
+Node.js は `package.json` の指定どおり 22.22 以上、24.x、26 以上のいずれかを使う。
+
+```bash
+cp .dev.vars.example .dev.vars
+npm install
+npm run dev
+```
+
+- `http://localhost:3000` で起動する。
+- `.dev.vars` の `ISLAND_COOKIE_SECRET` には長いランダム値を設定する。このファイルは Git の管理外。
+- 島の Durable Object も開発サーバー内で動き、ストレージは `.wrangler/` に置かれる（本番とは別）。
+
+## 検証
+
+```bash
+npm run check
+npm run build
+npm run deploy:dry-run
+```
+
+- `check` はフォーマット、lint、型チェック、コンテンツ検証、Vitest、OG 画像の整合性チェックを実行する。
+- Vitest のうち `tests/island-runtime.test.ts` は、Wrangler のテストハーネス（`tests/runtime/`）で島の Worker と Durable Object を workerd 上に起動し、ストレージ、トランザクション、Hibernation、WebSocket を実際に動かして検証する。テスト用 Worker は時計の操作と障害注入を加えているが、どちらも本番の Worker には含まれない。
+- Biome を上げたら `npx biome migrate --write` を、Wrangler を上げたり Worker のバインディングを変えたりしたら `npm run cf-typegen` を実行する。そのあと `npm run format` を実行し、上の検証コマンドをやり直す。
+
+## 共有の島
+
+トップページの島は、訪問者全員で一緒に編集する。
+
+- SQLite を使う Durable Object 1つ（`IslandRoom`、バインディング `ISLAND_ROOM`、固定名 `public-island`）が、島、訪問者ごとの編集残量、日次カウンタを持つ。
+- 履歴は保存しない。保存するのは最新の島と現在のカウンタだけ。
+- ブラウザは `POST /api/island/session` で署名付きの匿名 Cookie を受け取ってから、`GET /api/island/ws`（WebSocket）に接続する。接続できないときは `GET /api/island` で最新の島を読み取り専用で取得する。
+- コード: `src/lib/island-*.ts`、`src/components/use-island.ts`。
+
+### シークレット
+
+島を含むデプロイの前に `ISLAND_COOKIE_SECRET` を登録しておく。未登録だとセッション発行と編集が HTTP 503 になる（サイトのほかの部分は動く）。
+
+```bash
+npx wrangler secret put ISLAND_COOKIE_SECRET
+```
+
+`wrangler.jsonc` の `migrations` にある `v1-island-room` が Durable Object のクラスを作る。中のテーブルは D1 のマイグレーションではなく、オブジェクト自身が作成とバージョン管理を行う。
+
+### 上限
+
+| 上限 | 値 | 場所 |
+| --- | --- | --- |
+| 個人の編集残量 | 300 マス、6 秒ごとに 1 マス回復（固定の要件） | `src/lib/island-policy.ts` |
+| 島全体 | UTC の 1 日あたり 16,000 マス | `DAILY_TILE_LIMIT` |
+| 新規訪問者 ID | UTC の 1 日あたり 1,000、合計 32,000 行 | `NEW_ACTORS_PER_DAY`, `MAX_ACTOR_ROWS` |
+| 管理用の書き込み | UTC の 1 日あたり 2,000 行（掃除、アラーム、初期化） | `ADMIN_ROW_BUDGET_PER_DAY` |
+| メッセージ | 4 KiB、バースト 4、接続ごとに毎秒 2 件 | `MAX_MESSAGE_BYTES`, `MESSAGE_*` |
+| 接続数 | 全体で 200、訪問者ごとに 2 | `MAX_CONNECTIONS*` |
+| セッション発行 / 接続リクエスト | IP ごとに毎分 10 回 / 30 回 | `wrangler.jsonc` の `ISLAND_*_RATE_LIMITER` |
+
+島全体の上限は、Workers Free の SQLite 書き込み枠（1 日 100,000 行）の半分から決めている。1 回の確定編集で 3 行書き込む（`rowsWritten` で実測し、ランタイムテストで検証済み）ので、16,000 × 3 = 48,000 行で、残り 2,000 行を管理用に回す。1 回あたりの書き込み行数が増えたら、上限を `floor(48,000 / 行数)` に下げること。
+
+ローカル検証では `.dev.vars` で `ISLAND_DAILY_TILE_LIMIT`、`ISLAND_NEW_ACTORS_PER_DAY`、`ISLAND_MAX_ACTOR_ROWS` を設定できる。既定値より厳しい値しか受け付けないので、設定ミスで本番の上限が緩むことはない。開発時は `window.__islandDebug` でクライアント側の島と接続状態を確認できる（本番ビルドからは除かれる）。
+
+## 廃止済みの機能
+
+記事の絵文字リアクション機能は廃止済み。D1 データベースは使っていない。
+
+- 2026-11-19 に本番の後片付けを完了した。D1 データベース（ID `88464a7d-1ec3-43a0-98ac-b4acfa63f567`、中身は `reaction_counts`、`reaction_votes`、そのトリガー、Cloudflare のマイグレーション情報だけ）と `REACTION_COOKIE_SECRET` を削除し、Worker から D1 とリアクション用レートリミッタのバインディングを外した。
+- 確認結果: D1 の一覧は空、残るシークレットは `ISLAND_COOKIE_SECRET` だけ。記事は正常に表示され、廃止した API は GET と POST のどちらも HTTP 404 を返した。
+- 島の `ISLAND_ROOM`、そのマイグレーション、レートリミッタ、`ISLAND_COOKIE_SECRET` は引き続き必要。
