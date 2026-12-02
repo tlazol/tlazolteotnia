@@ -1,75 +1,66 @@
 import { marked, type Token, type Tokens } from 'marked'
 import { createElement, Fragment, type ReactNode } from 'react'
 import { CodeBlock } from '#/components/code-block'
+import { MarkdownVideo } from '#/components/markdown-video'
 import { MermaidDiagram } from '#/components/mermaid-diagram'
 import {
   getMarkdownHeadingTag,
+  getMarkdownVideo,
   getUnknownMarkdownTokenPolicy,
-  getYouTubeEmbedUrl,
   isSafeMarkdownUrl
 } from '#/lib/markdown'
-import { markdownBodyClassName } from '#/lib/styles'
 
 export function MarkdownBody({ body, baseUrl }: { body: string; baseUrl?: string }) {
-  return <div className={markdownBodyClassName}>{renderBlocks(marked.lexer(body), baseUrl)}</div>
+  return <MarkdownBlocks tokens={marked.lexer(body)} baseUrl={baseUrl} />
 }
 
-function renderBlocks(tokens: Token[], baseUrl?: string): ReactNode[] {
-  return tokens.map((token, index) => renderBlock(token, index, baseUrl))
+type MarkdownOptions = {
+  baseUrl?: string
+  imageLoading?: 'lazy' | 'eager'
+  // Only the full article owns fragment targets when the same content appears in a slide.
+  omitAnchors?: boolean
 }
 
-function renderBlock(token: Token, key: number, baseUrl?: string): ReactNode {
+export function MarkdownBlocks({ tokens, ...options }: { tokens: Token[] } & MarkdownOptions) {
+  return <div className="markdown-body">{renderBlocks(tokens, options)}</div>
+}
+
+function renderBlocks(tokens: Token[], options: MarkdownOptions): ReactNode[] {
+  return tokens.map((token, index) => renderBlock(token, index, options))
+}
+
+function renderBlock(token: Token, key: number, options: MarkdownOptions): ReactNode {
   switch (token.type) {
     case 'space':
     case 'def':
       return null
     case 'html':
-      return renderAnchor(token as Tokens.HTML, key)
+      return options.omitAnchors ? null : renderAnchor(token as Tokens.HTML, key)
     case 'heading': {
       const heading = token as Tokens.Heading
 
       return createElement(
         getMarkdownHeadingTag(heading.depth),
         { key },
-        renderInline(heading.tokens, baseUrl)
+        renderMarkdownInline(heading.tokens, options)
       )
     }
     case 'paragraph': {
       const paragraph = token as Tokens.Paragraph
-      const link = paragraph.tokens.length === 1 ? paragraph.tokens[0] : undefined
-      const embedUrl =
-        link?.type === 'link' && link.text === link.href ? getYouTubeEmbedUrl(link.href) : undefined
+      const video = getMarkdownVideo(paragraph.tokens)
+      if (video) return <MarkdownVideo key={key} {...video} />
 
-      if (embedUrl && link?.type === 'link') {
-        return (
-          <figure key={key}>
-            <iframe
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              className="aspect-video w-full border-0"
-              loading="lazy"
-              referrerPolicy="strict-origin-when-cross-origin"
-              src={embedUrl}
-              title="YouTube 動画プレーヤー"
-            />
-            <figcaption className="mt-2 text-sm">
-              <a href={link.href}>YouTube で見る</a>
-            </figcaption>
-          </figure>
-        )
-      }
-
-      return <p key={key}>{renderInline(paragraph.tokens, baseUrl)}</p>
+      return <p key={key}>{renderMarkdownInline(paragraph.tokens, options)}</p>
     }
     case 'blockquote': {
       const blockquote = token as Tokens.Blockquote
 
-      return <blockquote key={key}>{renderBlocks(blockquote.tokens, baseUrl)}</blockquote>
+      return <blockquote key={key}>{renderBlocks(blockquote.tokens, options)}</blockquote>
     }
     case 'list': {
       const list = token as Tokens.List
       const children = list.items.map((item, index) => (
-        <li key={index}>{renderBlocks(item.tokens, baseUrl)}</li>
+        <li key={index}>{renderBlocks(item.tokens, options)}</li>
       ))
 
       if (list.ordered) {
@@ -102,7 +93,7 @@ function renderBlock(token: Token, key: number, baseUrl?: string): ReactNode {
             <thead>
               <tr>
                 {table.header.map((cell, index) => (
-                  <th key={index}>{renderInline(cell.tokens, baseUrl)}</th>
+                  <th key={index}>{renderMarkdownInline(cell.tokens, options)}</th>
                 ))}
               </tr>
             </thead>
@@ -114,7 +105,7 @@ function renderBlock(token: Token, key: number, baseUrl?: string): ReactNode {
                       className={isEmojiOnly(cell.text) ? 'markdown-table__emoji' : undefined}
                       key={cellIndex}
                     >
-                      {renderInline(cell.tokens, baseUrl)}
+                      {renderMarkdownInline(cell.tokens, options)}
                     </td>
                   ))}
                 </tr>
@@ -127,13 +118,13 @@ function renderBlock(token: Token, key: number, baseUrl?: string): ReactNode {
     case 'text': {
       const text = token as Tokens.Text
 
-      return <Fragment key={key}>{renderText(text, baseUrl)}</Fragment>
+      return <Fragment key={key}>{renderText(text, options)}</Fragment>
     }
     default: {
       const unknownToken = token as { tokens?: Token[] }
 
       if (getUnknownMarkdownTokenPolicy(unknownToken, 'block') === 'render-children') {
-        return <Fragment key={key}>{renderBlocks(unknownToken.tokens ?? [], baseUrl)}</Fragment>
+        return <Fragment key={key}>{renderBlocks(unknownToken.tokens ?? [], options)}</Fragment>
       }
 
       return null
@@ -145,41 +136,45 @@ function isEmojiOnly(value: string) {
   return /^\p{Extended_Pictographic}\uFE0F?$/u.test(value.trim())
 }
 
-function renderInline(tokens: Token[], baseUrl?: string): ReactNode[] {
-  return tokens.map((token, index) => renderInlineToken(token, index, baseUrl))
+type InlineOptions = MarkdownOptions & {
+  decorateText?: (value: string, code?: boolean) => ReactNode
 }
 
-function renderInlineToken(token: Token, key: number, baseUrl?: string): ReactNode {
+export function renderMarkdownInline(tokens: Token[], options: InlineOptions = {}): ReactNode[] {
+  return tokens.map((token, index) => renderInlineToken(token, index, options))
+}
+
+function renderInlineToken(token: Token, key: number, options: InlineOptions): ReactNode {
   switch (token.type) {
     case 'text':
-      return renderText(token as Tokens.Text, baseUrl)
+      return <Fragment key={key}>{renderText(token as Tokens.Text, options)}</Fragment>
     case 'escape':
-      return (token as Tokens.Escape).text
+      return <Fragment key={key}>{decorateText((token as Tokens.Escape).text, options)}</Fragment>
     case 'strong': {
       const strong = token as Tokens.Strong
 
-      return <strong key={key}>{renderInline(strong.tokens, baseUrl)}</strong>
+      return <strong key={key}>{renderMarkdownInline(strong.tokens, options)}</strong>
     }
     case 'em': {
       const em = token as Tokens.Em
 
-      return <em key={key}>{renderInline(em.tokens, baseUrl)}</em>
+      return <em key={key}>{renderMarkdownInline(em.tokens, options)}</em>
     }
     case 'del': {
       const del = token as Tokens.Del
 
-      return <del key={key}>{renderInline(del.tokens, baseUrl)}</del>
+      return <del key={key}>{renderMarkdownInline(del.tokens, options)}</del>
     }
     case 'codespan':
-      return <code key={key}>{(token as Tokens.Codespan).text}</code>
+      return <code key={key}>{decorateText((token as Tokens.Codespan).text, options, true)}</code>
     case 'br':
       return <br key={key} />
     case 'link':
-      return renderLink(token as Tokens.Link, key, baseUrl)
+      return renderLink(token as Tokens.Link, key, options)
     case 'image':
-      return renderImage(token as Tokens.Image, key, baseUrl)
+      return renderImage(token as Tokens.Image, key, options)
     case 'html':
-      return renderAnchor(token as Tokens.HTML, key)
+      return options.omitAnchors ? null : renderAnchor(token as Tokens.HTML, key)
     default: {
       const unknownToken = token as { text?: string }
 
@@ -190,8 +185,14 @@ function renderInlineToken(token: Token, key: number, baseUrl?: string): ReactNo
   }
 }
 
-function renderText(token: Tokens.Text, baseUrl?: string) {
-  return token.tokens ? renderInline(token.tokens, baseUrl) : token.text
+function decorateText(value: string, options: InlineOptions, code = false) {
+  return options.decorateText ? options.decorateText(value, code) : value
+}
+
+function renderText(token: Tokens.Text, options: InlineOptions) {
+  return token.tokens
+    ? renderMarkdownInline(token.tokens, options)
+    : decorateText(token.text, options)
 }
 
 function renderAnchor(token: Tokens.HTML, key: number) {
@@ -201,21 +202,25 @@ function renderAnchor(token: Tokens.HTML, key: number) {
   return id ? <span className="scroll-mt-24" id={id} key={key} /> : null
 }
 
-function renderLink(token: Tokens.Link, key: number, baseUrl?: string) {
-  const children = renderInline(token.tokens, baseUrl)
+function renderLink(token: Tokens.Link, key: number, options: InlineOptions) {
+  const children = renderMarkdownInline(token.tokens, options)
 
   if (!isSafeMarkdownUrl(token.href)) {
     return children
   }
 
   return (
-    <a href={resolveMarkdownUrl(token.href, baseUrl)} key={key} title={token.title ?? undefined}>
+    <a
+      href={resolveMarkdownUrl(token.href, options.baseUrl)}
+      key={key}
+      title={token.title ?? undefined}
+    >
       {children}
     </a>
   )
 }
 
-function renderImage(token: Tokens.Image, key: number, baseUrl?: string) {
+function renderImage(token: Tokens.Image, key: number, { baseUrl, imageLoading }: MarkdownOptions) {
   if (!isSafeMarkdownUrl(token.href)) {
     return token.text
   }
@@ -225,6 +230,7 @@ function renderImage(token: Tokens.Image, key: number, baseUrl?: string) {
       alt={token.text}
       key={key}
       src={resolveMarkdownUrl(token.href, baseUrl)}
+      loading={imageLoading}
       title={token.title ?? undefined}
     />
   )

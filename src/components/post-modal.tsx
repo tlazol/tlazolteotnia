@@ -1,15 +1,18 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react'
 import { getPostAccent } from '#/lib/post-accent'
+import { shouldOpenPostModal } from '#/lib/post-modal'
 import { PixelIcon } from './island-icons'
 
 export function PostModal({
   slug,
+  loaded,
   title,
   onClose,
   fallbackFocus,
   children
 }: {
   slug: string
+  loaded: boolean
   title: string
   onClose: () => void
   // Used when nothing had focus before opening, e.g. a post opened by URL.
@@ -27,12 +30,10 @@ export function PostModal({
     const previousFocus = document.activeElement
     const previousOverflow = document.body.style.overflow
     // SSR renders the dialog open so the article is readable before hydration;
-    // reopen it as a modal. The resulting close event is ignored below.
+    // reopen it in the top layer once the browser takes over.
     if (element?.open) element.close()
     element?.showModal()
-    const initialFocus =
-      panel.current?.querySelector<HTMLElement>('[data-post-initial-focus]') ?? panel.current
-    initialFocus?.focus({ preventScroll: true })
+    panel.current?.focus({ preventScroll: true })
     document.body.style.overflow = 'hidden'
     return () => {
       element?.close()
@@ -40,6 +41,8 @@ export function PostModal({
       const target =
         // Strict Mode remounts can record the modal's own panel.
         previousFocus instanceof HTMLElement &&
+        previousFocus.isConnected &&
+        previousFocus.getClientRects().length > 0 &&
         previousFocus !== document.body &&
         !element?.contains(previousFocus)
           ? previousFocus
@@ -48,14 +51,29 @@ export function PostModal({
     }
   }, [])
 
+  // Keep the same modal across recommendations, but start each article at its cover.
+  useLayoutEffect(() => {
+    if (!slug || !panel.current) return
+    if (!window.location.hash) panel.current.scrollTop = 0
+    const focus = document.activeElement
+    if (focus === panel.current || focus === dialog.current || focus === document.body) {
+      const initialControl = loaded
+        ? panel.current.querySelector<HTMLElement>('[data-post-initial-focus]')
+        : null
+      const target = initialControl ?? panel.current
+      target.focus({ preventScroll: true })
+    }
+  }, [slug, loaded])
+
   return (
     <dialog
       ref={dialog}
       className="post-modal"
       aria-label={title}
       open
-      onClose={(event) => {
-        if (!event.currentTarget.open) onClose()
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
       }}
     >
       <button
@@ -74,12 +92,17 @@ export function PostModal({
         <div className="post-modal__toolbar">
           <PixelIcon name="camera" size={22} />
           <span className="post-modal__title">{title}</span>
-          <button
+          <a
+            href="/"
             className="post-modal__close"
-            type="button"
-            aria-label="記事を閉じる"
-            onClick={onClose}
-          />
+            onClick={(event) => {
+              if (!shouldOpenPostModal(event)) return
+              event.preventDefault()
+              onClose()
+            }}
+          >
+            <span className="sr-only">記事を閉じる</span>
+          </a>
         </div>
         <div className="article-page post-modal__article">{children}</div>
       </div>

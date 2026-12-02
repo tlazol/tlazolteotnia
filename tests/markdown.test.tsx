@@ -1,8 +1,12 @@
 import { readFile } from 'node:fs/promises'
+import { marked } from 'marked'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { MarkdownBody } from '../src/components/markdown-body'
+import { SlideCard } from '../src/components/flash-reader/slide-card'
+import { MarkdownBlocks, MarkdownBody } from '../src/components/markdown-body'
+import { VideoEnabled } from '../src/components/markdown-video'
 import { parseBlogPost } from '../src/lib/blog-post'
+import { buildFlashCards } from '../src/lib/flash-reader'
 import {
   getUnknownMarkdownTokenPolicy,
   isSafeMarkdownUrl,
@@ -24,6 +28,17 @@ describe('MarkdownBody', () => {
     expect(html).toContain('allowFullScreen=""')
     expect(html).toContain('>YouTube で見る</a>')
     expect(html).not.toContain('<p><iframe')
+  })
+
+  it('keeps the video link while the other reading mode owns the player', () => {
+    const url = 'https://youtu.be/vDjW_dRyKXY'
+    const html = renderToStaticMarkup(
+      <VideoEnabled value={false}>
+        <MarkdownBody body={url} />
+      </VideoEnabled>
+    )
+    expect(html).not.toContain('<iframe')
+    expect(html).toContain(`href="${url}"`)
   })
 
   it.each([
@@ -165,6 +180,13 @@ describe('MarkdownBody', () => {
     expect(render('```unknown:file.xyz\nplain\n```')).toContain('<code>plain</code>')
   })
 
+  it('preserves every line of source code in the server-rendered article and feeds', () => {
+    const source = 'const first = 1\n\nconsole.log(first)'
+    const html = render(['```js:example.js', source, '```'].join('\n'))
+    expect(html).toContain('<figcaption class="code-block__label">example.js</figcaption>')
+    expect(html).toContain(`<code class="language-javascript">${source}</code>`)
+  })
+
   it('uses an explicit allowlist for URL protocols', () => {
     expect(isSafeMarkdownUrl('/relative')).toBe(true)
     expect(isSafeMarkdownUrl('tel:+81000000000')).toBe(true)
@@ -187,6 +209,58 @@ describe('MarkdownBody', () => {
     expect(html).toContain('<h2>')
     expect(html).toContain('<p>')
     expect(html.length).toBeGreaterThan(1_000)
+  })
+})
+
+describe('Markdown in slides', () => {
+  const post = { slug: 'test', title: 't', date: '2026-01-01', tags: [], description: '' }
+  it.each([false, true])(
+    'preserves one accessible link and its inline markup with animation %s',
+    (animate) => {
+      const [, card] = buildFlashCards(
+        post.title,
+        marked.lexer('[**手順**を読む][steps] の `code`。\n\n[steps]: /guide')
+      )
+      const html = renderToStaticMarkup(<SlideCard card={card} post={post} animate={animate} />)
+      expect(html.match(/<a href="\/guide">/g)).toHaveLength(1)
+      expect(html).toContain('<strong>')
+      expect(html).toContain('<code>')
+      if (animate) expect(html).toContain('class="sr-only">手順</span>')
+      else expect(html).toContain('<strong>手順</strong>を読む</a>')
+    }
+  )
+
+  it('leaves fragment targets on the full article when a table appears in both views', () => {
+    const body = '| 設定 |\n| - |\n| <a id="setting"></a>[項目](#setting) |'
+    const [, card] = buildFlashCards(post.title, marked.lexer(body))
+    const html = renderToStaticMarkup(
+      <>
+        <SlideCard card={card} post={post} />
+        <MarkdownBody body={body} />
+      </>
+    )
+    expect(html.match(/id="setting"/g)).toHaveLength(1)
+    expect(html.match(/href="#setting"/g)).toHaveLength(2)
+  })
+
+  it('avoids preloading transcript images while allowing the current slide image to load immediately', () => {
+    const tokens = marked.lexer('![図](/images/figure.png)')
+    const transcript = renderToStaticMarkup(<MarkdownBlocks tokens={tokens} imageLoading="lazy" />)
+    expect(transcript).toContain('loading="lazy"')
+    expect(transcript).not.toContain('rel="preload"')
+    const [, card] = buildFlashCards(post.title, tokens)
+    const slide = renderToStaticMarkup(<SlideCard card={card} post={post} />)
+    expect(slide).toContain('src="/images/figure.png"')
+    expect(slide).not.toContain('loading="lazy"')
+  })
+
+  it('resolves image references declared outside their slide', () => {
+    const [, card] = buildFlashCards(
+      post.title,
+      marked.lexer('[![設定][img]](/more)\n\n[img]: /images/settings.png')
+    )
+    const html = renderToStaticMarkup(<SlideCard card={card} post={post} />)
+    expect(html).toContain('<a href="/more"><img alt="設定" src="/images/settings.png"')
   })
 })
 

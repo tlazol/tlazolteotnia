@@ -1,18 +1,19 @@
+import { marked } from 'marked'
 import { describe, expect, it } from 'vitest'
 import {
   buildFlashCards,
-  codeClose,
-  codeOpen,
-  estimateFlashReadingMs,
-  formatFlashDuration,
   getFlashCardDuration,
-  strongClose,
-  strongOpen
+  getFlashScenes,
+  getFlashTimeline
 } from '../src/lib/flash-reader'
+
+function compile(title: string, body: string) {
+  return buildFlashCards(title, marked.lexer(body))
+}
 
 describe('buildFlashCards', () => {
   it('turns prose into title, heading, and text cards', () => {
-    const cards = buildFlashCards(
+    const cards = compile(
       'タイトル',
       '## 見出し\n\n一文目。**二文目**。\n\n次の段落。\n\n- 項目A\n- 項目B\n'
     )
@@ -20,7 +21,7 @@ describe('buildFlashCards', () => {
     expect(cards).toEqual([
       { kind: 'title', text: 'タイトル' },
       { kind: 'heading', text: '見出し' },
-      { kind: 'text', text: `一文目。${strongOpen}二文目${strongClose}。` },
+      expect.objectContaining({ kind: 'text', text: '一文目。二文目。' }),
       { kind: 'text', text: '次の段落。' },
       {
         kind: 'list',
@@ -31,24 +32,29 @@ describe('buildFlashCards', () => {
   })
 
   it('keeps multiple lines of a quoted paragraph together', () => {
-    const cards = buildFlashCards('t', '> まず、「本当！？」と聞く。\n次の文。')
+    const cards = compile('t', '> まず、「本当！？」と聞く。\n次の文。')
     expect(cards.slice(1)).toEqual([
       { kind: 'text', text: 'まず、「本当！？」と聞く。\n次の文。', quote: true }
     ])
   })
 
   it('preserves emphasis and inline code within a paragraph', () => {
-    const cards = buildFlashCards('t', '**まず、次に** `f("。")` を呼ぶ。')
+    const cards = compile('t', '**まず、次に** `f("。")` を呼ぶ。')
     expect(cards.slice(1)).toEqual([
-      {
+      expect.objectContaining({
         kind: 'text',
-        text: `${strongOpen}まず、次に${strongClose} ${codeOpen}f("。")${codeClose} を呼ぶ。`
-      }
+        text: 'まず、次に f("。") を呼ぶ。',
+        hasCode: true,
+        inline: expect.arrayContaining([
+          expect.objectContaining({ type: 'strong' }),
+          expect.objectContaining({ type: 'codespan' })
+        ])
+      })
     ])
   })
 
   it('keeps code, tables, and images as blocks that wait for the reader', () => {
-    const cards = buildFlashCards(
+    const cards = compile(
       't',
       '```ts\nconst a = 1\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n![alt](/images/a.png)\n'
     )
@@ -59,7 +65,7 @@ describe('buildFlashCards', () => {
   })
 
   it('retains local screenshots for their captions and keeps mixed image paragraphs readable', () => {
-    const cards = buildFlashCards(
+    const cards = compile(
       't',
       '![設定画面](/images/blog/settings.png)\n\n保存を選びます。\n\n次の画面です。 ![結果](/images/blog/result.png)'
     )
@@ -70,12 +76,12 @@ describe('buildFlashCards', () => {
     expect(cards[2]).toMatchObject({ kind: 'text', text: '保存を選びます。' })
     expect(cards[3]).toMatchObject({
       kind: 'block',
-      markdown: expect.stringContaining('次の画面です。')
+      token: expect.objectContaining({ raw: expect.stringContaining('次の画面です。') })
     })
   })
 
   it('drops citation marks and stops at the references section', () => {
-    const cards = buildFlashCards(
+    const cards = compile(
       't',
       '本文です。[[1]](#reference-1)\n\n## 参考文献\n\n1. <a id="reference-1"></a>[資料](https://example.com)\n'
     )
@@ -86,8 +92,60 @@ describe('buildFlashCards', () => {
     ])
   })
 
+  it('retains reference-style images inside links and list items', () => {
+    const cards = compile(
+      't',
+      '[![図][diagram]](/full-size)\n\n- ![図][diagram]\n\n[diagram]: /images/diagram.png'
+    )
+    expect(cards[1]).toMatchObject({
+      kind: 'block',
+      label: '画像',
+      token: { tokens: [{ href: '/full-size', tokens: [{ href: '/images/diagram.png' }] }] }
+    })
+    expect(cards[2]).toMatchObject({ kind: 'list', items: [[{ kind: 'block', label: '画像' }]] })
+    expect(getFlashCardDuration(cards[2])).toBeNull()
+  })
+
+  it('retains a local link label and a literal private-use character', () => {
+    expect(compile('t', '[手順](#steps) 文字\uE000')).toMatchObject([
+      { kind: 'title' },
+      {
+        kind: 'text',
+        text: '手順 文字\uE000',
+        inline: [{ type: 'link', href: '#steps' }, { type: 'text' }]
+      }
+    ])
+  })
+
+  it('skips only the bibliography section and keeps later sections', () => {
+    const cards = compile(
+      't',
+      '## 参考になった点\n\n本文\n\n## 参考文献\n\n### 洋書\n\n注\n\n## 付録\n\n例'
+    )
+    expect(cards.flatMap((card) => ('text' in card ? [card.text] : []))).toEqual([
+      't',
+      '参考になった点',
+      '本文',
+      '付録',
+      '例'
+    ])
+  })
+
+  it('uses the image in following captions until a chapter boundary', () => {
+    const cards = compile(
+      't',
+      '![図](/images/diagram.png)\n\nキャプション\n\n## 別の節\n\n次の段落'
+    )
+    const scenes = getFlashScenes(cards)
+    expect(scenes[2]).toEqual({
+      chapterIndex: 0,
+      illustration: { src: '/images/diagram.png', alt: '図' }
+    })
+    expect(scenes[4]).toEqual({ chapterIndex: 3, illustration: undefined })
+  })
+
   it('groups a nested list with its parent and retains the starting number', () => {
-    const cards = buildFlashCards('t', '3. 三つ目\n   - 子項目\n4. 四つ目\n\n次の段落')
+    const cards = compile('t', '3. 三つ目\n   - 子項目\n4. 四つ目\n\n次の段落')
     expect(cards.slice(1)).toEqual([
       {
         kind: 'list',
@@ -120,17 +178,16 @@ describe('timing', () => {
   it('allows time to read long headings and inline code', () => {
     const duration = (text: string) => getFlashCardDuration({ kind: 'heading', text }) ?? 0
     expect(duration('見出し')).toBeLessThan(duration('読み終えるまでに時間がかかる長い見出し'))
-    const [plain, code] = buildFlashCards(
-      't',
-      '設定は default です。\n\n設定は `default` です。'
-    ).slice(1)
+    const [plain, code] = compile('t', '設定は default です。\n\n設定は `default` です。').slice(1)
     expect(getFlashCardDuration(code)).toBeGreaterThan(getFlashCardDuration(plain) ?? 0)
   })
 
-  it('formats the estimate for the launcher', () => {
-    expect(formatFlashDuration(34_000)).toBe('40秒')
-    expect(formatFlashDuration(78_000)).toBe('1分')
-    expect(formatFlashDuration(55_000)).toBe('1分')
-    expect(estimateFlashReadingMs(buildFlashCards('t', '一文。'))).toBeGreaterThan(0)
+  it('estimates remaining time at every position, including manual blocks and the end', () => {
+    const cards = compile('t', '一文。\n\n```txt\na\n```')
+    const { durations, remainingMs } = getFlashTimeline(cards, 'normal')
+    expect(durations).toEqual(cards.map((card) => getFlashCardDuration(card)))
+    expect(remainingMs.slice(2)).toEqual([5000, 0])
+    expect(remainingMs[0] - remainingMs[1]).toBe(durations[0])
+    expect(remainingMs[1] - remainingMs[2]).toBe(durations[1])
   })
 })

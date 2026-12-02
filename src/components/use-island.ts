@@ -1,6 +1,5 @@
 import { createClientOnlyFn } from '@tanstack/react-start'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { BlogPostSummary } from '#/lib/blog-post'
 import {
   clampView,
   defaultZoom,
@@ -28,7 +27,6 @@ import {
 import { tileHeight } from '#/lib/island-relief'
 import {
   createResidents,
-  designResidents,
   footOf,
   type Resident,
   residentFootHeight,
@@ -37,6 +35,7 @@ import {
 import type { IslandRenderer, ResidentScreen } from '#/lib/island-three.client'
 import { ISLAND_CENTER, type IslandWorld, layoutResidentHomes, TILE_SIZE } from '#/lib/island-world'
 import type { SceneSize } from '#/lib/scene-math'
+import type { TownCatalog } from './town-catalog'
 
 const loadRenderer = createClientOnlyFn(() => import('#/lib/island-three.client'))
 const loadConnection = createClientOnlyFn(() => import('#/lib/island-connection.client'))
@@ -48,14 +47,15 @@ export type CursorInfo = { reason: string | null; soft: boolean; x: number; y: n
 type Stroke = { command: IslandCommand; targets: number[]; limit: number; sent: boolean }
 
 export function useIsland({
-  posts,
+  catalog,
   initialSlug,
+  backdrop,
   onPositions,
   onOutcome
 }: {
-  // Newest first.
-  posts: BlogPostSummary[]
+  catalog: TownCatalog
   initialSlug: string | null
+  backdrop: boolean
   onPositions: (positions: ResidentScreen[], view: IslandView) => void
   onOutcome?: (outcome: EditOutcome) => void
 }) {
@@ -86,11 +86,16 @@ export function useIsland({
   const lastStrokeTile = useRef<{ x: number; y: number } | null>(null)
   // The tile an edit just finished on: its "nothing to do here" is not news.
   const settledTile = useRef<{ x: number; y: number } | null>(null)
+  const asBackdrop = useRef(backdrop)
+  useEffect(() => {
+    asBackdrop.current = backdrop
+    renderer.current?.setBackdrop(backdrop)
+  }, [backdrop])
   const initialTarget = useRef(initialSlug)
-  const latestPosts = useRef(posts)
-  latestPosts.current = posts
+  const latestCatalog = useRef(catalog)
+  latestCatalog.current = catalog
   // Rebuild only when the set of posts really changes, not on every loader refresh.
-  const postsKey = posts.map((post) => `${post.slug}@${post.date}`).join('|')
+  const postsKey = catalog.posts.map((post) => `${post.slug}@${post.date}`).join('|')
 
   const setView = useCallback((next: IslandView) => {
     const clamped = clampView(next, sizeRef.current)
@@ -256,11 +261,10 @@ export function useIsland({
     if (!world) return
     let cancelled = false
     setStatus('loading')
-    const currentPosts = latestPosts.current
+    const { posts: currentPosts, residents: designs } = latestCatalog.current
     const slugs = currentPosts.map((post) => post.slug)
     residents.current = createResidents(slugs, layoutResidentHomes(slugs.length))
     settleResidents(world, residents.current)
-    const designs = designResidents(currentPosts)
     if (hadSize.current && !restoredView.current) setView(homeView(initialTarget.current))
     function fail() {
       if (cancelled) return
@@ -282,6 +286,7 @@ export function useIsland({
           },
           onFailure: fail
         })
+        renderer.current.setBackdrop(asBackdrop.current)
         renderer.current.setView(view.current, sizeRef.current)
         // Reveal the scene once its decoration meshes are available.
         return renderer.current.ready.then(() => {

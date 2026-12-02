@@ -1,0 +1,373 @@
+.post-modal__panel {
+  --reader-toolbar-height: 49px;
+  --reader-summary-height: 54px;
+  --reader-gutter: clamp(1rem, 4vw, 2.75rem);
+  --reader-rule: #ffffff26;
+  --foil-lilac: #e8c8ff;
+  --foil-blue: #96e5ef;
+  --foil-pink: #efb4d9;
+  --foil-gold: #f9f4b4;
+  --post-accent: var(--foil-blue);
+  --post-accent-soft: var(--foil-lilac);
+  --post-spectrum: linear-gradient(
+    110deg,
+    var(--foil-lilac),
+    var(--foil-blue) 32%,
+    var(--foil-gold) 55%,
+    var(--foil-pink) 76%,
+    var(--foil-lilac)
+  );
+}
+.article-heading {
+  padding: 28px 0 30px;
+  border-bottom: 1px solid transparent;
+  border-image: var(--post-spectrum) 1;
+}
+.article-sticker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  margin: 0 auto 30px;
+}
+.article-sticker canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.article-sticker.is-ready canvas {
+  opacity: 1;
+}
+.article-sticker__fallback {
+  font:
+    400 clamp(26px, 4.5vw, 42px) / 1.5 "WDXL Lubrifont JP N",
+    sans-serif;
+  color: var(--foil-lilac);
+  overflow-wrap: anywhere;
+}
+.article-byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.1rem;
+  font: 500 0.8rem / 1.65 var(--font-mono);
+  color: #c9c4d4;
+}
+.article-description {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.8;
+}
+.article-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.article-tags li {
+  font-size: 0.8rem;
+  color: var(--foil-lilac);
+  text-decoration: none;
+}
+.article-tags li:nth-child(3n + 2) {
+  color: var(--foil-blue);
+}
+.article-tags li:nth-child(3n) {
+  color: var(--foil-pink);
+}
+.related-posts {
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid transparent;
+  border-image: var(--post-spectrum) 1;
+}
+.related-posts h2 {
+  margin: 0 0 8px;
+  color: var(--foil-lilac);
+  font-size: 16px;
+  font-weight: 700;
+}
+.related-posts__list {
+  display: grid;
+  grid-auto-columns: min(440px, 88%);
+  grid-auto-flow: column;
+  gap: 12px;
+  margin: 0;
+  padding: 4px 0 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff33 transparent;
+  list-style: none;
+}
+.related-posts__list > li {
+  scroll-snap-align: start;
+}
+.related-posts__list a {
+  display: block;
+  border-radius: 6px;
+  outline-offset: 2px;
+  transition: opacity 0.15s ease;
+}
+.related-posts__list a:hover {
+  opacity: 0.85;
+}
+.related-posts__list a:focus-visible {
+  outline: 2px solid var(--foil-lilac);
+}
+.related-posts__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  border-radius: 6px;
+  background: #ffffff0a;
+  object-fit: cover;
+}
+@media (max-width: 560px) {
+  /* Crop the og-image's side margins so the sticker text stays legible on narrow screens. */
+  .related-posts__image {
+    aspect-ratio: 4 / 3;
+  }
+}
+/* Before hydration the SSR dialog is only `open`, not in the top layer,
+   so it has to stack over the town's loading scene on its own. */
+.post-modal {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+.post-modal[open] {
+  display: grid;
+  place-items: center;
+}
+.post-modal::backdrop {
+  background: rgb(0 0 0 / 30%);
+}
+/* ::backdrop only exists in the top layer, so dim the town by hand until hydration. */
+.post-modal[open]:not(:modal) {
+  background: rgb(0 0 0 / 30%);
+}
+.post-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.post-modal__panel {
+  position: relative;
+  width: min(100%, 50rem);
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block-start: var(--reader-toolbar-height);
+  border: 1px solid var(--reader-rule);
+  border-radius: 16px;
+  background: rgb(12 16 23 / 79%);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 24px 100px #0009;
+  scrollbar-color: #77717f transparent;
+}
+.post-modal__panel:has(.article-transcript[open]) {
+  scroll-padding-block-start: calc(var(--reader-toolbar-height) + var(--reader-summary-height));
+}
+.post-modal__panel:focus {
+  outline: none;
+}
+.post-modal__toolbar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  min-height: var(--reader-toolbar-height);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 2px 10px 2px var(--reader-gutter);
+  border-bottom: 1px solid var(--reader-rule);
+  background: #10131b;
+}
+.post-modal__close {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.post-modal__close::before {
+  position: absolute;
+  inset: 10px;
+  background:
+    linear-gradient(115deg, transparent 30%, #ffffffb3 45%, transparent 60%),
+    conic-gradient(
+      from 45deg,
+      #a5f3ef 0deg 90deg,
+      #bb98f5 90deg 180deg,
+      #ffb6e1 180deg 270deg,
+      #fff1ae 270deg 360deg
+    );
+  background-size: 250% 100%, 12px 12px;
+  background-position: 0 0, 0 0;
+  clip-path: polygon(
+    22% 0, 50% 28%, 78% 0, 100% 22%, 72% 50%, 100% 78%,
+    78% 100%, 50% 72%, 22% 100%, 0 78%, 28% 50%, 0 22%
+  );
+  content: "";
+  pointer-events: none;
+  transition: background-position 200ms ease;
+}
+.post-modal__close:hover::before {
+  background-position: 100% 0, 0 0;
+}
+.post-modal__close:focus-visible {
+  outline: 2px solid #e8c8ff;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-modal__close::before {
+    transition: none;
+  }
+}
+.post-modal__status {
+  padding: 3rem var(--reader-gutter);
+  line-height: 1.9;
+}
+.post-modal__toolbar > .pixel-icon {
+  flex: none;
+  color: #b5e6e1;
+}
+.post-modal__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e1dfe7;
+  font-size: 13px;
+  font-weight: 600;
+}
+.article-transcript {
+  background: #14171f;
+}
+.article-transcript > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--reader-summary-height);
+  padding: 8px var(--reader-gutter);
+  border-top: 1px solid var(--reader-rule);
+  color: #f6f2fa;
+  font-size: 14px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.article-transcript[open] > summary {
+  position: sticky;
+  z-index: 1;
+  top: var(--reader-toolbar-height);
+  background: #14171f;
+  box-shadow: 0 1px var(--reader-rule);
+}
+.article-transcript [id] {
+  scroll-margin-block-start: 0.5rem;
+}
+.article-transcript > summary:focus-visible {
+  outline-offset: -4px;
+}
+.article-transcript > summary:hover {
+  background: #ffffff0c;
+}
+.article-transcript > summary::-webkit-details-marker {
+  display: none;
+}
+.article-transcript > summary::before {
+  content: "";
+  width: 16px;
+  height: 12px;
+  background: linear-gradient(var(--foil-lilac) 0 0) top left / 100% 2px,
+    linear-gradient(var(--foil-lilac) 0 0) center left / 100% 2px,
+    linear-gradient(var(--foil-lilac) 0 0) bottom left / 65% 2px;
+  background-repeat: no-repeat;
+}
+.article-transcript > summary::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin-inline-start: auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.article-transcript[open] > summary::after {
+  transform: rotate(225deg);
+}
+.article-transcript:not([open]) .article-transcript__collapse,
+.article-transcript[open] .article-transcript__label {
+  display: none;
+}
+.article-transcript > article {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0 var(--reader-gutter) 2.5rem;
+}
+
+/* The open transcript is its own reading mode. Its native disclosure works before hydration. */
+.flash-reader:has(+ .article-transcript[open]) {
+  display: none;
+}
+@supports (background-clip: text) {
+  .article-page :is(.markdown-body :is(h2, h3, h4, h5, h6), .flash-card--heading) {
+    background-image:
+      repeating-linear-gradient(125deg, #fff0 0 2px, #ffffff38 2px 3px, #fff0 3px 5px),
+      var(--post-spectrum);
+    background-clip: text;
+    color: transparent;
+  }
+}
+@media (max-width: 600px), (max-height: 440px) {
+  .post-modal {
+    padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+  .post-modal__panel {
+    border-radius: 12px;
+  }
+}
+@media (max-height: 440px) {
+  .post-modal__panel {
+    --reader-summary-height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .article-page :is(.markdown-body :is(h2, h3, h4, h5, h6), .flash-card--heading) {
+    background: none;
+    color: CanvasText;
+  }
+  .post-modal__close::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}

@@ -1,3 +1,4 @@
+import type { Token } from 'marked'
 import { siteOrigin } from '#/lib/site'
 
 const safeProtocols = new Set(['http:', 'https:', 'mailto:', 'tel:'])
@@ -56,6 +57,14 @@ export function getYouTubeEmbedUrl(value: string) {
   } catch {
     return undefined
   }
+}
+
+/** A bare YouTube URL occupies a whole paragraph in both reading modes. */
+export function getMarkdownVideo(tokens: Token[]) {
+  const link = tokens.length === 1 ? tokens[0] : undefined
+  if (link?.type !== 'link' || link.text !== link.href) return undefined
+  const embedUrl = getYouTubeEmbedUrl(link.href)
+  return embedUrl ? { href: link.href as string, embedUrl } : undefined
 }
 
 export function parseCodeInfo(info?: string): CodeInfo {

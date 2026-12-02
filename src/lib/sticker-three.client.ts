@@ -296,17 +296,14 @@ function createStickerTexture(sticker: Sticker) {
   return { art: new CanvasTexture(canvas), materialMask: new CanvasTexture(mask) }
 }
 
-export function createStickerScene(
-  canvas: HTMLCanvasElement,
-  sticker: Sticker,
-  onError: () => void
-) {
+export function createStickerScene(surface: HTMLElement, sticker: Sticker, onError: () => void) {
   const renderer = new WebGLRenderer({
-    canvas,
     alpha: true,
     antialias: true,
     powerPreference: 'low-power'
   })
+  const canvas = renderer.domElement
+  canvas.setAttribute('aria-hidden', 'true')
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.setClearColor(0x101114, 0)
   const scene = new Scene()
@@ -318,7 +315,8 @@ export function createStickerScene(
   let texture: ReturnType<typeof createStickerTexture> | undefined
   let size: SceneSize = { width: 1, height: 1 }
   let zoom = 1
-  let hovered = false
+  let hovered = surface.matches(':hover')
+  let visible = true
   let frame = 0
   let idleTimer = 0
   let activeUntil = 0
@@ -327,23 +325,28 @@ export function createStickerScene(
   const pointer = new Vector2(0.5, 0.5)
   const restingPointer = new Vector2(0.5, 0.5)
   const eyePointer = new Vector2()
-  const surface = canvas.parentElement
+  const observer = new ResizeObserver(updateSize)
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   function dispose() {
+    if (disposed) return
     disposed = true
+    observer.disconnect()
     cancelAnimationFrame(frame)
     window.clearTimeout(idleTimer)
     canvas.removeEventListener('webglcontextlost', lost)
-    document.removeEventListener('visibilitychange', visibility)
     reducedMotion.removeEventListener('change', requestRender)
-    surface?.removeEventListener('pointermove', move)
-    surface?.removeEventListener('pointerleave', leave)
+    surface.removeEventListener('pointerenter', enter)
+    surface.removeEventListener('pointermove', move)
+    surface.removeEventListener('pointerleave', leave)
     geometry.dispose()
     material?.dispose()
     texture?.art.dispose()
     texture?.materialMask.dispose()
     renderer.dispose()
+    // Disposing Three resources alone leaves the canvas occupying a browser context slot.
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss()
+    canvas.remove()
   }
 
   try {
@@ -592,7 +595,7 @@ export function createStickerScene(
 
   function render(now: number) {
     frame = 0
-    if (disposed || document.hidden) return
+    if (disposed || !visible || document.hidden) return
     camera.left = -size.width / 2 / zoom
     camera.right = size.width / 2 / zoom
     camera.top = -size.height / 2 / zoom
@@ -660,44 +663,57 @@ export function createStickerScene(
     requestRender()
   }
 
+  function enter() {
+    hovered = true
+    requestRender()
+  }
+
   function leave() {
+    hovered = false
     gazeUntil = 0
+    requestRender()
   }
 
   function requestRender() {
     window.clearTimeout(idleTimer)
-    if (!disposed && !document.hidden && !frame) frame = requestAnimationFrame(render)
+    if (!disposed && visible && !document.hidden && !frame) frame = requestAnimationFrame(render)
   }
   function lost(event: Event) {
     event.preventDefault()
     dispose()
     onError()
   }
-  function visibility() {
-    if (document.hidden) {
+  function updateSize() {
+    if (disposed || !visible) return
+    const width = surface.clientWidth
+    const height = surface.clientHeight
+    if (!width || !height) return
+    if (size.width !== width || size.height !== height) {
+      size = { width, height }
+      zoom = width / (sticker.width + stickerPadding)
+      renderer.setSize(width, height, false)
+    }
+    activeUntil = performance.now() + 650
+    requestRender()
+  }
+
+  function setVisible(value: boolean) {
+    visible = value
+    if (visible) updateSize()
+    else {
       cancelAnimationFrame(frame)
       window.clearTimeout(idleTimer)
       frame = 0
-    } else requestRender()
+    }
   }
-  canvas.addEventListener('webglcontextlost', lost)
-  document.addEventListener('visibilitychange', visibility)
-  reducedMotion.addEventListener('change', requestRender)
-  surface?.addEventListener('pointermove', move)
-  surface?.addEventListener('pointerleave', leave)
 
-  return {
-    update(nextSize: SceneSize, nextHovered: boolean) {
-      if (disposed) return
-      zoom = nextSize.width / (sticker.width + stickerPadding)
-      hovered = nextHovered
-      if (size.width !== nextSize.width || size.height !== nextSize.height) {
-        size = nextSize
-        renderer.setSize(size.width, size.height, false)
-      }
-      activeUntil = performance.now() + 650
-      requestRender()
-    },
-    dispose
-  }
+  surface.appendChild(canvas)
+  canvas.addEventListener('webglcontextlost', lost)
+  reducedMotion.addEventListener('change', requestRender)
+  surface.addEventListener('pointerenter', enter)
+  surface.addEventListener('pointermove', move)
+  surface.addEventListener('pointerleave', leave)
+  observer.observe(surface)
+  updateSize()
+  return { setVisible, dispose }
 }

@@ -1232,6 +1232,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   let frame = 0
   let last = 0
   let time = 0
+  let backdrop = false
   let disposed = false
   let failed = false
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -1457,7 +1458,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
         return
       }
       last = now
-      const still = reducedMotion.matches
+      const still = backdrop || reducedMotion.matches
       greetings.step(
         dt,
         (r) => !still && !editing && r !== dragged?.resident && r !== viewer && r.slug !== selected
@@ -1541,6 +1542,12 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
 
   return {
     ready: decor.ready,
+    // While reading, redraw the island only when its view or contents change.
+    setBackdrop(value: boolean) {
+      backdrop = value
+      last = 0
+      wake()
+    },
     pickResident(point: Point) {
       if (!viewer || !size.width || !size.height) return null
       const ray = new Raycaster()

@@ -50,7 +50,9 @@ describe('post modal routes', () => {
     const html = await renderRoute('/blog/broken')
     expect(html).toContain('<dialog')
     expect(html).toContain('記事を読み込めませんでした。')
-    expect(html).toContain('aria-label="記事を閉じる"')
+    expect(html).toMatch(
+      /<a href="\/" class="post-modal__close"><span[^>]*>記事を閉じる<\/span><\/a>/
+    )
   })
 
   it('renders the 404 page for missing articles', async () => {

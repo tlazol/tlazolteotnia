@@ -1,42 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { codeClose, codeOpen, strongClose, strongOpen } from '#/lib/flash-reader'
-import { getRevealEffect, splitForReveal } from '#/lib/flash-reveal'
-
-const words = (units: ReturnType<typeof splitForReveal>) =>
-  units.map((unit) =>
-    unit.kind === 'word'
-      ? unit.chars.map((char) => char.text).join('')
-      : unit.kind === 'code'
-        ? `<${unit.text}>`
-        : unit.text
-  )
+import { getRevealEffect, revealCharacters, splitForReveal } from '#/lib/flash-reveal'
 
 describe('splitForReveal', () => {
   it('keeps closing punctuation with the word before and brackets with the word after', () => {
     const segment = (text: string) => text.match(/「|」|。|、|[^「」。、]+/g) ?? []
-    expect(words(splitForReveal('「魔法」の手紙、届いた。', segment))).toEqual([
+    expect(splitForReveal('「魔法」の手紙、届いた。', segment)).toEqual([
       '「魔法」',
       'の手紙、',
       '届いた。'
     ])
   })
 
-  it('keeps every character in order, including emphasis, code, and line breaks', () => {
-    const text = `A ${strongOpen}bold${strongClose}。\n${codeOpen}npm test${codeClose} ok`
-    const units = splitForReveal(text)
-    expect(words(units).join('')).toBe('A bold。\n<npm test> ok')
-    const bold = units.flatMap((unit) => (unit.kind === 'word' ? unit.chars : []))
-    expect(
-      bold
-        .filter((char) => char.strong)
-        .map((char) => char.text)
-        .join('')
-    ).toBe('bold')
-    expect(units.find((unit) => unit.kind === 'code')).toEqual({
-      kind: 'code',
-      text: 'npm test',
-      strong: false
-    })
+  it('keeps spaces and breaks in the original order', () => {
+    const text = '手順 1。\n  次。'
+    expect(splitForReveal(text).join('')).toBe(text)
+  })
+
+  it('animates emoji sequences and combining marks as whole graphemes', () => {
+    expect(revealCharacters('👍🏽か\u3099👨‍👩‍👧')).toEqual(['👍🏽', 'か\u3099', '👨‍👩‍👧'])
   })
 })
 

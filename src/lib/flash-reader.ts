@@ -1,19 +1,20 @@
-import { marked, type Token, type Tokens } from 'marked'
-import { getYouTubeEmbedUrl } from '#/lib/markdown'
+import type { Token, Tokens } from 'marked'
+import { getMarkdownVideo } from '#/lib/markdown'
 
-// Private-use markers preserve bold and inline code within a text card.
-export const strongOpen = ''
-export const strongClose = ''
-export const codeOpen = ''
-export const codeClose = ''
-const markerPattern = /[-]/g
+type FlashText = {
+  text: string
+  inline?: Token[]
+  hasCode?: boolean
+}
+
+type Illustration = { src: string; alt: string }
 
 export type FlashCard =
   | { kind: 'title'; text: string }
-  | { kind: 'heading'; text: string }
-  | { kind: 'text'; text: string; quote?: boolean }
+  | ({ kind: 'heading' } & FlashText)
+  | ({ kind: 'text'; quote?: boolean } & FlashText)
   | { kind: 'list'; ordered: boolean; start?: number; items: FlashCard[][] }
-  | { kind: 'block'; markdown: string; label: string; illustration?: { src: string; alt: string } }
+  | { kind: 'block'; token: Token; label: string; illustration?: Illustration }
 
 export type FlashSpeed = 'slow' | 'normal' | 'fast'
 
@@ -23,23 +24,153 @@ export const flashSpeeds: Record<FlashSpeed, { label: string; scale: number }> =
   fast: { label: 'はやい', scale: 0.84 }
 }
 
-// Blocks wait for the reader, so the estimate assumes a short look at each one.
-const blockEstimateMs = 5000
-// Everything from the references heading on is citations, not prose.
-const referencesHeading = /^参考/
+// Match the citation section used by the blog, without swallowing headings like 「参考になった点」.
+const referencesHeading = /^(?:参考(?:文献|資料|リンク)?|References)$/i
 
-type Context = { quote?: boolean }
-
-export function buildFlashCards(title: string, body: string): FlashCard[] {
+export function buildFlashCards(title: string, tokens: Token[]): FlashCard[] {
   const cards: FlashCard[] = [{ kind: 'title', text: title }]
-  addBlocks(cards, marked.lexer(body), {})
+  let referencesDepth: number | undefined
+  for (const token of tokens) {
+    if (token.type === 'heading') {
+      const heading = token as Tokens.Heading
+      if (referencesDepth !== undefined && heading.depth > referencesDepth) continue
+      const content = prepareText(heading.tokens)
+      referencesDepth = referencesHeading.test(content.text) ? heading.depth : undefined
+      if (!referencesDepth && content.text) cards.push({ kind: 'heading', ...content })
+    } else if (!referencesDepth) {
+      addBlock(cards, token)
+    }
+  }
   return cards
 }
 
-// Returns null for cards that wait for the reader instead of advancing on a timer.
-export function getFlashCardDuration(card: FlashCard, speed: FlashSpeed = 'normal'): number | null {
-  const scale = flashSpeeds[speed].scale
+function addBlock(cards: FlashCard[], token: Token, quote = false) {
+  switch (token.type) {
+    case 'heading': {
+      const content = prepareText((token as Tokens.Heading).tokens)
+      if (content.text) cards.push({ kind: 'heading', ...content })
+      break
+    }
+    case 'paragraph':
+    case 'text': {
+      const paragraph = token as Tokens.Text | Tokens.Paragraph
+      const inline = paragraph.tokens ?? [paragraph]
+      const media = getMediaCard(token, inline)
+      if (media) cards.push(media)
+      else {
+        const content = prepareText(inline)
+        if (content.text) cards.push({ kind: 'text', ...content, ...(quote && { quote }) })
+      }
+      break
+    }
+    case 'blockquote':
+      for (const child of (token as Tokens.Blockquote).tokens) addBlock(cards, child, true)
+      break
+    case 'list': {
+      const list = token as Tokens.List
+      const items = list.items.map((item) => {
+        const children: FlashCard[] = []
+        for (const child of item.tokens) addBlock(children, child, quote)
+        return children
+      })
+      if (items.some((item) => item.length)) {
+        cards.push({
+          kind: 'list',
+          ordered: list.ordered,
+          start: typeof list.start === 'number' ? list.start : undefined,
+          items
+        })
+      }
+      break
+    }
+    case 'code':
+      cards.push({
+        kind: 'block',
+        token,
+        label: (token as Tokens.Code).lang?.trim() === 'mermaid' ? '図' : 'コード'
+      })
+      break
+    case 'table':
+      cards.push({ kind: 'block', token, label: '表' })
+      break
+  }
+}
 
+function hasImage(token: Token): boolean {
+  return token.type === 'image' || ('tokens' in token && !!token.tokens?.some(hasImage))
+}
+
+function getMediaCard(
+  token: Token,
+  inline: Token[]
+): Extract<FlashCard, { kind: 'block' }> | undefined {
+  if (inline.some(hasImage)) {
+    const meaningful = inline.filter((part) => part.type !== 'br' && part.raw.trim())
+    const image =
+      meaningful.length === 1 && meaningful[0].type === 'image'
+        ? (meaningful[0] as Tokens.Image)
+        : undefined
+    const illustration = image?.href.startsWith('/images/')
+      ? { src: image.href, alt: image.text }
+      : undefined
+    return { kind: 'block', label: '画像', token, illustration }
+  }
+  if (getMarkdownVideo(inline)) {
+    // Tight list items are lexed as text; render a standalone video as a paragraph here too.
+    const paragraph: Tokens.Paragraph = {
+      type: 'paragraph',
+      raw: token.raw,
+      text: token.raw,
+      tokens: inline
+    }
+    return { kind: 'block', label: '動画', token: paragraph }
+  }
+}
+
+// Keep the parsed markup so links and emphasis have the same meaning in both reading modes.
+// Plain text also serves chapter labels, visual density and the reading clock.
+function prepareText(tokens: Token[]): FlashText {
+  let text = ''
+  let hasCode = false
+  function visit(token: Token): Token[] {
+    if (token.type === 'html' || (token.type === 'link' && /^#reference-\d+$/.test(token.href)))
+      return []
+    if ('tokens' in token && token.tokens) {
+      return [{ ...token, tokens: token.tokens.flatMap(visit) }]
+    }
+    if (token.type === 'codespan') hasCode = true
+    text += token.type === 'br' ? '\n' : 'text' in token ? token.text : ''
+    return [token]
+  }
+  const inline = tokens.flatMap(visit)
+  return {
+    text: text.trim(),
+    ...(inline.some((token) => token.type !== 'text' || token.tokens) && { inline }),
+    hasCode: hasCode || undefined
+  }
+}
+
+export function getFlashScenes(cards: FlashCard[]) {
+  let chapterIndex = 0
+  let shotStart = 0
+  let illustration: Illustration | undefined
+  return cards.map((card, index) => {
+    if (card.kind === 'heading') {
+      chapterIndex = index
+    }
+    if (card.kind === 'heading' || card.kind === 'block' || index - shotStart >= 8) {
+      shotStart = index
+      illustration = card.kind === 'block' ? card.illustration : undefined
+    }
+    return {
+      chapterIndex,
+      illustration: card.kind === 'text' || card.kind === 'list' ? illustration : undefined
+    }
+  })
+}
+
+// A null duration means "wait for the reader". This also applies to lists containing media.
+export function getFlashCardDuration(card: FlashCard, speed: FlashSpeed = 'normal'): number | null {
   if (card.kind === 'block') return null
   if (card.kind === 'list') {
     let total = 0
@@ -52,163 +183,25 @@ export function getFlashCardDuration(card: FlashCard, speed: FlashSpeed = 'norma
     }
     return total
   }
-  // Japanese glyphs and strings of Latin characters occupy different reading widths.
-  const visible = card.text.replace(markerPattern, '')
-  const units = Array.from(visible).reduce((sum, char) => sum + (/^[ -~]$/.test(char) ? 0.6 : 1), 0)
-  const orientation = card.kind === 'title' ? 1000 : card.kind === 'heading' ? 700 : 100
-  const technical = card.text.includes(codeOpen) ? 350 : 0
-  const sentencePause = /[。！？.!?][」』）】”’"')\]]*$/.test(visible) ? 130 : 0
-  return Math.round((Math.max(520, orientation + units * 48 + technical) + sentencePause) * scale)
-}
-
-export function estimateFlashReadingMs(cards: FlashCard[], speed: FlashSpeed = 'normal') {
-  return cards.reduce(
-    (total, card) => total + (getFlashCardDuration(card, speed) ?? blockEstimateMs),
+  const units = Array.from(card.text).reduce(
+    (sum, char) => sum + (/^[ -~]$/.test(char) ? 0.6 : 1),
     0
   )
-}
-
-export function formatFlashDuration(ms: number) {
-  const seconds = Math.max(1, Math.round(ms / 1000))
-  const tens = Math.ceil(seconds / 10) * 10
-  if (tens < 60) return `${tens}秒`
-  return `${Math.max(1, Math.round(seconds / 60))}分`
-}
-
-export function getVisibleLength(text: string) {
-  return text.replace(markerPattern, '').length
-}
-
-// Returns false once the references heading is reached, which ends the whole run.
-function addBlocks(cards: FlashCard[], tokens: Token[], context: Context): boolean {
-  for (const token of tokens) {
-    if (!addBlock(cards, token, context)) return false
-  }
-  return true
-}
-
-function addBlock(cards: FlashCard[], token: Token, context: Context): boolean {
-  switch (token.type) {
-    case 'heading': {
-      const text = toPlainText((token as Tokens.Heading).tokens)
-        .replace(markerPattern, '')
-        .trim()
-      if (referencesHeading.test(text)) return false
-      if (text) cards.push({ kind: 'heading', text })
-      return true
-    }
-    case 'paragraph': {
-      const paragraph = token as Tokens.Paragraph
-      const block = getMediaCard(paragraph)
-      if (block) {
-        cards.push(block)
-        return true
-      }
-      addText(cards, toPlainText(paragraph.tokens), context)
-      return true
-    }
-    case 'text': {
-      const text = token as Tokens.Text
-      addText(cards, text.tokens ? toPlainText(text.tokens) : text.text, context)
-      return true
-    }
-    case 'blockquote':
-      return addBlocks(cards, (token as Tokens.Blockquote).tokens, { ...context, quote: true })
-    case 'list': {
-      const list = token as Tokens.List
-      const items: FlashCard[][] = []
-      const complete = list.items.every((item) => {
-        const children: FlashCard[] = []
-        const more = addBlocks(children, item.tokens, context)
-        if (children.length) items.push(children)
-        return more
-      })
-      if (items.length) {
-        cards.push({
-          kind: 'list',
-          ordered: list.ordered,
-          start: typeof list.start === 'number' ? list.start : undefined,
-          items
-        })
-      }
-      return complete
-    }
-    case 'code': {
-      const code = token as Tokens.Code
-      const label = code.lang?.trim() === 'mermaid' ? '図' : 'コード'
-      cards.push({ kind: 'block', markdown: code.raw, label })
-      return true
-    }
-    case 'table':
-      cards.push({ kind: 'block', markdown: token.raw, label: '表' })
-      return true
-    default:
-      // space, hr, def and raw HTML carry nothing worth flashing.
-      return true
-  }
-}
-
-function getMediaCard(
-  paragraph: Tokens.Paragraph
-): Extract<FlashCard, { kind: 'block' }> | undefined {
-  const meaningful = paragraph.tokens.filter(
-    (token) => !(token.type === 'text' && !token.raw.trim()) && token.type !== 'br'
+  const orientation = card.kind === 'title' ? 1000 : card.kind === 'heading' ? 700 : 100
+  const technical = card.kind !== 'title' && card.hasCode ? 350 : 0
+  const sentencePause = /[。！？.!?][」』）】”’"')\]]*$/.test(card.text) ? 130 : 0
+  return Math.round(
+    (Math.max(520, orientation + units * 48 + technical) + sentencePause) * flashSpeeds[speed].scale
   )
-  const images = meaningful.filter((token): token is Tokens.Image => token.type === 'image')
-  if (images.length) {
-    const image = images.length === 1 && meaningful.length === 1 ? images[0] : undefined
-    const illustration = image?.href.startsWith('/images/')
-      ? { src: image.href, alt: image.text }
-      : undefined
-    return { kind: 'block', label: '画像', markdown: paragraph.raw, illustration }
-  }
-
-  const link = paragraph.tokens.length === 1 ? paragraph.tokens[0] : undefined
-  if (link?.type === 'link' && link.text === link.href && getYouTubeEmbedUrl(link.href)) {
-    return { kind: 'block', label: '動画', markdown: paragraph.raw }
-  }
-  return undefined
 }
 
-function addText(cards: FlashCard[], text: string, context: Context) {
-  const paragraph = text.trim()
-  if (paragraph.replace(markerPattern, '').trim()) {
-    cards.push({ kind: 'text', text: paragraph, ...context })
+export function getFlashTimeline(cards: FlashCard[], speed: FlashSpeed) {
+  const durations = cards.map((card) => getFlashCardDuration(card, speed))
+  const remainingMs = new Array<number>(cards.length + 1)
+  remainingMs[cards.length] = 0
+  for (let i = cards.length - 1; i >= 0; i--) {
+    // Assume a short look at each manual card when estimating the remaining time.
+    remainingMs[i] = remainingMs[i + 1] + (durations[i] ?? 5000)
   }
-}
-
-function toPlainText(tokens: Token[]): string {
-  return tokens.map(toPlainTextToken).join('')
-}
-
-function toPlainTextToken(token: Token): string {
-  switch (token.type) {
-    case 'text': {
-      const text = token as Tokens.Text
-      return text.tokens ? toPlainText(text.tokens) : text.text
-    }
-    case 'escape':
-      return (token as Tokens.Escape).text
-    case 'strong':
-      return `${strongOpen}${toPlainText((token as Tokens.Strong).tokens)}${strongClose}`
-    case 'em':
-    case 'del':
-      return toPlainText((token as Tokens.Em).tokens)
-    case 'codespan':
-      return `${codeOpen}${(token as Tokens.Codespan).text}${codeClose}`
-    case 'br':
-      return '\n'
-    case 'link': {
-      const link = token as Tokens.Link
-      // In-page anchors are citation marks like [1]; they mean nothing without the list.
-      return link.href.startsWith('#') ? '' : toPlainText(link.tokens)
-    }
-    case 'image':
-    case 'html':
-      return ''
-    default: {
-      const unknown = token as { text?: unknown }
-      return typeof unknown.text === 'string' ? unknown.text : ''
-    }
-  }
+  return { durations, remainingMs }
 }

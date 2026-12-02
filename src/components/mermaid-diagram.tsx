@@ -1,4 +1,6 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+
+import { observeVisibility } from './observe-visibility'
 
 let mermaidPromise: Promise<typeof import('mermaid')['default']> | undefined
 
@@ -32,6 +34,7 @@ function loadMermaid() {
 }
 
 export function MermaidDiagram({ code }: { code: string }) {
+  const figure = useRef<HTMLElement>(null)
   const id = `mermaid-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const [result, setResult] = useState<{ code: string; src?: string; failed?: boolean }>()
   const title = /^\s*accTitle:\s*(.+)$/m.exec(code)?.[1] ?? 'フロー図'
@@ -39,6 +42,7 @@ export function MermaidDiagram({ code }: { code: string }) {
   const current = result?.code === code ? result : undefined
 
   useEffect(() => {
+    if (!figure.current) return
     let cancelled = false
 
     async function render() {
@@ -55,14 +59,19 @@ export function MermaidDiagram({ code }: { code: string }) {
       }
     }
 
-    void render()
+    const stopObserving = observeVisibility(figure.current, (visible) => {
+      if (!visible) return
+      stopObserving()
+      void render()
+    })
     return () => {
+      stopObserving()
       cancelled = true
     }
   }, [code, id])
 
   return (
-    <figure className="mermaid-diagram">
+    <figure ref={figure} className="mermaid-diagram">
       <figcaption>{title}</figcaption>
       {current?.src ? <img alt={description} src={current.src} /> : <p>{description}</p>}
       {current?.failed && (

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import {
   type Facing,
   facings,
@@ -6,6 +6,8 @@ import {
   RESIDENT_FRAME,
   type ResidentDesign
 } from '#/lib/island-residents'
+
+import { observeVisibility } from './observe-visibility'
 
 const { width, height } = RESIDENT_FRAME
 const travel = 44
@@ -71,45 +73,43 @@ function drawLap(ctx: CanvasRenderingContext2D, sheet: HTMLCanvasElement, tick: 
 
 export function SlideResident({ design }: { design: ResidentDesign }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const sheet = useRef<HTMLCanvasElement | null>(null)
-  const tick = useRef(0)
-  const look = JSON.stringify(design)
-
-  useLayoutEffect(() => {
-    const pixels = paintResidentSheet(JSON.parse(look) as ResidentDesign)
+  useEffect(() => {
+    const element = canvas.current
+    const ctx = element?.getContext('2d')
+    if (!element || !ctx) return
+    const pixels = paintResidentSheet(design)
     const art = document.createElement('canvas')
     art.width = pixels.width
     art.height = pixels.height
-    const ctx = art.getContext('2d')
-    if (!ctx) return
-    const image = ctx.createImageData(art.width, art.height)
+    const source = art.getContext('2d')
+    if (!source) return
+    const image = source.createImageData(art.width, art.height)
     image.data.set(pixels.data)
-    ctx.putImageData(image, 0, 0)
-    sheet.current = art
-    tick.current = 0
-  }, [look])
+    source.putImageData(image, 0, 0)
 
-  useLayoutEffect(() => {
-    const ctx = canvas.current?.getContext('2d')
-    const art = sheet.current
-    if (!ctx || !art) return
     ctx.imageSmoothingEnabled = false
-    drawLap(ctx, art, tick.current)
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let tick = 0
+    drawLap(ctx, art, tick)
+    let visible = false
     let timer: number | undefined
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     function sync() {
       window.clearInterval(timer)
-      if (!motion.matches && ctx && art) {
-        timer = window.setInterval(() => drawLap(ctx, art, ++tick.current), 125)
+      if (visible && !motion.matches && ctx) {
+        timer = window.setInterval(() => drawLap(ctx, art, ++tick), 125)
       }
     }
-    sync()
+    const stopObserving = observeVisibility(element, (inView) => {
+      visible = inView
+      sync()
+    })
     motion.addEventListener('change', sync)
     return () => {
+      stopObserving()
       window.clearInterval(timer)
       motion.removeEventListener('change', sync)
     }
-  }, [look])
+  }, [design])
 
   return <canvas className="flash-reader__resident" ref={canvas} width={80} height={22} inert />
 }

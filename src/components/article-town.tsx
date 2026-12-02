@@ -1,27 +1,16 @@
+import { Outlet } from '@tanstack/react-router'
 import {
-  Outlet,
-  useLocation,
-  useMatch,
-  useMatchRoute,
-  useNavigate,
-  useRouter
-} from '@tanstack/react-router'
-import {
-  type MouseEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState
 } from 'react'
-import { type BlogPostSummary, sortBlogPostsNewestFirst } from '#/lib/blog-post'
 import { gridStep, panView, rotateView, stepZoom, zoomViewAt } from '#/lib/island-camera'
 import type { EditOptions } from '#/lib/island-edit'
 import { createIslandInput } from '#/lib/island-input'
 import type { ResidentScreen } from '#/lib/island-three.client'
 import { GRASS, ISLAND_COLUMNS, ISLAND_ROWS, TILE_SIZE } from '#/lib/island-world'
-import { shouldClosePostByHistoryBack, shouldOpenPostModal } from '#/lib/post-modal'
 import { PixelIcon } from './island-icons'
 import { IslandToolbar, toolShortcuts } from './island-toolbar'
 import { PostModal } from './post-modal'
@@ -29,30 +18,22 @@ import { ResidentWalkControls } from './resident-walk-controls'
 import { SiteHeader } from './site-header'
 import { TownArticleList } from './town-article-list'
 import { placeTownBubble, TownBubble } from './town-bubble'
+import { useTownCatalog } from './town-catalog'
 import { TownLoading } from './town-loading'
 import { type CursorInfo, useIsland } from './use-island'
+
+import { usePostNavigation } from './use-post-navigation'
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
-export function ArticleTown({ posts }: { posts: BlogPostSummary[] }) {
-  const router = useRouter()
-  const matchRoute = useMatchRoute()
-  // A pending match opens the modal immediately while the post loader runs.
-  const postParams =
-    matchRoute({ to: '/blog/$slug', pending: true, includeSearch: false }) ||
-    matchRoute({ to: '/blog/$slug', includeSearch: false })
-  const openSlug = postParams ? postParams.slug : null
-  const loadedSlug = useMatch({
-    from: '/_town/blog/$slug',
-    shouldThrow: false,
-    select: (match) => match.params.slug
-  })
-  const navigate = useNavigate({ from: '/' })
-  const sorted = useMemo(() => sortBlogPostsNewestFirst(posts), [posts])
-  const newestSlug = sorted[0]?.slug
-  const openedPost = openSlug ? sorted.find((post) => post.slug === openSlug) : undefined
+export function ArticleTown() {
+  const catalog = useTownCatalog()
+  const { posts, residents } = catalog
+  const { openSlug, loaded, openPost, closePost } = usePostNavigation()
+  const newestSlug = posts[0]?.slug
+  const openedPost = openSlug ? posts.find((post) => post.slug === openSlug) : undefined
 
   const [editorOpen, setEditorOpen] = useState(false)
   const editorToggle = useRef<HTMLButtonElement>(null)
@@ -145,8 +126,9 @@ export function ArticleTown({ posts }: { posts: BlogPostSummary[] }) {
 
   const [announcement, setAnnouncement] = useState('')
   const scene = useIsland({
-    posts: sorted,
+    catalog,
     initialSlug: openSlug,
+    backdrop: Boolean(openSlug),
     onPositions: (positions) => positionOverlay(positions, true),
     // Spoken briefly; the island and the gauge show the result on screen.
     onOutcome: (outcome) =>
@@ -165,7 +147,7 @@ export function ArticleTown({ posts }: { posts: BlogPostSummary[] }) {
   const failed = status === 'failed'
   const loading = status === 'loading'
   const editing = editorOpen && ready
-  const activePost = sorted.find((post) => post.slug === activeSlug)
+  const activePost = posts.find((post) => post.slug === activeSlug)
   const viewerSlug = ready && firstPerson && !openSlug ? activePost?.slug : undefined
 
   useEffect(() => {
@@ -405,22 +387,6 @@ export function ArticleTown({ posts }: { posts: BlogPostSummary[] }) {
     showCursor(scene.preview(screen, options, tile))
   }
 
-  // Posts opened from the island close by going back, so they do not stack history entries.
-  const historyIndex = useLocation({ select: (location) => location.state.__TSR_index })
-  const townHistoryIndex = useRef<number | null>(null)
-  useEffect(() => {
-    if (!openSlug) townHistoryIndex.current = historyIndex
-  }, [openSlug, historyIndex])
-  function openPost(event: MouseEvent<HTMLAnchorElement>) {
-    // Safari does not focus links on click; the modal restores focus to this link.
-    if (shouldOpenPostModal(event)) event.currentTarget.focus({ preventScroll: true })
-  }
-  function closePost() {
-    const index = router.history.location.state.__TSR_index
-    if (shouldClosePostByHistoryBack(townHistoryIndex.current, index)) router.history.back()
-    else void navigate({ to: '/', search: {} })
-  }
-
   const blockedReason = cursor?.reason && !cursor.soft ? cursor.reason : null
 
   return (
@@ -433,7 +399,7 @@ export function ArticleTown({ posts }: { posts: BlogPostSummary[] }) {
       </p>
       <SiteHeader revealMenu={failed} toggleRef={menuToggle}>
         <TownArticleList
-          posts={sorted}
+          posts={posts}
           newestSlug={newestSlug}
           failed={failed}
           openPost={openPost}
@@ -484,10 +450,10 @@ export function ArticleTown({ posts }: { posts: BlogPostSummary[] }) {
           aria-hidden="true"
           tabIndex={-1}
         />
-        <TownLoading status={status} posts={sorted} newestSlug={newestSlug} />
+        <TownLoading status={status} rower={newestSlug ? residents.get(newestSlug) : undefined} />
         {ready &&
           !viewerSlug &&
-          sorted.map((post) => (
+          posts.map((post) => (
             <button
               key={post.slug}
               ref={(element) => {
@@ -612,13 +578,13 @@ export function ArticleTown({ posts }: { posts: BlogPostSummary[] }) {
       )}
       {openSlug && (
         <PostModal
-          key={openSlug}
+          loaded={loaded}
           slug={openSlug}
           title={openedPost?.title ?? '記事'}
           onClose={closePost}
           fallbackFocus={() => bubble.current?.querySelector('a') ?? menuToggle.current}
         >
-          {loadedSlug === openSlug ? (
+          {loaded ? (
             <Outlet />
           ) : (
             <p className="post-modal__status" role="status">

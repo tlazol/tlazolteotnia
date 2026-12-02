@@ -1,0 +1,435 @@
+.flash-reader {
+  color: #faf9ff;
+  color-scheme: dark;
+}
+.flash-reader__film {
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  /* Leave room for the toolbar and the transcript on short viewports. */
+  height: min(clamp(22rem, 62dvh, 33rem), calc(100dvh - 10rem));
+  min-height: 13rem;
+}
+.flash-reader__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0.5rem var(--reader-gutter) 0;
+  color: #e4e0eb;
+}
+.flash-reader__context {
+  flex: 1;
+  min-width: 0;
+  padding-block: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.flash-reader__chapters {
+  field-sizing: content;
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding-inline: 0.5rem;
+  border: 1px solid #ffffff42;
+  border-radius: 0.3rem;
+  background-color: #171c26;
+  color: #f3f1f7;
+  font: 500 0.8125rem / 1.5 var(--font-ui);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.flash-reader__chapters:focus-visible {
+  outline-offset: -2px;
+}
+.flash-reader__folio, .flash-reader__time, .flash-reader__byline {
+  font: 500 12px / 1.5 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.flash-reader__exposure {
+  width: 36px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #ffffff45;
+}
+.flash-reader__exposure span {
+  display: block;
+  height: 100%;
+  background: var(--foil-blue);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.flash-reader__stage {
+  --resident-scale: 3;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  padding: 0.5rem var(--reader-gutter) 0.4rem;
+  touch-action: pan-y pinch-zoom;
+  cursor: pointer;
+}
+.flash-reader__caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  min-height: 0;
+}
+.flash-reader__sheet {
+  max-height: 100%;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #878a97 transparent;
+  scrollbar-width: thin;
+}
+.flash-reader__resident {
+  justify-self: start;
+  width: calc(80px * var(--resident-scale));
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.flash-card, .flash-reader__end > p {
+  margin: 0;
+  font: 500 clamp(22px, 4.1cqw, 34px) / 1.55 var(--font-ui);
+  line-break: strict;
+  overflow-wrap: anywhere;
+  word-break: auto-phrase;
+  text-shadow: 0 1px 5px #09101880;
+}
+.flash-card--heading, .flash-reader__end > p {
+  color: #f8efff;
+  font: 400 clamp(28px, 6.4cqw, 50px) / 1.38 "WDXL Lubrifont JP N", sans-serif;
+  text-wrap: balance;
+}
+.flash-card--heading {
+  width: fit-content;
+  color: var(--foil-lilac);
+  text-shadow: none;
+}
+.flash-reader__end h2 {
+  margin: 0 0 10px;
+  color: #f8efff;
+  font: 400 clamp(22px, 4cqw, 30px) / 1.2 "WDXL Lubrifont JP N", sans-serif;
+}
+.flash-reader__suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.flash-reader__suggestions a {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 3px;
+  color: inherit;
+  font: 650 15px / 1.45 var(--font-ui);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.flash-reader__suggestions a:is(:hover, :focus-visible) {
+  color: var(--foil-lilac);
+  text-decoration: underline;
+}
+.flash-reader__suggestions a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.flash-reader__suggestions img {
+  width: 100%;
+  height: auto;
+  max-height: 16dvh;
+  border-radius: 6px;
+  object-fit: cover;
+}
+@container (max-width: 520px) {
+  .flash-reader__suggestions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .flash-reader__suggestions a {
+    grid-template-columns: 36% minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+}
+.flash-card--text {
+  white-space: pre-line;
+}
+.flash-card--text[data-density="long"] {
+  font-size: clamp(18px, 3.6cqw, 26px);
+}
+.flash-card--text[data-density="short"] {
+  font-size: clamp(30px, 6.8cqw, 48px);
+}
+.flash-card[data-quote] {
+  padding-inline-start: 0.7em;
+  border-inline-start: 3px solid var(--foil-lilac);
+}
+.flash-card strong {
+  color: var(--foil-gold);
+}
+.flash-card code {
+  padding: 0 0.2em;
+  border-radius: 4px;
+  background: #0e111c77;
+  color: var(--foil-blue);
+  font: 500 0.88em / 1.45 var(--font-mono);
+}
+.flash-card__list {
+  margin: 0;
+  padding-inline-start: 1.5em;
+  list-style: disc outside;
+  font: 500 clamp(18px, 3.3cqw, 25px) / 1.55 var(--font-ui);
+}
+ol.flash-card__list {
+  list-style-type: decimal;
+}
+.flash-card__list li + li, .flash-card__list li > * + * {
+  margin-top: 0.4em;
+}
+.flash-card__list .flash-card--text {
+  font: inherit;
+}
+/* On a phone the slide reads at the same size as the article text. Kept after
+   the list rule above, whose font shorthand would otherwise win. */
+@container (max-width: 520px) {
+  .flash-card--text,
+  .flash-card--text[data-density],
+  .flash-card__list {
+    font-size: 1rem;
+  }
+}
+.flash-reader__film[data-kind="title"] .flash-reader__caption {
+  container-type: size;
+}
+.flash-reader__sheet .article-sticker {
+  /* Leave one line and its top margin for the byline. */
+  --sticker-max-height: calc(100cqh - 34px);
+  margin: 0 auto;
+}
+.flash-reader__sheet .article-sticker__fallback {
+  /* The canvas fits the sticker's silhouette. Its text fallback can use the whole caption. */
+  flex: none;
+  width: 100cqw;
+  font-size: clamp(1.25rem, min(7cqw, 18cqh), 2.5rem);
+  line-height: 1.4;
+  text-align: center;
+}
+.flash-reader__byline {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 16px 0 0;
+  color: #d4d0df;
+}
+.flash-reader__illustration {
+  display: block;
+  max-width: 100%;
+  max-height: 15dvh;
+  margin-top: 12px;
+  object-fit: contain;
+}
+.flash-reader__film[data-kind="block"] .flash-reader__stage {
+  align-items: stretch;
+  touch-action: auto;
+  cursor: auto;
+}
+.flash-reader__film[data-kind="block"] .flash-reader__caption {
+  align-items: stretch;
+}
+.flash-card__scroll-hint {
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.flash-card__block .markdown-body {
+  padding: 2px;
+}
+.flash-card__block .markdown-body > * {
+  max-width: 100%;
+  margin: 0;
+}
+.flash-reader__transport {
+  padding: 0 var(--reader-gutter) 0.65rem;
+  background: linear-gradient(transparent, #10141c 55%);
+}
+.flash-reader__seek {
+  --track: linear-gradient(to right, var(--foil-blue) var(--progress), #ffffff45 var(--progress));
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.flash-reader__seek::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 3px;
+  background: var(--track);
+}
+.flash-reader__seek::-moz-range-track {
+  height: 3px;
+  border-radius: 3px;
+  background: var(--track);
+}
+.flash-reader__seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #edfffd;
+}
+.flash-reader__seek::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: #edfffd;
+}
+.flash-reader__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+  align-items: center;
+}
+.flash-reader__controls button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.flash-reader__controls .flash-reader__speed {
+  justify-self: start;
+  min-width: 3rem;
+  padding-inline: 0.5rem;
+  border-radius: 4px;
+  font: 600 0.8125rem var(--font-ui);
+  text-decoration: underline;
+  text-decoration-color: #bbb5c6;
+  text-underline-offset: 0.28em;
+}
+.flash-reader__time {
+  justify-self: end;
+  color: #d7d5df;
+  font-size: 0.75rem;
+  text-align: end;
+  white-space: nowrap;
+}
+.flash-reader__skip {
+  width: 44px;
+  border-radius: 50%;
+}
+.flash-reader__skip:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.3;
+  cursor: default;
+}
+.flash-reader__controls .flash-reader__play {
+  min-width: 46px;
+  min-height: 46px;
+  border: 1px solid transparent;
+  border-radius: 32px;
+  color: #20202b;
+  background: #ebecf4;
+}
+.flash-reader__controls .flash-reader__play[data-action] {
+  padding-inline: 12px;
+  font: 700 13px var(--font-ui);
+}
+.flash-reader__controls .flash-reader__play[data-action="continue"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  background: var(--foil-blue);
+  white-space: nowrap;
+}
+.flash-reader__controls :is(.flash-reader__skip, .flash-reader__speed):hover:enabled:not([aria-disabled="true"]) {
+  color: var(--foil-blue);
+  background: #ffffff10;
+}
+.flash-reader__controls .flash-reader__play:not([data-action="continue"]):hover {
+  color: #181922;
+  background: var(--foil-blue);
+}
+.flash-reader__play[data-action="continue"]:hover {
+  filter: brightness(1.08);
+}
+.flash-reader__glyph {
+  display: block;
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+}
+.flash-reader__glyph--play {
+  clip-path: polygon(12% 0, 100% 50%, 12% 100%);
+}
+.flash-reader__glyph--pause {
+  background: linear-gradient(to right, currentColor 0 32%, transparent 32% 68%, currentColor 68%);
+}
+.flash-reader__glyph--prev,
+.flash-reader__glyph--next {
+  clip-path: polygon(29% 4%, 77% 50%, 29% 96%, 16% 82%, 50% 50%, 16% 18%);
+}
+.flash-reader__glyph--prev {
+  transform: scaleX(-1);
+}
+
+.flash-reader :is(button, input, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--foil-lilac);
+  outline-offset: 1px;
+}
+.flash-reader__sheet :is(a, [tabindex]):focus-visible {
+  outline-offset: -2px;
+}
+@container (max-width: 365px) {
+  .flash-reader__controls {
+    grid-template-columns: auto minmax(1.75rem, 1fr) auto minmax(1.75rem, 1fr) auto;
+  }
+  .flash-reader__skip {
+    width: 100%;
+    max-width: 44px;
+    justify-self: center;
+  }
+  .flash-reader__time {
+    white-space: normal;
+  }
+}
+@media (max-height: 440px) {
+  .flash-reader__film {
+    height: max(13rem, calc(100dvh - 8rem));
+  }
+  .flash-reader__top {
+    padding-block-start: 2px;
+  }
+  .flash-reader__stage {
+    /* In landscape the resident stands beside the caption to leave room for text. */
+    --resident-scale: 1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: 0.75rem;
+    padding-block: 2px;
+  }
+  .flash-reader__resident {
+    align-self: end;
+  }
+  .flash-reader__transport {
+    padding-bottom: 2px;
+  }
+}
+@media (forced-colors: active) {
+  .flash-reader__glyph {
+    forced-color-adjust: none;
+    color: ButtonText;
+  }
+  .flash-reader__seek {
+    appearance: auto;
+  }
+}

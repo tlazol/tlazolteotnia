@@ -1,5 +1,6 @@
-import { createFileRoute, getRouteApi, notFound } from '@tanstack/react-router'
+import { createFileRoute, notFound } from '@tanstack/react-router'
 import { ArticleContent } from '#/components/article-content'
+import { useTownCatalog } from '#/components/town-catalog'
 import { getPostData } from '#/lib/blog.functions'
 import { isValidSlug } from '#/lib/blog-slug'
 import { requireRouteData } from '#/lib/route-helpers'
@@ -19,8 +20,10 @@ export const Route = createFileRoute('/_town/blog/$slug')({
 
 function BlogPost() {
   const { post } = Route.useLoaderData()
-  const { posts } = getRouteApi('/_town').useLoaderData()
-  return <ArticleContent key={post.slug} post={post} posts={posts} />
+  const { posts, residents } = useTownCatalog()
+  return (
+    <ArticleContent key={post.slug} post={post} posts={posts} resident={residents.get(post.slug)} />
+  )
 }
 
 function BlogPostError() {

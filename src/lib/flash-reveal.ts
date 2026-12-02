@@ -1,16 +1,8 @@
-import { codeClose, codeOpen, strongClose, strongOpen } from '#/lib/flash-reader'
-
 export type RevealEffect = 'slide' | 'type' | 'float'
 
-export type RevealUnit =
-  | { kind: 'word'; chars: { text: string; strong: boolean }[] }
-  | { kind: 'code'; text: string; strong: boolean }
-  | { kind: 'gap'; text: string }
-
-// Kinsoku: these never start a line, so they ride with the word before them.
+// Kinsoku keeps opening brackets with the following word and punctuation with the preceding word.
 const trailing =
   /^[、。，．,.!?！？」』）】〕〉》”’ー…‥・:;：；%)\]}〜~ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ]+$/
-// And these never end one, so they wait for the word after them.
 const leading = /^[「『（【〔〈《“‘([{]+$/
 
 export function getRevealEffect(kind: 'heading' | 'text', quote?: boolean): RevealEffect {
@@ -18,73 +10,35 @@ export function getRevealEffect(kind: 'heading' | 'text', quote?: boolean): Reve
   return quote ? 'float' : 'type'
 }
 
-// Splits a card's marked text into unbreakable words of characters, so each
-// character can animate on its own while lines still break between words.
-export function splitForReveal(text: string, segment = segmentWords): RevealUnit[] {
-  const units: RevealUnit[] = []
-  let strong = false
-  let pendingLead = ''
-  let rest = text
+let words: Intl.Segmenter | undefined
+let graphemes: Intl.Segmenter | undefined
 
-  const pushWord = (word: string) => {
-    const chars = Array.from(pendingLead + word, (char) => ({ text: char, strong }))
-    const last = units.at(-1)
-    if (!pendingLead && trailing.test(word) && last?.kind === 'word') {
-      last.chars.push(...chars)
-      return
-    }
-    units.push({ kind: 'word', chars })
-    pendingLead = ''
-  }
+// Use the browser's dictionaries only after hydration. CSS handles wrapping in the SSR text.
+function segmentWords(text: string) {
+  if (typeof Intl.Segmenter !== 'function') return text.match(/\s+|[\w'-]+|[^\s\w]/gu) ?? []
+  words ??= new Intl.Segmenter('ja', { granularity: 'word' })
+  return Array.from(words.segment(text), (part) => part.segment)
+}
 
-  const pushPlain = (plain: string) => {
-    for (const piece of segment(plain)) {
-      if (/^\s+$/.test(piece)) {
-        if (pendingLead) pushWord('')
-        units.push({ kind: 'gap', text: piece })
-      } else if (leading.test(piece)) {
-        pendingLead += piece
-      } else {
-        pushWord(piece)
-      }
-    }
-  }
-
-  while (rest) {
-    const next = rest.search(new RegExp(`[${strongOpen}${strongClose}${codeOpen}]`))
-    if (next === -1) {
-      pushPlain(rest)
-      break
-    }
-    pushPlain(rest.slice(0, next))
-    const marker = rest[next]
-    rest = rest.slice(next + 1)
-    if (marker === codeOpen) {
-      const end = rest.indexOf(codeClose)
-      const code = end === -1 ? rest : rest.slice(0, end)
-      if (pendingLead) pushWord('')
-      units.push({ kind: 'code', text: code, strong })
-      rest = end === -1 ? '' : rest.slice(end + 1)
+export function splitForReveal(text: string, segment = segmentWords): string[] {
+  const units: string[] = []
+  let opening = ''
+  for (const piece of segment(text)) {
+    if (leading.test(piece)) {
+      opening += piece
+    } else if (!opening && trailing.test(piece) && units.length && units.at(-1)?.trim()) {
+      units[units.length - 1] += piece
     } else {
-      if (pendingLead) pushWord('')
-      strong = marker === strongOpen
+      units.push(opening + piece)
+      opening = ''
     }
   }
-  if (pendingLead) pushWord('')
+  if (opening) units.push(opening)
   return units
 }
 
-let segmenter: Intl.Segmenter | null | undefined
-
-// Word boundaries come from the browser, so server and client may differ;
-// the caller only splits text after hydration.
-function segmentWords(text: string): string[] {
-  if (segmenter === undefined) {
-    segmenter =
-      typeof Intl !== 'undefined' && 'Segmenter' in Intl
-        ? new Intl.Segmenter('ja', { granularity: 'word' })
-        : null
-  }
-  if (!segmenter) return text.match(/\s+|[\w'-]+|[^\s\w]/g) ?? []
-  return Array.from(segmenter.segment(text), (part) => part.segment)
+export function revealCharacters(text: string): string[] {
+  if (typeof Intl.Segmenter !== 'function') return Array.from(text)
+  graphemes ??= new Intl.Segmenter('ja', { granularity: 'grapheme' })
+  return Array.from(graphemes.segment(text), (part) => part.segment)
 }

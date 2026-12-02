@@ -21,10 +21,11 @@ export function SiteHeader({
   useEffect(() => {
     if (!open) return
     function dismiss(event: PointerEvent) {
+      if (event.target instanceof Element && event.target.closest('dialog')) return
       if (event.target instanceof Node && !header.current?.contains(event.target)) setOpen(false)
     }
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
         setOpen(false)
         toggleRef.current?.focus()
       }

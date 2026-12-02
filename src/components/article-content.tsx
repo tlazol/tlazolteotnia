@@ -1,33 +1,32 @@
 import { Link } from '@tanstack/react-router'
+import { marked } from 'marked'
+import { useMemo } from 'react'
 import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
-import { designResidents } from '#/lib/island-residents'
-import { getRelatedPosts } from '#/lib/related-posts'
+import { buildFlashCards } from '#/lib/flash-reader'
+import type { ResidentDesign } from '#/lib/island-residents'
+import { getArticleRecommendations } from '#/lib/related-posts'
 import { authorName, getBlogPostOgImagePath } from '#/lib/site'
 import { ArticleSticker } from './article-sticker'
 import { FlashReader } from './flash-reader'
-import { MarkdownBody } from './markdown-body'
+import { MarkdownBlocks } from './markdown-body'
 
 export function ArticleContent({
   post,
+  resident,
   posts = []
 }: {
   post: BlogPost
+  resident?: ResidentDesign
   posts?: BlogPostSummary[]
 }) {
-  const relatedPosts = getRelatedPosts(post, posts)
-  const recommendations = relatedPosts.slice(0, 2)
-  if (recommendations.length < 2) {
-    const excluded = new Set([post.slug, ...recommendations.map((item) => item.slug)])
-    recommendations.push(
-      ...posts.filter((item) => !excluded.has(item.slug)).slice(0, 2 - recommendations.length)
-    )
-  }
-  // The same resident that stands for this article on the island reads it aloud.
-  const resident = designResidents(
-    posts.some((item) => item.slug === post.slug) ? posts : [...posts, post]
-  ).get(post.slug)
+  const tokens = useMemo(() => marked.lexer(post.body), [post.body])
+  const cards = useMemo(() => buildFlashCards(post.title, tokens), [post.title, tokens])
+  const { relatedPosts, nextPosts } = useMemo(
+    () => getArticleRecommendations(post, posts),
+    [post, posts]
+  )
   return (
-    <FlashReader post={post} recommendations={recommendations} resident={resident}>
+    <FlashReader post={post} cards={cards} recommendations={nextPosts} resident={resident}>
       <article>
         <header className="article-heading">
           <ArticleSticker post={post} />
@@ -47,7 +46,7 @@ export function ArticleContent({
             ))}
           </ul>
         </header>
-        <MarkdownBody body={post.body} />
+        <MarkdownBlocks tokens={tokens} imageLoading="lazy" />
         {relatedPosts.length > 0 && (
           <section className="related-posts" aria-labelledby="related-posts-heading">
             <h2 id="related-posts-heading">あわせて読みたい</h2>
