@@ -1,4 +1,7 @@
 .flash-reader {
+  /* The incoming slide starts 18px to the side, wider than the narrowest gutter.
+     Without clipping, the panel flashes a horizontal scrollbar on every page turn. */
+  overflow-x: clip;
   color: #faf9ff;
   color-scheme: dark;
 }
