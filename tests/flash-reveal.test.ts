@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { codeClose, codeOpen, strongClose, strongOpen } from '#/lib/flash-reader'
-import { getRevealEffect, scatter, splitForReveal } from '#/lib/flash-reveal'
+import { getRevealEffect, splitForReveal } from '#/lib/flash-reveal'
 
 const words = (units: ReturnType<typeof splitForReveal>) =>
   units.map((unit) =>
@@ -42,15 +42,8 @@ describe('splitForReveal', () => {
 
 describe('reveal effects', () => {
   it('gives each card kind its own entrance', () => {
-    expect(getRevealEffect('title')).toBe('letter')
     expect(getRevealEffect('heading')).toBe('slide')
     expect(getRevealEffect('text')).toBe('type')
     expect(getRevealEffect('text', true)).toBe('float')
-  })
-
-  it('scatters letters the same way every time', () => {
-    expect(scatter(3)).toEqual(scatter(3))
-    expect(scatter(3)).not.toEqual(scatter(4))
-    expect(scatter(5).dy).toBeLessThan(0)
   })
 })

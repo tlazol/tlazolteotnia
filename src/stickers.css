@@ -1597,7 +1597,7 @@ body::after {
   word-break: auto-phrase;
   text-shadow: 0 1px 5px #09101880;
 }
-.flash-card--title, .flash-card--heading, .flash-reader__end > p {
+.flash-card--heading, .flash-reader__end > p {
   color: #f8efff;
   font: 400 clamp(28px, 6.4cqw, 50px) / 1.38 "WDXL Lubrifont JP N", sans-serif;
   text-wrap: balance;
@@ -1699,6 +1699,14 @@ ol.flash-card__list {
   .flash-card__list {
     font-size: 1rem;
   }
+}
+.flash-reader__film[data-kind="title"] .flash-reader__caption {
+  container-type: size;
+}
+.flash-reader__sheet .article-sticker {
+  /* Leave one line and its top margin for the byline. */
+  --sticker-max-height: calc(100cqh - 34px);
+  margin: 0 auto;
 }
 .flash-reader__byline {
   display: flex;
@@ -1851,9 +1859,6 @@ ol.flash-card__list {
     }
   }
 }
-/* Slide entrances. Each card kind arrives its own way: the title flies in letter
-   by letter like an enchanted note, a heading slides in, prose is typed, and a
-   quote surfaces from a blur. --tempo follows the reading speed. */
 @media (prefers-reduced-motion: no-preference) {
   .flash-reader__sheet {
     animation: flash-sheet-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -1868,39 +1873,6 @@ ol.flash-card__list {
     animation-delay: calc(var(--i) * var(--stagger));
     animation-fill-mode: both;
   }
-  [data-reveal="letter"] :is(.reveal__unit, .reveal__char) {
-    display: inline-block;
-    white-space: nowrap;
-  }
-  /* Let the title's letters fly in from outside the text box. */
-  .flash-reader__film[data-kind="title"] .flash-reader__sheet {
-    overflow: visible;
-  }
-
-  /* The title: each letter tumbles in from somewhere above and lands glowing. */
-  [data-reveal="letter"] .reveal {
-    --step: 45ms;
-    --span: 1300ms;
-  }
-  [data-reveal="letter"] .reveal__char {
-    position: relative;
-    animation-name: flash-letter;
-    animation-duration: calc(950ms * var(--tempo, 1));
-    animation-timing-function: cubic-bezier(0.2, 0.85, 0.3, 1.12);
-  }
-  [data-reveal="letter"] .reveal__char:nth-child(3n + 1)::after {
-    content: "✦";
-    position: absolute;
-    top: -0.35em;
-    right: -0.3em;
-    color: var(--foil-gold);
-    font-size: 0.42em;
-    opacity: 0;
-    pointer-events: none;
-    animation: flash-sparkle 700ms ease-out both;
-    animation-delay: calc(var(--i) * var(--stagger) + 650ms * var(--tempo, 1));
-  }
-
   /* A heading wipes in from the left while a sheen runs across its foil, then
      an underline is drawn under it. */
   .flash-card--heading[data-reveal="slide"] {
@@ -1968,46 +1940,10 @@ ol.flash-card__list {
     animation-delay: 140ms;
   }
 
-  /* Until the script splits the title, keep the server's copy out of sight so the
-     letters do not appear twice. It shows anyway if the script never runs. */
-  @media (scripting: enabled) {
-    .flash-reader__film:not([data-hydrated]) .flash-card--title {
-      animation: flash-await 2s step-end both;
-    }
-  }
-
   @keyframes flash-sheet-in {
     from {
       opacity: 0;
       transform: translateX(var(--from, 18px));
-    }
-  }
-  @keyframes flash-letter {
-    0% {
-      opacity: 0;
-      transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.2);
-      filter: blur(2px);
-    }
-    55% {
-      opacity: 1;
-      text-shadow: 0 0 12px #fff, 0 0 26px var(--foil-lilac);
-    }
-    100% {
-      transform: none;
-    }
-  }
-  @keyframes flash-sparkle {
-    0% {
-      opacity: 0;
-      transform: scale(0.2) rotate(0);
-    }
-    40% {
-      opacity: 1;
-      transform: scale(1.4) rotate(90deg);
-    }
-    100% {
-      opacity: 0;
-      transform: scale(0.6) rotate(180deg);
     }
   }
   @keyframes flash-wipe {
@@ -2077,11 +2013,6 @@ ol.flash-card__list {
     from {
       opacity: 0;
       transform: scale(0.8) rotate(-3deg);
-    }
-  }
-  @keyframes flash-await {
-    from {
-      opacity: 0;
     }
   }
 }
@@ -2204,6 +2135,13 @@ ol.flash-card__list {
   .flash-reader__stage {
     --resident-scale: 2;
     padding-block: 6px 2px;
+  }
+  .flash-reader__film[data-kind="title"] .flash-reader__stage {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .flash-reader__film[data-kind="title"] .flash-reader__resident {
+    align-self: end;
   }
   .flash-card--text[data-density="long"] {
     font-size: 19px;

@@ -71,7 +71,10 @@ export function ArticleSticker({ post }: { post: BlogPostSummary }) {
     <h1
       ref={heading}
       className={`article-sticker${ready ? ' is-ready' : ''}`}
-      style={{ aspectRatio: `${width} / ${height}`, width: Math.min(460, (width / height) * 420) }}
+      style={{
+        aspectRatio: `${width} / ${height}`,
+        width: `min(460px, calc(${width / height} * var(--sticker-max-height, 420px)))`
+      }}
     >
       <span className={ready ? 'sr-only' : 'article-sticker__fallback'}>{post.title}</span>
       <canvas ref={canvas} aria-hidden="true" tabIndex={-1} />

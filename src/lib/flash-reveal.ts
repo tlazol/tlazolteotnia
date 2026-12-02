@@ -1,8 +1,6 @@
 import { codeClose, codeOpen, strongClose, strongOpen } from '#/lib/flash-reader'
 
-// How a slide's text arrives. Each card kind has its own entrance so the
-// reader can tell a title, a chapter heading, and prose apart by motion alone.
-export type RevealEffect = 'letter' | 'slide' | 'type' | 'float'
+export type RevealEffect = 'slide' | 'type' | 'float'
 
 export type RevealUnit =
   | { kind: 'word'; chars: { text: string; strong: boolean }[] }
@@ -15,8 +13,7 @@ const trailing =
 // And these never end one, so they wait for the word after them.
 const leading = /^[「『（【〔〈《“‘([{]+$/
 
-export function getRevealEffect(kind: 'title' | 'heading' | 'text', quote?: boolean): RevealEffect {
-  if (kind === 'title') return 'letter'
+export function getRevealEffect(kind: 'heading' | 'text', quote?: boolean): RevealEffect {
   if (kind === 'heading') return 'slide'
   return quote ? 'float' : 'type'
 }
@@ -90,17 +87,4 @@ function segmentWords(text: string): string[] {
   }
   if (!segmenter) return text.match(/\s+|[\w'-]+|[^\s\w]/g) ?? []
   return Array.from(segmenter.segment(text), (part) => part.segment)
-}
-
-// A steady scatter for the letter effect: the same card always flies the same way.
-export function scatter(index: number) {
-  const a = Math.sin(index * 12.9898 + 78.233) * 43758.5453
-  const b = Math.sin(index * 39.3468 + 11.135) * 24634.6345
-  const r1 = a - Math.floor(a)
-  const r2 = b - Math.floor(b)
-  return {
-    dx: Math.round((r1 - 0.5) * 360),
-    dy: Math.round(-80 - r2 * 160),
-    rot: Math.round((r1 > 0.5 ? 1 : -1) * (200 + r2 * 340))
-  }
 }

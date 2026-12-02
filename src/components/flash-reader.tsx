@@ -23,9 +23,10 @@ import {
   strongClose,
   strongOpen
 } from '#/lib/flash-reader'
-import { getRevealEffect, scatter, splitForReveal } from '#/lib/flash-reveal'
+import { getRevealEffect, splitForReveal } from '#/lib/flash-reveal'
 import type { ResidentDesign } from '#/lib/island-residents'
 import { authorName, getBlogPostOgImagePath, siteName } from '#/lib/site'
+import { ArticleSticker } from './article-sticker'
 import { MarkdownBody } from './markdown-body'
 import { SlideResident } from './slide-resident'
 
@@ -233,7 +234,6 @@ export function FlashReader({
         <div
           className="flash-reader__film"
           data-kind={done ? 'end' : card.kind}
-          data-hydrated={hydrated || undefined}
           style={
             { '--tempo': flashSpeeds[speed].scale / flashSpeeds.normal.scale } as CSSProperties
           }
@@ -311,12 +311,7 @@ export function FlashReader({
                     )}
                   </div>
                 ) : (
-                  <FlashCardView card={card} animate={hydrated} />
-                )}
-                {card?.kind === 'title' && (
-                  <p className="flash-reader__byline">
-                    {authorName} <time dateTime={post.date}>{post.date.replaceAll('-', '.')}</time>
-                  </p>
+                  <FlashCardView card={card} post={post} animate={hydrated} />
                 )}
                 {still && (
                   <img
@@ -435,7 +430,25 @@ export function FlashReader({
   )
 }
 
-function FlashCardView({ card, animate = false }: { card: FlashCard; animate?: boolean }) {
+function FlashCardView({
+  card,
+  post,
+  animate = false
+}: {
+  card: FlashCard
+  post: BlogPost
+  animate?: boolean
+}) {
+  if (card.kind === 'title') {
+    return (
+      <>
+        <ArticleSticker post={post} />
+        <p className="flash-reader__byline">
+          {authorName} <time dateTime={post.date}>{post.date.replaceAll('-', '.')}</time>
+        </p>
+      </>
+    )
+  }
   if (card.kind === 'block') {
     return <FlashBlock card={card} />
   }
@@ -446,7 +459,7 @@ function FlashCardView({ card, animate = false }: { card: FlashCard; animate?: b
         {card.items.map((item, index) => (
           <li key={index} style={{ '--item': index } as CSSProperties}>
             {item.map((child, childIndex) => (
-              <FlashCardView key={childIndex} card={child} />
+              <FlashCardView key={childIndex} card={child} post={post} />
             ))}
           </li>
         ))}
@@ -469,7 +482,7 @@ function FlashCardView({ card, animate = false }: { card: FlashCard; animate?: b
       {split ? (
         <>
           <span className="sr-only">{renderMarkedText(card.text)}</span>
-          <RevealText text={card.text} letter={card.kind === 'title'} />
+          <RevealText text={card.text} />
         </>
       ) : (
         renderMarkedText(card.text)
@@ -479,7 +492,7 @@ function FlashCardView({ card, animate = false }: { card: FlashCard; animate?: b
 }
 
 // Every character gets its turn (--i) to arrive; the effect itself is in CSS.
-function RevealText({ text, letter }: { text: string; letter: boolean }) {
+function RevealText({ text }: { text: string }) {
   const units = useMemo(() => splitForReveal(text), [text])
   const count = countChars(units)
   let turn = 0
@@ -487,7 +500,7 @@ function RevealText({ text, letter }: { text: string; letter: boolean }) {
     const i = turn++
     return {
       'data-last': i === count - 1 || undefined,
-      style: { '--i': i, ...(letter && toScatter(i)) } as CSSProperties
+      style: { '--i': i } as CSSProperties
     }
   }
   return (
@@ -524,11 +537,6 @@ function countChars(units: ReturnType<typeof splitForReveal>) {
     (sum, unit) => sum + (unit.kind === 'word' ? unit.chars.length : unit.kind === 'code' ? 1 : 0),
     0
   )
-}
-
-function toScatter(index: number) {
-  const { dx, dy, rot } = scatter(index)
-  return { '--dx': `${dx}px`, '--dy': `${dy}px`, '--rot': `${rot}deg` }
 }
 
 function FlashBlock({ card }: { card: Extract<FlashCard, { kind: 'block' }> }) {
