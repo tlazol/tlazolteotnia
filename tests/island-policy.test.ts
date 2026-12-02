@@ -45,30 +45,30 @@ import {
 const T0 = Date.UTC(2026, 10, 12, 3, 0, 0)
 
 describe('personal quota', () => {
-  it('starts full and refills one tile per full minute', () => {
+  it('starts full and refills one tile every 6 s', () => {
     expect(refillTokens(null, T0).available).toBe(300)
     const spent = spendTokens(null, 300, T0)
     expect(spent).toEqual({ tokens: 0, refillBaseMs: T0 })
-    expect(refillTokens(spent, T0 + 59_999).available).toBe(0)
-    expect(refillTokens(spent, T0 + 60_000).available).toBe(1)
+    expect(refillTokens(spent, T0 + 5_999).available).toBe(0)
+    expect(refillTokens(spent, T0 + 6_000).available).toBe(1)
     expect(nextRefillAt(spent, T0)).toBe(T0 + ACTOR_REFILL_MS)
   })
 
   it('does not bank waiting time while full', () => {
-    // Full for an hour, then one tile is spent: the next refill is a minute away.
+    // Full for an hour, then one tile is spent: the next refill is 6 s away.
     const full = { tokens: 300, refillBaseMs: T0 - 3_600_000 }
     const after = spendTokens(full, 1, T0)
     expect(after).toEqual({ tokens: 299, refillBaseMs: T0 })
-    expect(refillTokens(after, T0 + 59_999).available).toBe(299)
-    expect(refillTokens(after, T0 + 60_000).available).toBe(300)
+    expect(refillTokens(after, T0 + 5_999).available).toBe(299)
+    expect(refillTokens(after, T0 + 6_000).available).toBe(300)
   })
 
-  it('keeps the remainder of a minute and never exceeds 300', () => {
+  it('keeps the remainder of a refill period and never exceeds 300', () => {
     const state = { tokens: 10, refillBaseMs: T0 }
-    const later = spendTokens(state, 1, T0 + 90_000)
-    // One refill happened at +60 s; the next is due at +120 s, not +150 s.
-    expect(later).toEqual({ tokens: 10, refillBaseMs: T0 + 60_000 })
-    expect(nextRefillAt(later, T0 + 90_000)).toBe(T0 + 120_000)
+    const later = spendTokens(state, 1, T0 + 9_000)
+    // One refill happened at +6 s; the next is due at +12 s, not +15 s.
+    expect(later).toEqual({ tokens: 10, refillBaseMs: T0 + 6_000 })
+    expect(nextRefillAt(later, T0 + 9_000)).toBe(T0 + 12_000)
     expect(refillTokens(state, T0 + 10 * 86_400_000).available).toBe(ACTOR_MAX_TOKENS)
   })
 

@@ -345,7 +345,8 @@ describe('shared island in workerd', () => {
     b.send({ v: 1, type: 'sync' })
     const snapshot = await b.next('snapshot')
     expect(snapshot.global).toMatchObject({ dayUtc: '2026-11-13', used: 0 })
-    expect(snapshot.actor.available).toBe(FULL - 99)
+    // A minute later, ten 6 s refills have come in.
+    expect(snapshot.actor.available).toBe(FULL - 90)
     expect((await b.edit(land(SAND), tiles(1, 16))).status).toBe('applied')
   }, 20_000)
 

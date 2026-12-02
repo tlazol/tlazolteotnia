@@ -84,7 +84,7 @@ tables inside it are created and versioned by the object itself (not D1 migratio
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| Personal quota | 300 tiles, one more every 60 s (fixed requirement) | `src/lib/island-policy.ts` |
+| Personal quota | 300 tiles, one more every 6 s (fixed requirement) | `src/lib/island-policy.ts` |
 | Island-wide | 16,000 tiles per UTC day | `DAILY_TILE_LIMIT` |
 | New visitor ids | 1,000 per UTC day; 32,000 rows in total | `NEW_ACTORS_PER_DAY`, `MAX_ACTOR_ROWS` |
 | Upkeep writes | 2,000 rows per UTC day (cleanup, alarm, setup) | `ADMIN_ROW_BUDGET_PER_DAY` |

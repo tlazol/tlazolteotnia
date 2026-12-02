@@ -3,10 +3,10 @@
 
 import { ISLAND_CENTER, ISLAND_COLUMNS, type IslandWorld, WATER } from './island-world'
 
-// ---- Personal quota (user requirement: 300 tiles, one more every 60 s) ------
+// ---- Personal quota (user requirement: 300 tiles, one more every 6 s) -------
 export const ACTOR_MAX_TOKENS = 300
 export const ACTOR_INITIAL_TOKENS = 300
-export const ACTOR_REFILL_MS = 60_000
+export const ACTOR_REFILL_MS = 6_000
 
 // ---- Island-wide daily limit ---------------------------------------------------
 // Workers Free allows 100,000 SQLite rows written per day for Durable Objects.
@@ -80,7 +80,8 @@ export function normalizeProtectedArea(world: IslandWorld, grass: number) {
 export type ActorTokens = { tokens: number; refillBaseMs: number }
 
 // What is available now, and the base the next refill counts from. A full
-// bucket does not bank waiting time: spending from a full bucket starts a fresh minute.
+// bucket does not bank waiting time: spending from a full bucket starts a
+// fresh refill period.
 export function refillTokens(state: ActorTokens | null, now: number) {
   if (!state || state.tokens >= ACTOR_MAX_TOKENS) {
     return { available: state ? ACTOR_MAX_TOKENS : ACTOR_INITIAL_TOKENS, base: now }

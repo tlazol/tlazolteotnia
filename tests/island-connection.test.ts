@@ -433,7 +433,7 @@ describe('quota estimates', () => {
   it('counts refills since the message without exceeding 300', () => {
     const quota = { ...actor(), available: 3, nextRefillAt: 1_000 } as ActorQuota
     expect(estimateActor(quota, 999)).toEqual({ available: 3, nextRefillAt: 1_000 })
-    expect(estimateActor(quota, 1_000)).toEqual({ available: 4, nextRefillAt: 61_000 })
+    expect(estimateActor(quota, 1_000)).toEqual({ available: 4, nextRefillAt: 7_000 })
     expect(estimateActor(quota, 100_000_000).available).toBe(300)
   })
 })
