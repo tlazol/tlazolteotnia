@@ -1,4 +1,5 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from '@tanstack/react-router'
+import { getAnalyticsScripts } from '#/lib/analytics'
 import { siteName } from '#/lib/site'
 import { bodyClassName, headingResetClassName, siteShellClassName } from '#/lib/styles'
 import appCss from '../app.css?url'
@@ -27,7 +28,8 @@ export const Route = createRootRoute({
         rel: 'stylesheet',
         href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700;900&family=Space+Grotesk:wght@600;700&family=WDXL+Lubrifont+JP+N&display=swap'
       }
-    ]
+    ],
+    scripts: getAnalyticsScripts()
   }),
   component: Outlet,
   shellComponent: RootDocument,

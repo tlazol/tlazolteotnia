@@ -11,8 +11,8 @@ export function createCspNonce() {
 }
 
 function createContentSecurityPolicy(nonce: string) {
-  const scriptSrc = ["'self'", `'nonce-${nonce}'`]
-  const connectSrc = ["'self'"]
+  const scriptSrc = ["'self'", `'nonce-${nonce}'`, ...analyticsScriptSources]
+  const connectSrc = ["'self'", ...analyticsConnectSources]
 
   if (import.meta.env.DEV) {
     scriptSrc.push("'unsafe-eval'")
@@ -38,6 +38,15 @@ function createContentSecurityPolicy(nonce: string) {
     "form-action 'self'"
   ].join('; ')
 }
+
+// Google Analytics 4 (src/lib/analytics.ts). Its beacons also go to regional
+// google-analytics.com hosts, hence the wildcards; images are already https:.
+const analyticsScriptSources = ['https://www.googletagmanager.com']
+const analyticsConnectSources = [
+  'https://*.google-analytics.com',
+  'https://*.analytics.google.com',
+  'https://*.googletagmanager.com'
+]
 
 const commonSecurityHeaders = {
   'X-Content-Type-Options': 'nosniff',

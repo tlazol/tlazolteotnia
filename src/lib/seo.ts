@@ -135,3 +135,21 @@ export function getPostHead(post?: BlogPost) {
     links: [{ rel: 'canonical', href: postUrl }]
   }
 }
+
+export function getPrivacyHead() {
+  const title = `プライバシーポリシー | ${siteName}`
+  const description = `${siteName} で扱う情報（アクセス解析、Cookie、外部サービス）と、その使い道`
+  const url = `${siteOrigin}/privacy`
+  return {
+    meta: [
+      { title },
+      { name: 'description', content: description },
+      { property: 'og:title', content: title },
+      { property: 'og:description', content: description },
+      { property: 'og:type', content: 'website' },
+      { property: 'og:url', content: url },
+      ...getSharedMeta()
+    ],
+    links: [{ rel: 'canonical', href: url }]
+  }
+}

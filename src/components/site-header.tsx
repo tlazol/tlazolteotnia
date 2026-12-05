@@ -73,6 +73,7 @@ export function SiteHeader({
           <a href={xUrl}>X / Twitter ↗</a>
           <a href="/rss.xml">RSS</a>
           <a href="/atom.xml">Atom</a>
+          <Link to="/privacy">プライバシーポリシー</Link>
         </nav>
         {children}
       </div>

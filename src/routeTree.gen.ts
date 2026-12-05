@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TownRouteImport } from './routes/_town'
 import { Route as AtomDotxmlRouteImport } from './routes/atom[.]xml'
 import { Route as BlogRouteImport } from './routes/blog'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TownIndexRouteImport } from './routes/_town.index'
@@ -29,6 +30,11 @@ const AtomDotxmlRoute = AtomDotxmlRouteImport.update({
 const BlogRoute = BlogRouteImport.update({
   id: '/blog',
   path: '/blog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RssDotxmlRoute = RssDotxmlRouteImport.update({
@@ -56,6 +62,7 @@ export interface FileRoutesByFullPath {
   '/': typeof TownIndexRoute
   '/atom.xml': typeof AtomDotxmlRoute
   '/blog': typeof BlogRoute
+  '/privacy': typeof PrivacyRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/blog/$slug': typeof TownBlogSlugRoute
@@ -63,6 +70,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/atom.xml': typeof AtomDotxmlRoute
   '/blog': typeof BlogRoute
+  '/privacy': typeof PrivacyRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/': typeof TownIndexRoute
@@ -73,6 +81,7 @@ export interface FileRoutesById {
   '/_town': typeof TownRouteWithChildren
   '/atom.xml': typeof AtomDotxmlRoute
   '/blog': typeof BlogRoute
+  '/privacy': typeof PrivacyRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_town/': typeof TownIndexRoute
@@ -81,14 +90,28 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/atom.xml' | '/blog' | '/rss.xml' | '/sitemap.xml' | '/blog/$slug'
+    | '/'
+    | '/atom.xml'
+    | '/blog'
+    | '/privacy'
+    | '/rss.xml'
+    | '/sitemap.xml'
+    | '/blog/$slug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/atom.xml' | '/blog' | '/rss.xml' | '/sitemap.xml' | '/' | '/blog/$slug'
+  to:
+    | '/atom.xml'
+    | '/blog'
+    | '/privacy'
+    | '/rss.xml'
+    | '/sitemap.xml'
+    | '/'
+    | '/blog/$slug'
   id:
     | '__root__'
     | '/_town'
     | '/atom.xml'
     | '/blog'
+    | '/privacy'
     | '/rss.xml'
     | '/sitemap.xml'
     | '/_town/'
@@ -99,6 +122,7 @@ export interface RootRouteChildren {
   TownRoute: typeof TownRouteWithChildren
   AtomDotxmlRoute: typeof AtomDotxmlRoute
   BlogRoute: typeof BlogRoute
+  PrivacyRoute: typeof PrivacyRoute
   RssDotxmlRoute: typeof RssDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
 }
@@ -124,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/blog'
       fullPath: '/blog'
       preLoaderRoute: typeof BlogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rss.xml': {
@@ -173,6 +204,7 @@ const rootRouteChildren: RootRouteChildren = {
   TownRoute: TownRouteWithChildren,
   AtomDotxmlRoute: AtomDotxmlRoute,
   BlogRoute: BlogRoute,
+  PrivacyRoute: PrivacyRoute,
   RssDotxmlRoute: RssDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
 }

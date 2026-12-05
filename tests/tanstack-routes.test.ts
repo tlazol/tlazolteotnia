@@ -17,6 +17,7 @@ describe('TanStack route and server integration primitives', () => {
     expect(router.routesByPath['/'].id).toBe('/_town/')
     expect(router.routesByPath['/blog/$slug'].id).toBe('/_town/blog/$slug')
     expect(router.routesById['/_town/blog/$slug'].parentRoute.id).toBe('/_town')
+    expect(router.routesByPath['/privacy'].id).toBe('/privacy')
   })
 
   it('creates a different CSP nonce for each request', () => {
@@ -42,6 +43,12 @@ describe('TanStack route and server integration primitives', () => {
     expect(headers['Content-Security-Policy']).toContain("'nonce-request-nonce'")
     expect(headers['Content-Security-Policy']).toContain(
       "frame-src 'self' https://www.youtube-nocookie.com;"
+    )
+    expect(headers['Content-Security-Policy']).toMatch(
+      /script-src [^;]*https:\/\/www\.googletagmanager\.com/
+    )
+    expect(headers['Content-Security-Policy']).toMatch(
+      /connect-src [^;]*https:\/\/\*\.google-analytics\.com/
     )
     expect(headers).toMatchObject({
       'X-Content-Type-Options': 'nosniff',
