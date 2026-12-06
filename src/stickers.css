@@ -24,7 +24,7 @@
 .site-wordmark {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 10px;
   color: #f4f4f7;
   font:
     600 16px "Space Grotesk",
@@ -32,9 +32,10 @@
   letter-spacing: -0.6px;
   text-decoration: none;
 }
-.site-wordmark span {
-  font-size: 20px;
-  color: #c8c5d3;
+.site-wordmark__mark {
+  flex: none;
+  width: 27px;
+  height: 22px;
 }
 .site-menu-toggle {
   width: 36px;
@@ -151,6 +152,10 @@
   }
   .site-wordmark {
     font-size: 14px;
+  }
+  .site-wordmark__mark {
+    width: 24px;
+    height: 20px;
   }
   .site-header__bar {
     gap: 12px;
