@@ -24,17 +24,14 @@
 .site-wordmark {
   display: flex;
   align-items: center;
-  gap: 13px;
-  color: #f4f4f7;
-  font:
-    600 16px "Space Grotesk",
-    sans-serif;
-  letter-spacing: -0.6px;
+  min-height: 36px;
   text-decoration: none;
 }
-.site-wordmark span {
-  font-size: 20px;
-  color: #c8c5d3;
+/* viewBox is 944 × 124 */
+.site-wordmark__logo {
+  flex: none;
+  width: 160px;
+  height: 21px;
 }
 .site-menu-toggle {
   width: 36px;
@@ -149,8 +146,9 @@
     top: 16px;
     left: 16px;
   }
-  .site-wordmark {
-    font-size: 14px;
+  .site-wordmark__logo {
+    width: 137px;
+    height: 18px;
   }
   .site-header__bar {
     gap: 12px;

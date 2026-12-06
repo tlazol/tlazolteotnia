@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+<rect width="1000" height="1000" fill="#101114"/>
+<g transform="translate(190.00 246.36) scale(4.6970)">
+<path d="M12 12H108A12 12 0 0 1 108 36H100V96A12 12 0 0 1 76 96V36H44V96A12 12 0 0 1 20 96V36H12A12 12 0 0 1 12 12Z" transform="translate(12 -12)" fill="#175632"/>
+<path d="M12 12H108A12 12 0 0 1 108 36H100V96A12 12 0 0 1 76 96V36H44V96A12 12 0 0 1 20 96V36H12A12 12 0 0 1 12 12Z" transform="translate(6 -6)" fill="#23a355"/>
+<path d="M12 12H108A12 12 0 0 1 108 36H100V96A12 12 0 0 1 76 96V36H44V96A12 12 0 0 1 20 96V36H12A12 12 0 0 1 12 12Z" fill="#f4f4f7"/>
+<path d="M76 36H100V96A12 12 0 0 1 76 96Z" fill="#31ff80"/>
+</g>
+</svg>

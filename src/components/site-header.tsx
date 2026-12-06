@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { artStationUrl, authorAccount, authorName, siteName, xUrl } from '#/lib/site'
+import { SiteWordmark } from './site-wordmark'
 
 export function SiteHeader({
   children,
@@ -42,8 +43,7 @@ export function SiteHeader({
     <header className="site-header" ref={header}>
       <div className="site-header__bar">
         <Link className="site-wordmark" to="/" aria-label={`${siteName} — ホーム`}>
-          {siteName}
-          <span aria-hidden="true">✳</span>
+          <SiteWordmark className="site-wordmark__logo" />
         </Link>
         <button
           ref={toggleRef}
