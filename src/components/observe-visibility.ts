@@ -1,4 +1,4 @@
-// A folded transcript, a slide scrolled out of view, and a background tab all hide its artwork.
+// Artwork scrolled out of view or in a background tab is hidden.
 export function observeVisibility(element: Element, notify: (visible: boolean) => void) {
   let intersecting = false
   const update = () => notify(intersecting && !document.hidden)

@@ -20,10 +20,8 @@ export const Route = createFileRoute('/_town/blog/$slug')({
 
 function BlogPost() {
   const { post } = Route.useLoaderData()
-  const { posts, residents } = useTownCatalog()
-  return (
-    <ArticleContent key={post.slug} post={post} posts={posts} resident={residents.get(post.slug)} />
-  )
+  const { posts } = useTownCatalog()
+  return <ArticleContent key={post.slug} post={post} posts={posts} />
 }
 
 function BlogPostError() {

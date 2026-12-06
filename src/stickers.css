@@ -1,7 +1,5 @@
 @import "./styles/article.css";
 @import "./styles/markdown.css";
-@import "./styles/flash-reader.css";
-@import "./styles/flash-motion.css";
 
 .site-header {
   position: fixed;
