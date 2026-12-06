@@ -17,8 +17,6 @@ export function MarkdownBody({ body, baseUrl }: { body: string; baseUrl?: string
 type MarkdownOptions = {
   baseUrl?: string
   imageLoading?: 'lazy' | 'eager'
-  // Only the full article owns fragment targets when the same content appears in a slide.
-  omitAnchors?: boolean
 }
 
 export function MarkdownBlocks({ tokens, ...options }: { tokens: Token[] } & MarkdownOptions) {
@@ -35,7 +33,7 @@ function renderBlock(token: Token, key: number, options: MarkdownOptions): React
     case 'def':
       return null
     case 'html':
-      return options.omitAnchors ? null : renderAnchor(token as Tokens.HTML, key)
+      return renderAnchor(token as Tokens.HTML, key)
     case 'heading': {
       const heading = token as Tokens.Heading
 
@@ -136,20 +134,16 @@ function isEmojiOnly(value: string) {
   return /^\p{Extended_Pictographic}\uFE0F?$/u.test(value.trim())
 }
 
-type InlineOptions = MarkdownOptions & {
-  decorateText?: (value: string, code?: boolean) => ReactNode
-}
-
-export function renderMarkdownInline(tokens: Token[], options: InlineOptions = {}): ReactNode[] {
+function renderMarkdownInline(tokens: Token[], options: MarkdownOptions): ReactNode[] {
   return tokens.map((token, index) => renderInlineToken(token, index, options))
 }
 
-function renderInlineToken(token: Token, key: number, options: InlineOptions): ReactNode {
+function renderInlineToken(token: Token, key: number, options: MarkdownOptions): ReactNode {
   switch (token.type) {
     case 'text':
       return <Fragment key={key}>{renderText(token as Tokens.Text, options)}</Fragment>
     case 'escape':
-      return <Fragment key={key}>{decorateText((token as Tokens.Escape).text, options)}</Fragment>
+      return (token as Tokens.Escape).text
     case 'strong': {
       const strong = token as Tokens.Strong
 
@@ -166,7 +160,7 @@ function renderInlineToken(token: Token, key: number, options: InlineOptions): R
       return <del key={key}>{renderMarkdownInline(del.tokens, options)}</del>
     }
     case 'codespan':
-      return <code key={key}>{decorateText((token as Tokens.Codespan).text, options, true)}</code>
+      return <code key={key}>{(token as Tokens.Codespan).text}</code>
     case 'br':
       return <br key={key} />
     case 'link':
@@ -174,7 +168,7 @@ function renderInlineToken(token: Token, key: number, options: InlineOptions): R
     case 'image':
       return renderImage(token as Tokens.Image, key, options)
     case 'html':
-      return options.omitAnchors ? null : renderAnchor(token as Tokens.HTML, key)
+      return renderAnchor(token as Tokens.HTML, key)
     default: {
       const unknownToken = token as { text?: string }
 
@@ -185,14 +179,8 @@ function renderInlineToken(token: Token, key: number, options: InlineOptions): R
   }
 }
 
-function decorateText(value: string, options: InlineOptions, code = false) {
-  return options.decorateText ? options.decorateText(value, code) : value
-}
-
-function renderText(token: Tokens.Text, options: InlineOptions) {
-  return token.tokens
-    ? renderMarkdownInline(token.tokens, options)
-    : decorateText(token.text, options)
+function renderText(token: Tokens.Text, options: MarkdownOptions) {
+  return token.tokens ? renderMarkdownInline(token.tokens, options) : token.text
 }
 
 function renderAnchor(token: Tokens.HTML, key: number) {
@@ -202,7 +190,7 @@ function renderAnchor(token: Tokens.HTML, key: number) {
   return id ? <span className="scroll-mt-24" id={id} key={key} /> : null
 }
 
-function renderLink(token: Tokens.Link, key: number, options: InlineOptions) {
+function renderLink(token: Tokens.Link, key: number, options: MarkdownOptions) {
   const children = renderMarkdownInline(token.tokens, options)
 
   if (!isSafeMarkdownUrl(token.href)) {

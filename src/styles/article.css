@@ -1,6 +1,5 @@
 .post-modal__panel {
   --reader-toolbar-height: 49px;
-  --reader-summary-height: 54px;
   --reader-gutter: clamp(1rem, 4vw, 2.75rem);
   --reader-rule: #ffffff26;
   --foil-lilac: #e8c8ff;
@@ -186,9 +185,6 @@
   box-shadow: 0 24px 100px #0009;
   scrollbar-color: #77717f transparent;
 }
-.post-modal__panel:has(.article-transcript[open]) {
-  scroll-padding-block-start: calc(var(--reader-toolbar-height) + var(--reader-summary-height));
-}
 .post-modal__panel:focus {
   outline: none;
 }
@@ -268,78 +264,16 @@
   font-size: 13px;
   font-weight: 600;
 }
-.article-transcript {
-  background: #14171f;
-}
-.article-transcript > summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: var(--reader-summary-height);
-  padding: 8px var(--reader-gutter);
-  border-top: 1px solid var(--reader-rule);
-  color: #f6f2fa;
-  font-size: 14px;
-  font-weight: 700;
-  list-style: none;
-  cursor: pointer;
-}
-.article-transcript[open] > summary {
-  position: sticky;
-  z-index: 1;
-  top: var(--reader-toolbar-height);
-  background: #14171f;
-  box-shadow: 0 1px var(--reader-rule);
-}
-.article-transcript [id] {
+.post-modal__article [id] {
   scroll-margin-block-start: 0.5rem;
 }
-.article-transcript > summary:focus-visible {
-  outline-offset: -4px;
-}
-.article-transcript > summary:hover {
-  background: #ffffff0c;
-}
-.article-transcript > summary::-webkit-details-marker {
-  display: none;
-}
-.article-transcript > summary::before {
-  content: "";
-  width: 16px;
-  height: 12px;
-  background: linear-gradient(var(--foil-lilac) 0 0) top left / 100% 2px,
-    linear-gradient(var(--foil-lilac) 0 0) center left / 100% 2px,
-    linear-gradient(var(--foil-lilac) 0 0) bottom left / 65% 2px;
-  background-repeat: no-repeat;
-}
-.article-transcript > summary::after {
-  content: "";
-  width: 9px;
-  height: 9px;
-  margin-inline-start: auto;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-.article-transcript[open] > summary::after {
-  transform: rotate(225deg);
-}
-.article-transcript:not([open]) .article-transcript__collapse,
-.article-transcript[open] .article-transcript__label {
-  display: none;
-}
-.article-transcript > article {
+.post-modal__article > article {
   max-width: 48rem;
   margin: 0 auto;
   padding: 0 var(--reader-gutter) 2.5rem;
 }
-
-/* The open transcript is its own reading mode. Its native disclosure works before hydration. */
-.flash-reader:has(+ .article-transcript[open]) {
-  display: none;
-}
 @supports (background-clip: text) {
-  .article-page :is(.markdown-body :is(h2, h3, h4, h5, h6), .flash-card--heading) {
+  .article-page .markdown-body :is(h2, h3, h4, h5, h6) {
     background-image:
       repeating-linear-gradient(125deg, #fff0 0 2px, #ffffff38 2px 3px, #fff0 3px 5px),
       var(--post-spectrum);
@@ -356,13 +290,8 @@
     border-radius: 12px;
   }
 }
-@media (max-height: 440px) {
-  .post-modal__panel {
-    --reader-summary-height: 44px;
-  }
-}
 @media (forced-colors: active) {
-  .article-page :is(.markdown-body :is(h2, h3, h4, h5, h6), .flash-card--heading) {
+  .article-page .markdown-body :is(h2, h3, h4, h5, h6) {
     background: none;
     color: CanvasText;
   }

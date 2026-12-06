@@ -578,7 +578,6 @@ export function ArticleTown() {
       )}
       {openSlug && (
         <PostModal
-          loaded={loaded}
           slug={openSlug}
           title={openedPost?.title ?? '記事'}
           onClose={closePost}

@@ -5,14 +5,12 @@ import { PixelIcon } from './island-icons'
 
 export function PostModal({
   slug,
-  loaded,
   title,
   onClose,
   fallbackFocus,
   children
 }: {
   slug: string
-  loaded: boolean
   title: string
   onClose: () => void
   // Used when nothing had focus before opening, e.g. a post opened by URL.
@@ -51,19 +49,15 @@ export function PostModal({
     }
   }, [])
 
-  // Keep the same modal across recommendations, but start each article at its cover.
+  // Keep the same modal across recommendations, but start each article at its top.
   useLayoutEffect(() => {
     if (!slug || !panel.current) return
     if (!window.location.hash) panel.current.scrollTop = 0
     const focus = document.activeElement
     if (focus === panel.current || focus === dialog.current || focus === document.body) {
-      const initialControl = loaded
-        ? panel.current.querySelector<HTMLElement>('[data-post-initial-focus]')
-        : null
-      const target = initialControl ?? panel.current
-      target.focus({ preventScroll: true })
+      panel.current.focus({ preventScroll: true })
     }
-  }, [slug, loaded])
+  }, [slug])
 
   return (
     <dialog

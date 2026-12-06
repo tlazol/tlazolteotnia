@@ -55,16 +55,14 @@
   margin-block-start: 0.3em;
 }
 
-.markdown-body a,
-.flash-card a {
+.markdown-body a {
   color: var(--foil-blue);
   text-decoration: underline;
   text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;
 }
 
-.markdown-body a:hover,
-.flash-card a:hover {
+.markdown-body a:hover {
   color: var(--foil-gold);
 }
 
