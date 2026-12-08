@@ -1,4 +1,5 @@
 import { parse as parseYaml } from 'yaml'
+import { getYouTubeShortId, getYouTubeShortUrl } from '#/lib/youtube'
 
 export type BlogPost = {
   slug: string
@@ -8,6 +9,8 @@ export type BlogPost = {
   updated?: string
   description: string
   tags: string[]
+  /** Canonical YouTube Shorts URL made from this post; shown at the top of the article. */
+  youtubeShort?: string
   body: string
 }
 
@@ -56,6 +59,7 @@ const allowedFrontmatterFields = new Set([
   'updated',
   'description',
   'tags',
+  'youtubeShort',
   'draft'
 ])
 
@@ -108,6 +112,10 @@ export function parseBlogPost(source: string, sourcePath: string): BlogPostRecor
     issues
   )
   const tags = requiredTags(frontmatter.tags, sourcePath, issues)
+  const youtubeShort =
+    frontmatter.youtubeShort === undefined
+      ? undefined
+      : requiredYouTubeShort(frontmatter.youtubeShort, sourcePath, issues)
   const draft = requiredBoolean(frontmatter.draft, sourcePath, 'draft', issues)
   const body = source.slice(match[0].length)
 
@@ -134,6 +142,7 @@ export function parseBlogPost(source: string, sourcePath: string): BlogPostRecor
     ...(updated ? { updated } : {}),
     description: description as string,
     tags: tags as string[],
+    ...(youtubeShort ? { youtubeShort } : {}),
     draft: draft as boolean,
     body,
     sourcePath
@@ -270,6 +279,19 @@ function requiredTags(value: unknown, path: string, issues: BlogPostValidationIs
   }
 
   return tags
+}
+
+function requiredYouTubeShort(value: unknown, path: string, issues: BlogPostValidationIssue[]) {
+  const videoId = typeof value === 'string' ? getYouTubeShortId(value.trim()) : undefined
+
+  if (!videoId) {
+    issues.push(
+      issue(path, 'youtubeShort', 'must be a YouTube Shorts URL (https://youtube.com/shorts/<id>)')
+    )
+    return undefined
+  }
+
+  return getYouTubeShortUrl(videoId)
 }
 
 function requiredBoolean(

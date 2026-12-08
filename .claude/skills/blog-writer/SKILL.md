@@ -93,6 +93,7 @@ draft: true
 ```
 
 - `draft` は `true` で作る。公開は筆者が決める。
+- 記事を YouTube ショート動画にしたときは、`youtubeShort: "https://youtube.com/shorts/<id>"` を足す（任意）。記事の先頭に縦型のプレーヤーが出る。
 - tags は既存記事で使われているタグを優先する（`grep -h '^tags' content/blog/*.md` で確認する）。
 
 ## 表記の仕上げ

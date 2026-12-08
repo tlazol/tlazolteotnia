@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
 import { getRelatedPosts } from '#/lib/related-posts'
 import { authorName, getBlogPostOgImagePath } from '#/lib/site'
+import { ArticleShort } from './article-short'
 import { ArticleSticker } from './article-sticker'
 import { MarkdownBlocks } from './markdown-body'
 
@@ -36,6 +37,7 @@ export function ArticleContent({
           ))}
         </ul>
       </header>
+      {post.youtubeShort && <ArticleShort url={post.youtubeShort} title={post.title} />}
       <MarkdownBlocks tokens={tokens} imageLoading="lazy" />
       {relatedPosts.length > 0 && (
         <section className="related-posts" aria-labelledby="related-posts-heading">

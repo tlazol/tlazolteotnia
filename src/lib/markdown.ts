@@ -1,5 +1,6 @@
 import type { Token } from 'marked'
 import { siteOrigin } from '#/lib/site'
+import { getYouTubeEmbedUrl } from '#/lib/youtube'
 
 const safeProtocols = new Set(['http:', 'https:', 'mailto:', 'tel:'])
 const plainCodeLanguages = new Set(['text', 'txt', 'plain', 'plaintext'])
@@ -35,27 +36,6 @@ export function isSafeMarkdownUrl(url: string) {
     return safeProtocols.has(new URL(url, siteOrigin).protocol)
   } catch {
     return false
-  }
-}
-
-export function getYouTubeEmbedUrl(value: string) {
-  try {
-    const url = new URL(value)
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined
-
-    const videoId =
-      url.hostname === 'youtu.be'
-        ? url.pathname.slice(1)
-        : (url.hostname === 'www.youtube.com' || url.hostname === 'youtube.com') &&
-            url.pathname === '/watch'
-          ? url.searchParams.get('v')
-          : null
-
-    return videoId && /^[\w-]{11}$/.test(videoId)
-      ? `https://www.youtube-nocookie.com/embed/${videoId}`
-      : undefined
-  } catch {
-    return undefined
   }
 }
 

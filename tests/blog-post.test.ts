@@ -71,6 +71,38 @@ describe('blog post parser', () => {
     )
   })
 
+  it('accepts an optional YouTube Shorts URL and stores it without tracking parameters', () => {
+    const withShort = (url: string) =>
+      validFrontmatter.replace('draft: false', `youtubeShort: "${url}"\ndraft: false`)
+
+    expect(
+      parseBlogPost(
+        withShort('https://youtube.com/shorts/OsaolOHHW3M?si=lULVYiJVz61T1ERn'),
+        'content/blog/short.md'
+      ).youtubeShort
+    ).toBe('https://www.youtube.com/shorts/OsaolOHHW3M')
+    expect(
+      parseBlogPost(withShort('https://m.youtube.com/shorts/OsaolOHHW3M/'), 'content/blog/short.md')
+        .youtubeShort
+    ).toBe('https://www.youtube.com/shorts/OsaolOHHW3M')
+    expect(parseBlogPost(validFrontmatter, 'content/blog/plain.md')).not.toHaveProperty(
+      'youtubeShort'
+    )
+
+    for (const url of [
+      'https://www.youtube.com/watch?v=OsaolOHHW3M',
+      'https://youtube.com/shorts/invalid',
+      'https://youtube.com.evil.example/shorts/OsaolOHHW3M',
+      'javascript:alert(1)'
+    ]) {
+      expectValidationError(withShort(url), 'youtubeShort: must be a YouTube Shorts URL')
+    }
+    expectValidationError(
+      validFrontmatter.replace('draft: false', 'youtubeShort: 1\ndraft: false'),
+      'youtubeShort:'
+    )
+  })
+
   it('rejects invalid tags, string booleans, unknown fields, and empty published bodies', () => {
     expectValidationError(
       validFrontmatter.replace('["React", "Diary"]', '["React", 1]'),

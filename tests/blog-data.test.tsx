@@ -16,6 +16,28 @@ describe('public article data', () => {
     expect(html).not.toContain('aria-label="リアクションを追加"')
   })
 
+  it('shows the YouTube Shorts version at the top of the article', () => {
+    const result = loadPostData('give-the-ai-precise-instructions')
+    if (!result) throw new Error('Expected a published article')
+    expect(result.post.youtubeShort).toBe('https://www.youtube.com/shorts/OsaolOHHW3M')
+
+    const html = renderToStaticMarkup(<ArticleContent post={result.post} />)
+    expect(html).toContain('src="https://www.youtube-nocookie.com/embed/OsaolOHHW3M"')
+    expect(html).toContain('href="https://www.youtube.com/shorts/OsaolOHHW3M"')
+    expect(html.indexOf('class="article-short"')).toBeGreaterThan(html.indexOf('</header>'))
+    expect(html.indexOf('class="article-short"')).toBeLessThan(
+      html.indexOf('class="markdown-body"')
+    )
+  })
+
+  it('omits the Shorts player for posts without one', () => {
+    const result = loadPostData('react-router-renewal')
+    if (!result) throw new Error('Expected a published article')
+    expect(renderToStaticMarkup(<ArticleContent post={result.post} />)).not.toContain(
+      'article-short'
+    )
+  })
+
   it('returns null for an unknown article', () => {
     expect(loadPostData('missing-post')).toBeNull()
   })
