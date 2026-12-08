@@ -3,6 +3,7 @@ title: "頭の中のイメージを極限まで言語化して AI に伝える�
 date: "2026-10-16"
 description: "昔描いた絵を AI に再現させるため、プロンプトを 5 回にわたって改善した記録。細かな指示で変わる生成結果と、イメージを言語化する難しさを振り返る。"
 tags: ["AI", "画像生成", "プロンプト"]
+youtubeShort: "https://youtube.com/shorts/OsaolOHHW3M"
 draft: false
 ---
 

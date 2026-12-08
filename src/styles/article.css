@@ -79,6 +79,42 @@
 .article-tags li:nth-child(3n) {
   color: var(--foil-pink);
 }
+.article-short {
+  margin: 0;
+  padding: 28px 0 30px;
+  border-bottom: 1px solid transparent;
+  border-image: var(--post-spectrum) 1;
+}
+.article-short__frame {
+  width: min(100%, 320px);
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--reader-rule);
+  border-radius: 16px;
+  background: #000;
+}
+.article-short__frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.article-short__caption {
+  margin-top: 10px;
+  color: var(--foil-lilac);
+  font-size: 0.8rem;
+  text-align: center;
+}
+.article-short__caption a {
+  color: var(--foil-blue);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+.article-short__caption a:hover {
+  color: var(--foil-gold);
+}
 .related-posts {
   margin-top: 48px;
   padding-top: 24px;
