@@ -144,6 +144,7 @@ describe('blog post parser', () => {
     expect(
       sortBlogPostsNewestFirst(posts.filter((post) => !post.draft)).map((post) => post.slug)
     ).toEqual([
+      'designing-a-data-platform-with-codex',
       'ai-agents-without-ssot',
       'claude-code-from-my-phone',
       'tired-of-ai-questions',
