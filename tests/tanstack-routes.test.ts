@@ -50,6 +50,15 @@ describe('TanStack route and server integration primitives', () => {
     expect(headers['Content-Security-Policy']).toMatch(
       /connect-src [^;]*https:\/\/\*\.google-analytics\.com/
     )
+    for (const host of [
+      'https://analytics.google.com',
+      'https://www.google.com',
+      'https://stats.g.doubleclick.net'
+    ]) {
+      expect(headers['Content-Security-Policy']).toMatch(
+        new RegExp(`connect-src [^;]*${host.replaceAll('.', '\\.')}( |;|$)`)
+      )
+    }
     expect(headers).toMatchObject({
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
