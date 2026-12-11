@@ -21,6 +21,14 @@ export function getBlogPostUrl(slug: string) {
   return getAbsoluteUrl(`/blog/${encodeURIComponent(slug)}`)
 }
 
+export function getEnglishBlogPostPath(slug: string) {
+  return `/en/blog/${encodeURIComponent(slug)}`
+}
+
+export function getEnglishBlogPostUrl(slug: string) {
+  return getAbsoluteUrl(getEnglishBlogPostPath(slug))
+}
+
 export function getBlogPostOgImagePath(slug: string) {
   return `/images/og/${encodeURIComponent(slug)}.png`
 }

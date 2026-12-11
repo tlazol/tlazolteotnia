@@ -3,35 +3,65 @@ import { marked } from 'marked'
 import { useMemo } from 'react'
 import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
 import { getRelatedPosts } from '#/lib/related-posts'
-import { authorName, getBlogPostOgImagePath } from '#/lib/site'
+import { authorName, getBlogPostOgImagePath, getEnglishBlogPostPath } from '#/lib/site'
 import { ArticleShort } from './article-short'
 import { ArticleSticker } from './article-sticker'
 import { MarkdownBlocks } from './markdown-body'
 
+const labels = {
+  ja: { updated: '更新', tags: 'タグ', related: 'あわせて読みたい' },
+  en: { updated: 'Updated', tags: 'Tags', related: 'Related posts' }
+} as const
+
 export function ArticleContent({
   post,
-  posts = []
+  posts = [],
+  locale = 'ja',
+  hasEnglish = false
 }: {
   post: BlogPost
   posts?: BlogPostSummary[]
+  /** 'en' renders the English edition, which links back to the Japanese original. */
+  locale?: 'ja' | 'en'
+  hasEnglish?: boolean
 }) {
+  const text = labels[locale]
   const tokens = useMemo(() => marked.lexer(post.body), [post.body])
   const relatedPosts = useMemo(() => getRelatedPosts(post, posts), [post, posts])
   return (
-    <article>
+    <article lang={locale === 'en' ? 'en' : undefined}>
       <header className="article-heading">
         <ArticleSticker post={post} />
         <p className="article-byline">
           <time dateTime={post.date}>{post.date.replaceAll('-', '.')}</time>
           {post.updated && (
             <span>
-              更新 <time dateTime={post.updated}>{post.updated.replaceAll('-', '.')}</time>
+              {text.updated}{' '}
+              <time dateTime={post.updated}>{post.updated.replaceAll('-', '.')}</time>
             </span>
           )}
           <span>{authorName}</span>
         </p>
         <p className="article-description">{post.description}</p>
-        <ul className="article-tags" aria-label="タグ">
+        {locale === 'en' ? (
+          <p className="article-language">
+            Translated from the{' '}
+            <Link to="/blog/$slug" params={{ slug: post.slug }} hrefLang="ja" preload={false}>
+              Japanese original
+            </Link>
+            .
+          </p>
+        ) : (
+          hasEnglish && (
+            <p className="article-language">
+              {/* A plain link: the English edition is its own page outside the town. */}
+              <a href={getEnglishBlogPostPath(post.slug)} hrefLang="en" lang="en">
+                Read this post in English
+              </a>
+            </p>
+          )
+        )}
+        <ul className="article-tags" aria-label={text.tags}>
           {post.tags.map((tag) => (
             <li key={tag}>#{tag}</li>
           ))}
@@ -41,7 +71,7 @@ export function ArticleContent({
       <MarkdownBlocks tokens={tokens} imageLoading="lazy" />
       {relatedPosts.length > 0 && (
         <section className="related-posts" aria-labelledby="related-posts-heading">
-          <h2 id="related-posts-heading">あわせて読みたい</h2>
+          <h2 id="related-posts-heading">{text.related}</h2>
           <ul className="related-posts__list">
             {relatedPosts.map((related) => (
               <li key={related.slug}>

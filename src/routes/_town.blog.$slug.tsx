@@ -13,15 +13,15 @@ export const Route = createFileRoute('/_town/blog/$slug')({
     if (!isValidSlug(params.slug)) throw notFound()
     return requireRouteData(await getPostData({ data: { slug: params.slug } }))
   },
-  head: ({ loaderData }) => getPostHead(loaderData?.post),
+  head: ({ loaderData }) => getPostHead(loaderData?.post, { hasEnglish: loaderData?.hasEnglish }),
   component: BlogPost,
   errorComponent: BlogPostError
 })
 
 function BlogPost() {
-  const { post } = Route.useLoaderData()
+  const { post, hasEnglish } = Route.useLoaderData()
   const { posts } = useTownCatalog()
-  return <ArticleContent key={post.slug} post={post} posts={posts} />
+  return <ArticleContent key={post.slug} post={post} posts={posts} hasEnglish={hasEnglish} />
 }
 
 function BlogPostError() {

@@ -1,4 +1,11 @@
-import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from '@tanstack/react-router'
+import {
+  createRootRoute,
+  HeadContent,
+  Outlet,
+  Scripts,
+  useRouter,
+  useRouterState
+} from '@tanstack/react-router'
 import { getAnalyticsScripts } from '#/lib/analytics'
 import { siteName } from '#/lib/site'
 import { bodyClassName, headingResetClassName, siteShellClassName } from '#/lib/styles'
@@ -39,9 +46,14 @@ export const Route = createRootRoute({
   notFoundComponent: AppNotFound
 })
 
+export function getDocumentLang(pathname: string) {
+  return pathname === '/en' || pathname.startsWith('/en/') ? 'en' : 'ja'
+}
+
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const lang = useRouterState({ select: (state) => getDocumentLang(state.location.pathname) })
   return (
-    <html lang="ja">
+    <html lang={lang}>
       <head>
         <HeadContent />
       </head>

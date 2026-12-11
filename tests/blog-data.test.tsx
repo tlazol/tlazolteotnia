@@ -1,13 +1,19 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { ArticleContent } from '#/components/article-content'
-import { loadHomeData, loadPostData } from '#/lib/blog.server'
+import {
+  getEnglishBlogPosts,
+  loadEnglishPostData,
+  loadHomeData,
+  loadPostData
+} from '#/lib/blog.server'
+import { getEnglishPostHead, getPostHead } from '#/lib/seo'
 
 describe('public article data', () => {
   it('loads and renders an article without visitor state or a database', () => {
     const result = loadPostData('react-router-renewal')
     expect(result).not.toBeNull()
-    expect(Object.keys(result ?? {})).toEqual(['post'])
+    expect(Object.keys(result ?? {})).toEqual(['post', 'hasEnglish'])
     if (!result) throw new Error('Expected a published article')
     expect(result.post.slug).toBe('react-router-renewal')
     const html = renderToStaticMarkup(<ArticleContent post={result.post} />)
@@ -47,5 +53,55 @@ describe('public article data', () => {
     expect(Object.keys(result)).toEqual(['posts'])
     expect(result.posts.length).toBeGreaterThan(20)
     expect(result.posts.some((post) => post.slug === 'react-router-renewal')).toBe(true)
+  })
+
+  it('serves English editions only for published originals', () => {
+    expect(loadEnglishPostData('missing-post')).toBeNull()
+    for (const post of getEnglishBlogPosts()) {
+      expect(loadPostData(post.slug)?.hasEnglish).toBe(true)
+      expect(loadEnglishPostData(post.slug)?.post.slug).toBe(post.slug)
+    }
+  })
+
+  it('links a Japanese post to its English edition only when one exists', () => {
+    const result = loadPostData('react-router-renewal')
+    if (!result) throw new Error('Expected a published article')
+    expect(renderToStaticMarkup(<ArticleContent post={result.post} />)).not.toContain('/en/blog/')
+    expect(renderToStaticMarkup(<ArticleContent post={result.post} hasEnglish />)).toContain(
+      'href="/en/blog/react-router-renewal" hrefLang="en" lang="en"'
+    )
+  })
+
+  it('pairs the two editions with hreflang and keeps each canonical to itself', () => {
+    const result = loadPostData('react-router-renewal')
+    if (!result) throw new Error('Expected a published article')
+    const alternates = [
+      { rel: 'alternate', hrefLang: 'ja', href: 'https://0rga.org/blog/react-router-renewal' },
+      { rel: 'alternate', hrefLang: 'en', href: 'https://0rga.org/en/blog/react-router-renewal' },
+      {
+        rel: 'alternate',
+        hrefLang: 'x-default',
+        href: 'https://0rga.org/blog/react-router-renewal'
+      }
+    ]
+
+    expect(getPostHead(result.post)).toHaveProperty('links', [
+      { rel: 'canonical', href: 'https://0rga.org/blog/react-router-renewal' }
+    ])
+    expect(getPostHead(result.post, { hasEnglish: true })).toHaveProperty('links', [
+      { rel: 'canonical', href: 'https://0rga.org/blog/react-router-renewal' },
+      ...alternates
+    ])
+
+    const english = getEnglishPostHead(result.post)
+    expect(english).toHaveProperty('links', [
+      { rel: 'canonical', href: 'https://0rga.org/en/blog/react-router-renewal' },
+      ...alternates
+    ])
+    expect(english.meta).toContainEqual({ property: 'og:locale', content: 'en_US' })
+    expect(english.meta).toContainEqual({
+      property: 'og:url',
+      content: 'https://0rga.org/en/blog/react-router-renewal'
+    })
   })
 })

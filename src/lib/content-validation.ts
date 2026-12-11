@@ -10,6 +10,8 @@ export type ContentValidationIssue = {
 
 export type ContentValidationInput = {
   posts: BlogPostRecord[]
+  /** English editions from content/blog/en; each must share a slug with a published post. */
+  translations?: BlogPostRecord[]
   publicImagePaths: Set<string>
   ogImageSlugs: Set<string>
 }
@@ -18,6 +20,7 @@ const allowedProtocols = new Set(['http:', 'https:', 'mailto:', 'tel:'])
 
 export function validateContent({
   posts,
+  translations = [],
   publicImagePaths,
   ogImageSlugs
 }: ContentValidationInput): ContentValidationIssue[] {
@@ -25,7 +28,23 @@ export function validateContent({
   const publishedSlugs = new Set(posts.filter((post) => !post.draft).map((post) => post.slug))
   const draftSlugs = new Set(posts.filter((post) => post.draft).map((post) => post.slug))
 
-  for (const post of posts) {
+  for (const translation of translations) {
+    if (draftSlugs.has(translation.slug)) {
+      issues.push({
+        path: translation.sourcePath,
+        reference: translation.slug,
+        message: 'translation of a draft post'
+      })
+    } else if (!publishedSlugs.has(translation.slug)) {
+      issues.push({
+        path: translation.sourcePath,
+        reference: translation.slug,
+        message: 'translation has no published original'
+      })
+    }
+  }
+
+  for (const post of [...posts, ...translations]) {
     marked.walkTokens(marked.lexer(post.body), (token) => {
       if (token.type === 'link') {
         validateLink(token as Tokens.Link, post, publishedSlugs, draftSlugs, issues)

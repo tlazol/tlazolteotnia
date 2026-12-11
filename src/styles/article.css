@@ -60,6 +60,17 @@
   font-size: 0.625rem;
   line-height: 1.8;
 }
+.article-language {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.8;
+  color: var(--muted);
+}
+.article-language a {
+  color: var(--post-accent-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .article-tags {
   display: flex;
   flex-wrap: wrap;
@@ -334,5 +345,40 @@
   .post-modal__close::before {
     forced-color-adjust: none;
     background: ButtonText;
+  }
+}
+/* The English edition is a page of its own: the same reader panel, without the town behind it. */
+.english-reader {
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  min-height: 100svh;
+  padding: 24px;
+}
+.english-reader .post-modal__panel {
+  overflow: visible;
+}
+.english-reader__home,
+.english-reader__original {
+  flex: none;
+  color: #e1dfe7;
+  font: 600 13px / 1 var(--font-mono);
+  text-decoration: none;
+}
+.english-reader__home:hover,
+.english-reader__original:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.english-reader__home {
+  margin-right: auto;
+}
+.english-reader__original {
+  padding: 0 0.5rem;
+}
+@media (max-width: 600px) {
+  .english-reader {
+    padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
   }
 }

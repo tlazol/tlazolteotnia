@@ -4,6 +4,7 @@ import {
   authorName,
   getBlogPostOgImageUrl,
   getBlogPostUrl,
+  getEnglishBlogPostUrl,
   siteDescription,
   siteName,
   siteOgImageUrl,
@@ -26,10 +27,14 @@ const person = {
   sameAs: [xUrl, artStationUrl]
 }
 
-function getSharedMeta() {
+type PostLocale = 'ja' | 'en'
+
+const ogLocales: Record<PostLocale, string> = { ja: 'ja_JP', en: 'en_US' }
+
+function getSharedMeta(locale: PostLocale = 'ja') {
   return [
     { property: 'og:site_name', content: siteName },
-    { property: 'og:locale', content: 'ja_JP' },
+    { property: 'og:locale', content: ogLocales[locale] },
     { name: 'twitter:site', content: xHandle },
     { name: 'twitter:creator', content: xHandle }
   ]
@@ -83,17 +88,40 @@ export function getHomeHead() {
   }
 }
 
-export function getPostHead(post?: BlogPost) {
-  if (!post) {
-    return {
-      meta: [{ title: 'Post not found' }, { name: 'robots', content: 'noindex' }]
-    }
-  }
+export function getPostHead(post?: BlogPost, options: { hasEnglish?: boolean } = {}) {
+  if (!post) return getMissingPostHead()
+  return buildPostHead(post, 'ja', options.hasEnglish ?? false)
+}
 
+/** Head for the English edition at /en/blog/$slug; the Japanese original always exists. */
+export function getEnglishPostHead(post?: BlogPost) {
+  if (!post) return getMissingPostHead()
+  return buildPostHead(post, 'en', true)
+}
+
+function getMissingPostHead() {
+  return {
+    meta: [{ title: 'Post not found' }, { name: 'robots', content: 'noindex' }]
+  }
+}
+
+function buildPostHead(post: BlogPost, locale: PostLocale, translated: boolean) {
   const title = `${post.title} | ${siteName}`
-  const postUrl = getBlogPostUrl(post.slug)
+  const japaneseUrl = getBlogPostUrl(post.slug)
+  const englishUrl = getEnglishBlogPostUrl(post.slug)
+  const postUrl = locale === 'en' ? englishUrl : japaneseUrl
+  // Both editions share the original's card for now.
   const imageUrl = getBlogPostOgImageUrl(post.slug)
   const modified = getBlogPostModifiedDate(post)
+  // Each edition is canonical for itself and names the other, so search engines show
+  // readers the language they search in instead of folding one edition into the other.
+  const alternates = translated
+    ? [
+        { rel: 'alternate', hrefLang: 'ja', href: japaneseUrl },
+        { rel: 'alternate', hrefLang: 'en', href: englishUrl },
+        { rel: 'alternate', hrefLang: 'x-default', href: japaneseUrl }
+      ]
+    : []
 
   return {
     meta: [
@@ -106,7 +134,10 @@ export function getPostHead(post?: BlogPost) {
       ...getImageMeta(imageUrl, title),
       { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: post.description },
-      ...getSharedMeta(),
+      ...getSharedMeta(locale),
+      ...(translated
+        ? [{ property: 'og:locale:alternate', content: ogLocales[locale === 'en' ? 'ja' : 'en'] }]
+        : []),
       { property: 'article:published_time', content: post.date },
       { property: 'article:modified_time', content: modified },
       { property: 'article:author', content: homeUrl },
@@ -124,15 +155,20 @@ export function getPostHead(post?: BlogPost) {
           image: imageUrl,
           datePublished: post.date,
           dateModified: modified,
-          inLanguage: 'ja',
+          inLanguage: locale,
           keywords: post.tags,
+          ...(locale === 'en'
+            ? {
+                translationOfWork: { '@type': 'BlogPosting', '@id': `${japaneseUrl}#article` }
+              }
+            : {}),
           author: person,
           publisher: { '@id': personId },
           isPartOf: { '@id': websiteId }
         }
       }
     ],
-    links: [{ rel: 'canonical', href: postUrl }]
+    links: [{ rel: 'canonical', href: postUrl }, ...alternates]
   }
 }
 

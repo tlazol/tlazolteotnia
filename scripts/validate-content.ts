@@ -6,20 +6,27 @@ import { formatContentValidationIssue, validateContent } from '../src/lib/conten
 
 const projectDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const contentDirectory = path.join(projectDirectory, 'content/blog')
+const englishDirectory = path.join(contentDirectory, 'en')
 const imagesDirectory = path.join(projectDirectory, 'public/images')
 const ogDirectory = path.join(imagesDirectory, 'og')
 
-export async function validateProjectContent() {
-  const filenames = (await readdir(contentDirectory))
-    .filter((filename) => filename.endsWith('.md'))
+async function readSources(directory: string) {
+  const relative = path.relative(projectDirectory, directory).split(path.sep).join('/')
+  const filenames = (await readdir(directory, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+    .map((entry) => entry.name)
     .sort()
-  const sources = await Promise.all(
+  return Promise.all(
     filenames.map(async (filename) => ({
-      path: `content/blog/${filename}`,
-      source: await readFile(path.join(contentDirectory, filename), 'utf8')
+      path: `${relative}/${filename}`,
+      source: await readFile(path.join(directory, filename), 'utf8')
     }))
   )
-  const posts = parseBlogPosts(sources)
+}
+
+export async function validateProjectContent() {
+  const posts = parseBlogPosts(await readSources(contentDirectory))
+  const translations = parseBlogPosts(await readSources(englishDirectory))
   const publicImagePaths = new Set(
     (await readdir(imagesDirectory, { recursive: true }))
       .filter((filename) => typeof filename === 'string')
@@ -30,18 +37,23 @@ export async function validateProjectContent() {
       .filter((filename) => filename.endsWith('.png'))
       .map((filename) => filename.slice(0, -'.png'.length))
   )
-  const issues = validateContent({ posts, publicImagePaths, ogImageSlugs })
+  const issues = validateContent({
+    posts,
+    translations,
+    publicImagePaths,
+    ogImageSlugs
+  })
 
   if (issues.length > 0) {
     throw new Error(issues.map(formatContentValidationIssue).join('\n'))
   }
 
-  return posts
+  return { posts, translations }
 }
 
 validateProjectContent()
-  .then((posts) => {
-    console.log(`Validated ${posts.length} blog posts.`)
+  .then(({ posts, translations }) => {
+    console.log(`Validated ${posts.length} blog posts and ${translations.length} translations.`)
   })
   .catch((error: unknown) => {
     if (error instanceof BlogPostValidationError) {

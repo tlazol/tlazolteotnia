@@ -77,7 +77,59 @@ describe('content validation', () => {
   })
 })
 
-function makePost(slug: string, body: string, draft = false): BlogPostRecord {
+describe('translation validation', () => {
+  it('accepts an English edition of a published post and checks its links', () => {
+    const original = makePost('original', 'Body.')
+    const translation = makePost('original', '[Gone](/blog/gone)', false, 'content/blog/en')
+    const issues = validateContent({
+      posts: [original],
+      translations: [translation],
+      publicImagePaths: new Set(),
+      ogImageSlugs: new Set(['original'])
+    })
+
+    expect(issues).toEqual([
+      {
+        path: 'content/blog/en/original.md',
+        reference: '/blog/gone',
+        message: 'linked public post does not exist'
+      }
+    ])
+  })
+
+  it('rejects English editions without a published original', () => {
+    const draft = makePost('draft', 'Draft body.', true)
+    const issues = validateContent({
+      posts: [draft],
+      translations: [
+        makePost('draft', 'Body.', false, 'content/blog/en'),
+        makePost('orphan', 'Body.', false, 'content/blog/en')
+      ],
+      publicImagePaths: new Set(),
+      ogImageSlugs: new Set()
+    })
+
+    expect(issues).toEqual([
+      {
+        path: 'content/blog/en/draft.md',
+        reference: 'draft',
+        message: 'translation of a draft post'
+      },
+      {
+        path: 'content/blog/en/orphan.md',
+        reference: 'orphan',
+        message: 'translation has no published original'
+      }
+    ])
+  })
+})
+
+function makePost(
+  slug: string,
+  body: string,
+  draft = false,
+  directory = 'content/blog'
+): BlogPostRecord {
   return parseBlogPost(
     [
       '---',
@@ -89,6 +141,6 @@ function makePost(slug: string, body: string, draft = false): BlogPostRecord {
       '---',
       body
     ].join('\n'),
-    `content/blog/${slug}.md`
+    `${directory}/${slug}.md`
   )
 }

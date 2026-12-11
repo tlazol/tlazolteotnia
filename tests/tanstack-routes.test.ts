@@ -2,6 +2,7 @@ import { createMemoryHistory, createRouter } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
 import { requireRouteData } from '#/lib/route-helpers'
 import { createCspNonce, createHtmlSecurityHeaders } from '#/lib/security-headers'
+import { getDocumentLang } from '#/routes/__root'
 import { getLegacyBlogRedirect } from '#/routes/blog'
 import { routeTree } from '#/routeTree.gen'
 
@@ -18,6 +19,15 @@ describe('TanStack route and server integration primitives', () => {
     expect(router.routesByPath['/blog/$slug'].id).toBe('/_town/blog/$slug')
     expect(router.routesById['/_town/blog/$slug'].parentRoute.id).toBe('/_town')
     expect(router.routesByPath['/privacy'].id).toBe('/privacy')
+    // English editions are standalone pages, not posts opened over the Japanese town.
+    expect(router.routesById['/en/blog/$slug'].parentRoute.id).toBe('__root__')
+  })
+
+  it('marks English pages with lang="en" and everything else with lang="ja"', () => {
+    expect(getDocumentLang('/en/blog/some-post')).toBe('en')
+    expect(getDocumentLang('/en')).toBe('en')
+    expect(getDocumentLang('/blog/some-post')).toBe('ja')
+    expect(getDocumentLang('/english-post')).toBe('ja')
   })
 
   it('creates a different CSP nonce for each request', () => {
