@@ -3,7 +3,7 @@ title: "Building a Chat UI? Enter-to-Send People, Please Think About Us Enter-to
 date: "2026-12-11"
 description: "A quick rant about chat UIs that send on Enter, and how they trip up people who press Enter to confirm IME text conversion."
 tags: ["UI", "IME", "i18n"]
-draft: true
+draft: false
 ---
 
 Just a quick rant.
