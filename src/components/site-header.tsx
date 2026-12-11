@@ -41,22 +41,17 @@ export function SiteHeader({
 
   return (
     <header className="site-header" ref={header}>
-      <div className="site-header__bar">
-        <Link className="site-wordmark" to="/" aria-label={`${siteName} — ホーム`}>
-          <SiteWordmark className="site-wordmark__logo" />
-        </Link>
-        <button
-          ref={toggleRef}
-          type="button"
-          className="site-menu-toggle"
-          aria-label={open ? 'メニューを閉じる' : 'メニューを開く'}
-          aria-expanded={open}
-          aria-controls="site-menu"
-          onClick={() => setOpen(!open)}
-        >
-          {open ? '−' : '+'}
-        </button>
-      </div>
+      <button
+        ref={toggleRef}
+        type="button"
+        className="site-wordmark"
+        aria-label={`${siteName} のメニューを${open ? '閉じる' : '開く'}`}
+        aria-expanded={open}
+        aria-controls="site-menu"
+        onClick={() => setOpen((current) => !current)}
+      >
+        <SiteWordmark className="site-wordmark__logo" />
+      </button>
       <div className="site-menu" id="site-menu" hidden={!open}>
         <div className="site-menu__profile">
           <strong>{authorName}</strong>

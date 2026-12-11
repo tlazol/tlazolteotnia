@@ -61,7 +61,6 @@ export function useIsland({
 }) {
   const [status, setStatus] = useState<IslandStatus>('loading')
   const [size, setSize] = useState<SceneSize>({ width: 0, height: 0 })
-  const [zoom, setZoom] = useState(2)
   const [shared, setShared] = useState<ConnectionState | null>(null)
   // Bumped when an island first arrives (live or read-only), to start drawing.
   const [islandKey, setIslandKey] = useState(0)
@@ -101,7 +100,6 @@ export function useIsland({
     const clamped = clampView(next, sizeRef.current)
     view.current = clamped
     islandSession.view = clamped
-    setZoom(clamped.zoom)
     renderer.current?.setView(clamped, sizeRef.current)
   }, [])
 
@@ -462,7 +460,6 @@ export function useIsland({
   return {
     status,
     size,
-    zoom,
     shared,
     surface,
     canvas,

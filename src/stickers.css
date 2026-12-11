@@ -8,38 +8,20 @@
   left: 28px;
   max-width: calc(100vw - 40px);
 }
-.site-header__bar {
-  display: flex;
-  width: fit-content;
-  align-items: center;
-  gap: 20px;
-  padding: 5px 6px 5px 16px;
-  border: 1px solid #ffffff18;
-  border-radius: 9px;
-  background: #101114ed;
-  box-shadow: 0 4px 20px #0003;
-}
 .site-wordmark {
   display: flex;
   align-items: center;
-  min-height: 36px;
-  text-decoration: none;
+  min-height: 48px;
+  padding: 0 17px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 /* viewBox is 944 × 124 */
 .site-wordmark__logo {
   flex: none;
   width: 160px;
   height: 21px;
-}
-.site-menu-toggle {
-  width: 36px;
-  height: 36px;
-  color: #dedee5;
-  font: 24px / 1 sans-serif;
-  cursor: pointer;
-  border: 0;
-  border-left: 1px solid #ffffff22;
-  background: transparent;
 }
 .site-menu {
   width: 320px;
@@ -109,36 +91,6 @@
 .is-ready .sticker-canvas {
   display: block;
 }
-.island-camera-controls {
-  display: flex;
-  align-items: center;
-  pointer-events: auto;
-  border: 1px solid #ffffff25;
-  border-radius: 8px;
-  padding: 3px;
-  background: #17181ded;
-}
-.island-camera-controls button {
-  width: 38px;
-  height: 36px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: #e5e0ed;
-  font-size: 20px;
-  cursor: pointer;
-}
-.island-camera-controls button:hover {
-  background: #ffffff15;
-}
-.island-camera-controls span {
-  min-width: 42px;
-  text-align: center;
-  font:
-    10px "IBM Plex Mono",
-    monospace;
-  color: #aaa6b5;
-}
 @media (max-width: 600px) {
   .site-header {
     top: 16px;
@@ -147,17 +99,6 @@
   .site-wordmark__logo {
     width: 137px;
     height: 18px;
-  }
-  .site-header__bar {
-    gap: 12px;
-  }
-  .island-camera-controls button {
-    width: 33px;
-    min-height: 40px;
-  }
-  .island-camera-controls span {
-    min-width: 34px;
-    font-size: 9px;
   }
 }
 
@@ -594,22 +535,11 @@
   cursor: pointer;
 }
 .island-camera button {
-  padding: 0;
-  width: 40px;
-  height: 36px;
-  min-height: 36px;
+  min-height: 44px;
   color: #dedee5;
 }
-.island-camera span {
-  min-width: 44px;
-  color: #c8c5d3;
-  font: 600 11px "IBM Plex Mono", monospace;
-  text-align: center;
-}
-.island-camera button.island-camera__return {
-  width: auto;
-  min-height: 44px;
-  padding: 0 10px;
+.island-camera button:hover {
+  background: #ffffff15;
 }
 .island-editor-toggle button[aria-expanded="true"] {
   border-color: var(--ink);
@@ -1026,12 +956,6 @@
   .island-camera {
     top: 16px;
     right: 16px;
-  }
-  .island-camera span {
-    display: none;
-  }
-  .island-camera button {
-    width: 36px;
   }
   .island-drawer {
     width: calc(100vw - 16px);

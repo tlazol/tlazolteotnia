@@ -6,7 +6,7 @@ import {
   useRef,
   useState
 } from 'react'
-import { gridStep, panView, rotateView, stepZoom, zoomViewAt } from '#/lib/island-camera'
+import { gridStep, panView, stepZoom, zoomViewAt } from '#/lib/island-camera'
 import type { EditOptions } from '#/lib/island-edit'
 import { createIslandInput } from '#/lib/island-input'
 import type { ResidentScreen } from '#/lib/island-three.client'
@@ -142,7 +142,7 @@ export function ArticleTown() {
               : ''
       )
   })
-  const { status, size, zoom, surface, canvas, renderer, view, setView, homeView, edits } = scene
+  const { status, size, surface, canvas, renderer, view, setView, homeView, edits } = scene
   const ready = status === 'ready'
   const failed = status === 'failed'
   const loading = status === 'loading'
@@ -539,42 +539,12 @@ export function ArticleTown() {
         <ResidentWalkControls key={viewerSlug} renderer={renderer.current} />
       )}
       {viewerSlug && (
-        <div className="island-camera-controls island-camera">
-          <button
-            ref={returnToMap}
-            type="button"
-            className="island-camera__return"
-            onClick={leaveFirstPerson}
-          >
+        <div className="island-camera">
+          <button ref={returnToMap} type="button" onClick={leaveFirstPerson}>
             <PixelIcon name="island" />
             島の地図に戻る
           </button>
         </div>
-      )}
-      {ready && !viewerSlug && (
-        <fieldset className="island-camera-controls island-camera" aria-label="表示の操作">
-          <button
-            type="button"
-            aria-label="島を90度回転"
-            title="90度回転（右ドラッグ・2本指でひねると自由に回転）"
-            onClick={() => {
-              input.cancel()
-              renderer.current?.setCursor(null)
-              keyboardTile.current = null
-              setCursor(null)
-              setView(rotateView(view.current, 1))
-            }}
-          >
-            <PixelIcon name="reset" />
-          </button>
-          <button type="button" aria-label="縮小" title="縮小（−）" onClick={() => zoomBy(-1)}>
-            <PixelIcon name="minus" />
-          </button>
-          <span aria-live="polite">{Math.round(zoom * 100)}%</span>
-          <button type="button" aria-label="拡大" title="拡大（+）" onClick={() => zoomBy(1)}>
-            <PixelIcon name="plus" />
-          </button>
-        </fieldset>
       )}
       {openSlug && (
         <PostModal
