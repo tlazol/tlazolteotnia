@@ -3,7 +3,7 @@ This repository is licensed under two licenses.
 - Content (articles, images and other media under `content/` and `public/images/`):
   Creative Commons Attribution 4.0 International (CC BY 4.0)
   https://creativecommons.org/licenses/by/4.0/legalcode
-  Attribution: "Daisuke Kobayashi / Tlazolteotnia (https://0rga.org/)"
+  Attribution: "0rga / Tlazolteotnia (https://0rga.org/)"
 
 - Source code (everything else): MIT License, reproduced below.
 
@@ -14,7 +14,7 @@ belongs to its respective owners and is not covered by these licenses.
 
 MIT License
 
-Copyright (c) 2026 Daisuke Kobayashi
+Copyright (c) 2026 0rga
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

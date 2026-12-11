@@ -131,7 +131,7 @@ describe('post modal routes', () => {
       dateModified: '2026-11-20',
       image: 'https://0rga.org/images/og/revised.png',
       keywords: ['Revised'],
-      author: { '@type': 'Person', name: 'Daisuke Kobayashi' }
+      author: { '@type': 'Person', name: '0rga' }
     })
     expect(html).toContain('dateTime="2026-11-20"')
   })
