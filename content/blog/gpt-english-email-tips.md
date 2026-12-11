@@ -43,7 +43,7 @@ Smith さん（仮名）に下記の文章を
 返信の場合は上記のプロンプトは使いません。例えば Smith さんから下記のような返事が返ってくるとします。
 
 ```
-Hi Daisuke
+Hi there
 
 OK! I can loop in one of our account executives here via the email.
 Please let me know your thoughts.
@@ -84,7 +84,7 @@ Thank you for your message.
 Please go ahead and include the account executive in our conversation.
 
 Best regards,
-Daisuke
+[Your Name]
 ```
 
 そうすると、ちょっと変更した版なども出してきてくれますので、あとは両方の文章を DeepL などに通して、ツギハギして、自分が問題ないと思える英文を組み立てましょう。

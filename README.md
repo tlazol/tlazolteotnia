@@ -34,10 +34,10 @@ RSS（`/rss.xml`）と Atom（`/atom.xml`）で購読できます。
 出典を明記すれば、自由にコピー・改変・再配布できます。
 
 - **記事・画像などのコンテンツ**（`content/`、`public/images/`）: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)
-  - 「Daisuke Kobayashi / Tlazolteotnia（https://0rga.org/）」のように、作者名とサイト名または元の URL を記載してください。
+  - 「0rga / Tlazolteotnia（https://0rga.org/）」のように、作者名とサイト名または元の URL を記載してください。
 - **ソースコード**: [MIT License](./LICENSE)
   - 著作権表示とライセンス文を残してください。
 
 記事内で引用している他者の文章・画像・スクリーンショットなどは、それぞれの権利者のものであり、このライセンスの対象外です。
 
-© 2026 Daisuke Kobayashi
+© 2026 0rga
