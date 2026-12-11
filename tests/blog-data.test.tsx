@@ -68,7 +68,7 @@ describe('public article data', () => {
     if (!result) throw new Error('Expected a published article')
     expect(renderToStaticMarkup(<ArticleContent post={result.post} />)).not.toContain('/en/blog/')
     expect(renderToStaticMarkup(<ArticleContent post={result.post} hasEnglish />)).toContain(
-      'href="/en/blog/react-router-renewal" hrefLang="en" lang="en"'
+      'href="/en/blog/react-router-renewal" hrefLang="en" lang="en" aria-label="Read this post in English"'
     )
   })
 

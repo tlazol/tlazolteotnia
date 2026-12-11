@@ -54,6 +54,22 @@
   font: 500 0.8rem / 1.65 var(--font-mono);
   color: #c9c4d4;
 }
+.article-translation-link {
+  display: inline-flex;
+  align-self: center;
+  margin: -6px 0;
+  padding: 6px;
+  border-radius: 6px;
+  color: #c9c4d4;
+}
+.article-translation-link:hover {
+  color: #fff;
+  background: #ffffff14;
+}
+.article-translation-link:focus-visible {
+  outline: 2px solid var(--post-accent-soft);
+  outline-offset: 1px;
+}
 .article-description {
   margin: 8px 0 0;
   color: var(--muted);
