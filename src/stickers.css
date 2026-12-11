@@ -17,11 +17,10 @@
   background: transparent;
   cursor: pointer;
 }
-/* viewBox is 944 × 124 */
 .site-wordmark__logo {
   flex: none;
-  width: 160px;
-  height: 21px;
+  width: 224px;
+  height: auto;
 }
 .site-menu {
   width: 320px;
@@ -93,12 +92,14 @@
 }
 @media (max-width: 600px) {
   .site-header {
-    top: 16px;
-    left: 16px;
+    top: 3px;
+    left: 15px;
+  }
+  .site-wordmark {
+    padding-inline: 0;
   }
   .site-wordmark__logo {
-    width: 137px;
-    height: 18px;
+    width: 192px;
   }
 }
 
