@@ -41,11 +41,17 @@ function createContentSecurityPolicy(nonce: string) {
 
 // Google Analytics 4 (src/lib/analytics.ts). Its beacons also go to regional
 // google-analytics.com hosts, hence the wildcards; images are already https:.
+// gtag.js also posts to the bare analytics.google.com, to www.google.com and to
+// stats.g.doubleclick.net; a wildcard does not match the bare host, so those are
+// listed too (they were blocked in production and logged as console errors).
 const analyticsScriptSources = ['https://www.googletagmanager.com']
 const analyticsConnectSources = [
   'https://*.google-analytics.com',
+  'https://analytics.google.com',
   'https://*.analytics.google.com',
-  'https://*.googletagmanager.com'
+  'https://*.googletagmanager.com',
+  'https://www.google.com',
+  'https://stats.g.doubleclick.net'
 ]
 
 const commonSecurityHeaders = {
