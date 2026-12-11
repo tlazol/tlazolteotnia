@@ -1,6 +1,6 @@
-import { getBlogFeedPosts } from '#/lib/blog.server'
+import { getBlogFeedPosts, getEnglishBlogPosts } from '#/lib/blog.server'
 import { getBlogPostModifiedDate } from '#/lib/blog-post'
-import { getBlogPostUrl, siteOrigin } from '#/lib/site'
+import { getBlogPostUrl, getEnglishBlogPostUrl, siteOrigin } from '#/lib/site'
 
 let document: string | undefined
 
@@ -26,7 +26,11 @@ function buildSitemap() {
     .map((entry) => entry.lastmod)
     .sort()
     .at(-1)
-  const urls = [{ loc: `${siteOrigin}/`, lastmod: homeLastmod }, ...entries]
+  const englishEntries = getEnglishBlogPosts().map((post) => ({
+    loc: getEnglishBlogPostUrl(post.slug),
+    lastmod: getBlogPostModifiedDate(post)
+  }))
+  const urls = [{ loc: `${siteOrigin}/`, lastmod: homeLastmod }, ...entries, ...englishEntries]
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

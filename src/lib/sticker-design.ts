@@ -23,7 +23,15 @@ export function wrapStickerTitle(title: string, maxUnits = 10) {
   const unitsOf = (text: string) =>
     Array.from(text).reduce((sum, char) => sum + (/[\u0020-\u007e]/.test(char) ? 0.6 : 1), 0)
   const tokens = title.match(/[A-Za-z0-9]+(?:[.+-][A-Za-z0-9]+)*|[^A-Za-z0-9]/gu) ?? []
-  const parts = tokens.flatMap((token) => (unitsOf(token) > maxUnits ? Array.from(token) : [token]))
+  // Too-long words break after their hyphens first ("Enter-to-Convert" → "Enter-", "to-",
+  // "Convert"), and only fall back to single characters when a piece is still too long.
+  const split = (token: string) =>
+    unitsOf(token) > maxUnits
+      ? (token.match(/[^-]+-?|-/g) ?? []).flatMap((piece) =>
+          unitsOf(piece) > maxUnits ? Array.from(piece) : [piece]
+        )
+      : [token]
+  const parts = tokens.flatMap(split)
   const costs = Array.from({ length: parts.length + 1 }, () => Number.POSITIVE_INFINITY)
   const breaks = Array.from({ length: parts.length }, (_, index) => index + 1)
   costs[parts.length] = 0

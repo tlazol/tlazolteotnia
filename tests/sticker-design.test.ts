@@ -65,4 +65,14 @@ describe('article sticker designs', () => {
     expect(wrapStickerTitle('最近やってよかったこと').every((line) => line.length > 1)).toBe(true)
     expect(wrapStickerTitle('a'.repeat(200)).join('')).toBe('a'.repeat(200))
   })
+
+  it('breaks long hyphenated English words at their hyphens', () => {
+    const title = 'Please Think About Us Enter-to-Convert People'
+    expect(wrapStickerTitle(title, 9)).toEqual([
+      'Please Think',
+      ' About Us',
+      ' Enter-to-',
+      'Convert People'
+    ])
+  })
 })

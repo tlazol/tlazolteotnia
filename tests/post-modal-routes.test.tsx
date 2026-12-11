@@ -31,8 +31,19 @@ vi.mock('#/lib/blog.functions', () => {
     getPostData: async ({ data }: { data: { slug: string } }) => {
       if (data.slug === 'broken') throw new Error('Failed to load post')
       const found = posts.find((candidate) => candidate.slug === data.slug)
-      return found ? { post: found } : null
-    }
+      return found ? { post: found, hasEnglish: found.slug === 'sample' } : null
+    },
+    getEnglishPostData: async ({ data }: { data: { slug: string } }) =>
+      data.slug === 'sample'
+        ? {
+            post: {
+              ...post,
+              title: 'English sample',
+              updated: '2026-12-11',
+              body: 'English body'
+            }
+          }
+        : null
   }
 })
 
@@ -151,6 +162,30 @@ describe('post modal routes', () => {
       'WebSite',
       'Person'
     ])
+  })
+
+  it('links a Japanese post to its English edition', async () => {
+    const html = await renderRoute('/blog/sample')
+    expect(html).toContain('<html lang="ja">')
+    expect(html).toContain('href="/en/blog/sample" hrefLang="en" lang="en"')
+    expect(await renderRoute('/blog/related')).not.toContain('/en/blog/')
+  })
+
+  it('renders the English edition as a standalone English page', async () => {
+    const html = await renderRoute('/en/blog/sample')
+    expect(html).toContain('<html lang="en">')
+    expect(html).not.toContain('<dialog')
+    expect(html).toContain('<article lang="en">')
+    expect(html).toContain('English body')
+    expect(html).toContain('Updated')
+    expect(html).toContain('aria-label="Tags"')
+    expect(html).toContain('href="/blog/sample"')
+    expect(html).not.toContain('あわせて読みたい')
+  })
+
+  it('renders the 404 page for posts without an English edition', async () => {
+    const html = await renderRoute('/en/blog/related')
+    expect(html).toContain('The requested page could not be found.')
   })
 })
 
