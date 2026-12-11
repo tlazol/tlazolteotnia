@@ -5,7 +5,7 @@ import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
 import { getRelatedPosts } from '#/lib/related-posts'
 import { authorName, getBlogPostOgImagePath, getEnglishBlogPostPath } from '#/lib/site'
 import { ArticleShort } from './article-short'
-import { PixelIcon } from './island-icons'
+import { TranslateMark } from './translate-mark'
 import { ArticleSticker } from './article-sticker'
 import { MarkdownBlocks } from './markdown-body'
 
@@ -52,7 +52,7 @@ export function ArticleContent({
               aria-label="Read this post in English"
               title="Read this post in English"
             >
-              <PixelIcon name="translate" size={22} />
+              <TranslateMark />
             </a>
           )}
         </p>

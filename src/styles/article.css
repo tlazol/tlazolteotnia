@@ -57,18 +57,25 @@
 .article-translation-link {
   display: inline-flex;
   align-self: center;
-  margin: -6px 0;
-  padding: 6px;
-  border-radius: 6px;
-  color: #c9c4d4;
+  margin: -8px 0;
+  padding: 4px;
+  border-radius: 8px;
 }
-.article-translation-link:hover {
-  color: #fff;
-  background: #ffffff14;
+.article-translation-link .translate-mark {
+  display: block;
+  transition: transform 120ms ease;
+}
+.article-translation-link:hover .translate-mark {
+  transform: scale(1.1);
 }
 .article-translation-link:focus-visible {
-  outline: 2px solid var(--post-accent-soft);
+  outline: 2px solid #31ff80;
   outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .article-translation-link .translate-mark {
+    transition: none;
+  }
 }
 .article-description {
   margin: 8px 0 0;
