@@ -167,7 +167,9 @@ describe('post modal routes', () => {
   it('links a Japanese post to its English edition', async () => {
     const html = await renderRoute('/blog/sample')
     expect(html).toContain('<html lang="ja">')
-    expect(html).toContain('href="/en/blog/sample" hrefLang="en" lang="en"')
+    expect(html).toContain(
+      'href="/en/blog/sample" hrefLang="en" lang="en" aria-label="Read this post in English"'
+    )
     expect(await renderRoute('/blog/related')).not.toContain('/en/blog/')
   })
 

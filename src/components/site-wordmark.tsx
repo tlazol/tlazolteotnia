@@ -19,7 +19,7 @@ const glyphs: Glyph[] = [
   { x: 856, d: 'M66 70 A28 28 0 1 1 66 69.99 M66 42 V98' } // a
 ]
 
-const layers = [
+export const wordmarkLayers = [
   { offset: 12, color: '#175632' },
   { offset: 6, color: '#23a355' }
 ]
@@ -34,7 +34,7 @@ export function SiteWordmark({ className }: { className?: string }) {
         strokeLinejoin="round"
         transform="translate(0 12)"
       >
-        {layers.map(({ offset, color }) => (
+        {wordmarkLayers.map(({ offset, color }) => (
           <g key={color} transform={`translate(${offset} ${-offset})`} stroke={color}>
             {glyphs.map(({ x, d }) => (
               <path key={x} d={d} transform={`translate(${x} 0)`} />

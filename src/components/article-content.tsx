@@ -5,6 +5,7 @@ import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
 import { getRelatedPosts } from '#/lib/related-posts'
 import { authorName, getBlogPostOgImagePath, getEnglishBlogPostPath } from '#/lib/site'
 import { ArticleShort } from './article-short'
+import { TranslateMark } from './translate-mark'
 import { ArticleSticker } from './article-sticker'
 import { MarkdownBlocks } from './markdown-body'
 
@@ -41,9 +42,22 @@ export function ArticleContent({
             </span>
           )}
           <span>{authorName}</span>
+          {locale === 'ja' && hasEnglish && (
+            // A plain link: the English edition is its own page outside the town.
+            <a
+              className="article-translation-link"
+              href={getEnglishBlogPostPath(post.slug)}
+              hrefLang="en"
+              lang="en"
+              aria-label="Read this post in English"
+              title="Read this post in English"
+            >
+              <TranslateMark />
+            </a>
+          )}
         </p>
         <p className="article-description">{post.description}</p>
-        {locale === 'en' ? (
+        {locale === 'en' && (
           <p className="article-language">
             Translated from the{' '}
             <Link to="/blog/$slug" params={{ slug: post.slug }} hrefLang="ja" preload={false}>
@@ -51,15 +65,6 @@ export function ArticleContent({
             </Link>
             .
           </p>
-        ) : (
-          hasEnglish && (
-            <p className="article-language">
-              {/* A plain link: the English edition is its own page outside the town. */}
-              <a href={getEnglishBlogPostPath(post.slug)} hrefLang="en" lang="en">
-                Read this post in English
-              </a>
-            </p>
-          )
         )}
         <ul className="article-tags" aria-label={text.tags}>
           {post.tags.map((tag) => (
