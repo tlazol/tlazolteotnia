@@ -1854,20 +1854,3 @@ export function partsDistance(parts: Part[], x: number, y: number, z: number) {
   }
   return best
 }
-
-export function nearestPart(m: Model, x: number, y: number, z: number) {
-  let best = Number.POSITIVE_INFINITY
-  let found = m.parts[0]
-  for (const part of m.parts) {
-    const ox = Math.max(part.lo[0] - x, 0, x - part.hi[0])
-    const oy = Math.max(part.lo[1] - y, 0, y - part.hi[1])
-    const oz = Math.max(part.lo[2] - z, 0, z - part.hi[2])
-    if (ox * ox + oy * oy + oz * oz > best * best && best > 0) continue
-    const d = part.d(x, y, z)
-    if (d < best) {
-      best = d
-      found = part
-    }
-  }
-  return found
-}
