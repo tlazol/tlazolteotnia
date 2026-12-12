@@ -7,6 +7,7 @@ import {
   useState
 } from 'react'
 import { loadDisplayFont } from '#/lib/fonts'
+import type { InfoLocale } from '#/lib/info-pages'
 import { gridStep, panView, stepZoom, zoomViewAt } from '#/lib/island-camera'
 import type { EditOptions } from '#/lib/island-edit'
 import { createIslandInput } from '#/lib/island-input'
@@ -29,7 +30,22 @@ const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
-export function ArticleTown() {
+const townText = {
+  ja: {
+    island: '記事の住人がいる島',
+    resident: (title: string) => `${title}（住人に話しかける）`,
+    residentHint: 'クリックで話しかける・ドラッグで移動'
+  },
+  en: {
+    island: 'An island whose residents are blog posts',
+    resident: (title: string) => `${title} (talk to the resident)`,
+    residentHint: 'Click to talk, drag to move'
+  }
+} satisfies Record<InfoLocale, unknown>
+
+// The English town at /en reuses the same island; only its residents' links and labels change.
+export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
+  const text = townText[locale]
   const catalog = useTownCatalog()
   const { posts, residents } = catalog
   const { openSlug, loaded, openPost, closePost } = usePostNavigation()
@@ -418,15 +434,16 @@ export function ArticleTown() {
     >
       {/* With a post open, its title is the page's only h1; the island name steps down. */}
       {openSlug ? (
-        <p className="sr-only">記事の住人がいる島</p>
+        <p className="sr-only">{text.island}</p>
       ) : (
-        <h1 className="sr-only">記事の住人がいる島</h1>
+        <h1 className="sr-only">{text.island}</h1>
       )}
       <p className="sr-only" role="status">
         {announcement}
       </p>
-      <SiteHeader revealMenu={failed} toggleRef={menuToggle}>
+      <SiteHeader revealMenu={failed} toggleRef={menuToggle} locale={locale}>
         <TownArticleList
+          locale={locale}
           posts={posts}
           newestSlug={newestSlug}
           failed={failed}
@@ -491,8 +508,8 @@ export function ArticleTown() {
               className={`island-resident${post.slug === newestSlug ? ' is-new' : ''}`}
               type="button"
               data-resident={post.slug}
-              title="クリックで話しかける・ドラッグで移動"
-              aria-label={`${post.title}（住人に話しかける）`}
+              title={text.residentHint}
+              aria-label={text.resident(post.title)}
               aria-expanded={activeSlug === post.slug}
               aria-controls={activeSlug === post.slug ? 'town-bubble' : undefined}
               onClick={(event) => selectResident(post.slug, event.detail === 0)}
@@ -515,6 +532,7 @@ export function ArticleTown() {
           ))}
         {ready && activePost && !editing && !viewerSlug && (
           <TownBubble
+            locale={locale}
             post={activePost}
             newestSlug={newestSlug}
             bubble={bubble}

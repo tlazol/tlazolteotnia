@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { MouseEvent, Ref } from 'react'
 import type { BlogPostSummary } from '#/lib/blog-post'
+import type { InfoLocale } from '#/lib/info-pages'
 import type { SceneSize } from '#/lib/scene-math'
 import { PixelIcon } from './island-icons'
 
@@ -25,7 +26,13 @@ export function placeTownBubble(
   return { left, top, above, tail: Math.max(22, Math.min(bubble.width - 22, point.x - left)) }
 }
 
+const bubbleText = {
+  ja: { firstPerson: 'この住民の視点で見る', close: '吹き出しを閉じる', read: '記事を読む' },
+  en: { firstPerson: "See through this resident's eyes", close: 'Close', read: 'Read the post' }
+} satisfies Record<InfoLocale, unknown>
+
 export function TownBubble({
+  locale = 'ja',
   post,
   newestSlug,
   bubble,
@@ -33,6 +40,7 @@ export function TownBubble({
   onClose,
   openPost
 }: {
+  locale?: InfoLocale
   post: BlogPostSummary
   newestSlug?: string
   bubble: Ref<HTMLDivElement>
@@ -40,6 +48,16 @@ export function TownBubble({
   onClose: () => void
   openPost: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
+  const text = bubbleText[locale]
+  const content = (
+    <>
+      <span className="town-bubble__title">{post.title}</span>
+      <span className="town-bubble__description">{post.description}</span>
+      <span className="town-bubble__read">
+        {text.read} <span aria-hidden="true">↗</span>
+      </span>
+    </>
+  )
   return (
     <div ref={bubble} id="town-bubble" className="town-bubble" data-side="above" data-island-ui>
       <div className="town-bubble__meta">
@@ -47,29 +65,32 @@ export function TownBubble({
         {post.slug === newestSlug && <span>NEW</span>}
         <button
           type="button"
-          aria-label="この住民の視点で見る"
-          title="この住民の視点で見る"
+          aria-label={text.firstPerson}
+          title={text.firstPerson}
           onClick={onFirstPerson}
         >
           <PixelIcon name="camera" size={24} />
         </button>
-        <button type="button" aria-label="吹き出しを閉じる" onClick={onClose}>
+        <button type="button" aria-label={text.close} onClick={onClose}>
           ×
         </button>
       </div>
-      <Link
-        to="/blog/$slug"
-        params={{ slug: post.slug }}
-        preload={false}
-        aria-haspopup="dialog"
-        onClick={openPost}
-      >
-        <span className="town-bubble__title">{post.title}</span>
-        <span className="town-bubble__description">{post.description}</span>
-        <span className="town-bubble__read">
-          記事を読む <span aria-hidden="true">↗</span>
-        </span>
-      </Link>
+      {locale === 'en' ? (
+        // English posts open as their own page; only the Japanese town has the post modal.
+        <Link to="/en/blog/$slug" params={{ slug: post.slug }} preload={false}>
+          {content}
+        </Link>
+      ) : (
+        <Link
+          to="/blog/$slug"
+          params={{ slug: post.slug }}
+          preload={false}
+          aria-haspopup="dialog"
+          onClick={openPost}
+        >
+          {content}
+        </Link>
+      )}
     </div>
   )
 }

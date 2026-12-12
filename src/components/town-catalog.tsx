@@ -11,17 +11,20 @@ const CatalogContext = createContext<TownCatalog | null>(null)
 
 export function TownCatalogProvider({
   posts,
+  designPosts = posts,
   children
 }: {
   posts: BlogPostSummary[]
+  /** Posts the resident designs are worked out from, so a resident looks the same in every town. */
+  designPosts?: BlogPostSummary[]
   children: ReactNode
 }) {
   const catalog = useMemo(
     () => ({
       posts: sortBlogPostsNewestFirst(posts),
-      residents: designResidents(posts)
+      residents: designResidents(designPosts)
     }),
-    [posts]
+    [posts, designPosts]
   )
   return <CatalogContext value={catalog}>{children}</CatalogContext>
 }

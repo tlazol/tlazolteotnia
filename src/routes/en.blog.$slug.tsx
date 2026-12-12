@@ -29,7 +29,7 @@ function EnglishBlogPost() {
     <main className="english-reader">
       <div className="post-modal__panel" data-post-accent={getPostAccent(post.slug)}>
         <nav className="post-modal__toolbar" aria-label="Site">
-          <Link className="english-reader__home" to="/">
+          <Link className="english-reader__home" to="/en" activeOptions={{ exact: true }}>
             ← {siteName}
           </Link>
           <Link

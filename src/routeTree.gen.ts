@@ -17,6 +17,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TownIndexRouteImport } from './routes/_town.index'
+import { Route as EnIndexRouteImport } from './routes/en.index'
 import { Route as EnAboutRouteImport } from './routes/en.about'
 import { Route as EnPrivacyRouteImport } from './routes/en.privacy'
 import { Route as TownBlogSlugRouteImport } from './routes/_town.blog.$slug'
@@ -61,6 +62,11 @@ const TownIndexRoute = TownIndexRouteImport.update({
   path: '/',
   getParentRoute: () => TownRoute,
 } as any)
+const EnIndexRoute = EnIndexRouteImport.update({
+  id: '/en/',
+  path: '/en/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EnAboutRoute = EnAboutRouteImport.update({
   id: '/en/about',
   path: '/en/about',
@@ -92,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/en/about': typeof EnAboutRoute
   '/en/privacy': typeof EnPrivacyRoute
+  '/en/': typeof EnIndexRoute
   '/blog/$slug': typeof TownBlogSlugRoute
   '/en/blog/$slug': typeof EnBlogSlugRoute
 }
@@ -105,6 +112,7 @@ export interface FileRoutesByTo {
   '/en/about': typeof EnAboutRoute
   '/en/privacy': typeof EnPrivacyRoute
   '/': typeof TownIndexRoute
+  '/en': typeof EnIndexRoute
   '/blog/$slug': typeof TownBlogSlugRoute
   '/en/blog/$slug': typeof EnBlogSlugRoute
 }
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   '/en/about': typeof EnAboutRoute
   '/en/privacy': typeof EnPrivacyRoute
   '/_town/': typeof TownIndexRoute
+  '/en/': typeof EnIndexRoute
   '/_town/blog/$slug': typeof TownBlogSlugRoute
   '/en/blog/$slug': typeof EnBlogSlugRoute
 }
@@ -135,6 +144,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/en/about'
     | '/en/privacy'
+    | '/en/'
     | '/blog/$slug'
     | '/en/blog/$slug'
   fileRoutesByTo: FileRoutesByTo
@@ -148,6 +158,7 @@ export interface FileRouteTypes {
     | '/en/about'
     | '/en/privacy'
     | '/'
+    | '/en'
     | '/blog/$slug'
     | '/en/blog/$slug'
   id:
@@ -162,6 +173,7 @@ export interface FileRouteTypes {
     | '/en/about'
     | '/en/privacy'
     | '/_town/'
+    | '/en/'
     | '/_town/blog/$slug'
     | '/en/blog/$slug'
   fileRoutesById: FileRoutesById
@@ -176,6 +188,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   EnAboutRoute: typeof EnAboutRoute
   EnPrivacyRoute: typeof EnPrivacyRoute
+  EnIndexRoute: typeof EnIndexRoute
   EnBlogSlugRoute: typeof EnBlogSlugRoute
 }
 
@@ -237,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TownIndexRouteImport
       parentRoute: typeof TownRoute
     }
+    '/en/': {
+      id: '/en/'
+      path: '/en'
+      fullPath: '/en/'
+      preLoaderRoute: typeof EnIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/about': {
       id: '/en/about'
       path: '/en/about'
@@ -290,6 +310,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   EnAboutRoute: EnAboutRoute,
   EnPrivacyRoute: EnPrivacyRoute,
+  EnIndexRoute: EnIndexRoute,
   EnBlogSlugRoute: EnBlogSlugRoute,
 }
 export const routeTree = rootRouteImport
