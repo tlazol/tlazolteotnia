@@ -22,7 +22,7 @@ draft: false
 
 ## その前に Cloud Firestore の仕組み
 
-![structure-data](/images/blog/firestore-like-button-data-structure-01.png)
+![collection のフォルダの中に document と data が入る Cloud Firestore の構造を表した図](/images/blog/firestore-like-button-data-structure-01.png)
 
 Cloud Firestore は、クラウドホストの NoSQL データベースです。上記のような コレクションの中にドキュメントがあり、その中にデータ（その中のデータの各項目をフィールドという）があるという、フォルダ構造に似た構造を持つことができます。
 

@@ -14,7 +14,7 @@ draft: false
 
 ## Google Trend で見てみる
 
-![スクリーンショット 2021-07-09 16.40.30](/images/blog/lambdatest-e2e-platform-01.png)
+![Google トレンドで LambdaTest や BrowserStack など5サービスの人気度を比較したグラフ](/images/blog/lambdatest-e2e-platform-01.png)
 
 こうやって見ると BrowserStack がまだまだ強いですね。他の4つは似たりよったりです。
 
@@ -22,44 +22,44 @@ draft: false
 
 ### Dashboard
 
-![スクリーンショット 2021-07-09 16.47.24](/images/blog/lambdatest-e2e-platform-02.png)
+![LambdaTest のダッシュボード画面（セッション数、連携ツール、テスト数グラフ）](/images/blog/lambdatest-e2e-platform-02.png)
 
 すっきりとした印象を受けます。好みのデザインです。
 
 ### Real time testing
 
-![スクリーンショット 2021-07-09 16.50.09](/images/blog/lambdatest-e2e-platform-03.png)
+![Real Time Testing で URL を入力しブラウザ、バージョン、OS、解像度を選ぶ画面](/images/blog/lambdatest-e2e-platform-03.png)
 
 ブラウザを選んで、その場ですぐに Web サイトを確認する事ができました。しかもそのまま Web サイトを触れます。
 
-![スクリーンショット 2021-07-09 16.49.56](/images/blog/lambdatest-e2e-platform-04.png)
+![LambdaTest 上の Edge で 0rga.org のトップページを表示したところ](/images/blog/lambdatest-e2e-platform-04.png)
 
 Edge でも見えてますね。良かったです。
 
 ### Automation
 
-![スクリーンショット 2021-07-09 16.51.22](/images/blog/lambdatest-e2e-platform-05.png)
+![Automation の設定画面で OS やブラウザを選び Node.js のテストコード例を表示したところ](/images/blog/lambdatest-e2e-platform-05.png)
 
 ここが LambdaTest の売りな気がします。自分のローカル環境から、いくつかの言語で LambdaTest を直接実行する事ができます。プラットフォームから実行するのではなく、ローカルからなのは便利ですね。
 
 ### UI testing
 
-![スクリーンショット 2021-07-09 16.52.11](/images/blog/lambdatest-e2e-platform-06.png)
+![Visual UI Testing で複数の OS とブラウザのバージョンを選んでスクリーンショットを撮る画面](/images/blog/lambdatest-e2e-platform-06.png)
 
-![スクリーンショット 2021-07-09 16.53.32](/images/blog/lambdatest-e2e-platform-07.png)
+![Chrome や Firefox など各ブラウザで撮影されたページのスクリーンショット結果](/images/blog/lambdatest-e2e-platform-07.png)
 
 これも地味に便利ですね。
 複数のブラウザでの表示確認を簡単に行えました。IE11? いえ…知らない子ですね…
 
 ### Test Logs
 
-![スクリーンショット 2021-07-09 16.53.48](/images/blog/lambdatest-e2e-platform-08.png)
+![Test Logs 画面で実施済みテストの一覧とスクリーンショットテストの詳細を表示したところ](/images/blog/lambdatest-e2e-platform-08.png)
 
 これまで実施してきたテストが見やすくまとまっています。見やすくていい感じです。
 
 ### Integrations
 
-![スクリーンショット 2021-07-09 16.54.07](/images/blog/lambdatest-e2e-platform-09.png)
+![Integrations 画面に並ぶバグトラッカーやプロジェクト管理、CI/CD ツールの連携先一覧](/images/blog/lambdatest-e2e-platform-09.png)
 
 これもある意味強みですね。とてもたくさんの種類があります。開発をしていると、ツールが変わったりする事もありますから、多くの Integrations があるのはとても嬉しいです。
 

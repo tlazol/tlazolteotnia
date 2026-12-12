@@ -14,7 +14,7 @@ Twitter などで GPT を使って革新的なものを作っている方々を�
 
 ## 作ったもの
 
-![tetris](/images/blog/gpt4-tetris-prompt-01.png)
+![GPT-4 が作ったテトリス風パズルゲームのプレイ画面](/images/blog/gpt4-tetris-prompt-01.png)
 
 [こちら](https://tlazol.github.io/tetris-built-with-gpt/) が今回 GPT に作ってもらったゲームです。[（ソースコード）](https://github.com/tlazol/tetris-built-with-gpt)。
 
@@ -492,7 +492,7 @@ detectGameOver関数は、
 
 ```
 全体をダークテーマに変更するために、
-![tetris](/images/blog/gpt4-tetris-prompt-01.png)以下のCSSとHTMLの変更を行います。
+![ダークテーマになったテトリス風ゲームのプレイ画面](/images/blog/gpt4-tetris-prompt-01.png)以下のCSSとHTMLの変更を行います。
 
 index.htmlにダークテーマの背景色とテキスト色を設定します。
 ```

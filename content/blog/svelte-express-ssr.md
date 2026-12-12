@@ -9,7 +9,7 @@ draft: false
 
 [Svelte](https://svelte.dev/) いいですよね。このサイトも Svelte で構築しています。
 
-![スクリーンショット 2020-12-14 15.55.36](/images/blog/svelte-express-ssr-01.png)
+![Wappalyzer で解析したこのサイトの使用技術一覧（Svelte・Express・Node.js など）](/images/blog/svelte-express-ssr-01.png)
 
 軽いし、実装は楽だし、とても気に入ってます。
 
@@ -33,7 +33,7 @@ $ npm install
 $ npm run dev
 ```
 
-![スクリーンショット 2020-12-14 15.44.21](/images/blog/svelte-express-ssr-02.png)
+![Svelte テンプレートの HELLO WORLD! 画面と開発者ツールで見た HTML](/images/blog/svelte-express-ssr-02.png)
 
 これで Svelte の HELLO WORLD! が完成しました。publicフォルダの index.html を読み込んでいるだけで、動いています。
 

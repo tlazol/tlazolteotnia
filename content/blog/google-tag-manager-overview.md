@@ -42,19 +42,19 @@ draft: false
 実際に使い方の例をご紹介しつつ説明していきます。
 
 #### GTMの登場人物
-![img01](/images/blog/google-tag-manager-overview-01.png)
+![GTM のサイドメニュー（サマリー、タグ、トリガー、変数、フォルダ、テンプレート）](/images/blog/google-tag-manager-overview-01.png)
 
 GTMには、タグ、トリガー、変数などがあります。
 
 ##### 変数
-![02](/images/blog/google-tag-manager-overview-02.png)
+![GTM で選べる変数タイプの一覧で DOM 要素を示したところ](/images/blog/google-tag-manager-overview-02.png)
 
 変数とは、開発者には馴染みのある、あの変数です。
 
 上記のようなタイプから選べますので、例として、DOM要素を見てみましょう。
 
 ###### 変数 - DOM要素
-![03](/images/blog/google-tag-manager-overview-03.png)
+![DOM 要素変数の設定で要素セレクタ .clickEvents と属性名 data-event-name を指定した画面](/images/blog/google-tag-manager-overview-03.png)
 
 DOM要素だと、このような感じになります。
 
@@ -70,14 +70,14 @@ DOM要素だと、このような感じになります。
 変数名も好きに付けれますので、この変数の名前をclassDataEventLinkとしておきましょう。
 
 ##### トリガー
-![04](/images/blog/google-tag-manager-overview-04.png)
+![GTM で選べるトリガータイプの一覧でクリックトリガーを示したところ](/images/blog/google-tag-manager-overview-04.png)
 
 トリガーとは、「タグ」を配信するタイミングの事です。
 
 上記のようなタイプから選べますので、例として、クリックトリガーを見てみましょう。
 
 ###### トリガー - クリックトリガー
-![05](/images/blog/google-tag-manager-overview-05.png)
+![URL に yakiniku を含み変数が焼肉パーティーを含む時に発火するクリックトリガーの設定](/images/blog/google-tag-manager-overview-05.png)
 
 クリックトリガーだと、このような感じになります。
 
@@ -86,7 +86,7 @@ URLに「yakiniku」が含まれており、かつ、クリックしたDOM要素
 このトリガーにはtriggerLinkToEventsと名前をつけましょう。
 
 ##### タグ
-![06](/images/blog/google-tag-manager-overview-06.png)
+![GTM のタグの種類一覧で Google アナリティクスのユニバーサル アナリティクスを示したところ](/images/blog/google-tag-manager-overview-06.png)
 
 そして最後にタグです。
 
@@ -95,7 +95,7 @@ URLに「yakiniku」が含まれており、かつ、クリックしたDOM要素
 例として、GAのイベント計測を実行してみましょう。ここで、先程作った、変数とタグをつなぎこみます。
 
 ###### タグ - イベント計測
-![07](/images/blog/google-tag-manager-overview-07.png)
+![イベント計測タグでラベルに変数、トリガーに triggerLinkToEvents を指定した設定画面](/images/blog/google-tag-manager-overview-07.png)
 
 イベント計測だと、このような感じになります。
 
@@ -116,12 +116,12 @@ URLに「yakiniku」が含まれており、かつ、クリックしたDOM要素
 というDOMをクリックした際に、GAに「焼肉パーティー」を押したよ、というイベント計測が渡るようになります。
 
 ##### そのほか色々 - タグ
-![08](/images/blog/google-tag-manager-overview-08.png)
+![トラッキングタイプをページビューにし All Pages で配信する GA タグの設定](/images/blog/google-tag-manager-overview-08.png)
 
 他にも、このようなタグを作れば、GAのコードを埋め込まずとも、GAにアクセス解析の値は渡ります。
 
 ##### そのほか色々 - トリガー
-![09](/images/blog/google-tag-manager-overview-09.png)
+![縦方向スクロール距離80％で全ページに発生するスクロール距離トリガーの設定](/images/blog/google-tag-manager-overview-09.png)
 
 トリガーとしてスクロール距離なんてものもありますので、ページ下部まで見たユーザ数なんてものも、取ろうと思えば取れます。
 

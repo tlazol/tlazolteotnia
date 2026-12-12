@@ -51,75 +51,75 @@ AWSなども有名。
 
 サインアップをポチポチすすめていけば、これに似たような画面になると思います。
 
-![スクリーンショット 2020-12-17 15.48.35](/images/blog/firebase-contentful-markdown-blog-01.png)
+![Contentful のサンプルスペースのホーム画面で、上部メニューの Space home を示したところ](/images/blog/firebase-contentful-markdown-blog-01.png)
 
 サンプルプロジェクトが展開されましたね。でも、サンプルはちょっと邪魔なので画面上部のグローバルメニューの「Space home」をクリックしましょう。
 
-![スクリーンショット 2020-12-17 15.53.29](/images/blog/firebase-contentful-markdown-blog-02.png)
+![Contentful の Space home 下部にある Delete space ボタン](/images/blog/firebase-contentful-markdown-blog-02.png)
 
 まっさらで作る！ということで「Delete space」をポチします。
 
-![スクリーンショット 2020-12-17 15.53.50](/images/blog/firebase-contentful-markdown-blog-03.png)
+![スペース名を入力して Remove を押す Remove space ダイアログ](/images/blog/firebase-contentful-markdown-blog-03.png)
 
 project 名をタイピングして「Remove」しちゃいましょう。
 
-![スクリーンショット 2020-12-17 15.54.04](/images/blog/firebase-contentful-markdown-blog-04.png)
+![スペース削除後に表示される Add a space ボタンのある画面](/images/blog/firebase-contentful-markdown-blog-04.png)
 
 「Add a space」が出てきますので、ポチっとします。
 
-![スクリーンショット 2020-12-17 15.55.18](/images/blog/firebase-contentful-markdown-blog-05.png)
+![Contentful のプラン選択画面で無料の Community プランを選ぶところ](/images/blog/firebase-contentful-markdown-blog-05.png)
 
 プランの選択が出てきますので無料の「Community」版を選択しましょう。
 
-![スクリーンショット 2020-12-17 15.56.14](/images/blog/firebase-contentful-markdown-blog-06.png)
+![スペース名に my blog と入力し Empty space を選んで Create space を押す画面](/images/blog/firebase-contentful-markdown-blog-06.png)
 
 Blogに付きな名前をつけて「Create space」をポチ。
 
-![スクリーンショット 2020-12-17 15.56.26](/images/blog/firebase-contentful-markdown-blog-07.png)
+![スペース作成完了画面の Take me to my blog ボタンと月額0ドルの明細](/images/blog/firebase-contentful-markdown-blog-07.png)
 
 これでまっさらなあなたのブログが出来ました！「Take me to xxx」をポチッとしましょう！
 
-![スクリーンショット 2020-12-17 15.57.18](/images/blog/firebase-contentful-markdown-blog-08.png)
+![Content model タブを開き Add content type ボタンを押すところ](/images/blog/firebase-contentful-markdown-blog-08.png)
 
 そしたらさっそくブログの骨組みを作って行きましょう。画面上部の「Content model」をクリックして「Add content type」をクリックします。
 「Content model」とは、ブログのタイトルとか本文とか作成日とかキーワードとかタグとか色々な構成要素を定義できる場所です。
 
 今回はタイトルと本文だけのブログをまずは作ってみましょう。
 
-![スクリーンショット 2020-12-17 15.58.20](/images/blog/firebase-contentful-markdown-blog-09.png)
+![新しいコンテンツタイプの編集画面で右側の Add field ボタンを押すところ](/images/blog/firebase-contentful-markdown-blog-09.png)
 
 「Add field」をクリックします。fieldというのは構成要素の単位みたいなものです。
 
-![スクリーンショット 2020-12-17 15.58.33](/images/blog/firebase-contentful-markdown-blog-10.png)
+![Add new field ダイアログでフィールドタイプの Text を選ぶところ](/images/blog/firebase-contentful-markdown-blog-10.png)
 
 色々とタイプがありますが、まずは「Text」を選びましょう。
 
-![スクリーンショット 2020-12-17 15.58.56](/images/blog/firebase-contentful-markdown-blog-11.png)
+![Name に title と入力して Create を押す Short text フィールド作成画面](/images/blog/firebase-contentful-markdown-blog-11.png)
 
 Name に「title」と入れて「Create」をポチッとします。これで記事のタイトルを入れる field が出来ました。
 
-![スクリーンショット 2020-12-17 15.58.33](/images/blog/firebase-contentful-markdown-blog-10.png)
+![本文用にもう一度 Add new field ダイアログで Text を選ぶところ](/images/blog/firebase-contentful-markdown-blog-10.png)
 
 次に本文を書く field を作りましょう。同様に「Text」をポチッとするところまで進めます。
 
-![スクリーンショット 2020-12-17 15.59.36](/images/blog/firebase-contentful-markdown-blog-12.png)
+![Name に contents と入力し Long text を選んで Create and configure を押す](/images/blog/firebase-contentful-markdown-blog-12.png)
 
 Name に「contents」と入れて、ラジオボタンで「Long text」を選び「Create and configure」をポチッとしましょう。
 
-![スクリーンショット 2020-12-17 16.01.34](/images/blog/firebase-contentful-markdown-blog-13.png)
+![contents フィールドの Appearance タブで Markdown を選択して Save する画面](/images/blog/firebase-contentful-markdown-blog-13.png)
 
 「Appearance」のタブをクリックして「Markdown」が選択されている事を確認したら「Save」をポチッとしましょう。
 
-![スクリーンショット 2020-12-17 16.01.43](/images/blog/firebase-contentful-markdown-blog-14.png)
+![title と contents の2つのフィールドを持つ Blog コンテンツタイプを Save するところ](/images/blog/firebase-contentful-markdown-blog-14.png)
 
 2つの field が出来たら「Save」をクリックしましょう。
 これで、タイトルと本文をもつブログが書けるようになりました。
 
-![スクリーンショット 2020-12-17 16.02.00](/images/blog/firebase-contentful-markdown-blog-15.png)
+![Content タブを開き Add Blog ボタンを押すところ](/images/blog/firebase-contentful-markdown-blog-15.png)
 
 そしたらグローバルメニューから「Content」をクリックして「Add Blog」を ポチッとしましょう。
 
-![スクリーンショット 2020-12-17 16.03.15](/images/blog/firebase-contentful-markdown-blog-16.png)
+![記事エディタで title と Markdown の本文を入力し Publish を押す画面](/images/blog/firebase-contentful-markdown-blog-16.png)
 
 先程定義した field が出てきましたので、お好きな中身を書いて「Publish」をポチッとしましょう。本文には定義した通り Markdown が使えますので Markdown を使って書いてみましょう！
 
@@ -127,15 +127,15 @@ Publish が終わればブログの公開が完了です！
 
 が、ヘッドレス CMS ですので、このままでは誰にも読んでもらえません。読んでもらえるように Web サイトを作って行きましょう。そのためには API Key を取得する必要があります。Contentful で書いたブログは API にて取得できるのです。
 
-![スクリーンショット 2020-12-17 16.08.34](/images/blog/firebase-contentful-markdown-blog-17.png)
+![Settings メニューを開いて API keys を選ぶところ](/images/blog/firebase-contentful-markdown-blog-17.png)
 
 グローバルメニューの「Setting」から「API Keys」をクリックします。
 
-![スクリーンショット 2020-12-17 16.04.31](/images/blog/firebase-contentful-markdown-blog-18.png)
+![Contentful の APIs 画面で Add API key ボタンを押すところ](/images/blog/firebase-contentful-markdown-blog-18.png)
 
 「Add API Key」をクリックしましょう。
 
-![スクリーンショット 2020-12-17 16.09.15](/images/blog/firebase-contentful-markdown-blog-19.png)
+![API キーの Name を入力し Space ID とアクセストークンを確認して Save する画面](/images/blog/firebase-contentful-markdown-blog-19.png)
 
 Name に好きな名前をつけて、IDとアクセストークンをコピーしてメモ帳かなにかに保存しておきましょう。これで一旦 Contentful での作業は終わりです。次は Firebase で自分のサイトを作ります。
 
@@ -314,7 +314,7 @@ $ firebase serve --only hosting,functions
 
 と実行して、ローカルで確認してみましょう。http://localhost:5000/ にアクセス出来るようになっていますので、アクセスしてみましょう。
 
-![スクリーンショット 2020-12-17 17.39.43](/images/blog/firebase-contentful-markdown-blog-20.png)
+![ローカルで表示した My Blog の記事一覧ページ](/images/blog/firebase-contentful-markdown-blog-20.png)
 
 無事に、先程作ったブログが取得出来ました！でもリンクをクリックしてもまだ読めませんね。さっそく記事ページも作ってみましょう。
 
@@ -408,7 +408,7 @@ exports.app = functions.https.onRequest(app)
 $ firebase serve --only hosting,functions
 ```
 
-![スクリーンショット 2020-12-17 18.13.29](/images/blog/firebase-contentful-markdown-blog-21.png)
+![Markdown 本文が HTML に変換されて表示された記事ページ](/images/blog/firebase-contentful-markdown-blog-21.png)
 
 ちゃんと記事が読めました。markdown で書いた本文もきちんと HTML に変換されています。これでほぼ完成です！あとは public ディレクトリにこんな style.css を置いてみたり、
 
@@ -636,7 +636,7 @@ app.get('*', (req, res) => {
 exports.app = functions.https.onRequest(app)
 ```
 
-![スクリーンショット 2020-12-17 18.21.26](/images/blog/firebase-contentful-markdown-blog-22.png)
+![style.css を適用して見やすくなった記事ページ](/images/blog/firebase-contentful-markdown-blog-22.png)
 
 見やすくなりましたね！これで完成です！ではいよいよリリースしましょう！ターミナルで firebase deploy を実行します。
 
