@@ -9,7 +9,7 @@ Glassmorphism が流行るかもという噂が流れてますね。Neumorphism 
 
 ## Glassmorphism とは
 
-![スクリーンショット 2021-01-29 15.49.43](/images/blog/glassmorphism-lessons-01.png)
+![すりガラスのように背景が透けて見える mac の Apple メニュー](/images/blog/glassmorphism-lessons-01.png)
 
 見ての通り「すりガラス」を模した半透明のデザインです。mac のメニューとかがそれですね。mac をお持ちの方はメニューを押せば半透明のメニューが開くと思います。
 

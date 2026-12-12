@@ -30,7 +30,7 @@ CSS の [\<color\>](https://developer.mozilla.org/ja/docs/Web/CSS/color_value) �
 
 div の中身（ pタグとaタグ ）を全部赤文字にしたいなーと思って div に `color: #ff0000;` を指定しました。でも結果は
 
-![スクリーンショット 2021-02-16 11.18.40](/images/blog/css-currentcolor-01.png)
+![div に赤を指定しても a タグだけデフォルトの青色のまま表示された結果](/images/blog/css-currentcolor-01.png)
 
 こんな感じになります。aタグにデフォルトで指定されている色の方が強いからです。こんな時のよくある対処法として愚直に
 
@@ -85,6 +85,6 @@ div の中身（ pタグとaタグ ）を全部赤文字にしたいなーと思
 </html>
 ```
 
-![スクリーンショット 2021-02-16 11.20.15](/images/blog/css-currentcolor-02.png)
+![currentColor の指定で p タグも a タグも赤文字になった結果](/images/blog/css-currentcolor-02.png)
 
 たったこれだけです。実に簡単に違和感なく使えます。color 属性は値が親から子に継承されますので、他のCSS指定に勝つように currentColor を指定するだけです。これなら div の color を変えるだけで一括で子の color も変更できるので、便利で運用しやすいですね。

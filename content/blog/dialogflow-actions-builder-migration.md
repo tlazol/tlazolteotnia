@@ -37,24 +37,24 @@ Google アシスタントアクションを、Dialogflow から Actions Builder 
 ### Dialogflow のバックアップを作成
 まずは、Dialogflowの管理画面にアクセスしてバックアップを取得しましょう。
 
-![スクリーンショット 2020-12-01 14.17.03](/images/blog/dialogflow-actions-builder-migration-01.png)
+![Dialogflow 管理画面の Export and Import タブにある EXPORT AS ZIP ボタン](/images/blog/dialogflow-actions-builder-migration-01.png)
 
 Dialogflowの管理画面で Export をクリックして、バックアップを取得しておきます。
 
 ### Preview migration の開始
 次に、Preview migration を実行しましょう。
 
-![スクリーンショット 2020-12-01 14.28.19](/images/blog/dialogflow-actions-builder-migration-02.png)
+![Actions Console の Develop の Actions 画面にある Preview migration ボタン](/images/blog/dialogflow-actions-builder-migration-02.png)
 
 Actions on Google の管理画面で Develop -> Actions に行き Preview migration をクリックします。
 
-![スクリーンショット 2020-12-01 14.20.05](/images/blog/dialogflow-actions-builder-migration-03.png)
+![移行ダイアログで Migrate as a new project を選び Migrate を押す画面](/images/blog/dialogflow-actions-builder-migration-03.png)
 
 モーダルが開くので Next -> Start migration の順にクリックしていきます。その後出てきた画面で Migrate as a new project を選択し Migrate をクリックしましょう。
 
 （必要があれば Analytics の中身も Export しておきましょう。リセットされますので。）
 
-![スクリーンショット 2020-12-02 11.41.49](/images/blog/dialogflow-actions-builder-migration-04.png)
+![New Project ダイアログでマイグレーション用のプロジェクト名を入力する画面](/images/blog/dialogflow-actions-builder-migration-04.png)
 
 New Projectが開くので、お好きなマイグレーション用のプロジェクト名をつけて Create Project をクリックします。
 
@@ -77,12 +77,12 @@ gactions での pull が終わったら、再度 `オリジナルの方の` Acti
 
 Next -> Start migration の順にクリックしていき、
 
-![スクリーンショット 2020-12-01 14.28.55](/images/blog/dialogflow-actions-builder-migration-05.png)
+![移行ダイアログで Migrate this project を選び Migrate を押す画面](/images/blog/dialogflow-actions-builder-migration-05.png)
 
 次は Migrate this project を選択して Migrate をクリックしましょう。
 
 ### Project IDをメモする
-![スクリーンショット 2020-12-01 14.32.10](/images/blog/dialogflow-actions-builder-migration-06.png)
+![Actions Console の Settings 画面で Project ID の欄を赤枠で示したところ](/images/blog/dialogflow-actions-builder-migration-06.png)
 次に `オリジナルの方の` Project ID をメモします。管理画面の右上のメニューから Project settings をクリックして Project ID をコピーしましょう。
 
 ### settings.yaml の修正
@@ -145,7 +145,7 @@ push 通知送ったり 課金をしたりする際に使用する service accou
 詳しくは[こちら](https://0rga.org/blog/6ail8uOUIgGa096mngLddY)をご覧下さい。
 
 ### Brand verification 関連
-![スクリーンショット 2020-12-01 16.06.47](/images/blog/dialogflow-actions-builder-migration-07.png)
+![Brand verification の Android apps で Access Play purchases をオンにした画面](/images/blog/dialogflow-actions-builder-migration-07.png)
 マイグレーションを行うと Brand verification の Android apps のチェックが外れます。忘れずに再チェックしましょう。
 
 ## おわり

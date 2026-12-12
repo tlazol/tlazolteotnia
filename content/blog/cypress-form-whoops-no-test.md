@@ -9,7 +9,7 @@ Cypress いいですよね。オールインワンのE2Eテストフレームワ
 
 さて、先日いつものように E2E テストを書いていた時に Cypress が落ちてしまいました。
 
-![スクリーンショット 2021-04-15 16.01.25](/images/blog/cypress-form-whoops-no-test-01.png)
+![Cypress のテスト中にブラウザへ Whoops, there is no test to run. と表示された画面](/images/blog/cypress-form-whoops-no-test-01.png)
 
 調査していくとどうやら Form を操作した時に落ちるみたいです。そこまではすぐに分かったのですが、全然原因が分かりませんでした。めちゃくちゃハマって悩んで、ようやく原因と対応が分かったので、メモを残しておきます。
 

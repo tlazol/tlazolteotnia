@@ -29,7 +29,7 @@ AI はもうなんでも作ってくれるようになった。少なくとも�
 
 # 自分が昔描いた絵を再現させる
 
-![my-picture](/images/blog/give-the-ai-precise-instructions01.jpg)
+![白い破線が降るピンクの背景に青紫の宝石のきのこと白いパーカーの小人を描いた元の絵](/images/blog/give-the-ai-precise-instructions01.jpg)
 
 この絵を見てほしい。僕が昔描いた絵を引っ張ってきた。
 
@@ -46,7 +46,7 @@ AI はもうなんでも作ってくれるようになった。少なくとも�
 
 指示はこんな感じだ。これでも普段書くプロンプトより細かい気がする。
 
-![gpt-picture01](/images/blog/give-the-ai-precise-instructions02.png)
+![1回目の生成結果。ピンクの宝石のきのこに白いパーカーの女の子が抱きつく絵](/images/blog/give-the-ai-precise-instructions02.png)
 
 うーむ。違う。いや違わないんだけど、違う。
 
@@ -67,7 +67,7 @@ AI はもうなんでも作ってくれるようになった。少なくとも�
 
 先ほどのプロンプトに加筆する形でだいぶディテールを細かくしてみた。
 
-![gpt-picture02](/images/blog/give-the-ai-precise-instructions03.png)
+![2回目の生成結果。大きな青紫の宝石のきのこに暗い顔で青い目の小人が寄り添う絵](/images/blog/give-the-ai-precise-instructions03.png)
 
 うおー！そうそう！近づいてきている！
 
@@ -95,7 +95,7 @@ AI が描く絵がしょぼかったり、AI に作らせた Web サイトのデ
 
 これでどうだろう。先ほどのプロンプトにさらにさらに加筆してよりディテールを詳細に伝えてみた。
 
-![gpt-picture03](/images/blog/give-the-ai-precise-instructions04.png)
+![3回目の生成結果。釣鐘形の小さな宝石のきのこの左側に小人が立つ絵](/images/blog/give-the-ai-precise-instructions04.png)
 
 うーん。近づいたような遠のいたような。
 
@@ -125,7 +125,7 @@ AI が描く絵がしょぼかったり、AI に作らせた Web サイトのデ
 
 細かなディテールを言語化するって本当に難しい…！
 
-![gpt-picture04](/images/blog/give-the-ai-precise-instructions05.png)
+![4回目の生成結果。丸いかさの宝石のきのこの右側に青い前髪の小人が立つ絵](/images/blog/give-the-ai-precise-instructions05.png)
 
 だいぶ近づいたが、最後にあと一回やり直したい！
 
@@ -155,7 +155,7 @@ AI が描く絵がしょぼかったり、AI に作らせた Web サイトのデ
 
 これを最後の挑戦としたいがどうか…
 
-![gpt-picture05](/images/blog/give-the-ai-precise-instructions06.png)
+![5回目の生成結果。元の絵に近い配置で宝石のきのこと小人が並ぶ絵](/images/blog/give-the-ai-precise-instructions06.png)
 
 ほぼ近いものができた気がする！気がする！
 
@@ -216,7 +216,7 @@ AI が描く絵がしょぼかったり、AI に作らせた Web サイトのデ
 
 いや無理…
 
-![gpt-picture06](/images/blog/give-the-ai-precise-instructions07.png)
+![AI が教えたプロンプトでの生成結果。雨と丘のあるピンクの世界に宝石のきのこと小人が立つ絵](/images/blog/give-the-ai-precise-instructions07.png)
 
 しかもなんか元絵よりおしゃれだし…
 

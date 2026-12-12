@@ -19,7 +19,7 @@ max-width を 親に書かないでほしい。max-width を 親に書かない�
 
 このようなデザインのサイトを作るとします。
 
-![スクリーンショット 2021-03-09 16.42.45](/images/blog/max-width-parent-layout-01.png)
+![header・contents 1〜3・footer が同じ幅で中央に縦に並んだサンプルデザイン](/images/blog/max-width-parent-layout-01.png)
 
 レスポンシブは当然なので、親要素に max-width を指定するのが一番ラクです。
 
@@ -86,7 +86,7 @@ wrap クラスを持った div が親要素になっていて、そこに max-wi
 
 width: 100% と書こうが、 width: 100vw と書こうが無理無理の無理です。
 
-![スクリーンショット 2021-03-09 17.04.19](/images/blog/max-width-parent-layout-02.png)
+![width: 100vw を付けた contents 2 だけが右側へはみ出してしまったレイアウト](/images/blog/max-width-parent-layout-02.png)
 
 ↑ width: 100vw が付与された悲しい「contents 2」君。
 
@@ -145,7 +145,7 @@ width: 100% と書こうが、 width: 100vw と書こうが無理無理の無理
 
 こうなります。ブラウザで見ても、
 
-![スクリーンショット 2021-03-09 16.42.45](/images/blog/max-width-parent-layout-01.png)
+![max-width を子要素に指定しても同じ幅で中央に並ぶ header・contents・footer](/images/blog/max-width-parent-layout-01.png)
 
 見た目は同じですね。
 
@@ -204,7 +204,7 @@ wrap なんかいらんかったんや。
 </html>
 ```
 
-![スクリーンショット 2021-03-09 16.59.44](/images/blog/max-width-parent-layout-03.png)
+![contents 2 だけが画面幅いっぱいに広がり、他は中央の幅に収まったレイアウト](/images/blog/max-width-parent-layout-03.png)
 
 余裕でなんなく対応できました。
 

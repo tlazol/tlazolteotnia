@@ -17,14 +17,14 @@ migration 時に大切なのが既存ユーザのデータ移行テストです�
 
 ### アクションのページにアクセスしてユーザデータをリセットする
 
-![スクリーンショット 2021-05-20 11.20.26](/images/blog/dialogflow-actions-builder-simulator-version-01.png)
+![アクションのページ最下部にあるリセットのリンクを赤枠で示した画面](/images/blog/dialogflow-actions-builder-simulator-version-01.png)
 
 [アクションのページ](https://assistant.google.com/services/a/uid/00000043d8be414e?hl=ja)にアクセスするとページ最下部に `リセット` というリンクがあるので、クリックしてユーザデータをリセットします。  
 __※ユーザデータが消えますので十分に考慮してから実行してください。__
 
 ### シミュレーターでバージョンを指定する
 
-![スクリーンショット 2021-05-20 10.41.32](/images/blog/dialogflow-actions-builder-simulator-version-02.png)
+![Actions Console のシミュレーターの Settings でテストするバージョンを選ぶ一覧](/images/blog/dialogflow-actions-builder-simulator-version-02.png)
 
 ユーザデータをリセットしたらシミュレーターの Settings でバージョンを指定しましょう。
 

@@ -13,7 +13,7 @@ draft: false
 
 ## 1.ターゲットを絞りましょう
 
-![スクリーンショット 2020-11-25 14.39.11](/images/blog/better-output-ten-tips-01.png)
+![自分の為か誰かの為か、みんなが知る事か知らない事かでアウトプットを分けた4象限の図](/images/blog/better-output-ten-tips-01.png)
 
 自分がアウトプットしたい事のターゲットがどこかを、まず意識しましょう。
 
@@ -23,7 +23,7 @@ draft: false
 
 ## 2.書きたい事を絞りましょう
 
-![スクリーンショット 2020-11-25 14.40.10](/images/blog/better-output-ten-tips-02.png)
+![リンゴの周りにレシピや育て方など書きたい話題の吹き出しが散らばる図](/images/blog/better-output-ten-tips-02.png)
 
 自分がアウトプットしたい内容を絞りましょう。
 
@@ -33,7 +33,7 @@ draft: false
 
 ## 3.難易度を提示しましょう
 
-![スクリーンショット 2020-11-25 14.40.18](/images/blog/better-output-ten-tips-03.png)
+![宙に浮いた姿勢で机のキーボードを打つ人のイラスト](/images/blog/better-output-ten-tips-03.png)
 
 あなたのアウトプットしたものの難易度は、誰にも計る事はできません。難易度は読み手に依存するからです。
 
@@ -49,7 +49,7 @@ draft: false
 
 ## 4.専門用語は気をつけて使いましょう
 
-![スクリーンショット 2020-11-25 14.40.27](/images/blog/better-output-ten-tips-04.png)
+![アラビア語の吹き出しで話すパソコン作業中の人のイラスト（伝わらない言葉の例え）](/images/blog/better-output-ten-tips-04.png)
 
 技術的なアウトプットを行う際に、機能や概念を説明する際に専門用語を使いがちです。
 
@@ -61,7 +61,7 @@ draft: false
 
 ## 5.神様になるのはやめましょう
 
-![スクリーンショット 2020-11-25 14.40.39](/images/blog/better-output-ten-tips-05.png)
+![ノートパソコンとスマホを持ち雲の上で光を放つ神様のイラスト](/images/blog/better-output-ten-tips-05.png)
 
 あなたのアウトプットを読んだからといって、確実に誰かの知識やモチベーションが上がるとは限りません。
 
@@ -73,7 +73,7 @@ draft: false
 
 ## 6.タイトルと中身を乖離させてはいけません
 
-![スクリーンショット 2020-11-25 14.40.48](/images/blog/better-output-ten-tips-06.png)
+![頭や腕が外れて歯車が飛び散る壊れたロボットのイラスト](/images/blog/better-output-ten-tips-06.png)
 
 アウトプットのタイトルは非常に重要です。だからこそ、タイトルと中身は連動していなければいけません。
 
@@ -85,7 +85,7 @@ draft: false
 
 ## 7.まずは見出しから書きましょう
 
-![スクリーンショット 2020-11-25 14.40.55](/images/blog/better-output-ten-tips-07.png)
+![積み上げた本の上に座って読書する人のイラスト](/images/blog/better-output-ten-tips-07.png)
 
 作文をアウトプットしたいなら別ですが、あなたのアウトプットしたい内容はそうではありませんよね？
 
@@ -97,7 +97,7 @@ draft: false
 
 ## 8.何かを貶めるのはやめましょう
 
-![スクリーンショット 2020-11-25 14.41.03](/images/blog/better-output-ten-tips-08.png)
+![怒って机の書類を撒き散らす人のイラスト](/images/blog/better-output-ten-tips-08.png)
 
 自分の好きなものを紹介する時に何かを貶める人が多々いますが、絶対にしてはいけません。
 
@@ -111,7 +111,7 @@ draft: false
 
 ## 9.間違いを恐れる必要はありません
 
-![スクリーンショット 2020-11-25 14.41.12](/images/blog/better-output-ten-tips-09.png)
+![親指を立てた吹き出しと一緒に嬉しそうに跳び上がる人のイラスト](/images/blog/better-output-ten-tips-09.png)
 
 あなたがアウトプットした内容に間違いがあった？
 
@@ -125,7 +125,7 @@ draft: false
 
 ## 10.またアウトプットしましょう
 
-![スクリーンショット 2020-11-25 14.41.20](/images/blog/better-output-ten-tips-10.png)
+![大きなメモ帳と鉛筆のそばに立つ人のイラスト](/images/blog/better-output-ten-tips-10.png)
 
 継続は力なりです。
 

@@ -33,7 +33,7 @@ Glassmorphism は色と色を重ねるデザインですので「このページ
 
 #### 離脱率なども上昇
 
-![スクリーンショット 2021-02-15 9.36.01](/images/blog/glassmorphism-site-lessons-01.png)
+![Glassmorphism 適用期間とその前の期間の離脱率を比べた Google アナリティクスのグラフ](/images/blog/glassmorphism-site-lessons-01.png)
 
 Glassmorphism を適応していた期間の比較ですが、離脱率が若干上がっています。他にも直帰率やページスピードも同様に悪化していました。レンダリングコストが高いという事は初期表示速度にも影響を与えますし、納得の結果です。
 
