@@ -1,6 +1,11 @@
 import { createServerFn } from '@tanstack/react-start'
 import { setResponseHeader } from '@tanstack/react-start/server'
-import { loadEnglishPostData, loadHomeData, loadPostData } from '#/lib/blog.server'
+import {
+  loadEnglishHomeData,
+  loadEnglishPostData,
+  loadHomeData,
+  loadPostData
+} from '#/lib/blog.server'
 import { isValidSlug } from '#/lib/blog-slug'
 
 function validateSlug(input: unknown) {
@@ -21,6 +26,11 @@ function isSlugInput(input: unknown): input is { slug: string } {
 export const getHomeData = createServerFn({ method: 'GET' }).handler(async () => {
   setResponseHeader('Cache-Control', 'private, no-store')
   return loadHomeData()
+})
+
+export const getEnglishHomeData = createServerFn({ method: 'GET' }).handler(async () => {
+  setResponseHeader('Cache-Control', 'private, no-store')
+  return loadEnglishHomeData()
 })
 
 export const getPostData = createServerFn({ method: 'GET' })

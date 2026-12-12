@@ -55,6 +55,16 @@ export function loadHomeData() {
   return { posts: getIndex().summaries }
 }
 
+// The English town holds only translated posts, but residents keep the look they have in
+// the Japanese town, so their designs are still worked out from every post.
+export function loadEnglishHomeData() {
+  const { summaries, englishPosts } = getIndex()
+  return {
+    posts: englishPosts.map(({ body: _body, ...summary }) => summary),
+    designPosts: summaries
+  }
+}
+
 export function loadPostData(slug: string) {
   const { bySlug, englishBySlug } = getIndex()
   const post = bySlug.get(slug)

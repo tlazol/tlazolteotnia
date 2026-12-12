@@ -40,6 +40,14 @@ function buildSitemap() {
   const urls = [
     { loc: `${siteOrigin}/`, lastmod: homeLastmod },
     ...entries,
+    // The English town lists every English post, so it changes whenever one does.
+    {
+      loc: `${siteOrigin}/en`,
+      lastmod: englishEntries
+        .map((entry) => entry.lastmod)
+        .sort()
+        .at(-1)
+    },
     ...englishEntries,
     ...infoEntries
   ]

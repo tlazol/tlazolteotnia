@@ -7,6 +7,8 @@ export const xUrl = 'https://x.com/0rga'
 export const xHandle = '@0rga'
 export const siteDescription =
   '0rga の技術ブログ。Claude Code や Codex などの AI コーディング、CSS・JavaScript・SvelteKit などのフロントエンド、Google アシスタント開発の記録。'
+export const englishSiteDescription =
+  "0rga's tech blog: notes from building apps and data models with AI coding tools like Claude Code and Codex, plus front-end development."
 export const copyrightStartYear = 2026
 export const copyrightCurrentYear = 2026
 

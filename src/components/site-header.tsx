@@ -1,14 +1,17 @@
 import { Link } from '@tanstack/react-router'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { type InfoLocale, infoPageLabels, infoPagePaths } from '#/lib/info-pages'
 import { artStationUrl, authorAccount, authorName, siteName, xUrl } from '#/lib/site'
 import { SiteWordmark } from './site-wordmark'
 
 export function SiteHeader({
   children,
   revealMenu,
-  toggleRef
+  toggleRef,
+  locale = 'ja'
 }: {
   children: ReactNode
+  locale?: InfoLocale
   revealMenu: boolean
   toggleRef: RefObject<HTMLButtonElement | null>
 }) {
@@ -45,7 +48,11 @@ export function SiteHeader({
         ref={toggleRef}
         type="button"
         className="site-wordmark"
-        aria-label={`${siteName} のメニューを${open ? '閉じる' : '開く'}`}
+        aria-label={
+          locale === 'en'
+            ? `${open ? 'Close' : 'Open'} the ${siteName} menu`
+            : `${siteName} のメニューを${open ? '閉じる' : '開く'}`
+        }
         aria-expanded={open}
         aria-controls="site-menu"
         onClick={() => setOpen((current) => !current)}
@@ -58,18 +65,20 @@ export function SiteHeader({
           <span>@{authorAccount} · Art, code & little experiments.</span>
         </div>
         <nav
-          aria-label="サイトメニュー"
+          aria-label={locale === 'en' ? 'Site menu' : 'サイトメニュー'}
           onClick={(event) => {
             if (event.target instanceof Element && event.target.closest('a')) setOpen(false)
           }}
         >
-          <Link to="/">Town</Link>
+          <Link to={locale === 'en' ? '/en' : '/'} activeOptions={{ exact: true }}>
+            Town
+          </Link>
           <a href={artStationUrl}>ArtStation ↗</a>
           <a href={xUrl}>X / Twitter ↗</a>
           <a href="/rss.xml">RSS</a>
           <a href="/atom.xml">Atom</a>
-          <Link to="/about">このサイトについて</Link>
-          <Link to="/privacy">プライバシーポリシー</Link>
+          <Link to={infoPagePaths.about[locale]}>{infoPageLabels.about[locale]}</Link>
+          <Link to={infoPagePaths.privacy[locale]}>{infoPageLabels.privacy[locale]}</Link>
         </nav>
         {children}
       </div>

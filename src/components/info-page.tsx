@@ -32,7 +32,11 @@ export function InfoPage({
       className={`${siteShellClassName} leading-[1.9] [&_a]:underline [&_a]:underline-offset-4 [&_p]:my-3 [&_ul]:list-disc`}
     >
       <nav className="flex gap-4" aria-label={locale === 'ja' ? 'サイト' : 'Site'}>
-        <Link className="mr-auto text-[var(--muted)] !no-underline" to="/">
+        <Link
+          className="mr-auto text-[var(--muted)] !no-underline"
+          to={locale === 'en' ? '/en' : '/'}
+          activeOptions={{ exact: true }}
+        >
           ← {siteName}
         </Link>
         <a

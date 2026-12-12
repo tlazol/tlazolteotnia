@@ -3,6 +3,7 @@ import { type InfoLocale, type InfoPage, infoPageLabels, infoPagePaths } from '#
 import {
   artStationUrl,
   authorName,
+  englishSiteDescription,
   getBlogPostOgImageUrl,
   getBlogPostUrl,
   getEnglishBlogPostUrl,
@@ -15,10 +16,14 @@ import {
 } from '#/lib/site'
 
 const homeUrl = `${siteOrigin}/`
+const englishHomeUrl = `${siteOrigin}/en`
 const personId = `${homeUrl}#person`
 const websiteId = `${homeUrl}#website`
 const homeTitle = `${siteName} | ${new URL(siteOrigin).host}`
-const homeImageAlt = `${siteName} — 記事の住人がいる島`
+const homeImageAlt = {
+  ja: `${siteName} — 記事の住人がいる島`,
+  en: `${siteName} — an island of blog posts`
+}
 
 const person = {
   '@type': 'Person',
@@ -55,29 +60,42 @@ function getImageMeta(url: string, alt: string) {
 }
 
 export function getHomeHead() {
+  return buildHomeHead('ja')
+}
+
+/** Head for /en, the English town that holds the posts with English editions. */
+export function getEnglishHomeHead() {
+  return buildHomeHead('en')
+}
+
+// Both towns are canonical for themselves and name each other, like the two editions of a post.
+function buildHomeHead(locale: PostLocale) {
+  const url = locale === 'en' ? englishHomeUrl : homeUrl
+  const description = locale === 'en' ? englishSiteDescription : siteDescription
   return {
     meta: [
       { title: homeTitle },
-      { name: 'description', content: siteDescription },
+      { name: 'description', content: description },
       { property: 'og:title', content: homeTitle },
-      { property: 'og:description', content: siteDescription },
+      { property: 'og:description', content: description },
       { property: 'og:type', content: 'website' },
-      { property: 'og:url', content: homeUrl },
-      ...getImageMeta(siteOgImageUrl, homeImageAlt),
+      { property: 'og:url', content: url },
+      ...getImageMeta(siteOgImageUrl, homeImageAlt[locale]),
       { name: 'twitter:title', content: homeTitle },
-      { name: 'twitter:description', content: siteDescription },
-      ...getSharedMeta(),
+      { name: 'twitter:description', content: description },
+      ...getSharedMeta(locale),
+      { property: 'og:locale:alternate', content: ogLocales[locale === 'en' ? 'ja' : 'en'] },
       {
         'script:ld+json': {
           '@context': 'https://schema.org',
           '@graph': [
             {
               '@type': 'WebSite',
-              '@id': websiteId,
-              url: homeUrl,
+              '@id': locale === 'en' ? `${englishHomeUrl}#website` : websiteId,
+              url,
               name: siteName,
-              description: siteDescription,
-              inLanguage: 'ja',
+              description,
+              inLanguage: locale,
               author: { '@id': personId }
             },
             person
@@ -85,7 +103,12 @@ export function getHomeHead() {
         }
       }
     ],
-    links: [{ rel: 'canonical', href: homeUrl }]
+    links: [
+      { rel: 'canonical', href: url },
+      { rel: 'alternate', hrefLang: 'ja', href: homeUrl },
+      { rel: 'alternate', hrefLang: 'en', href: englishHomeUrl },
+      { rel: 'alternate', hrefLang: 'x-default', href: homeUrl }
+    ]
   }
 }
 
