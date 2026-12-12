@@ -88,6 +88,17 @@ describe('post modal routes', () => {
     expect(html).not.toContain('?topic=')
   })
 
+  it.each([
+    ['/', '記事の住人がいる島'],
+    ['/blog/sample', 'Sample article'],
+    ['/en/blog/sample', 'English sample']
+  ])('renders exactly one h1 on %s', async (url, heading) => {
+    const html = (await renderRoute(url)).replaceAll('<!-- -->', '')
+    const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)]
+    expect(h1s).toHaveLength(1)
+    expect(h1s[0][1]).toContain(heading)
+  })
+
   it('ignores old filter URLs and displays all articles without search controls', async () => {
     const html = await renderRoute('/?topic=missing&q=missing')
     expect(html).toContain('Sample article')
