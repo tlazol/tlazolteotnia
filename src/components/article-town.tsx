@@ -124,11 +124,20 @@ export function ArticleTown() {
     }
   }, [])
 
+  // A visitor who arrives on an article reads it first. Start the island, with its
+  // WebGL scene and live connection, only once they close the article, so it does
+  // not compete with the article for the main thread while the page loads.
+  const [islandActive, setIslandActive] = useState(() => !openSlug)
+  useEffect(() => {
+    if (!openSlug) setIslandActive(true)
+  }, [openSlug])
+
   const [announcement, setAnnouncement] = useState('')
   const scene = useIsland({
     catalog,
     initialSlug: openSlug,
     backdrop: Boolean(openSlug),
+    active: islandActive,
     onPositions: (positions) => positionOverlay(positions, true),
     // Spoken briefly; the island and the gauge show the result on screen.
     onOutcome: (outcome) =>

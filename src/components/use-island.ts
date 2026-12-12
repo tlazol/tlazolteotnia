@@ -50,12 +50,15 @@ export function useIsland({
   catalog,
   initialSlug,
   backdrop,
+  active = true,
   onPositions,
   onOutcome
 }: {
   catalog: TownCatalog
   initialSlug: string | null
   backdrop: boolean
+  // While false, neither the connection nor the renderer is loaded.
+  active?: boolean
   onPositions: (positions: ResidentScreen[], view: IslandView) => void
   onOutcome?: (outcome: EditOutcome) => void
 }) {
@@ -163,6 +166,7 @@ export function useIsland({
   // The shared island: one connection for the page's lifetime, kept across
   // post modals and resident rebuilds.
   useEffect(() => {
+    if (!active) return
     let cancelled = false
     let live: IslandConnection | null = null
     const visibility = () => {
@@ -247,7 +251,7 @@ export function useIsland({
       live?.stop()
       connection.current = null
     }
-  }, [redraw])
+  }, [redraw, active])
 
   // Nothing could be loaded in time: let the page fall back to the article list.
   useEffect(() => {

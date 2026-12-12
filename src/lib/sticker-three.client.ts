@@ -296,6 +296,8 @@ function createStickerTexture(sticker: Sticker) {
   return { art: new CanvasTexture(canvas), materialMask: new CanvasTexture(mask) }
 }
 
+const idleDuration = 10_000
+
 export function createStickerScene(surface: HTMLElement, sticker: Sticker, onError: () => void) {
   const renderer = new WebGLRenderer({
     alpha: true,
@@ -321,6 +323,10 @@ export function createStickerScene(surface: HTMLElement, sticker: Sticker, onErr
   let idleTimer = 0
   let activeUntil = 0
   let gazeUntil = 0
+  // The idle sway runs for a while after the sticker comes into view or is touched,
+  // then the sticker rests instead of being redrawn 30 times a second for as long
+  // as the page stays open.
+  let idleUntil = 0
   let disposed = false
   const pointer = new Vector2(0.5, 0.5)
   const restingPointer = new Vector2(0.5, 0.5)
@@ -641,7 +647,21 @@ export function createStickerScene(surface: HTMLElement, sticker: Sticker, onErr
     renderer.render(scene, camera)
     if (!reducedMotion.matches && (now < activeUntil || animating))
       frame = requestAnimationFrame(render)
-    else if (!reducedMotion.matches) idleTimer = window.setTimeout(requestRender, 1000 / 30)
+    else if (!reducedMotion.matches && !canRest(now))
+      idleTimer = window.setTimeout(requestRender, 1000 / 30)
+  }
+
+  // Rest only between gestures and with the eyes open, so the sticker does not
+  // freeze mid-motion. The shader performs a gesture in the first 38% of each
+  // 8-second cycle.
+  function canRest(now: number) {
+    if (now < idleUntil) return false
+    const cycle = (now / 1000 / 8 + (sticker.seed % 1000) / 1000) % 1
+    return cycle >= 0.4 && uniforms.eyeOpen.value === 1
+  }
+
+  function wakeIdle() {
+    idleUntil = performance.now() + idleDuration
   }
 
   function move(event: PointerEvent) {
@@ -649,6 +669,7 @@ export function createStickerScene(surface: HTMLElement, sticker: Sticker, onErr
     const rect = canvas.getBoundingClientRect()
     eyePointer.set(event.clientX - rect.left, event.clientY - rect.top)
     gazeUntil = performance.now() + 2200
+    wakeIdle()
     requestRender()
     if (!hovered) return
     const x = (event.clientX - rect.left - size.width / 2) / zoom
@@ -665,6 +686,7 @@ export function createStickerScene(surface: HTMLElement, sticker: Sticker, onErr
 
   function enter() {
     hovered = true
+    wakeIdle()
     requestRender()
   }
 
@@ -694,6 +716,7 @@ export function createStickerScene(surface: HTMLElement, sticker: Sticker, onErr
       renderer.setSize(width, height, false)
     }
     activeUntil = performance.now() + 650
+    wakeIdle()
     requestRender()
   }
 
