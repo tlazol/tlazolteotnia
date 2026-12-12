@@ -3,11 +3,16 @@ import { marked } from 'marked'
 import { useMemo } from 'react'
 import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
 import { getRelatedPosts } from '#/lib/related-posts'
+import { resizedImage } from '#/lib/resized-image'
 import { authorName, getBlogPostOgImagePath, getEnglishBlogPostPath } from '#/lib/site'
 import { ArticleShort } from './article-short'
 import { TranslateMark } from './translate-mark'
 import { ArticleSticker } from './article-sticker'
 import { MarkdownBlocks } from './markdown-body'
+
+// Related posts show their og-image at most 440px wide: one copy for screens
+// at 1x, one for 2x and more.
+const relatedImageWidths = [480, 960] as const
 
 const labels = {
   ja: { updated: '更新', tags: 'タグ', related: 'あわせて読みたい' },
@@ -83,7 +88,8 @@ export function ArticleContent({
                 <Link to="/blog/$slug" params={{ slug: related.slug }} preload={false}>
                   <img
                     className="related-posts__image"
-                    src={getBlogPostOgImagePath(related.slug)}
+                    {...resizedImage(getBlogPostOgImagePath(related.slug), relatedImageWidths)}
+                    sizes="(max-width: 500px) 88vw, 440px"
                     alt={related.title}
                     width={1200}
                     height={630}
