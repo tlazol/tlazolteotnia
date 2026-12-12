@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { ArticleContent } from '#/components/article-content'
 import {
   getEnglishBlogPosts,
+  loadEnglishHomeData,
   loadEnglishPostData,
   loadHomeData,
   loadPostData
 } from '#/lib/blog.server'
+import { designResidents } from '#/lib/island-residents'
 import { getEnglishPostHead, getPostHead } from '#/lib/seo'
 
 describe('public article data', () => {
@@ -53,6 +55,15 @@ describe('public article data', () => {
     expect(Object.keys(result)).toEqual(['posts'])
     expect(result.posts.length).toBeGreaterThan(20)
     expect(result.posts.some((post) => post.slug === 'react-router-renewal')).toBe(true)
+  })
+
+  it('gives the English town only English posts, each with its Japanese resident', () => {
+    const { posts, designPosts } = loadEnglishHomeData()
+    expect(posts.map((post) => post.slug)).toEqual(getEnglishBlogPosts().map((post) => post.slug))
+    expect(posts.every((post) => !('body' in post))).toBe(true)
+    const japanese = designResidents(loadHomeData().posts)
+    const english = designResidents(designPosts)
+    for (const post of posts) expect(english.get(post.slug)).toEqual(japanese.get(post.slug))
   })
 
   it('serves English editions only for published originals', () => {
