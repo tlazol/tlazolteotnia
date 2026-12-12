@@ -402,7 +402,12 @@ export function ArticleTown() {
     <main
       className={`sticker-page town-page island-page${loading ? ' is-loading' : ''}${editing ? ' is-editing' : ''}`}
     >
-      <h1 className="sr-only">記事の住人がいる島</h1>
+      {/* With a post open, its title is the page's only h1; the island name steps down. */}
+      {openSlug ? (
+        <p className="sr-only">記事の住人がいる島</p>
+      ) : (
+        <h1 className="sr-only">記事の住人がいる島</h1>
+      )}
       <p className="sr-only" role="status">
         {announcement}
       </p>
