@@ -1231,6 +1231,8 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   let editing = false
   let frame = 0
   let last = 0
+  // How long a frame keeps the main thread busy, smoothed over recent frames.
+  let frameCost = 0
   let time = 0
   let backdrop = false
   let disposed = false
@@ -1452,11 +1454,15 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     frame = 0
     if (disposed || failed || document.hidden || !size.width) return
     try {
-      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0
-      if (dt && dt < 1 / 32) {
+      const elapsed = last ? (now - last) / 1000 : 0
+      // Draw at most about 32 frames a second. Where frames are slow to draw,
+      // space them out so the page keeps time for taps and scrolling.
+      if (elapsed && elapsed < Math.max(1 / 32, Math.min(1, frameCost * 3))) {
         frame = requestAnimationFrame(draw)
         return
       }
+      const started = performance.now()
+      const dt = Math.min(0.1, elapsed)
       last = now
       const still = backdrop || reducedMotion.matches
       greetings.step(
@@ -1514,6 +1520,11 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       renderer.render(decor.particleScene, activeCamera)
       if (viewer && handsScene.visible) renderer.render(handsScene, handsCamera)
       onFrame(viewer ? [] : project(), view)
+      // The first frame, and any that compiles new shaders, is slow once.
+      // Count each frame for at most 0.25 seconds so one of those cannot slow
+      // the island for long, and skip the frame that starts or resumes it.
+      if (elapsed)
+        frameCost = frameCost * 0.8 + Math.min(0.25, (performance.now() - started) / 1000) * 0.2
       if (!still || (walkInput && (walkInput.x || walkInput.y || queuedInput || viewer?.target)))
         wake()
     } catch (error) {

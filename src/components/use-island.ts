@@ -38,6 +38,9 @@ import type { SceneSize } from '#/lib/scene-math'
 import type { TownCatalog } from './town-catalog'
 
 const loadRenderer = createClientOnlyFn(() => import('#/lib/island-three.client'))
+// Resolves once the browser has painted the next frame.
+const afterNextPaint = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 const loadConnection = createClientOnlyFn(() => import('#/lib/island-connection.client'))
 
 export type IslandStatus = 'loading' | 'ready' | 'failed'
@@ -275,6 +278,9 @@ export function useIsland({
       setStatus('failed')
     }
     void loadRenderer()
+      // Building the scene holds the main thread for a while, so let the page
+      // paint what it already has before starting.
+      .then((module) => afterNextPaint().then(() => module))
       .then((module) => {
         if (cancelled || !canvas.current) return
         renderer.current = module.createIslandRenderer(canvas.current, {
