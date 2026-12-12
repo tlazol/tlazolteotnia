@@ -23,8 +23,9 @@ describe('island frame budget', () => {
     expect(budget.slow).toBe(true)
   })
 
-  it('animates again after several quick frames in a row', () => {
-    const budget = createFrameBudget(true)
+  it('animates again after a measured slowdown and several quick frames in a row', () => {
+    const budget = createFrameBudget()
+    for (let i = 0; i < FRAME_STREAK; i++) budget.record(LONG_FRAME * 2)
     expect(budget.slow).toBe(true)
     budget.record(QUICK_FRAME / 2)
     budget.record(LONG_FRAME)
@@ -32,6 +33,15 @@ describe('island frame budget', () => {
     expect(budget.slow).toBe(true)
     expect(budget.record(QUICK_FRAME / 2)).toBe(true)
     expect(budget.slow).toBe(false)
+  })
+
+  it('keeps software rendering still across quick redraws', () => {
+    const budget = createFrameBudget(true)
+    expect(budget.slow).toBe(true)
+    for (let i = 0; i <= FRAME_STREAK; i++) {
+      expect(budget.record(QUICK_FRAME / 2)).toBe(false)
+      expect(budget.slow).toBe(true)
+    }
   })
 
   it('recognizes WebGL drawn without a graphics processor', () => {

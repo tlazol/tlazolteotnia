@@ -17,8 +17,10 @@ export type FrameBudget = {
   record: (seconds: number) => boolean
 }
 
-export function createFrameBudget(startSlow = false): FrameBudget {
-  let slow = startSlow
+export function createFrameBudget(softwareRenderer = false): FrameBudget {
+  // A quick return from draw() can leave software rasterization running.
+  if (softwareRenderer) return { slow: true, record: () => false }
+  let slow = false
   let streak = 0
   return {
     get slow() {

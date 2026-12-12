@@ -1240,8 +1240,8 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   let failed = false
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   // Where frames are too slow to draw without blocking the page, keep the island
-  // still between changes, as under reduced motion. WebGL drawn by the CPU starts
-  // that way; elsewhere the frames' own cost decides, both ways.
+  // still between changes, as under reduced motion. Software WebGL stays still
+  // between changes. Other renderers can resume when frames become cheap again.
   const budget = createFrameBudget(isSoftwareRenderer(webglRendererName(renderer.getContext())))
   // Uploading new meshes or compiling shaders makes a frame slow once.
   const uploads = () =>
