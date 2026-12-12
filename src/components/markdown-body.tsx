@@ -9,6 +9,7 @@ import {
   getUnknownMarkdownTokenPolicy,
   isSafeMarkdownUrl
 } from '#/lib/markdown'
+import { resizedImage } from '#/lib/resized-image'
 
 export function MarkdownBody({ body, baseUrl }: { body: string; baseUrl?: string }) {
   return <MarkdownBlocks tokens={marked.lexer(body)} baseUrl={baseUrl} />
@@ -213,11 +214,16 @@ function renderImage(token: Tokens.Image, key: number, { baseUrl, imageLoading }
     return token.text
   }
 
+  // Feeds carry absolute URLs to the original files. Pages get copies no wider
+  // than twice the article column, which the column shrinks to fit as before.
+  const src = baseUrl
+    ? resolveMarkdownUrl(token.href, baseUrl)
+    : resizedImage(token.href, [1600]).src
   return (
     <img
       alt={token.text}
       key={key}
-      src={resolveMarkdownUrl(token.href, baseUrl)}
+      src={src}
       loading={imageLoading}
       title={token.title ?? undefined}
     />
