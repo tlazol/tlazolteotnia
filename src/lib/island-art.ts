@@ -211,6 +211,8 @@ export function terrainClass(world: IslandWorld, px: number, py: number) {
   const g10 = groundAt(world, x0 + 1, y0)
   const g01 = groundAt(world, x0, y0 + 1)
   const g11 = groundAt(world, x0 + 1, y0 + 1)
+  // Inside one ground the blend below always picks that ground, so skip it.
+  if (g00 === g10 && g00 === g01 && g00 === g11) return g00
   const mix = (a: number, b: number, c2: number, d: number) =>
     a + (b - a) * fx + (c2 - a) * fy + (a - b - c2 + d) * fx * fy
   const solid = (g: Ground) => +(g !== WATER && (own !== WATER || g !== DECK))
