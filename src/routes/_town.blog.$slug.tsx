@@ -3,6 +3,7 @@ import { ArticleContent } from '#/components/article-content'
 import { useTownCatalog } from '#/components/town-catalog'
 import { getPostData } from '#/lib/blog.functions'
 import { isValidSlug } from '#/lib/blog-slug'
+import { getDisplayFontScripts } from '#/lib/fonts'
 import { requireRouteData } from '#/lib/route-helpers'
 import { getPostHead } from '#/lib/seo'
 
@@ -13,7 +14,10 @@ export const Route = createFileRoute('/_town/blog/$slug')({
     if (!isValidSlug(params.slug)) throw notFound()
     return requireRouteData(await getPostData({ data: { slug: params.slug } }))
   },
-  head: ({ loaderData }) => getPostHead(loaderData?.post, { hasEnglish: loaderData?.hasEnglish }),
+  head: ({ loaderData }) => ({
+    ...getPostHead(loaderData?.post, { hasEnglish: loaderData?.hasEnglish }),
+    scripts: getDisplayFontScripts()
+  }),
   component: BlogPost,
   errorComponent: BlogPostError
 })

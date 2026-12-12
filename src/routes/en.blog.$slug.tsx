@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ArticleContent } from '#/components/article-content'
 import { getEnglishPostData } from '#/lib/blog.functions'
 import { isValidSlug } from '#/lib/blog-slug'
+import { getDisplayFontScripts } from '#/lib/fonts'
 import { getPostAccent } from '#/lib/post-accent'
 import { requireRouteData } from '#/lib/route-helpers'
 import { getEnglishPostHead } from '#/lib/seo'
@@ -13,7 +14,10 @@ export const Route = createFileRoute('/en/blog/$slug')({
     if (!isValidSlug(params.slug)) throw notFound()
     return requireRouteData(await getEnglishPostData({ data: { slug: params.slug } }))
   },
-  head: ({ loaderData }) => getEnglishPostHead(loaderData?.post),
+  head: ({ loaderData }) => ({
+    ...getEnglishPostHead(loaderData?.post),
+    scripts: getDisplayFontScripts()
+  }),
   component: EnglishBlogPost,
   errorComponent: EnglishBlogPostError
 })

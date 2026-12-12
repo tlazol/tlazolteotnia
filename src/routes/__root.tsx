@@ -7,6 +7,7 @@ import {
   useRouterState
 } from '@tanstack/react-router'
 import { getAnalyticsScripts } from '#/lib/analytics'
+import { getTextFontHead, textFontsHref } from '#/lib/fonts'
 import { siteName } from '#/lib/site'
 import { bodyClassName, headingResetClassName, siteShellClassName } from '#/lib/styles'
 import appCss from '../app.css?url'
@@ -31,14 +32,9 @@ export const Route = createRootRoute({
         href: '/atom.xml',
         title: `${siteName} Atom`
       },
-      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-      { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
-      {
-        rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=WDXL+Lubrifont+JP+N&display=swap'
-      }
+      ...getTextFontHead().links
     ],
-    scripts: getAnalyticsScripts()
+    scripts: [...getTextFontHead().scripts, ...getAnalyticsScripts()]
   }),
   component: Outlet,
   shellComponent: RootDocument,
@@ -56,6 +52,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     <html lang={lang}>
       <head>
         <HeadContent />
+        <noscript>
+          <link rel="stylesheet" href={textFontsHref} />
+        </noscript>
       </head>
       <body className={bodyClassName}>
         <div className="app-content">{children}</div>
