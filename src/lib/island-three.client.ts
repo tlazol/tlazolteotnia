@@ -71,6 +71,7 @@ import {
 } from './island-camera'
 import { daylightNow } from './island-daylight'
 import { createDecor } from './island-decor.client'
+import { createFrameBudget, isSoftwareRenderer, webglRendererName } from './island-frame-budget'
 import { firelightMaterial, lightMaterial } from './island-lights.client'
 import { tileHeight } from './island-relief'
 import {
@@ -1238,6 +1239,13 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   let disposed = false
   let failed = false
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  // Where frames are too slow to draw without blocking the page, keep the island
+  // still between changes, as under reduced motion. WebGL drawn by the CPU starts
+  // that way; elsewhere the frames' own cost decides, both ways.
+  const budget = createFrameBudget(isSoftwareRenderer(webglRendererName(renderer.getContext())))
+  // Uploading new meshes or compiling shaders makes a frame slow once.
+  const uploads = () =>
+    `${renderer.info.programs?.length}/${renderer.info.memory.geometries}/${renderer.info.memory.textures}`
 
   function sizeImage(width: number, height: number, x: number, y: number, scale: number) {
     if (target.width !== width || target.height !== height) {
@@ -1462,9 +1470,10 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
         return
       }
       const started = performance.now()
+      const uploaded = uploads()
       const dt = Math.min(0.1, elapsed)
       last = now
-      const still = backdrop || reducedMotion.matches
+      const still = backdrop || reducedMotion.matches || budget.slow
       greetings.step(
         dt,
         (r) => !still && !editing && r !== dragged?.resident && r !== viewer && r.slug !== selected
@@ -1523,8 +1532,12 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       // The first frame, and any that compiles new shaders, is slow once.
       // Count each frame for at most 0.25 seconds so one of those cannot slow
       // the island for long, and skip the frame that starts or resumes it.
-      if (elapsed)
-        frameCost = frameCost * 0.8 + Math.min(0.25, (performance.now() - started) / 1000) * 0.2
+      if (elapsed) {
+        const cost = (performance.now() - started) / 1000
+        frameCost = frameCost * 0.8 + Math.min(0.25, cost) * 0.2
+        // On switching back to animating, keep drawing.
+        if (uploads() === uploaded && budget.record(cost) && !budget.slow) wake()
+      }
       if (!still || (walkInput && (walkInput.x || walkInput.y || queuedInput || viewer?.target)))
         wake()
     } catch (error) {
