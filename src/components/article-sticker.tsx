@@ -1,6 +1,7 @@
 import { createClientOnlyFn } from '@tanstack/react-start'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BlogPostSummary } from '#/lib/blog-post'
+import { loadDisplayFont, loadTextFonts } from '#/lib/fonts'
 import { createSticker, stickerPadding } from '#/lib/sticker-design'
 import type { createStickerScene } from '#/lib/sticker-three.client'
 import { observeVisibility } from './observe-visibility'
@@ -27,8 +28,11 @@ export function ArticleSticker({ post }: { post: BlogPostSummary }) {
       try {
         const [module] = await Promise.all([
           loadRenderer(),
-          document.fonts.load('400 31px "WDXL Lubrifont JP N"', post.title),
-          document.fonts.load('700 12px "IBM Plex Mono"', '0123456789.')
+          // The font faces exist only once their stylesheets have loaded.
+          loadDisplayFont().then(() =>
+            document.fonts.load('400 31px "WDXL Lubrifont JP N"', post.title)
+          ),
+          loadTextFonts().then(() => document.fonts.load('700 12px "IBM Plex Mono"', '0123456789.'))
         ])
         if (cancelled || !visible) {
           starting = false

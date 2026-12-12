@@ -6,6 +6,7 @@ import {
   useRef,
   useState
 } from 'react'
+import { loadDisplayFont } from '#/lib/fonts'
 import { gridStep, panView, stepZoom, zoomViewAt } from '#/lib/island-camera'
 import type { EditOptions } from '#/lib/island-edit'
 import { createIslandInput } from '#/lib/island-input'
@@ -131,6 +132,19 @@ export function ArticleTown() {
   useEffect(() => {
     if (!openSlug) setIslandActive(true)
   }, [openSlug])
+
+  // The speech bubbles' titles use the display font, which only article pages load up
+  // front. Fetch it once the page has loaded so the first bubble does not wait for it.
+  useEffect(() => {
+    if (!islandActive) return
+    if (document.readyState === 'complete') {
+      void loadDisplayFont()
+      return
+    }
+    const load = () => void loadDisplayFont()
+    window.addEventListener('load', load, { once: true })
+    return () => window.removeEventListener('load', load)
+  }, [islandActive])
 
   const [announcement, setAnnouncement] = useState('')
   const scene = useIsland({
