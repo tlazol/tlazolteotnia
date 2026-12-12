@@ -399,6 +399,19 @@
 .english-reader__original {
   padding: 0 0.5rem;
 }
+.english-reader__links {
+  margin-top: 20px;
+  color: #e1dfe7;
+  font: 600 13px / 1.6 var(--font-mono);
+}
+.english-reader__links a {
+  color: inherit;
+  text-decoration: none;
+}
+.english-reader__links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 @media (max-width: 600px) {
   .english-reader {
     padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))

@@ -1,10 +1,7 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
-import { authorName, siteName, xHandle, xUrl } from '#/lib/site'
+import { createFileRoute } from '@tanstack/react-router'
+import { InfoPage, InfoSection as Section } from '#/components/info-page'
 import { getPrivacyHead } from '#/lib/seo'
-import { headingResetClassName, siteShellClassName } from '#/lib/styles'
-
-export const privacyPolicyUpdatedAt = '2026-12-05'
+import { authorName, siteName, xHandle, xUrl } from '#/lib/site'
 
 export const Route = createFileRoute('/privacy')({
   head: getPrivacyHead,
@@ -13,17 +10,7 @@ export const Route = createFileRoute('/privacy')({
 
 function PrivacyPolicy() {
   return (
-    <main
-      className={`${siteShellClassName} leading-[1.9] [&_a]:underline [&_a]:underline-offset-4 [&_p]:my-3 [&_ul]:list-disc`}
-    >
-      <Link className="text-[var(--muted)] !no-underline" to="/">
-        ← {siteName}
-      </Link>
-      <h1 className={`${headingResetClassName} mt-6 text-[clamp(1.8rem,6vw,2.6rem)]`}>
-        プライバシーポリシー
-      </h1>
-      <p className="text-[var(--muted)]">最終更新日: {privacyPolicyUpdatedAt}</p>
-
+    <InfoPage page="privacy" locale="ja">
       <p>
         {siteName}（以下「当サイト」）は、{authorName}{' '}
         が運営する個人のブログです。当サイトで取り扱う情報と、その使い道を説明します。
@@ -58,6 +45,46 @@ function PrivacyPolicy() {
         </p>
       </Section>
 
+      <Section title="広告について">
+        <p>
+          当サイトは、Mediavine, Inc. の広告配信サービス「Journey by
+          Mediavine」を利用して広告を表示しています。Mediavine
+          とその提携パートナーは、閲覧者の興味に応じた広告を表示するため、Cookie
+          や同様の技術（ウェブビーコン、ピクセルタグなど）を使って情報を収集することがあります。
+        </p>
+        <p>
+          収集される情報には、IP アドレス、OS
+          の種類とバージョン、端末の種類、言語、ブラウザの種類、閲覧したページなどが含まれます。当サイトがこれらの情報を使って閲覧者個人を特定することはありません。
+        </p>
+        <p>Mediavine が収集する情報とその使い方は、次のページで確認できます。</p>
+        <ul className="pl-6">
+          <li>
+            <a href="https://mediavine.com/privacy-policy/">Mediavine のプライバシーポリシー</a>
+          </li>
+          <li>
+            <a href="https://www.mediavine.com/ad-partners/">Mediavine の提携パートナー一覧</a>
+          </li>
+        </ul>
+        <p>
+          興味に応じた広告を止めたい場合は、ブラウザの設定で Cookie
+          を無効にするか、次のサイトからオプトアウトできます。オプトアウトしても広告は表示されますが、興味に基づかない広告になります。
+        </p>
+        <ul className="pl-6">
+          <li>
+            <a href="https://optout.aboutads.info/">Digital Advertising Alliance</a>
+          </li>
+          <li>
+            <a href="https://optout.networkadvertising.org/">Network Advertising Initiative</a>
+          </li>
+          <li>
+            <a href="https://www.allaboutcookies.org/">Cookie の管理方法（All About Cookies）</a>
+          </li>
+        </ul>
+        <p>
+          このページには、Mediavine の広告スクリプトが英語の定型文を自動で追加することがあります。
+        </p>
+      </Section>
+
       <Section title="みんなで編集する島">
         <p>
           トップページの島を編集できるようにするため、ランダムな ID を入れた署名付きの Cookie（
@@ -77,8 +104,9 @@ function PrivacyPolicy() {
           のプライバシー強化モード（
           <code>youtube-nocookie.com</code>
           ）で表示します。これらを表示するとき、お使いのブラウザから各サービスに IP
-          アドレスなどが送られます。当サイトは Cloudflare 上で動いており、配信と保護のために
-          Cloudflare がアクセスの情報を処理します。
+          アドレスなどが送られます。広告を表示するときは、Mediavine
+          とその提携パートナーのサーバーにも同じように情報が送られます。当サイトは Cloudflare
+          上で動いており、配信と保護のために Cloudflare がアクセスの情報を処理します。
         </p>
       </Section>
 
@@ -94,15 +122,6 @@ function PrivacyPolicy() {
           までご連絡ください。
         </p>
       </Section>
-    </main>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-10">
-      <h2 className={`${headingResetClassName} text-[1.3rem]`}>{title}</h2>
-      {children}
-    </section>
+    </InfoPage>
   )
 }

@@ -1,5 +1,6 @@
 import { getBlogFeedPosts, getEnglishBlogPosts } from '#/lib/blog.server'
 import { getBlogPostModifiedDate } from '#/lib/blog-post'
+import { infoPagePaths, infoPageUpdatedAt } from '#/lib/info-pages'
 import { getBlogPostUrl, getEnglishBlogPostUrl, siteOrigin } from '#/lib/site'
 
 let document: string | undefined
@@ -30,7 +31,18 @@ function buildSitemap() {
     loc: getEnglishBlogPostUrl(post.slug),
     lastmod: getBlogPostModifiedDate(post)
   }))
-  const urls = [{ loc: `${siteOrigin}/`, lastmod: homeLastmod }, ...entries, ...englishEntries]
+  const infoEntries = Object.entries(infoPagePaths).flatMap(([page, paths]) =>
+    Object.values(paths).map((path) => ({
+      loc: `${siteOrigin}${path}`,
+      lastmod: infoPageUpdatedAt[page as keyof typeof infoPagePaths]
+    }))
+  )
+  const urls = [
+    { loc: `${siteOrigin}/`, lastmod: homeLastmod },
+    ...entries,
+    ...englishEntries,
+    ...infoEntries
+  ]
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
