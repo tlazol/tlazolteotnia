@@ -19,6 +19,9 @@ describe('TanStack route and server integration primitives', () => {
     expect(router.routesByPath['/blog/$slug'].id).toBe('/_town/blog/$slug')
     expect(router.routesById['/_town/blog/$slug'].parentRoute.id).toBe('/_town')
     expect(router.routesByPath['/privacy'].id).toBe('/privacy')
+    expect(router.routesByPath['/about'].id).toBe('/about')
+    expect(router.routesById['/en/privacy'].parentRoute.id).toBe('__root__')
+    expect(router.routesById['/en/about'].parentRoute.id).toBe('__root__')
     // English editions are standalone pages, not posts opened over the Japanese town.
     expect(router.routesById['/en/blog/$slug'].parentRoute.id).toBe('__root__')
   })

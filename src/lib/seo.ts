@@ -1,4 +1,5 @@
 import { type BlogPost, getBlogPostModifiedDate } from '#/lib/blog-post'
+import { type InfoLocale, type InfoPage, infoPageLabels, infoPagePaths } from '#/lib/info-pages'
 import {
   artStationUrl,
   authorName,
@@ -173,9 +174,27 @@ function buildPostHead(post: BlogPost, locale: PostLocale, translated: boolean) 
 }
 
 export function getPrivacyHead() {
-  const title = `プライバシーポリシー | ${siteName}`
-  const description = `${siteName} で扱う情報（アクセス解析、Cookie、外部サービス）と、その使い道`
-  const url = `${siteOrigin}/privacy`
+  return getInfoPageHead('privacy', 'ja')
+}
+
+const infoPageDescriptions: Record<InfoPage, Record<InfoLocale, string>> = {
+  about: {
+    ja: `${siteName} と書いている ${authorName} について、広告、免責事項、お問い合わせ先`,
+    en: `About ${siteName} and its author ${authorName}, plus advertising, disclaimer and contact details`
+  },
+  privacy: {
+    ja: `${siteName} で扱う情報（アクセス解析、広告、Cookie、外部サービス）と、その使い道`,
+    en: `What information ${siteName} handles (analytics, advertising, cookies and third-party services) and how it is used`
+  }
+}
+
+/** Head for the about page and the privacy policy; each edition names the other. */
+export function getInfoPageHead(page: InfoPage, locale: InfoLocale) {
+  const title = `${infoPageLabels[page][locale]} | ${siteName}`
+  const description = infoPageDescriptions[page][locale]
+  const url = `${siteOrigin}${infoPagePaths[page][locale]}`
+  const japaneseUrl = `${siteOrigin}${infoPagePaths[page].ja}`
+  const englishUrl = `${siteOrigin}${infoPagePaths[page].en}`
   return {
     meta: [
       { title },
@@ -184,8 +203,13 @@ export function getPrivacyHead() {
       { property: 'og:description', content: description },
       { property: 'og:type', content: 'website' },
       { property: 'og:url', content: url },
-      ...getSharedMeta()
+      ...getSharedMeta(locale)
     ],
-    links: [{ rel: 'canonical', href: url }]
+    links: [
+      { rel: 'canonical', href: url },
+      { rel: 'alternate', hrefLang: 'ja', href: japaneseUrl },
+      { rel: 'alternate', hrefLang: 'en', href: englishUrl },
+      { rel: 'alternate', hrefLang: 'x-default', href: japaneseUrl }
+    ]
   }
 }

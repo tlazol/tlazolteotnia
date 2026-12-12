@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ArticleContent } from '#/components/article-content'
+import { InfoPageLinks } from '#/components/info-page'
 import { getEnglishPostData } from '#/lib/blog.functions'
 import { isValidSlug } from '#/lib/blog-slug'
 import { getDisplayFontScripts } from '#/lib/fonts'
@@ -45,6 +46,7 @@ function EnglishBlogPost() {
           <ArticleContent key={post.slug} post={post} locale="en" />
         </div>
       </div>
+      <InfoPageLinks className="english-reader__links" locale="en" />
     </main>
   )
 }

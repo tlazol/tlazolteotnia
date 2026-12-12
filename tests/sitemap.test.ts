@@ -13,7 +13,7 @@ describe('sitemap', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('Content-Type')).toBe('application/xml; charset=utf-8')
     expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
-    expect(xml.match(/<url>/g)).toHaveLength(posts.length + englishPosts.length + 1)
+    expect(xml.match(/<url>/g)).toHaveLength(posts.length + englishPosts.length + 5)
     expect(xml).toContain('<loc>https://0rga.org/</loc>')
     for (const post of posts) {
       expect(xml).toContain(
@@ -24,6 +24,9 @@ describe('sitemap', () => {
       expect(xml).toContain(
         `<url><loc>https://0rga.org/en/blog/${post.slug}</loc><lastmod>${getBlogPostModifiedDate(post)}</lastmod></url>`
       )
+    }
+    for (const path of ['/about', '/privacy', '/en/about', '/en/privacy']) {
+      expect(xml).toContain(`<loc>https://0rga.org${path}</loc>`)
     }
     expect(xml).not.toContain('<priority>')
     expect(xml).not.toContain('<changefreq>')
