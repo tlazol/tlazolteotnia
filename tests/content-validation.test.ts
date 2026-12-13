@@ -122,13 +122,34 @@ describe('translation validation', () => {
       }
     ])
   })
+
+  it('rejects English editions that keep Japanese tags', () => {
+    const original = makePost('original', 'Body.', false, 'content/blog', ['AI エージェント'])
+    const issues = validateContent({
+      posts: [original],
+      translations: [
+        makePost('original', 'Body.', false, 'content/blog/en', ['AI エージェント', 'SSOT'])
+      ],
+      publicImagePaths: new Set(),
+      ogImageSlugs: new Set(['original'])
+    })
+
+    expect(issues).toEqual([
+      {
+        path: 'content/blog/en/original.md',
+        reference: 'AI エージェント',
+        message: 'English edition tags must be in English'
+      }
+    ])
+  })
 })
 
 function makePost(
   slug: string,
   body: string,
   draft = false,
-  directory = 'content/blog'
+  directory = 'content/blog',
+  tags: string[] = []
 ): BlogPostRecord {
   return parseBlogPost(
     [
@@ -136,7 +157,7 @@ function makePost(
       `title: "${slug}"`,
       'date: "2026-05-15"',
       'description: "Description"',
-      'tags: []',
+      `tags: ${JSON.stringify(tags)}`,
       `draft: ${draft}`,
       '---',
       body

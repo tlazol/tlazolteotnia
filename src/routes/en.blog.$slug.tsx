@@ -32,15 +32,6 @@ function EnglishBlogPost() {
           <Link className="english-reader__home" to="/en" activeOptions={{ exact: true }}>
             ← {siteName}
           </Link>
-          <Link
-            className="english-reader__original"
-            to="/blog/$slug"
-            params={{ slug: post.slug }}
-            hrefLang="ja"
-            lang="ja"
-          >
-            日本語
-          </Link>
         </nav>
         <div className="article-page post-modal__article">
           <ArticleContent key={post.slug} post={post} locale="en" />

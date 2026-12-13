@@ -381,23 +381,16 @@
 .english-reader .post-modal__panel {
   overflow: visible;
 }
-.english-reader__home,
-.english-reader__original {
+.english-reader__home {
   flex: none;
+  margin-right: auto;
   color: #e1dfe7;
   font: 600 13px / 1 var(--font-mono);
   text-decoration: none;
 }
-.english-reader__home:hover,
-.english-reader__original:hover {
+.english-reader__home:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.english-reader__home {
-  margin-right: auto;
-}
-.english-reader__original {
-  padding: 0 0.5rem;
 }
 .english-reader__links {
   margin-top: 20px;

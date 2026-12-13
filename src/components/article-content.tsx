@@ -60,6 +60,19 @@ export function ArticleContent({
               <TranslateMark />
             </a>
           )}
+          {locale === 'en' && (
+            <Link
+              className="article-translation-link"
+              to="/blog/$slug"
+              params={{ slug: post.slug }}
+              hrefLang="ja"
+              preload={false}
+              aria-label="Read the Japanese original"
+              title="Read the Japanese original"
+            >
+              <TranslateMark to="ja" />
+            </Link>
+          )}
         </p>
         <p className="article-description">{post.description}</p>
         {locale === 'en' && (
@@ -72,6 +85,7 @@ export function ArticleContent({
           </p>
         )}
         <ul className="article-tags" aria-label={text.tags}>
+          {/* English editions carry English tags in their own frontmatter. */}
           {post.tags.map((tag) => (
             <li key={tag}>#{tag}</li>
           ))}

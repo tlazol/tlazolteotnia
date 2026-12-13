@@ -18,6 +18,10 @@ export type ContentValidationInput = {
 
 const allowedProtocols = new Set(['http:', 'https:', 'mailto:', 'tel:'])
 
+// Kana, kanji and full-width forms: an English edition shows its tags as written, so a tag
+// copied over from the Japanese original would show up untranslated.
+const japaneseText = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/
+
 export function validateContent({
   posts,
   translations = [],
@@ -41,6 +45,16 @@ export function validateContent({
         reference: translation.slug,
         message: 'translation has no published original'
       })
+    }
+
+    for (const tag of translation.tags) {
+      if (japaneseText.test(tag)) {
+        issues.push({
+          path: translation.sourcePath,
+          reference: tag,
+          message: 'English edition tags must be in English'
+        })
+      }
     }
   }
 

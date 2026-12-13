@@ -2,7 +2,7 @@
 title: "How to Work with AI Agents When You Don't Have Context as Solid as Source Code"
 date: "2026-12-12"
 description: "When making proposals or reports with an AI agent, gather and review the research and findings first, make that material your SSOT, and only then ask it to write."
-tags: ["AI エージェント", "SSOT", "資料作成"]
+tags: ["AI agents", "SSOT", "Writing documents"]
 draft: false
 ---
 
