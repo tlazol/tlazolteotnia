@@ -1,22 +1,31 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react'
+import type { InfoLocale } from '#/lib/info-pages'
 import { getPostAccent } from '#/lib/post-accent'
 import { shouldOpenPostModal } from '#/lib/post-modal'
 import { PixelIcon } from './island-icons'
 
+const modalText = {
+  ja: { backdrop: '記事を閉じて街に戻る', close: '記事を閉じる', town: '/' },
+  en: { backdrop: 'Close the post and return to the island', close: 'Close the post', town: '/en' }
+} satisfies Record<InfoLocale, unknown>
+
 export function PostModal({
   slug,
   title,
+  locale = 'ja',
   onClose,
   fallbackFocus,
   children
 }: {
   slug: string
   title: string
+  locale?: InfoLocale
   onClose: () => void
   // Used when nothing had focus before opening, e.g. a post opened by URL.
   fallbackFocus?: () => HTMLElement | null | undefined
   children: ReactNode
 }) {
+  const text = modalText[locale]
   const dialog = useRef<HTMLDialogElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const fallback = useRef(fallbackFocus)
@@ -73,7 +82,7 @@ export function PostModal({
       <button
         className="post-modal__backdrop"
         type="button"
-        aria-label="記事を閉じて街に戻る"
+        aria-label={text.backdrop}
         tabIndex={-1}
         onClick={onClose}
       />
@@ -87,7 +96,7 @@ export function PostModal({
           <PixelIcon name="camera" size={22} />
           <span className="post-modal__title">{title}</span>
           <a
-            href="/"
+            href={text.town}
             className="post-modal__close"
             onClick={(event) => {
               if (!shouldOpenPostModal(event)) return
@@ -95,7 +104,7 @@ export function PostModal({
               onClose()
             }}
           >
-            <span className="sr-only">記事を閉じる</span>
+            <span className="sr-only">{text.close}</span>
           </a>
         </div>
         <div className="article-page post-modal__article">{children}</div>

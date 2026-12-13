@@ -22,8 +22,10 @@ describe('TanStack route and server integration primitives', () => {
     expect(router.routesByPath['/about'].id).toBe('/about')
     expect(router.routesById['/en/privacy'].parentRoute.id).toBe('__root__')
     expect(router.routesById['/en/about'].parentRoute.id).toBe('__root__')
-    // English editions are standalone pages, not posts opened over the Japanese town.
-    expect(router.routesById['/en/blog/$slug'].parentRoute.id).toBe('__root__')
+    // English editions open over the English town, the same way posts open over the Japanese one.
+    expect(router.routesByPath['/en'].id).toBe('/en/_town/')
+    expect(router.routesByPath['/en/blog/$slug'].id).toBe('/en/_town/blog/$slug')
+    expect(router.routesById['/en/_town/blog/$slug'].parentRoute.id).toBe('/en/_town')
   })
 
   it('marks English pages with lang="en" and everything else with lang="ja"', () => {
