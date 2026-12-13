@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ArticleContent } from '#/components/article-content'
 import { InfoPageLinks } from '#/components/info-page'
+import { TranslateMark } from '#/components/translate-mark'
 import { getEnglishPostData } from '#/lib/blog.functions'
 import { isValidSlug } from '#/lib/blog-slug'
 import { getDisplayFontScripts } from '#/lib/fonts'
@@ -38,8 +39,10 @@ function EnglishBlogPost() {
             params={{ slug: post.slug }}
             hrefLang="ja"
             lang="ja"
+            aria-label="この記事を日本語で読む"
+            title="この記事を日本語で読む"
           >
-            日本語
+            <TranslateMark to="ja" />
           </Link>
         </nav>
         <div className="article-page post-modal__article">

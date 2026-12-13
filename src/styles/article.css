@@ -61,19 +61,23 @@
   padding: 4px;
   border-radius: 8px;
 }
-.article-translation-link .translate-mark {
+.article-translation-link .translate-mark,
+.english-reader__original .translate-mark {
   display: block;
   transition: transform 120ms ease;
 }
-.article-translation-link:hover .translate-mark {
+.article-translation-link:hover .translate-mark,
+.english-reader__original:hover .translate-mark {
   transform: scale(1.1);
 }
-.article-translation-link:focus-visible {
+.article-translation-link:focus-visible,
+.english-reader__original:focus-visible {
   outline: 2px solid #31ff80;
   outline-offset: 1px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .article-translation-link .translate-mark {
+  .article-translation-link .translate-mark,
+  .english-reader__original .translate-mark {
     transition: none;
   }
 }
@@ -381,23 +385,25 @@
 .english-reader .post-modal__panel {
   overflow: visible;
 }
-.english-reader__home,
-.english-reader__original {
+.english-reader__home {
   flex: none;
   color: #e1dfe7;
   font: 600 13px / 1 var(--font-mono);
   text-decoration: none;
 }
-.english-reader__home:hover,
-.english-reader__original:hover {
+.english-reader__home:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .english-reader__home {
   margin-right: auto;
 }
+/* The same 文/A mark as the Japanese post's link to its English edition, mirrored. */
 .english-reader__original {
-  padding: 0 0.5rem;
+  display: inline-flex;
+  flex: none;
+  padding: 4px;
+  border-radius: 8px;
 }
 .english-reader__links {
   margin-top: 20px;
