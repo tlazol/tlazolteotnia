@@ -33,6 +33,10 @@ vi.mock('#/lib/blog.functions', () => {
       const found = posts.find((candidate) => candidate.slug === data.slug)
       return found ? { post: found, hasEnglish: found.slug === 'sample' } : null
     },
+    getEnglishHomeData: async () => ({
+      posts: [{ ...post, title: 'English sample' }],
+      designPosts: posts
+    }),
     getEnglishPostData: async ({ data }: { data: { slug: string } }) =>
       data.slug === 'sample'
         ? {
@@ -184,10 +188,17 @@ describe('post modal routes', () => {
     expect(await renderRoute('/blog/related')).not.toContain('/en/blog/')
   })
 
-  it('renders the English edition as a standalone English page', async () => {
+  it('renders the English edition in the post modal of the English town', async () => {
     const html = await renderRoute('/en/blog/sample')
     expect(html).toContain('<html lang="en">')
-    expect(html).not.toContain('<dialog')
+    expect(html.match(/<dialog\b/g)).toHaveLength(1)
+    expect(html).toMatch(
+      /<a href="\/en" class="post-modal__close"><span[^>]*>Close the post<\/span><\/a>/
+    )
+    // The switch to Japanese sits in the byline, where the Japanese post has its English one.
+    expect(html).toMatch(
+      /<p class="article-byline">.*class="article-translation-link" href="\/blog\/sample"/
+    )
     expect(html).toContain('<article lang="en">')
     expect(html).toContain('English body')
     expect(html).toContain('Updated')

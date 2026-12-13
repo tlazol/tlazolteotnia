@@ -2,7 +2,7 @@
 title: "Designing a Data Platform with an AI Agent, Starting from a Data Model: My Notes"
 date: "2026-12-12"
 description: "I designed a data analytics platform with Codex and went through 13 retries, so now that I'm exhausted, here's a look back."
-tags: ["Codex", "AI エージェント", "データモデリング"]
+tags: ["Codex", "AI agents", "Data modeling"]
 draft: false
 ---
 

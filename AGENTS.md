@@ -33,6 +33,12 @@ npm run deploy:dry-run
 - Vitest のうち `tests/island-runtime.test.ts` は、Wrangler のテストハーネス（`tests/runtime/`）で島の Worker と Durable Object を workerd 上に起動し、ストレージ、トランザクション、Hibernation、WebSocket を実際に動かして検証する。テスト用 Worker は時計の操作と障害注入を加えているが、どちらも本番の Worker には含まれない。
 - Biome を上げたら `npx biome migrate --write` を、Wrangler を上げたり Worker のバインディングを変えたりしたら `npm run cf-typegen` を実行する。そのあと `npm run format` を実行し、上の検証コマンドをやり直す。
 
+## 英語版の記事
+
+- 英語版は `content/blog/en/<slug>.md`（原文と同じ slug）に置き、`/en/blog/<slug>` で公開される。
+- `tags` も英語に訳す。タグは frontmatter の値がそのまま表示されるので、日本語のまま残すと `validate:content` が落ちる。既存の英語版と同じ訳語（例: `AI エージェント` → `AI agents`）をそろえる。
+- 日本語版へのボタンは `ArticleContent` が自動で出すので、記事ごとの対応は要らない。
+
 ## 共有の島
 
 トップページの島は、訪問者全員で一緒に編集する。

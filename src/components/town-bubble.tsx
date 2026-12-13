@@ -76,8 +76,13 @@ export function TownBubble({
         </button>
       </div>
       {locale === 'en' ? (
-        // English posts open as their own page; only the Japanese town has the post modal.
-        <Link to="/en/blog/$slug" params={{ slug: post.slug }} preload={false}>
+        <Link
+          to="/en/blog/$slug"
+          params={{ slug: post.slug }}
+          preload={false}
+          aria-haspopup="dialog"
+          onClick={openPost}
+        >
           {content}
         </Link>
       ) : (

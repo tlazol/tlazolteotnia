@@ -6,18 +6,26 @@ import {
   useRouter
 } from '@tanstack/react-router'
 import { type MouseEvent, useEffect, useRef } from 'react'
+import type { InfoLocale } from '#/lib/info-pages'
 import { shouldClosePostByHistoryBack, shouldOpenPostModal } from '#/lib/post-modal'
 
-export function usePostNavigation() {
+// Each town opens its own posts over itself: /blog/$slug over /, /en/blog/$slug over /en.
+const postRoutes = {
+  ja: { post: '/blog/$slug', loaded: '/_town/blog/$slug', town: '/' },
+  en: { post: '/en/blog/$slug', loaded: '/en/_town/blog/$slug', town: '/en' }
+} as const
+
+export function usePostNavigation(locale: InfoLocale = 'ja') {
+  const routes = postRoutes[locale]
   const router = useRouter()
   const matchRoute = useMatchRoute()
   // A pending match opens the modal immediately while the post loader runs.
   const postParams =
-    matchRoute({ to: '/blog/$slug', pending: true, includeSearch: false }) ||
-    matchRoute({ to: '/blog/$slug', includeSearch: false })
+    matchRoute({ to: routes.post, pending: true, includeSearch: false }) ||
+    matchRoute({ to: routes.post, includeSearch: false })
   const openSlug = postParams ? postParams.slug : null
   const loadedSlug = useMatch({
-    from: '/_town/blog/$slug',
+    from: routes.loaded,
     shouldThrow: false,
     select: (match) => match.params.slug
   })
@@ -35,7 +43,7 @@ export function usePostNavigation() {
   function closePost() {
     const index = router.history.location.state.__TSR_index
     if (shouldClosePostByHistoryBack(townHistoryIndex.current, index)) router.history.back()
-    else void navigate({ to: '/', search: {} })
+    else void navigate({ to: routes.town, search: {} })
   }
 
   return { openSlug, loaded: openSlug === loadedSlug, openPost, closePost }

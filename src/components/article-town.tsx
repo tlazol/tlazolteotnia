@@ -34,21 +34,26 @@ const townText = {
   ja: {
     island: '記事の住人がいる島',
     resident: (title: string) => `${title}（住人に話しかける）`,
-    residentHint: 'クリックで話しかける・ドラッグで移動'
+    residentHint: 'クリックで話しかける・ドラッグで移動',
+    post: '記事',
+    loading: '記事を読み込んでいます…'
   },
   en: {
     island: 'An island whose residents are blog posts',
     resident: (title: string) => `${title} (talk to the resident)`,
-    residentHint: 'Click to talk, drag to move'
+    residentHint: 'Click to talk, drag to move',
+    post: 'Post',
+    loading: 'Loading the post…'
   }
 } satisfies Record<InfoLocale, unknown>
 
-// The English town at /en reuses the same island; only its residents' links and labels change.
+// The English town at /en reuses the same island; its residents open English editions in the
+// same post modal, and only links and labels change.
 export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
   const text = townText[locale]
   const catalog = useTownCatalog()
   const { posts, residents } = catalog
-  const { openSlug, loaded, openPost, closePost } = usePostNavigation()
+  const { openSlug, loaded, openPost, closePost } = usePostNavigation(locale)
   const newestSlug = posts[0]?.slug
   const openedPost = openSlug ? posts.find((post) => post.slug === openSlug) : undefined
 
@@ -595,7 +600,8 @@ export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
       {openSlug && (
         <PostModal
           slug={openSlug}
-          title={openedPost?.title ?? '記事'}
+          title={openedPost?.title ?? text.post}
+          locale={locale}
           onClose={closePost}
           fallbackFocus={() => bubble.current?.querySelector('a') ?? menuToggle.current}
         >
@@ -603,7 +609,7 @@ export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
             <Outlet />
           ) : (
             <p className="post-modal__status" role="status">
-              記事を読み込んでいます…
+              {text.loading}
             </p>
           )}
         </PostModal>

@@ -6,9 +6,9 @@ import { getRelatedPosts } from '#/lib/related-posts'
 import { resizedImage } from '#/lib/resized-image'
 import { authorName, getBlogPostOgImagePath, getEnglishBlogPostPath } from '#/lib/site'
 import { ArticleShort } from './article-short'
-import { TranslateMark } from './translate-mark'
 import { ArticleSticker } from './article-sticker'
 import { MarkdownBlocks } from './markdown-body'
+import { TranslateMark } from './translate-mark'
 
 // Related posts show their og-image at most 440px wide: one copy for screens
 // at 1x, one for 2x and more.
@@ -60,18 +60,32 @@ export function ArticleContent({
               <TranslateMark />
             </a>
           )}
+          {locale === 'en' && (
+            // A plain link: the Japanese original opens over the Japanese town.
+            <a
+              className="article-translation-link"
+              href={`/blog/${post.slug}`}
+              hrefLang="ja"
+              lang="ja"
+              aria-label="この記事を日本語で読む"
+              title="この記事を日本語で読む"
+            >
+              <TranslateMark to="ja" />
+            </a>
+          )}
         </p>
         <p className="article-description">{post.description}</p>
         {locale === 'en' && (
           <p className="article-language">
             Translated from the{' '}
-            <Link to="/blog/$slug" params={{ slug: post.slug }} hrefLang="ja" preload={false}>
+            <a href={`/blog/${post.slug}`} hrefLang="ja">
               Japanese original
-            </Link>
+            </a>
             .
           </p>
         )}
         <ul className="article-tags" aria-label={text.tags}>
+          {/* English editions carry English tags in their own frontmatter. */}
           {post.tags.map((tag) => (
             <li key={tag}>#{tag}</li>
           ))}
