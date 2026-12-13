@@ -22,4 +22,19 @@ Only recently have chat apps started adding settings like "Don't send on Enter."
 I'm not sure whether handling this difference counts as a11y or i18n.
 But as a basic design principle, please actually think about users all over the world.
 
+The fix is only a few lines. Don't send while the IME is still composing:
+
+```javascript
+textarea.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.shiftKey) return
+  // This Enter is confirming an IME conversion, not sending.
+  // Safari reports isComposing as false here, but keyCode is still 229.
+  if (e.isComposing || e.keyCode === 229) return
+  e.preventDefault()
+  send()
+})
+```
+
+In React, read it from `e.nativeEvent.isComposing`.
+
 That's all.
