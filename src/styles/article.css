@@ -83,17 +83,6 @@
   font-size: 0.625rem;
   line-height: 1.8;
 }
-.article-language {
-  margin: 8px 0 0;
-  font-size: 0.8rem;
-  line-height: 1.8;
-  color: var(--muted);
-}
-.article-language a {
-  color: var(--post-accent-soft);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .article-tags {
   display: flex;
   flex-wrap: wrap;
