@@ -75,15 +75,6 @@ export function ArticleContent({
           )}
         </p>
         <p className="article-description">{post.description}</p>
-        {locale === 'en' && (
-          <p className="article-language">
-            Translated from the{' '}
-            <a href={`/blog/${post.slug}`} hrefLang="ja">
-              Japanese original
-            </a>
-            .
-          </p>
-        )}
         <ul className="article-tags" aria-label={text.tags}>
           {/* English editions carry English tags in their own frontmatter. */}
           {post.tags.map((tag) => (

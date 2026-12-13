@@ -37,7 +37,7 @@ npm run deploy:dry-run
 
 - 英語版は `content/blog/en/<slug>.md`（原文と同じ slug）に置き、`/en/blog/<slug>` で公開される。
 - `tags` も英語に訳す。タグは frontmatter の値がそのまま表示されるので、日本語のまま残すと `validate:content` が落ちる。既存の英語版と同じ訳語（例: `AI エージェント` → `AI agents`）をそろえる。
-- 日本語版へのボタンは `ArticleContent` が自動で出すので、記事ごとの対応は要らない。
+- 日本語版へのボタンは `ArticleContent` が自動で出すので、記事ごとの対応は要らない。本文に「Translated from the Japanese original」のような原文への案内は書かない（日英の対応は hreflang の alternate で検索エンジンに伝えている）。
 
 ## 共有の島
 
