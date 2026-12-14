@@ -66,7 +66,6 @@
   position: relative;
   width: 100%;
   height: 100dvh;
-  min-height: 360px;
   overflow: auto;
 }
 .sticker-surface.is-ready {
@@ -103,8 +102,17 @@
   }
 }
 
+@media (max-height: 360px) {
+  .island-page:has(.town-bubble) .site-header {
+    top: 3px;
+    transition-property: none;
+  }
+}
+
 .town-bubble {
   --tail-x: 50%;
+  display: flex;
+  flex-direction: column;
   position: absolute;
   top: 0;
   left: 0;
@@ -112,8 +120,6 @@
   visibility: hidden;
   transition-property: none;
   width: min(320px, calc(100% - 24px));
-  max-height: calc(100dvh - 190px);
-  padding: 12px;
   border: 3px solid #f8f0d8;
   border-radius: 8px;
   background: #181818;
@@ -127,30 +133,45 @@
   touch-action: pan-y;
   user-select: text;
 }
+.town-bubble::before,
 .town-bubble::after {
+  --tail-depth: 12px;
   position: absolute;
   left: var(--tail-x);
-  bottom: -15px;
+  bottom: calc(-3px - var(--tail-depth));
   width: 20px;
-  height: 12px;
+  height: var(--tail-depth);
   background: #f8f0d8;
   clip-path: polygon(
-    0 0, 100% 0, 100% 3px, 80% 3px, 80% 6px, 65% 6px, 65% 9px, 55% 9px,
-    55% 100%, 45% 100%, 45% 9px, 35% 9px, 35% 6px, 20% 6px, 20% 3px, 0 3px
+    0 0, 100% 0, 100% 25%, 80% 25%, 80% 50%, 65% 50%, 65% 75%, 55% 75%,
+    55% 100%, 45% 100%, 45% 75%, 35% 75%, 35% 50%, 20% 50%, 20% 25%, 0 25%
   );
   transform: translateX(-50%);
   pointer-events: none;
   content: "";
 }
+.town-bubble::before {
+  --tail-depth: 14px;
+  width: 26px;
+  background: #181818;
+}
+.town-bubble[data-side="below"]::before,
 .town-bubble[data-side="below"]::after {
   bottom: auto;
-  top: -15px;
+  top: calc(-3px - var(--tail-depth));
   transform: translateX(-50%) rotate(180deg);
+}
+.town-bubble__content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: 12px;
 }
 .town-bubble__meta {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: 12px;
   padding-left: 6px;
   color: #b8b0a0;
   font: 600 10px "IBM Plex Mono", monospace;
@@ -177,19 +198,17 @@
   width: 44px;
   height: 44px;
 }
-.town-bubble > a {
+.town-bubble__content > a {
   position: relative;
   z-index: 1;
   display: block;
-  max-height: calc(100dvh - 256px);
-  overflow-y: auto;
-  margin-top: 5px;
+  margin-block: 5px 12px;
   padding: 8px 8px 10px;
   border-radius: 2px;
   color: #f8f0d8;
   text-decoration: none;
 }
-.town-bubble > a:hover, .town-bubble__meta button:hover {
+.town-bubble__content > a:hover, .town-bubble__meta button:hover {
   background: #2b2b26;
 }
 .town-bubble__title {

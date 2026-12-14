@@ -6,7 +6,9 @@ import {
   defaultZoom,
   type IslandView,
   islandSession,
+  type Point,
   tileAt,
+  translateView,
   viewOn,
   worldToScreen
 } from '#/lib/island-camera'
@@ -109,12 +111,22 @@ export function useIsland({
     [posts]
   )
 
-  const setView = useCallback((next: IslandView) => {
-    const clamped = clampView(next, sizeRef.current)
-    view.current = clamped
-    islandSession.view = clamped
-    renderer.current?.setView(clamped, sizeRef.current)
+  const applyView = useCallback((next: IslandView) => {
+    view.current = next
+    islandSession.view = next
+    renderer.current?.setView(next, sizeRef.current)
   }, [])
+
+  const setView = useCallback(
+    (next: IslandView) => applyView(clampView(next, sizeRef.current, view.current)),
+    [applyView]
+  )
+
+  const frameResident = useCallback(
+    (from: Point, to: Point) =>
+      applyView(translateView(view.current, sizeRef.current, to.x - from.x, to.y - from.y)),
+    [applyView]
+  )
 
   const homeView = useCallback((slug?: string | null, zoom = defaultZoom(sizeRef.current)) => {
     const target =
@@ -148,9 +160,9 @@ export function useIsland({
     if (!size.width || !size.height) return
     if (!hadSize.current) {
       hadSize.current = true
-      setView(islandSession.view ?? homeView(initialTarget.current))
+      applyView(restoredView.current ?? homeView(initialTarget.current))
     } else setView(view.current)
-  }, [size, setView, homeView])
+  }, [size, applyView, setView, homeView])
 
   // Redraws the preview over the confirmed island at the touched tiles.
   const redraw = useCallback((touched: Iterable<number>) => {
@@ -493,6 +505,7 @@ export function useIsland({
     sizeRef,
     setView,
     homeView,
+    frameResident,
     pickTile,
     tileScreen,
     preview: previewAt,

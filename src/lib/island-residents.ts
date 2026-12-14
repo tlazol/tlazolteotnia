@@ -589,6 +589,22 @@ export function paintResidentSheet(design: ResidentDesign, swimming = false) {
   return sheet
 }
 
+// Distance from the feet to the first painted pixel at the center of each pose.
+// Read both middle columns so the anchor also works when the pose is mirrored.
+export function residentHeadHeights(sheet: PixelBuffer) {
+  const { width, height } = RESIDENT_FRAME
+  return facings.map((_, row) =>
+    Array.from({ length: RESIDENT_FRAMES }, (_, frame) => {
+      const center = frame * width + width / 2
+      for (let y = 0; y < height; y++) {
+        const alpha = ((row * height + y) * sheet.width + center) * 4 + 3
+        if (sheet.data[alpha] >= 128 || sheet.data[alpha - 4] >= 128) return height - y
+      }
+      return height
+    })
+  )
+}
+
 // ---- Movement -------------------------------------------------------------
 
 export type Resident = {

@@ -205,7 +205,8 @@ export function createIslandInput(bind: IslandInputBindings) {
               x: next.x + gesture.anchor.x - underMid.x,
               y: next.y + gesture.anchor.y - underMid.y
             },
-            size
+            size,
+            gesture.view
           )
         )
         return
@@ -289,7 +290,8 @@ export function createIslandInput(bind: IslandInputBindings) {
       if (event.pointerType !== 'touch' && gesture.kind === 'none') bind.hover(null)
     },
     wheel(event: WheelEvent) {
-      if (!bind.ready()) return
+      const target = event.target as Element | null
+      if (!bind.ready() || target?.closest('[data-island-ui]')) return
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1
       if (bind.firstPerson()) {
         if (!event.ctrlKey) return

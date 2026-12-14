@@ -10,10 +10,14 @@ import {
 import {
   clampView,
   gridStep,
+  panView,
   projectGround,
   stepZoom,
   tileAt,
+  translateView,
+  WORLD_HEIGHT,
   WORLD_WIDTH,
+  worldToScreen,
   zoomViewAt
 } from '../src/lib/island-camera'
 import {
@@ -40,6 +44,7 @@ import {
   paintResidentSheet,
   RESIDENT_FRAME,
   residentFootHeight,
+  residentHeadHeights,
   residentIsSwimming,
   residentOccupies,
   residentPose,
@@ -519,6 +524,28 @@ describe('island rendering helpers', () => {
     expect(at(168, 168)).toBe(SHORE_RANGE * SHORE_CELL)
   })
 
+  it.each([
+    { turn: 0, x: 8, y: 8 },
+    { turn: 1, x: 8, y: WORLD_HEIGHT - 8 },
+    { turn: 2, x: WORLD_WIDTH - 8, y: WORLD_HEIGHT - 8 },
+    { turn: 3, x: WORLD_WIDTH - 8, y: 8 }
+  ])('frames an edge resident at rotation $turn and allows a smooth pan back', ({ turn, x, y }) => {
+    const size = { width: 375, height: 667 }
+    const resident = { x, y }
+    const view = { x: 600, y: 480, zoom: 1.5, turn }
+    const from = worldToScreen(view, size, resident)
+    const to = { x: size.width / 2, y: 509 }
+    const framed = translateView(view, size, to.x - from.x, to.y - from.y)
+    const foot = worldToScreen(framed, size, resident)
+    expect(foot.x).toBeCloseTo(to.x)
+    expect(foot.y).toBeCloseTo(to.y)
+    expect(clampView(framed, size)).not.toEqual(framed)
+    expect(clampView(framed, size, framed)).toEqual(framed)
+    expect(panView(framed, size, 0, 10)).toEqual(framed)
+    const returning = panView(framed, size, 0, -10)
+    expect(worldToScreen(returning, size, resident).y).toBeCloseTo(to.y - 10)
+  })
+
   it('zooms in steps around a fixed point and clamps the view near the map', () => {
     const size = { width: 800, height: 600 }
     expect(stepZoom(2, 1)).toBe(2.5)
@@ -582,6 +609,16 @@ describe('island residents', () => {
     expect(new Set(signatures).size).toBe(posts.length)
     const withNewPost = designsFor([...posts, { slug: 'brand-new', date: '2030-01-01' }])
     for (const post of posts) expect(withNewPost.get(post.slug)).toEqual(designs.get(post.slug))
+  })
+
+  it('anchors speech at the painted crown as the resident walks and swims', () => {
+    const design = getResidentDesign({ slug: 'ai-agents-without-ssot' })
+    const walking = residentHeadHeights(paintResidentSheet(design))
+    const swimming = residentHeadHeights(paintResidentSheet(design, true))
+    for (const [row, poses] of walking.entries()) {
+      expect(poses).toEqual([18, 19, 19])
+      expect(swimming[row]).toEqual([15, 16, 16])
+    }
   })
 
   it.each([false, true])(

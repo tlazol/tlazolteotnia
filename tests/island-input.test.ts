@@ -141,6 +141,19 @@ describe('shared editing gestures', () => {
 })
 
 describe('camera rotation', () => {
+  it('lets the article preview scroll when the wheel is over it', () => {
+    const { input, bindings } = setup()
+    const wheel = {
+      target: { closest: (selector: string) => selector === '[data-island-ui]' },
+      deltaMode: 0,
+      deltaY: 120,
+      preventDefault: vi.fn()
+    } as unknown as WheelEvent
+    input.wheel(wheel)
+    expect(wheel.preventDefault).not.toHaveBeenCalled()
+    expect(bindings.setView).not.toHaveBeenCalled()
+  })
+
   it('picks at the release point of a first-person tap and ignores cancelled taps', () => {
     const { input, bindings, event } = setup()
     bindings.firstPerson = () => true

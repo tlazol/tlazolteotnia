@@ -133,14 +133,18 @@ export function tileAt(
   return seaTile
 }
 
-export function clampView(view: IslandView, size: SceneSize): IslandView {
+export function clampView(view: IslandView, size: SceneSize, previous?: Point): IslandView {
   const zoom = Math.max(zoomLevels[0], Math.min(zoomLevels[zoomLevels.length - 1], view.zoom))
   const margin = Math.max(32, (Math.min(size.width, size.height) / zoom) * 0.1)
+  // A conversation can frame a resident at the shoreline from beyond the usual
+  // pan limit. From there the user can move back towards the map without a jump.
+  const clampAxis = (value: number, extent: number, start = 0) =>
+    Math.max(Math.min(-margin, start), Math.min(Math.max(extent + margin, start), value))
   return {
     ...view,
     zoom,
-    x: Math.max(-margin, Math.min(WORLD_WIDTH + margin, view.x)),
-    y: Math.max(-margin, Math.min(WORLD_HEIGHT + margin, view.y))
+    x: clampAxis(view.x, WORLD_WIDTH, previous?.x),
+    y: clampAxis(view.y, WORLD_HEIGHT, previous?.y)
   }
 }
 
@@ -154,13 +158,18 @@ export function zoomViewAt(view: IslandView, size: SceneSize, zoom: number, poin
       x: anchor.x + (view.x - anchor.x) * ratio,
       y: anchor.y + (view.y - anchor.y) * ratio
     },
-    size
+    size,
+    view
   )
 }
 
-export function panView(view: IslandView, size: SceneSize, dx: number, dy: number) {
+export function translateView(view: IslandView, size: SceneSize, dx: number, dy: number) {
   const center = screenToWorld(view, size, { x: size.width / 2 - dx, y: size.height / 2 - dy })
-  return clampView({ ...view, ...center }, size)
+  return { ...view, ...center }
+}
+
+export function panView(view: IslandView, size: SceneSize, dx: number, dy: number) {
+  return clampView(translateView(view, size, dx, dy), size, view)
 }
 
 export function viewOn(

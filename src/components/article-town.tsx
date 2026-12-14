@@ -3,6 +3,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState
 } from 'react'
@@ -14,13 +15,19 @@ import { createIslandInput } from '#/lib/island-input'
 import type { ResidentScreen } from '#/lib/island-three.client'
 import { GRASS, ISLAND_COLUMNS, ISLAND_ROWS, TILE_SIZE } from '#/lib/island-world'
 import type { Locale } from '#/lib/locale'
+import {
+  type BubbleBounds,
+  bubbleFocusY,
+  maxBubbleHeight,
+  placeTownBubble
+} from '#/lib/town-bubble-layout'
 import { PixelIcon } from './island-icons'
 import { IslandToolbar, toolShortcuts } from './island-toolbar'
 import { PostModal } from './post-modal'
 import { ResidentWalkControls } from './resident-walk-controls'
 import { SiteHeader } from './site-header'
 import { TownArticleList } from './town-article-list'
-import { placeTownBubble, TownBubble } from './town-bubble'
+import { TownBubble } from './town-bubble'
 import { TownLoading } from './town-loading'
 import { townText } from './town-text'
 import { type CursorInfo, useIsland } from './use-island'
@@ -56,6 +63,8 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
   const [coarse, setCoarse] = useState(false)
   const menuToggle = useRef<HTMLButtonElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
+  const bubbleBounds = useRef<BubbleBounds>({ top: 0, bottom: 0 })
+  const needsBubbleFraming = useRef(false)
   const tooltip = useRef<HTMLDivElement>(null)
   const buttons = useRef(new Map<string, HTMLButtonElement>())
   const keyboardTile = useRef<{ x: number; y: number } | null>(null)
@@ -73,9 +82,9 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
   })
   latest.current = { editorOpen, options, panTool, spaceHeld, activeSlug, openSlug, firstPerson }
 
-  const positionOverlay = useCallback((positions: ResidentScreen[], closeOffscreen = false) => {
+  const positionOverlay = useCallback((positions: ResidentScreen[], fromRenderer = false) => {
     latestPositions.current = positions
-    const { activeSlug: active, editorOpen: currentEditorOpen } = latest.current
+    const { activeSlug: active, editorOpen: currentEditorOpen, openSlug } = latest.current
     const surfaceElement = scene.surface.current
     const width = surfaceElement?.clientWidth ?? 0
     const height = surfaceElement?.clientHeight ?? 0
@@ -98,27 +107,38 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
         button.style.visibility = visible ? 'visible' : 'hidden'
         button.tabIndex = visible ? 0 : -1
       }
-      if (position.slug === active && bubble.current) {
+      if (position.slug === active && bubble.current && !openSlug) {
         const element = bubble.current
-        const placement = placeTownBubble(
-          {
-            x: position.bubbleX,
-            y: position.bubbleY - position.height - 4,
-            bottom: position.bubbleY + 6
-          },
-          { width: element.offsetWidth, height: element.offsetHeight },
-          { width, height }
-        )
+        const bounds = bubbleBounds.current
+        element.style.maxHeight = `${maxBubbleHeight(bounds, position.maxHeadHeight)}px`
+        const bubbleSize = { width: element.offsetWidth, height: element.offsetHeight }
+        const framing = needsBubbleFraming.current
+        if (framing && fromRenderer) {
+          needsBubbleFraming.current = false
+          scene.frameResident(
+            { x: position.headX, y: position.y },
+            {
+              x: width / 2,
+              y: bubbleFocusY(bounds, bubbleSize.height, position.y - position.headY)
+            }
+          )
+        }
+        const placement = placeTownBubble(position, bubbleSize, width, bounds)
+        const anchorX = placement.above ? position.headX : position.x
+        const anchorY = placement.above ? position.headY : position.y
+        const speakerVisible = anchorX >= 0 && anchorX < width && anchorY >= 0 && anchorY < height
+        // Keep a focused control mounted and visible while waiting for the reframed projection.
+        if (framing && !speakerVisible) continue
+        if (!framing && fromRenderer) element.style.removeProperty('opacity')
         element.style.transform = `translate3d(${placement.left}px, ${placement.top}px, 0)`
-        element.style.setProperty('--tail-x', `${placement.tail}px`)
+        element.style.setProperty('--tail-x', `${placement.tail - element.clientLeft}px`)
         element.dataset.side = placement.above ? 'above' : 'below'
-        element.style.visibility = inView ? 'visible' : 'hidden'
-        // Only fresh renderer positions can dismiss a bubble after a camera move.
-        if (!inView && closeOffscreen && !latest.current.openSlug) {
+        element.style.visibility = speakerVisible ? 'visible' : 'hidden'
+        if (!speakerVisible && fromRenderer) {
           pendingBubbleFocus.current = null
           setActiveSlug((slug) => (slug === position.slug ? null : slug))
         }
-        if (inView && pendingBubbleFocus.current === position.slug) {
+        if (!framing && speakerVisible && pendingBubbleFocus.current === position.slug) {
           const link = element.querySelector('a')
           link?.focus({ preventScroll: true })
           if (document.activeElement === link) pendingBubbleFocus.current = null
@@ -281,16 +301,34 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
     positionOverlay(latestPositions.current)
   }, [activeSlug, renderer, status, positionOverlay])
 
-  useEffect(() => {
-    if (!bubble.current) return
-    const observer = new ResizeObserver(() => positionOverlay(latestPositions.current))
-    observer.observe(bubble.current)
+  useLayoutEffect(() => {
+    const element = bubble.current
+    const map = surface.current
+    const wordmark = menuToggle.current
+    const editorTab = editorToggle.current?.parentElement
+    if (!element || !map || !wordmark || !editorTab || openSlug) return
+    // Wait for the newly selected speaker's camera frame before revealing the preview.
+    // Opacity preserves keyboard focus when returning from the article dialog.
+    element.style.opacity = '0'
+    const reframe = () => {
+      const origin = map.getBoundingClientRect().top
+      bubbleBounds.current = {
+        top: wordmark.getBoundingClientRect().bottom - origin + 8,
+        bottom: editorTab.getBoundingClientRect().top - origin - 8
+      }
+      needsBubbleFraming.current = true
+      setView(view.current)
+    }
+    reframe()
+    // Font loading and mobile safe areas can change the available room while the scene is still.
+    const observer = new ResizeObserver(reframe)
+    for (const node of [element, map, wordmark, editorTab])
+      observer.observe(node, { box: 'border-box' })
     return () => observer.disconnect()
-  }, [activeSlug, positionOverlay, status, viewerSlug])
+  }, [activeSlug, openSlug, setView, status, surface, view, viewerSlug])
 
   function selectResident(slug: string, viaKeyboard = false) {
     pendingBubbleFocus.current = viaKeyboard ? slug : null
-    if (activeSlug !== slug) setView(homeView(slug, view.current.zoom))
     setActiveSlug((active) => (active === slug ? null : slug))
   }
   function closeBubble() {

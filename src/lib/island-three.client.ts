@@ -58,13 +58,13 @@ import {
 } from './island-art'
 import {
   cameraAxis,
-  clampView,
   type IslandView,
   type Point,
   pitchCos,
   pitchSin,
   projectGround,
   tileAt,
+  translateView,
   WORLD_HEIGHT,
   WORLD_WIDTH,
   worldToScreen
@@ -87,6 +87,7 @@ import {
   RESIDENT_SCALE,
   type Resident,
   residentFootHeight,
+  residentHeadHeights,
   residentIsSwimming,
   residentOccupies,
   residentPose,
@@ -112,11 +113,12 @@ export type ResidentScreen = {
   // Foot position and sprite box in CSS pixels.
   x: number
   y: number
-  // Unsnapped foot position for smooth DOM overlays while the camera follows.
-  bubbleX: number
-  bubbleY: number
   width: number
   height: number
+  headX: number
+  headY: number
+  // Tallest drawn pose on this terrain, so a constrained preview stays still across steps.
+  maxHeadHeight: number
   swimming: boolean
   dragging: boolean
 }
@@ -908,6 +910,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   // upright in the world so trees and ledges hide them as they should.
   const residentWidth = RESIDENT_FRAME.width * RESIDENT_SCALE
   const residentHeight = RESIDENT_FRAME.height * RESIDENT_SCALE
+  const residentLift = 0.15
   const residentGeometry = track(new PlaneGeometry(residentWidth, residentHeight))
   residentGeometry.translate(0, residentHeight / 2, 0)
   const greetings = createResidentGreetings(world, residents)
@@ -959,7 +962,23 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     const standing = new Group()
     standing.add(mesh)
     scene.add(standing)
-    return { standing, mesh, bubble, texture, swimTexture, silhouette, buffer, swimBuffer }
+    const headHeights = residentHeadHeights(buffer)
+    const swimHeadHeights = residentHeadHeights(swimBuffer)
+    return {
+      standing,
+      mesh,
+      bubble,
+      texture,
+      swimTexture,
+      silhouette,
+      buffer,
+      swimBuffer,
+      headHeights,
+      swimHeadHeights,
+      maxHeadHeight: Math.max(...headHeights.flat()) * RESIDENT_SCALE,
+      maxSwimHeadHeight: Math.max(...swimHeadHeights.flat()) * RESIDENT_SCALE,
+      headHeight: residentHeight
+    }
   })
   const pickMeshes = residentMeshes.map(({ mesh }) => mesh)
 
@@ -1308,21 +1327,25 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   const footHeight = (resident: Resident) =>
     dragged?.resident === resident ? dragged.height : residentFootHeight(world, resident)
   function project(): ResidentScreen[] {
-    return residents.map((resident) => {
+    return residents.map((resident, i) => {
       const dragging = dragged?.resident === resident
       const base = footHeight(resident)
-      const p = worldToScreen(view, size, resident, base)
+      const p = worldToScreen(view, size, resident, base + residentLift)
       const x = p.x + resident.offsetX * view.zoom
       const y = p.y + (resident.offsetY - (dragging ? 5 : 0)) * view.zoom
+      const swimming = base === 0 && !dragging
+      const sprite = residentMeshes[i]
+      const headHeight = sprite.headHeight * view.zoom
       return {
         slug: resident.slug,
         x,
         y,
-        bubbleX: x,
-        bubbleY: y,
         width: residentWidth * view.zoom,
         height: residentHeight * view.zoom,
-        swimming: base === 0 && !dragging,
+        headX: x - Math.sin(resident.tilt) * headHeight,
+        headY: y - Math.cos(resident.tilt) * headHeight,
+        maxHeadHeight: (swimming ? sprite.maxSwimHeadHeight : sprite.maxHeadHeight) * view.zoom,
+        swimming,
         dragging
       }
     })
@@ -1415,11 +1438,14 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
           : projectGround(view, heading.x, heading.y)
       )
       const row = facings.indexOf(facing)
+      const sprite = residentMeshes[i]
+      const headHeights = swimming ? sprite.swimHeadHeights : sprite.headHeights
+      sprite.headHeight = headHeights[row][resident.frame] * RESIDENT_SCALE
       texture.offset.set(resident.frame / RESIDENT_FRAMES, 1 - (row + 1) / facings.length)
       texture.updateMatrix()
       const footX = resident.x
       const footY = resident.y
-      standing.position.set(footX, -footY, base + 0.15)
+      standing.position.set(footX, -footY, base + residentLift)
       standing.rotation.set(Math.PI / 2, 0, yaw, 'ZXY')
       standing.scale.y = heightScale
       mesh.position.set(resident.offsetX, -resident.offsetY + (isDragged ? 5 : 0), 0)
@@ -1482,7 +1508,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       if (!still) time += dt
       if (!still || (viewer && walkInput)) {
         const followed = residents.find((resident) => resident.slug === selected)
-        const previous = followed && { x: followed.x, y: followed.y }
+        const previous = followed && worldToScreen(view, size, followed, footHeight(followed))
         if (!still)
           stepResidents(
             world,
@@ -1498,13 +1524,14 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
           if (!viewer.target) queuedInput = null
           stepManualResident(world, residents, viewer, dt, eyeYaw, direction)
         }
-        if (followed && previous && (followed.x !== previous.x || followed.y !== previous.y)) {
-          // Follow walking without undoing the user's pan or zoom, or chasing each hop.
-          view = clampView(
-            { ...view, x: view.x + followed.x - previous.x, y: view.y + followed.y - previous.y },
-            size
-          )
-          if (!viewer) placeCamera()
+        if (followed && previous) {
+          // Follow the ground under the speaker, including changes in elevation.
+          // Their animated hops and the user's pan stay independent of this motion.
+          const foot = worldToScreen(view, size, followed, footHeight(followed))
+          if (foot.x !== previous.x || foot.y !== previous.y) {
+            view = translateView(view, size, previous.x - foot.x, previous.y - foot.y)
+            if (!viewer) placeCamera()
+          }
         }
       }
       clock.value = time
