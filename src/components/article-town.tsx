@@ -1,4 +1,4 @@
-import { Outlet } from '@tanstack/react-router'
+import { Link, Outlet } from '@tanstack/react-router'
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
@@ -14,7 +14,7 @@ import type { EditOptions } from '#/lib/island-edit'
 import { createIslandInput } from '#/lib/island-input'
 import type { ResidentScreen } from '#/lib/island-three.client'
 import { GRASS, ISLAND_COLUMNS, ISLAND_ROWS, TILE_SIZE } from '#/lib/island-world'
-import type { Locale } from '#/lib/locale'
+import { type Locale, localeRoutes, otherLocale } from '#/lib/locale'
 import {
   type BubbleBounds,
   bubbleFocusY,
@@ -30,6 +30,7 @@ import { TownArticleList } from './town-article-list'
 import { TownBubble } from './town-bubble'
 import { TownLoading } from './town-loading'
 import { townText } from './town-text'
+import { TranslateMark } from './translate-mark'
 import { type CursorInfo, useIsland } from './use-island'
 import { usePostNavigation } from './use-post-navigation'
 
@@ -41,6 +42,8 @@ const isTyping = (target: EventTarget | null) =>
 // same post modal, and only links and labels change.
 export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPostSummary[] }) {
   const text = townText[locale]
+  const other = otherLocale(locale)
+  const languageLabel = other === 'en' ? 'View the island in English' : '島を日本語で見る'
   const { openSlug, loaded, closePost } = usePostNavigation(locale)
   const newestSlug = posts[0]?.slug
   const openedPost = openSlug ? posts.find((post) => post.slug === openSlug) : undefined
@@ -469,6 +472,29 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
       <SiteHeader revealMenu={failed} toggleRef={menuToggle} locale={locale}>
         <TownArticleList locale={locale} posts={posts} newestSlug={newestSlug} failed={failed} />
       </SiteHeader>
+      {!openSlug && (
+        <div className="island-top-actions">
+          <Link
+            className="island-language"
+            to={localeRoutes[other].home}
+            hrefLang={other}
+            lang={other}
+            aria-label={languageLabel}
+            title={languageLabel}
+            activeOptions={{ exact: true }}
+          >
+            <TranslateMark to={other} />
+          </Link>
+          {viewerSlug && (
+            <div className="island-camera">
+              <button ref={returnToMap} type="button" onClick={leaveFirstPerson}>
+                <PixelIcon name="island" />
+                {text.returnToMap}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <div
         ref={surface}
         className={`sticker-surface island-surface${ready ? ' is-ready' : ''}${dragging ? ' is-dragging' : ''}${panTool || spaceHeld ? ' is-pan-tool' : ''}`}
@@ -602,14 +628,6 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
       )}
       {viewerSlug && renderer.current && (
         <ResidentWalkControls locale={locale} key={viewerSlug} renderer={renderer.current} />
-      )}
-      {viewerSlug && (
-        <div className="island-camera">
-          <button ref={returnToMap} type="button" onClick={leaveFirstPerson}>
-            <PixelIcon name="island" />
-            {text.returnToMap}
-          </button>
-        </div>
       )}
       {openSlug && (
         <PostModal
