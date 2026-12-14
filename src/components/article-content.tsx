@@ -15,8 +15,18 @@ import { TranslateMark } from './translate-mark'
 const relatedImageWidths = [480, 960] as const
 
 const labels = {
-  ja: { updated: '更新', tags: 'タグ', related: 'あわせて読みたい' },
-  en: { updated: 'Updated', tags: 'Tags', related: 'Related posts' }
+  ja: {
+    updated: '更新',
+    tags: 'タグ',
+    related: 'あわせて読みたい',
+    read: 'この記事を日本語で読む'
+  },
+  en: {
+    updated: 'Updated',
+    tags: 'Tags',
+    related: 'Related posts',
+    read: 'Read this post in English'
+  }
 } as const
 
 export function ArticleContent({
@@ -32,11 +42,26 @@ export function ArticleContent({
   hasEnglish?: boolean
 }) {
   const text = labels[locale]
+  const translationLocale = locale === 'ja' ? 'en' : 'ja'
   const tokens = useMemo(() => marked.lexer(post.body), [post.body])
   const relatedPosts = useMemo(() => getRelatedPosts(post, posts), [post, posts])
   return (
     <article lang={locale === 'en' ? 'en' : undefined}>
       <header className="article-heading">
+        {(locale === 'en' || hasEnglish) && (
+          <a
+            className="article-translation-link"
+            href={
+              translationLocale === 'en' ? getEnglishBlogPostPath(post.slug) : `/blog/${post.slug}`
+            }
+            hrefLang={translationLocale}
+            lang={translationLocale}
+            aria-label={labels[translationLocale].read}
+            title={labels[translationLocale].read}
+          >
+            <TranslateMark to={translationLocale} />
+          </a>
+        )}
         <ArticleSticker post={post} />
         <p className="article-byline">
           <time dateTime={post.date}>{post.date.replaceAll('-', '.')}</time>
@@ -47,32 +72,6 @@ export function ArticleContent({
             </span>
           )}
           <span>{authorName}</span>
-          {locale === 'ja' && hasEnglish && (
-            // A plain link: the English edition is its own page outside the town.
-            <a
-              className="article-translation-link"
-              href={getEnglishBlogPostPath(post.slug)}
-              hrefLang="en"
-              lang="en"
-              aria-label="Read this post in English"
-              title="Read this post in English"
-            >
-              <TranslateMark />
-            </a>
-          )}
-          {locale === 'en' && (
-            // A plain link: the Japanese original opens over the Japanese town.
-            <a
-              className="article-translation-link"
-              href={`/blog/${post.slug}`}
-              hrefLang="ja"
-              lang="ja"
-              aria-label="この記事を日本語で読む"
-              title="この記事を日本語で読む"
-            >
-              <TranslateMark to="ja" />
-            </a>
-          )}
         </p>
         <p className="article-description">{post.description}</p>
         <ul className="article-tags" aria-label={text.tags}>

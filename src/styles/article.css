@@ -18,7 +18,8 @@
   );
 }
 .article-heading {
-  padding: 28px 0 30px;
+  position: relative;
+  padding-bottom: 30px;
   border-bottom: 1px solid transparent;
   border-image: var(--post-spectrum) 1;
 }
@@ -55,10 +56,14 @@
   color: #c9c4d4;
 }
 .article-translation-link {
-  display: inline-flex;
-  align-self: center;
-  margin: -8px 0;
-  padding: 4px;
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 8px;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   border-radius: 8px;
 }
 .article-translation-link .translate-mark {

@@ -195,9 +195,8 @@ describe('post modal routes', () => {
     expect(html).toMatch(
       /<a href="\/en" class="post-modal__close"><span[^>]*>Close the post<\/span><\/a>/
     )
-    // The switch to Japanese sits in the byline, where the Japanese post has its English one.
-    expect(html).toMatch(
-      /<p class="article-byline">.*class="article-translation-link" href="\/blog\/sample"/
+    expect(html).toContain(
+      '<header class="article-heading"><a class="article-translation-link" href="/blog/sample"'
     )
     expect(html).toContain('<article lang="en">')
     expect(html).toContain('English body')
