@@ -1,5 +1,5 @@
 ---
-title: "Building a Chat UI? Enter-to-Send People, Please Think About Us Enter-to-Convert People"
+title: "The One Check Your Chat UI Is Missing for IME Users"
 date: "2026-12-11"
 description: "A quick rant about chat UIs that send on Enter, and how they trip up people who press Enter to confirm IME text conversion."
 tags: ["UI", "IME", "i18n"]
