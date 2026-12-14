@@ -9,7 +9,7 @@ export { renderOgPng, renderSvg } from './og-image'
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
 const projectDirectory = path.resolve(scriptDirectory, '..')
-const contentDirectory = path.join(projectDirectory, 'content/blog')
+const contentDirectory = path.join(projectDirectory, 'content/blog/ja')
 const outputDirectory = path.join(projectDirectory, 'public/images/og')
 
 async function main() {
@@ -67,7 +67,7 @@ export async function readPosts(): Promise<BlogPostRecord[]> {
   return parseBlogPosts(
     await Promise.all(
       filenames.map(async (filename) => ({
-        path: `content/blog/${filename}`,
+        path: `content/blog/ja/${filename}`,
         source: await readFile(path.join(contentDirectory, filename), 'utf8')
       }))
     )

@@ -181,7 +181,7 @@ describe('translation validation', () => {
   })
 
   it('rejects English editions that keep Japanese tags', () => {
-    const original = makePost('original', 'Body.', false, 'content/blog', ['AI エージェント'])
+    const original = makePost('original', 'Body.', false, 'content/blog/ja', ['AI エージェント'])
     const issues = validateContent({
       posts: [original],
       translations: [
@@ -205,7 +205,7 @@ function makePost(
   slug: string,
   body: string,
   draft = false,
-  directory = 'content/blog',
+  directory = 'content/blog/ja',
   tags: string[] = []
 ): BlogPostRecord {
   return parseBlogPost(

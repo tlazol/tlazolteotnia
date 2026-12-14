@@ -1,15 +1,15 @@
 ---
 name: blog-writer
-description: このリポジトリのブログ記事（content/blog/*.md）を、筆者の口調で書く・下書きする・書き直すときに使う。「記事を書いて」「ブログにして」「この話を記事にまとめて」などの依頼で使う。
+description: このリポジトリのブログ記事（content/blog/ja/*.md）を、筆者の口調で書く・下書きする・書き直すときに使う。「記事を書いて」「ブログにして」「この話を記事にまとめて」などの依頼で使う。
 ---
 
 # blog-writer
 
-筆者の口調で `content/blog/` に記事を書く。
+筆者の口調で `content/blog/ja/` に記事を書く。
 
 ## 書く前に
 
-1. `content/blog/` から `date` が新しい記事を 3〜4 本読む。テーマが近い記事があればそれも読む。
+1. `content/blog/ja/` から `date` が新しい記事を 3〜4 本読む。テーマが近い記事があればそれも読む。
    技術解説なら `why-not-just-try-yourself.md` や `understanding-harnesses-again.md`、雑記なら `tired-of-ai-questions.md` や `claude-code-from-my-phone.md` が参考になる。
 2. 筆者が何を体験し、何を思ったのかが材料に書かれていなければ、書く前に聞く。体験や感想をでっち上げない。
 
@@ -79,7 +79,7 @@ description: このリポジトリのブログ記事（content/blog/*.md）を�
 - 「俺は雰囲気でドキュメント DB で総数を取っている」
 - 「AI との一問一答はもう飽きたんだお…」
 
-ファイルは `content/blog/<slug>.md`。slug は英小文字のケバブケースにする。
+ファイルは `content/blog/ja/<slug>.md`。slug は英小文字のケバブケースにする。
 frontmatter で使えるのは次のフィールドだけ。
 
 ```markdown
@@ -94,7 +94,7 @@ draft: true
 
 - `draft` は `true` で作る。公開は筆者が決める。
 - 記事を YouTube ショート動画にしたときは、`youtubeShort: "https://youtube.com/shorts/<id>"` を足す（任意）。記事の先頭に縦型のプレーヤーが出る。
-- tags は既存記事で使われているタグを優先する（`grep -h '^tags' content/blog/*.md` で確認する）。
+- tags は既存記事で使われているタグを優先する（`grep -h '^tags' content/blog/ja/*.md` で確認する）。
 
 ## 表記の仕上げ
 

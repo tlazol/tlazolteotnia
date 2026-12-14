@@ -1,18 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { parseBlogPosts, sortBlogPostsNewestFirst } from '../src/lib/blog-post'
+import { getPublishedPosts } from '../src/lib/blog.server'
 import { hashSlug } from '../src/lib/scene-math'
 import { createSticker, wrapStickerTitle } from '../src/lib/sticker-design'
 
-const sources = import.meta.glob<string>('../content/blog/*.md', {
-  eager: true,
-  query: '?raw',
-  import: 'default'
-})
-const posts = sortBlogPostsNewestFirst(
-  parseBlogPosts(Object.entries(sources).map(([path, source]) => ({ path, source }))).filter(
-    (post) => !post.draft
-  )
-)
+const posts = getPublishedPosts('ja')
 
 describe('article sticker designs', () => {
   it('preserves the seeds used by existing sticker and resident designs', () => {

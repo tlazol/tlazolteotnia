@@ -195,8 +195,8 @@ describe('MarkdownBody', () => {
   })
 
   it('renders the major elements from a representative existing article', async () => {
-    const source = await readFile('content/blog/better-output-structure.md', 'utf8')
-    const post = parseBlogPost(source, 'content/blog/better-output-structure.md')
+    const source = await readFile('content/blog/ja/better-output-structure.md', 'utf8')
+    const post = parseBlogPost(source, 'content/blog/ja/better-output-structure.md')
     const html = render(post.body)
 
     expect(html).toContain('<h2>')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseBlogPosts, sortBlogPostsNewestFirst } from '../src/lib/blog-post'
+import { getPublishedPosts } from '../src/lib/blog.server'
 import { getPostAccent } from '../src/lib/post-accent'
 import { shouldClosePostByHistoryBack, shouldOpenPostModal } from '../src/lib/post-modal'
 import {
@@ -16,7 +16,7 @@ describe('blog utilities', () => {
   })
 
   it('does not repeat an accent color between consecutive visible articles', () => {
-    const posts = getPublishedPosts()
+    const posts = getPublishedPosts('ja')
     for (let index = 1; index < posts.length; index += 1) {
       expect(getPostAccent(posts[index].slug)).not.toBe(getPostAccent(posts[index - 1].slug))
     }
@@ -56,14 +56,3 @@ describe('blog utilities', () => {
     expect(shouldClosePostByHistoryBack(3, 5)).toBe(false)
   })
 })
-
-function getPublishedPosts() {
-  const sources = import.meta.glob<string>('../content/blog/*.md', {
-    eager: true,
-    query: '?raw',
-    import: 'default'
-  })
-  const posts = parseBlogPosts(Object.entries(sources).map(([path, source]) => ({ path, source })))
-
-  return sortBlogPostsNewestFirst(posts.filter((post) => !post.draft))
-}

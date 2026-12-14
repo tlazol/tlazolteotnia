@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { formatOgCheckError, renderOgPng, selectPosts } from '../scripts/generate-og-images'
+import { getPublishedPosts } from '../src/lib/blog.server'
 import { type BlogPostRecord, parseBlogPost } from '../src/lib/blog-post'
 
 describe('OG image generation', () => {
@@ -54,9 +55,8 @@ describe('OG image generation', () => {
   })
 
   it('has one tracked image for every current published slug', async () => {
-    const contentSlugs = (await readdir('content/blog'))
-      .filter((filename) => filename.endsWith('.md'))
-      .map((filename) => filename.slice(0, -3))
+    const contentSlugs = getPublishedPosts('ja')
+      .map((post) => post.slug)
       .sort()
     const imageSlugs = (await readdir('public/images/og'))
       .filter((filename) => filename.endsWith('.png'))
@@ -79,6 +79,6 @@ function makePost(slug: string, draft = false): BlogPostRecord {
       '---',
       'Body'
     ].join('\n'),
-    `content/blog/${slug}.md`
+    `content/blog/ja/${slug}.md`
   )
 }

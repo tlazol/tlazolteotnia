@@ -79,10 +79,10 @@ export function validateContent({
     }
   }
 
-  for (const { draft, slug } of posts) {
+  for (const { draft, slug, sourcePath } of posts) {
     if (!draft && !ogImageSlugs.has(slug)) {
       issues.push({
-        path: `content/blog/${slug}.md`,
+        path: sourcePath,
         reference: `/images/og/${slug}.png`,
         message: 'OG image is missing'
       })

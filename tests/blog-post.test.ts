@@ -20,10 +20,10 @@ const validFrontmatter = [
 
 describe('blog post parser', () => {
   it('parses published and draft posts with LF and CRLF', () => {
-    const published = parseBlogPost(validFrontmatter, 'content/blog/published.md')
+    const published = parseBlogPost(validFrontmatter, 'content/blog/ja/published.md')
     const draft = parseBlogPost(
       validFrontmatter.replace('draft: false', 'draft: true').replaceAll('\n', '\r\n'),
-      'content/blog/draft.md'
+      'content/blog/ja/draft.md'
     )
 
     expect(published).toMatchObject({
@@ -38,7 +38,7 @@ describe('blog post parser', () => {
     expect(draft).toMatchObject({ slug: 'draft', draft: true, body: 'Post body.' })
   })
 
-  it.each(['content/blog/Bad.md', 'content/blog/en/two_words.md'])(
+  it.each(['content/blog/ja/Bad.md', 'content/blog/en/two_words.md'])(
     'rejects filenames the post routes cannot serve: %s',
     (path) => {
       expect(() => parseBlogPost(validFrontmatter, path)).toThrow(`${path}: slug:`)
@@ -54,7 +54,7 @@ describe('blog post parser', () => {
     'reports a missing %s field with the path and field name',
     (field) => {
       const source = validFrontmatter.replace(new RegExp(`^${field}:.*\\n`, 'm'), '')
-      expectValidationError(source, `content/blog/example.md: ${field}:`)
+      expectValidationError(source, `content/blog/ja/example.md: ${field}:`)
     }
   )
 
@@ -66,8 +66,10 @@ describe('blog post parser', () => {
   it('accepts an optional updated date that is not earlier than date', () => {
     const revised = validFrontmatter.replace('draft: false', 'updated: "2026-06-01"\ndraft: false')
 
-    expect(parseBlogPost(revised, 'content/blog/revised.md').updated).toBe('2026-06-01')
-    expect(parseBlogPost(validFrontmatter, 'content/blog/plain.md')).not.toHaveProperty('updated')
+    expect(parseBlogPost(revised, 'content/blog/ja/revised.md').updated).toBe('2026-06-01')
+    expect(parseBlogPost(validFrontmatter, 'content/blog/ja/plain.md')).not.toHaveProperty(
+      'updated'
+    )
     expectValidationError(
       revised.replace('2026-06-01', '2026/06/01'),
       'updated: must use YYYY-MM-DD'
@@ -85,14 +87,16 @@ describe('blog post parser', () => {
     expect(
       parseBlogPost(
         withShort('https://youtube.com/shorts/OsaolOHHW3M?si=lULVYiJVz61T1ERn'),
-        'content/blog/short.md'
+        'content/blog/ja/short.md'
       ).youtubeShort
     ).toBe('https://www.youtube.com/shorts/OsaolOHHW3M')
     expect(
-      parseBlogPost(withShort('https://m.youtube.com/shorts/OsaolOHHW3M/'), 'content/blog/short.md')
-        .youtubeShort
+      parseBlogPost(
+        withShort('https://m.youtube.com/shorts/OsaolOHHW3M/'),
+        'content/blog/ja/short.md'
+      ).youtubeShort
     ).toBe('https://www.youtube.com/shorts/OsaolOHHW3M')
-    expect(parseBlogPost(validFrontmatter, 'content/blog/plain.md')).not.toHaveProperty(
+    expect(parseBlogPost(validFrontmatter, 'content/blog/ja/plain.md')).not.toHaveProperty(
       'youtubeShort'
     )
 
@@ -130,20 +134,22 @@ describe('blog post parser', () => {
   it('collects errors from every file and rejects duplicate slugs', () => {
     expect(() =>
       parseBlogPosts([
-        { path: 'content/blog/one.md', source: 'invalid' },
+        { path: 'content/blog/ja/one.md', source: 'invalid' },
         { path: 'content/elsewhere/one.md', source: validFrontmatter },
-        { path: 'content/blog/one.md', source: validFrontmatter }
+        { path: 'content/blog/ja/one.md', source: validFrontmatter }
       ])
-    ).toThrow(/content\/blog\/one\.md[\s\S]*content\/blog\/one\.md|duplicate slug/)
+    ).toThrow(/content\/blog\/ja\/one\.md[\s\S]*content\/blog\/ja\/one\.md|duplicate slug/)
   })
 
   it('preserves every current public slug in newest-first order', async () => {
-    const filenames = (await readdir('content/blog')).filter((filename) => filename.endsWith('.md'))
+    const filenames = (await readdir('content/blog/ja')).filter((filename) =>
+      filename.endsWith('.md')
+    )
     const posts = parseBlogPosts(
       await Promise.all(
         filenames.map(async (filename) => ({
-          path: `content/blog/${filename}`,
-          source: await readFile(`content/blog/${filename}`, 'utf8')
+          path: `content/blog/ja/${filename}`,
+          source: await readFile(`content/blog/ja/${filename}`, 'utf8')
         }))
       )
     )
@@ -213,7 +219,7 @@ describe('blog post parser', () => {
 
 function expectValidationError(source: string, message: string) {
   try {
-    parseBlogPost(source, 'content/blog/example.md')
+    parseBlogPost(source, 'content/blog/ja/example.md')
     throw new Error('Expected parsing to fail')
   } catch (error) {
     expect(error).toBeInstanceOf(BlogPostValidationError)

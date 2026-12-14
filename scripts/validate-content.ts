@@ -6,16 +6,21 @@ import { formatContentValidationIssue, validateContent } from '../src/lib/conten
 
 const projectDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const contentDirectory = path.join(projectDirectory, 'content/blog')
+const japaneseDirectory = path.join(contentDirectory, 'ja')
 const englishDirectory = path.join(contentDirectory, 'en')
 const imagesDirectory = path.join(projectDirectory, 'public/images')
 const ogDirectory = path.join(imagesDirectory, 'og')
 
-async function readSources(directory: string) {
-  const relative = path.relative(projectDirectory, directory).split(path.sep).join('/')
-  const filenames = (await readdir(directory, { withFileTypes: true }))
+async function markdownFilenames(directory: string) {
+  return (await readdir(directory, { withFileTypes: true }))
     .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
     .map((entry) => entry.name)
     .sort()
+}
+
+async function readSources(directory: string) {
+  const relative = path.relative(projectDirectory, directory).split(path.sep).join('/')
+  const filenames = await markdownFilenames(directory)
   return Promise.all(
     filenames.map(async (filename) => ({
       path: `${relative}/${filename}`,
@@ -25,7 +30,18 @@ async function readSources(directory: string) {
 }
 
 export async function validateProjectContent() {
-  const posts = parseBlogPosts(await readSources(contentDirectory))
+  const misplaced = await markdownFilenames(contentDirectory)
+  if (misplaced.length > 0) {
+    throw new Error(
+      misplaced
+        .map(
+          (name) =>
+            `content/blog/${name}: move Japanese articles to ja/ and English editions to en/`
+        )
+        .join('\n')
+    )
+  }
+  const posts = parseBlogPosts(await readSources(japaneseDirectory))
   const translations = parseBlogPosts(await readSources(englishDirectory))
   const publicImagePaths = new Set(
     (await readdir(imagesDirectory, { recursive: true }))

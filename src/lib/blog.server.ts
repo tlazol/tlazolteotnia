@@ -8,7 +8,7 @@ import {
 import { getResidentSilhouetteOverrides } from '#/lib/island-resident-design'
 import { type Locale, otherLocale } from '#/lib/locale'
 
-const japaneseSources = import.meta.glob<string>('/content/blog/*.md', {
+const japaneseSources = import.meta.glob<string>('/content/blog/ja/*.md', {
   eager: true,
   import: 'default',
   query: '?raw'
