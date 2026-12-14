@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { getBlogFeedPosts } from '../src/lib/blog.server'
+import { getPublishedPosts } from '../src/lib/blog.server'
 import { createBlogFeedResponse } from '../src/lib/blog-feed.server'
 
 describe('blog feeds', () => {
   it('publishes every post with summaries and full content as RSS', async () => {
-    const posts = getBlogFeedPosts()
+    const posts = getPublishedPosts('ja')
     const response = createBlogFeedResponse('rss')
     const xml = await response.text()
 
@@ -20,7 +20,7 @@ describe('blog feeds', () => {
   })
 
   it('publishes every post with stable ids, summaries, and full content as Atom', async () => {
-    const posts = getBlogFeedPosts()
+    const posts = getPublishedPosts('ja')
     const response = createBlogFeedResponse('atom')
     const xml = await response.text()
 
@@ -34,7 +34,7 @@ describe('blog feeds', () => {
   })
 
   it('keeps all published posts in newest-first order', () => {
-    const posts = getBlogFeedPosts()
+    const posts = getPublishedPosts('ja')
 
     expect(posts.length).toBeGreaterThan(20)
     for (let index = 1; index < posts.length; index += 1) {

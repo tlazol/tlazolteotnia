@@ -97,6 +97,63 @@ describe('translation validation', () => {
     ])
   })
 
+  it('resolves links to the edition named in the URL', () => {
+    const source = makePost('source', '[English](/en/blog/live/?ref=test#section)')
+    const originals = ['live', 'draft', 'untranslated'].map((slug) => makePost(slug, 'Body.'))
+    const issues = validateContent({
+      posts: [source, ...originals],
+      translations: [
+        makePost('draft', 'Body.', true, 'content/blog/en'),
+        makePost(
+          'live',
+          '[Draft](/en/blog/draft) [Missing](/en/blog/untranslated)',
+          false,
+          'content/blog/en'
+        )
+      ],
+      publicImagePaths: new Set(),
+      ogImageSlugs: new Set(['source', 'live', 'draft', 'untranslated'])
+    })
+
+    expect(issues.map(({ reference, message }) => [reference, message])).toEqual([
+      ['/en/blog/draft', 'link points to a draft post'],
+      ['/en/blog/untranslated', 'linked public post does not exist']
+    ])
+  })
+
+  it('resolves links against the current edition, including relative and same-site URLs', () => {
+    const source = makePost('source', 'Body.')
+    const other = makePost('other', 'Body.')
+    const translation = makePost(
+      'source',
+      [
+        '[self](#section) [query](?ref=test) [valid](../../blog/other/)',
+        '[missing translation](./other?ref=test#section) [encoded](/%65n/%62log/other)',
+        '[missing post](https://0rga.org/blog/gone) [case](/EN/BLOG/SOURCE)',
+        '[invalid encoding](/en/blog/%ff) [no English index](/en/blog)',
+        '[home](/BLOG/) [external](https://example.org/en/blog/missing)'
+      ].join('\n'),
+      false,
+      'content/blog/en'
+    )
+    const issues = validateContent({
+      posts: [source, other],
+      translations: [translation],
+      publicImagePaths: new Set(),
+      ogImageSlugs: new Set(['source', 'other'])
+    })
+    expect(issues.map((issue) => issue.reference).sort()).toEqual(
+      [
+        './other?ref=test#section',
+        '/%65n/%62log/other',
+        '/EN/BLOG/SOURCE',
+        '/en/blog',
+        '/en/blog/%ff',
+        'https://0rga.org/blog/gone'
+      ].sort()
+    )
+  })
+
   it('rejects English editions without a published original', () => {
     const draft = makePost('draft', 'Draft body.', true)
     const issues = validateContent({

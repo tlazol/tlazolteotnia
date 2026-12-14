@@ -27,10 +27,13 @@ import {
 } from '../src/lib/island-edit'
 import { tileHeight } from '../src/lib/island-relief'
 import {
+  getResidentDesign,
+  getResidentSilhouetteOverrides
+} from '../src/lib/island-resident-design'
+import {
   canResidentEnter,
   createResidentGreetings,
   createResidents,
-  designResidents,
   dropResident,
   facings,
   footOf,
@@ -324,6 +327,15 @@ describe('island editing', () => {
     ).toHaveLength(1)
   })
 
+  it('shows a localized material name when another decoration blocks the brush', () => {
+    const world = createIsland()
+    world.ground[10 * world.columns + 10] = GRASS
+    world.decor[10 * world.columns + 10] = decorCode('rock')
+    const plan = planBrush(world, 10, 10, options({ tool: 'decor' }), 'en')
+    expect(plan.edits).toEqual([])
+    expect(plan.reason).toBe('Remove the existing decoration first (rock)')
+  })
+
   it('floats sea decorations only on water and builds piers over it', () => {
     const world = createIsland()
     expect(planBrush(world, 10, 10, options({ tool: 'decor', decor: 'searock' })).edits).toEqual([
@@ -525,11 +537,50 @@ describe('island residents', () => {
     date: `2020-01-${String((i % 28) + 1).padStart(2, '0')}`
   }))
 
+  function designsFor(posts: Array<{ slug: string; date: string }>) {
+    const silhouettes = getResidentSilhouetteOverrides(posts)
+    return new Map(
+      posts.map(({ slug }) => [
+        slug,
+        getResidentDesign({ slug, residentSilhouette: silhouettes.get(slug) })
+      ])
+    )
+  }
+
+  it('preserves the original appearances when two slugs claim the same silhouette', () => {
+    const designs = designsFor([
+      { slug: 'resident-9', date: '2026-01-01' },
+      { slug: 'resident-100', date: '2026-01-02' }
+    ])
+    expect(designs.get('resident-9')).toMatchObject({
+      hair: 'braid',
+      accessory: 'ribbon',
+      outfit: 'coat'
+    })
+    expect(designs.get('resident-100')).toMatchObject({
+      hair: 'ponytail',
+      accessory: 'catEars',
+      outfit: 'hoodie'
+    })
+  })
+
+  it('keeps generating residents after every available silhouette is taken', () => {
+    const posts = Array.from({ length: 1400 }, (_, i) => ({
+      slug: `crowd-${i}`,
+      date: '2026-01-01'
+    }))
+    const designs = designsFor(posts)
+    expect(designs.size).toBe(posts.length)
+    expect(
+      new Set([...designs.values()].map((d) => `${d.hair}/${d.accessory}/${d.outfit}`)).size
+    ).toBeGreaterThan(1200)
+  })
+
   it('never gives two residents the same silhouette, and keeps older looks stable', () => {
-    const designs = designResidents(posts)
+    const designs = designsFor(posts)
     const signatures = [...designs.values()].map((d) => `${d.hair}/${d.accessory}/${d.outfit}`)
     expect(new Set(signatures).size).toBe(posts.length)
-    const withNewPost = designResidents([...posts, { slug: 'brand-new', date: '2030-01-01' }])
+    const withNewPost = designsFor([...posts, { slug: 'brand-new', date: '2030-01-01' }])
     for (const post of posts) expect(withNewPost.get(post.slug)).toEqual(designs.get(post.slug))
   })
 
@@ -537,7 +588,7 @@ describe('island residents', () => {
     'draws distinct facing rows in every animation frame (swimming: %s)',
     (swimming) => {
       const { width, height } = RESIDENT_FRAME
-      for (const design of designResidents(posts).values()) {
+      for (const design of designsFor(posts).values()) {
         const sheet = paintResidentSheet(design, swimming)
         expect(sheet.height).toBe(height * 5)
         for (let frame = 0; frame < 3; frame++) {

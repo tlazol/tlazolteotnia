@@ -1,15 +1,15 @@
 import { Feed } from 'feed'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MarkdownBody } from '#/components/markdown-body'
-import { getBlogFeedPosts } from '#/lib/blog.server'
-import { getBlogPostModifiedDate } from '#/lib/blog-post'
+import { getPublishedPosts } from '#/lib/blog.server'
+import { getBlogPostModifiedDate, getLatestPostModifiedDate } from '#/lib/blog-post'
 import {
   authorName,
   copyrightCurrentYear,
   getAbsoluteUrl,
   getBlogPostUrl,
   getCopyrightText,
-  siteDescription,
+  siteDescriptions,
   siteName,
   siteOrigin
 } from '#/lib/site'
@@ -34,13 +34,13 @@ export function createBlogFeedResponse(format: BlogFeedFormat) {
 }
 
 function buildBlogFeedDocuments(): Record<BlogFeedFormat, string> {
-  const posts = getBlogFeedPosts()
-  const updated = toFeedDate(posts.map(getBlogPostModifiedDate).sort().at(-1) ?? '1970-01-01')
+  const posts = getPublishedPosts('ja')
+  const updated = toFeedDate(getLatestPostModifiedDate(posts) ?? '1970-01-01')
   const feed = new Feed({
     title: siteName,
     id: siteOrigin,
     link: siteOrigin,
-    description: siteDescription,
+    description: siteDescriptions.ja,
     language: 'ja-JP',
     updated,
     generator: siteName,

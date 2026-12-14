@@ -6,13 +6,14 @@ import {
   useRef,
   useState
 } from 'react'
+import type { TownPostSummary } from '#/lib/blog-post'
 import { loadDisplayFont } from '#/lib/fonts'
-import type { InfoLocale } from '#/lib/info-pages'
 import { gridStep, panView, stepZoom, zoomViewAt } from '#/lib/island-camera'
 import type { EditOptions } from '#/lib/island-edit'
 import { createIslandInput } from '#/lib/island-input'
 import type { ResidentScreen } from '#/lib/island-three.client'
 import { GRASS, ISLAND_COLUMNS, ISLAND_ROWS, TILE_SIZE } from '#/lib/island-world'
+import type { Locale } from '#/lib/locale'
 import { PixelIcon } from './island-icons'
 import { IslandToolbar, toolShortcuts } from './island-toolbar'
 import { PostModal } from './post-modal'
@@ -20,40 +21,20 @@ import { ResidentWalkControls } from './resident-walk-controls'
 import { SiteHeader } from './site-header'
 import { TownArticleList } from './town-article-list'
 import { placeTownBubble, TownBubble } from './town-bubble'
-import { useTownCatalog } from './town-catalog'
 import { TownLoading } from './town-loading'
+import { townText } from './town-text'
 import { type CursorInfo, useIsland } from './use-island'
-
 import { usePostNavigation } from './use-post-navigation'
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
-const townText = {
-  ja: {
-    island: '記事の住人がいる島',
-    resident: (title: string) => `${title}（住人に話しかける）`,
-    residentHint: 'クリックで話しかける・ドラッグで移動',
-    post: '記事',
-    loading: '記事を読み込んでいます…'
-  },
-  en: {
-    island: 'An island whose residents are blog posts',
-    resident: (title: string) => `${title} (talk to the resident)`,
-    residentHint: 'Click to talk, drag to move',
-    post: 'Post',
-    loading: 'Loading the post…'
-  }
-} satisfies Record<InfoLocale, unknown>
-
 // The English town at /en reuses the same island; its residents open English editions in the
 // same post modal, and only links and labels change.
-export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
+export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPostSummary[] }) {
   const text = townText[locale]
-  const catalog = useTownCatalog()
-  const { posts, residents } = catalog
-  const { openSlug, loaded, openPost, closePost } = usePostNavigation(locale)
+  const { openSlug, loaded, closePost } = usePostNavigation(locale)
   const newestSlug = posts[0]?.slug
   const openedPost = openSlug ? posts.find((post) => post.slug === openSlug) : undefined
 
@@ -169,7 +150,8 @@ export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
 
   const [announcement, setAnnouncement] = useState('')
   const scene = useIsland({
-    catalog,
+    posts,
+    locale,
     initialSlug: openSlug,
     backdrop: Boolean(openSlug),
     active: islandActive,
@@ -178,11 +160,11 @@ export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
     onOutcome: (outcome) =>
       setAnnouncement(
         outcome.status === 'applied'
-          ? `${outcome.result.changedCount}マス反映しました`
+          ? text.applied(outcome.result.changedCount)
           : outcome.status === 'rejected'
-            ? '編集できませんでした'
+            ? text.rejected
             : outcome.status === 'unknown'
-              ? '島を確認しています'
+              ? text.checking
               : ''
       )
   })
@@ -447,13 +429,7 @@ export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
         {announcement}
       </p>
       <SiteHeader revealMenu={failed} toggleRef={menuToggle} locale={locale}>
-        <TownArticleList
-          locale={locale}
-          posts={posts}
-          newestSlug={newestSlug}
-          failed={failed}
-          openPost={openPost}
-        />
+        <TownArticleList locale={locale} posts={posts} newestSlug={newestSlug} failed={failed} />
       </SiteHeader>
       <div
         ref={surface}
@@ -462,13 +438,13 @@ export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
         data-first-person={viewerSlug || undefined}
         tabIndex={ready && !viewerSlug ? 0 : -1}
         role="application"
-        aria-roledescription={viewerSlug ? '住民の視点' : '島の地図'}
+        aria-roledescription={viewerSlug ? text.residentView : text.map}
         aria-label={
-          viewerSlug
-            ? `「${activePost?.title}」の住民の視点。他の住民を選ぶと、その住民の視点に切り替わります。WASD・矢印キーまたは方向ボタンで移動し、操作を離すと4秒で自動移動に戻ります。ドラッグで周囲を見渡し、ピンチで拡大・縮小できます。`
+          viewerSlug && activePost
+            ? text.residentViewHint(activePost.title)
             : editing
-              ? `島の編集。矢印キーで編集位置を動かし、Enterで${options.tool === 'land' ? '土地を足す・塗り替えます' : '選んだツールを使います'}。`
-              : '島の地図。右ドラッグまたは2本指でひねって回転。矢印キーで移動、+ と − で拡大縮小、0 で最初の位置に戻ります。'
+              ? text.editingHint(options.tool === 'land')
+              : text.mapHint
         }
         onKeyDown={surfaceKeyDown}
         onPointerDown={input.pointerDown}
@@ -500,7 +476,7 @@ export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
           aria-hidden="true"
           tabIndex={-1}
         />
-        <TownLoading status={status} rower={newestSlug ? residents.get(newestSlug) : undefined} />
+        {islandActive && <TownLoading label={text.sailing} status={status} rower={posts[0]} />}
         {ready &&
           !viewerSlug &&
           posts.map((post) => (
@@ -543,7 +519,6 @@ export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
             bubble={bubble}
             onClose={closeBubble}
             onFirstPerson={() => setFirstPerson(true)}
-            openPost={openPost}
           />
         )}
         {editing && !coarse && (
@@ -565,16 +540,17 @@ export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
               disabled={!ready}
               aria-expanded={editing}
               aria-controls="island-toolbar"
-              aria-label={editing ? '島クリエイトを終える' : '島クリエイト'}
-              title={editing ? '島クリエイトを終える' : '島クリエイト'}
+              aria-label={editing ? text.closeEditor : text.editor}
+              title={editing ? text.closeEditor : text.editor}
               onClick={() => toggleEditor(!editorOpen)}
             >
               <PixelIcon name="shovel" />
-              <span>島クリエイト</span>
+              <span>{text.editor}</span>
             </button>
           </div>
           {ready && (
             <IslandToolbar
+              locale={locale}
               open={editing}
               options={options}
               onOptions={setOptions}
@@ -587,13 +563,13 @@ export function ArticleTown({ locale = 'ja' }: { locale?: InfoLocale }) {
         </div>
       )}
       {viewerSlug && renderer.current && (
-        <ResidentWalkControls key={viewerSlug} renderer={renderer.current} />
+        <ResidentWalkControls locale={locale} key={viewerSlug} renderer={renderer.current} />
       )}
       {viewerSlug && (
         <div className="island-camera">
           <button ref={returnToMap} type="button" onClick={leaveFirstPerson}>
             <PixelIcon name="island" />
-            島の地図に戻る
+            {text.returnToMap}
           </button>
         </div>
       )}

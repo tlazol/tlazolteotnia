@@ -1,3 +1,4 @@
+import type { Locale } from '#/lib/locale'
 import { wordmarkLayers } from './site-wordmark'
 
 // 文 → A in the wordmark's rounded monoline and tonal layers: the language you read now in
@@ -17,7 +18,7 @@ const marks = {
   ]
 }
 
-export function TranslateMark({ size = 28, to = 'en' }: { size?: number; to?: 'en' | 'ja' }) {
+export function TranslateMark({ size = 28, to = 'en' }: { size?: number; to?: Locale }) {
   const strokes = marks[to]
   return (
     <svg

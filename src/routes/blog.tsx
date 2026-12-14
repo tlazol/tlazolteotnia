@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
+import { isLegacyBlogIndex } from '#/lib/legacy-redirect'
 
 export const Route = createFileRoute('/blog')({
   beforeLoad: ({ location }) => {
@@ -9,7 +10,7 @@ export const Route = createFileRoute('/blog')({
 })
 
 export function getLegacyBlogRedirect(pathname: string) {
-  if (pathname === '/blog' || pathname === '/blog/') {
+  if (isLegacyBlogIndex(pathname)) {
     return redirect({ to: '/', statusCode: 301 })
   }
   return undefined

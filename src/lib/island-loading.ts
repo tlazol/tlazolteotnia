@@ -8,7 +8,8 @@ import {
   type Rgba,
   setPixel
 } from './island-art'
-import { paintResidentSheet, RESIDENT_FRAME, type ResidentDesign } from './island-residents'
+import type { ResidentDesign } from './island-resident-design'
+import { paintResidentSheet, RESIDENT_FRAME } from './island-residents'
 import { hash2 } from './island-world'
 
 // Art for the loading screen: the same sea and the same residents as the

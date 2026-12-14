@@ -1,21 +1,15 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { ArticleContent } from '#/components/article-content'
-import {
-  getEnglishBlogPosts,
-  loadEnglishHomeData,
-  loadEnglishPostData,
-  loadHomeData,
-  loadPostData
-} from '#/lib/blog.server'
-import { designResidents } from '#/lib/island-residents'
-import { getEnglishPostHead, getPostHead } from '#/lib/seo'
+import { getPublishedPosts, loadHomeData, loadPostData } from '#/lib/blog.server'
+import { getResidentDesign } from '#/lib/island-resident-design'
+import { getPostHead } from '#/lib/seo'
 
 describe('public article data', () => {
   it('loads and renders an article without visitor state or a database', () => {
-    const result = loadPostData('react-router-renewal')
+    const result = loadPostData('ja', 'react-router-renewal')
     expect(result).not.toBeNull()
-    expect(Object.keys(result ?? {})).toEqual(['post', 'hasEnglish'])
+    expect(Object.keys(result ?? {})).toEqual(['post', 'hasTranslation'])
     if (!result) throw new Error('Expected a published article')
     expect(result.post.slug).toBe('react-router-renewal')
     const html = renderToStaticMarkup(<ArticleContent post={result.post} />)
@@ -25,13 +19,16 @@ describe('public article data', () => {
   })
 
   it('shows the YouTube Shorts version at the top of the article', () => {
-    const result = loadPostData('give-the-ai-precise-instructions')
+    const result = loadPostData('ja', 'give-the-ai-precise-instructions')
     if (!result) throw new Error('Expected a published article')
     expect(result.post.youtubeShort).toBe('https://www.youtube.com/shorts/OsaolOHHW3M')
 
     const html = renderToStaticMarkup(<ArticleContent post={result.post} />)
     expect(html).toContain('src="https://www.youtube-nocookie.com/embed/OsaolOHHW3M"')
     expect(html).toContain('href="https://www.youtube.com/shorts/OsaolOHHW3M"')
+    expect(renderToStaticMarkup(<ArticleContent post={result.post} locale="en" />)).toContain(
+      'Watch on YouTube'
+    )
     expect(html.indexOf('class="article-short"')).toBeGreaterThan(html.indexOf('</header>'))
     expect(html.indexOf('class="article-short"')).toBeLessThan(
       html.indexOf('class="markdown-body"')
@@ -39,7 +36,7 @@ describe('public article data', () => {
   })
 
   it('omits the Shorts player for posts without one', () => {
-    const result = loadPostData('react-router-renewal')
+    const result = loadPostData('ja', 'react-router-renewal')
     if (!result) throw new Error('Expected a published article')
     expect(renderToStaticMarkup(<ArticleContent post={result.post} />)).not.toContain(
       'article-short'
@@ -47,44 +44,41 @@ describe('public article data', () => {
   })
 
   it('returns null for an unknown article', () => {
-    expect(loadPostData('missing-post')).toBeNull()
+    expect(loadPostData('ja', 'missing-post')).toBeNull()
   })
 
   it('lists published articles without visitor state', () => {
-    const result = loadHomeData()
+    const result = loadHomeData('ja')
     expect(Object.keys(result)).toEqual(['posts'])
     expect(result.posts.length).toBeGreaterThan(20)
     expect(result.posts.some((post) => post.slug === 'react-router-renewal')).toBe(true)
   })
 
   it('gives the English town only English posts, each with its Japanese resident', () => {
-    const { posts, designPosts } = loadEnglishHomeData()
-    expect(posts.map((post) => post.slug)).toEqual(getEnglishBlogPosts().map((post) => post.slug))
-    expect(posts.every((post) => !('body' in post))).toBe(true)
-    const japanese = designResidents(loadHomeData().posts)
-    const english = designResidents(designPosts)
-    for (const post of posts) expect(english.get(post.slug)).toEqual(japanese.get(post.slug))
-  })
-
-  it('serves English editions only for published originals', () => {
-    expect(loadEnglishPostData('missing-post')).toBeNull()
-    for (const post of getEnglishBlogPosts()) {
-      expect(loadPostData(post.slug)?.hasEnglish).toBe(true)
-      expect(loadEnglishPostData(post.slug)?.post.slug).toBe(post.slug)
+    const english = loadHomeData('en')
+    expect(Object.keys(english)).toEqual(['posts'])
+    expect(english.posts.map((post) => post.slug)).toEqual(
+      getPublishedPosts('en').map((post) => post.slug)
+    )
+    const originals = new Map(
+      loadHomeData('ja').posts.map((post) => [post.slug, getResidentDesign(post)])
+    )
+    for (const post of english.posts) {
+      expect(post).not.toHaveProperty('body')
+      expect(getResidentDesign(post)).toEqual(originals.get(post.slug))
     }
   })
 
-  it('links a Japanese post to its English edition only when one exists', () => {
-    const result = loadPostData('react-router-renewal')
-    if (!result) throw new Error('Expected a published article')
-    expect(renderToStaticMarkup(<ArticleContent post={result.post} />)).not.toContain('/en/blog/')
-    expect(renderToStaticMarkup(<ArticleContent post={result.post} hasEnglish />)).toContain(
-      'href="/en/blog/react-router-renewal" hrefLang="en" lang="en" aria-label="Read this post in English"'
-    )
+  it('serves English editions only for published originals', () => {
+    expect(loadPostData('en', 'missing-post')).toBeNull()
+    for (const post of getPublishedPosts('en')) {
+      expect(loadPostData('ja', post.slug)?.hasTranslation).toBe(true)
+      expect(loadPostData('en', post.slug)?.post.slug).toBe(post.slug)
+    }
   })
 
   it('pairs the two editions with hreflang and keeps each canonical to itself', () => {
-    const result = loadPostData('react-router-renewal')
+    const result = loadPostData('ja', 'react-router-renewal')
     if (!result) throw new Error('Expected a published article')
     const alternates = [
       { rel: 'alternate', hrefLang: 'ja', href: 'https://0rga.org/blog/react-router-renewal' },
@@ -96,19 +90,24 @@ describe('public article data', () => {
       }
     ]
 
-    expect(getPostHead(result.post)).toHaveProperty('links', [
+    expect(getPostHead('ja', result.post)).toHaveProperty('links', [
       { rel: 'canonical', href: 'https://0rga.org/blog/react-router-renewal' }
     ])
-    expect(getPostHead(result.post, { hasEnglish: true })).toHaveProperty('links', [
+    expect(getPostHead('ja', result.post, true)).toHaveProperty('links', [
       { rel: 'canonical', href: 'https://0rga.org/blog/react-router-renewal' },
       ...alternates
     ])
 
-    const english = getEnglishPostHead(result.post)
+    const english = getPostHead('en', result.post)
     expect(english).toHaveProperty('links', [
       { rel: 'canonical', href: 'https://0rga.org/en/blog/react-router-renewal' },
       ...alternates
     ])
+    expect(english.meta).toContainEqual({
+      'script:ld+json': expect.objectContaining({
+        isPartOf: { '@id': 'https://0rga.org/en#website' }
+      })
+    })
     expect(english.meta).toContainEqual({ property: 'og:locale', content: 'en_US' })
     expect(english.meta).toContainEqual({
       property: 'og:url',

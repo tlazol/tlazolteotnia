@@ -46,92 +46,58 @@ export const MIN_ELEVATION_LEVEL = -12
 // followed by successively deeper levels. Zero still means natural terrain.
 export const SEA_LEVEL_CODE = MAX_ELEVATION_LEVEL + 1
 export const MAX_ELEVATION_CODE = SEA_LEVEL_CODE - MIN_ELEVATION_LEVEL
-export type Ground = keyof typeof groundNames
-export type LandGround = Exclude<Ground, typeof WATER>
-export const groundGroups: Array<{ name: string; grounds: LandGround[] }> = [
-  { name: '草地', grounds: [GRASS, MOSS, DRYGRASS, CLOVER] },
-  { name: '砂と土', grounds: [SAND, WHITESAND, BLACKSAND, SOIL, CLAY, MUD, GRAVEL] },
-  { name: '岩', grounds: [ROCK, LAVA] },
-  { name: '道', grounds: [PATH, COBBLE, BRICK, STEPPING, DECK] },
-  { name: '水', grounds: [SWAMP, SHALLOWS, HOTSPRING] }
-]
-export const landGrounds: LandGround[] = groundGroups.flatMap((group) => group.grounds)
-export const groundNames = {
-  [WATER]: '海',
-  [SAND]: '砂浜',
-  [GRASS]: '草地',
-  [PATH]: '小道',
-  [DECK]: '桟橋',
-  [SOIL]: '土',
-  [COBBLE]: '石畳',
-  [SWAMP]: '湖',
-  [MOSS]: '苔地',
-  [DRYGRASS]: '乾いた草地',
-  [CLOVER]: 'クローバー',
-  [WHITESAND]: '白砂',
-  [BLACKSAND]: '黒砂',
-  [CLAY]: '赤土',
-  [MUD]: '泥',
-  [GRAVEL]: '砂利',
-  [ROCK]: '岩場',
-  [LAVA]: '溶岩石',
-  [BRICK]: 'レンガ道',
-  [STEPPING]: '飛び石',
-  [SHALLOWS]: '浅瀬',
-  [HOTSPRING]: '温泉'
-}
+export const groundGroups = [
+  { id: 'grassland', grounds: [GRASS, MOSS, DRYGRASS, CLOVER] },
+  {
+    id: 'sandAndSoil',
+    grounds: [SAND, WHITESAND, BLACKSAND, SOIL, CLAY, MUD, GRAVEL]
+  },
+  { id: 'rocks', grounds: [ROCK, LAVA] },
+  { id: 'paths', grounds: [PATH, COBBLE, BRICK, STEPPING, DECK] },
+  { id: 'water', grounds: [SWAMP, SHALLOWS, HOTSPRING] }
+] as const
+export type LandGround = (typeof groundGroups)[number]['grounds'][number]
+export type Ground = LandGround | typeof WATER
+export const landGrounds = groundGroups.flatMap<LandGround>((group) => group.grounds)
+
 // Fresh water lying on the land: residents swim in it as they do in the sea.
 export function isWetGround(ground: Ground) {
   return ground === WATER || ground === SWAMP || ground === SHALLOWS || ground === HOTSPRING
 }
 
-export const resortLightNames = [
-  '青硝子のペンダント',
-  '琥珀硝子のペンダント',
-  'ウニ殻のテーブルランプ',
-  '真鍮のマリンブラケット',
-  '水紋のガラスキューブ'
-] as const
-
 // Decorations stand on land or float on the sea; flat ones can be walked over.
 // Codes are stored in saved islands. Give new kinds a fresh code and never reuse retired ones.
 export const decorInfo = {
-  tree: { code: 1, looks: 5, name: '木', on: 'land', blocks: true },
-  palm: { code: 2, looks: 5, name: 'ヤシ', on: 'land', blocks: true },
-  bush: { code: 3, looks: 6, name: '茂み', on: 'land', blocks: true },
-  rock: { code: 4, looks: 5, name: '岩', on: 'land', blocks: true },
-  flowers: { code: 5, looks: 6, name: '花', on: 'land', blocks: false },
-  driftwood: { code: 6, looks: 4, name: '流木', on: 'land', blocks: true },
-  torch: { code: 7, looks: 4, name: 'たいまつ', on: 'land', blocks: true },
-  searock: { code: 8, looks: 5, name: '岩礁', on: 'water', blocks: true },
-  bamboo: { code: 9, looks: 4, name: '竹', on: 'land', blocks: true },
-  banana: { code: 10, looks: 4, name: 'バナナの木', on: 'land', blocks: true },
-  deadtree: { code: 11, looks: 4, name: '枯れ木', on: 'land', blocks: true },
-  monstera: { code: 13, looks: 4, name: 'モンステラ', on: 'land', blocks: true },
-  cactus: { code: 14, looks: 4, name: 'サボテン', on: 'land', blocks: true },
-  relic: { code: 15, looks: 4, name: '遺物', on: 'land', blocks: true },
-  mushroom: { code: 16, looks: 4, name: 'キノコ', on: 'land', blocks: false },
-  shell: { code: 17, looks: 4, name: '貝殻', on: 'land', blocks: false },
-  campfire: { code: 18, looks: 5, name: '焚き火', on: 'land', blocks: true },
-  fireflies: { code: 20, looks: 4, name: 'ホタル', on: 'land', blocks: false },
-  flotsam: { code: 23, looks: 4, name: '浮き流木', on: 'water', blocks: true },
-  buoy: { code: 24, looks: 2, name: 'ブイ', on: 'water', blocks: true },
-  resortLight: {
-    code: 25,
-    looks: resortLightNames.length,
-    name: 'リゾートライト',
-    on: 'land',
-    blocks: true
-  }
+  tree: { code: 1, looks: 5, on: 'land', blocks: true },
+  palm: { code: 2, looks: 5, on: 'land', blocks: true },
+  bush: { code: 3, looks: 6, on: 'land', blocks: true },
+  rock: { code: 4, looks: 5, on: 'land', blocks: true },
+  flowers: { code: 5, looks: 6, on: 'land', blocks: false },
+  driftwood: { code: 6, looks: 4, on: 'land', blocks: true },
+  torch: { code: 7, looks: 4, on: 'land', blocks: true },
+  searock: { code: 8, looks: 5, on: 'water', blocks: true },
+  bamboo: { code: 9, looks: 4, on: 'land', blocks: true },
+  banana: { code: 10, looks: 4, on: 'land', blocks: true },
+  deadtree: { code: 11, looks: 4, on: 'land', blocks: true },
+  monstera: { code: 13, looks: 4, on: 'land', blocks: true },
+  cactus: { code: 14, looks: 4, on: 'land', blocks: true },
+  relic: { code: 15, looks: 4, on: 'land', blocks: true },
+  mushroom: { code: 16, looks: 4, on: 'land', blocks: false },
+  shell: { code: 17, looks: 4, on: 'land', blocks: false },
+  campfire: { code: 18, looks: 5, on: 'land', blocks: true },
+  fireflies: { code: 20, looks: 4, on: 'land', blocks: false },
+  flotsam: { code: 23, looks: 4, on: 'water', blocks: true },
+  buoy: { code: 24, looks: 2, on: 'water', blocks: true },
+  resortLight: { code: 25, looks: 5, on: 'land', blocks: true }
 } as const satisfies Record<
   string,
-  { code: number; looks: number; name: string; on: 'land' | 'water'; blocks: boolean }
+  { code: number; looks: number; on: 'land' | 'water'; blocks: boolean }
 >
 export type DecorKind = keyof typeof decorInfo
 export const decorKinds = Object.keys(decorInfo) as DecorKind[]
-export const decorGroups: Array<{ name: string; kinds: DecorKind[] }> = [
+export const decorGroups = [
   {
-    name: '自然',
+    id: 'nature' as const,
     kinds: [
       'palm',
       'tree',
@@ -149,9 +115,12 @@ export const decorGroups: Array<{ name: string; kinds: DecorKind[] }> = [
       'shell'
     ]
   },
-  { name: 'あかり', kinds: ['torch', 'campfire', 'fireflies', 'resortLight'] },
-  { name: '海', kinds: ['searock', 'flotsam', 'buoy'] }
-]
+  {
+    id: 'lights' as const,
+    kinds: ['torch', 'campfire', 'fireflies', 'resortLight']
+  },
+  { id: 'sea' as const, kinds: ['searock', 'flotsam', 'buoy'] }
+] satisfies Array<{ id: string; kinds: DecorKind[] }>
 const kindByCode: Array<DecorKind | undefined> = []
 for (const kind of decorKinds) kindByCode[decorInfo[kind].code] = kind
 

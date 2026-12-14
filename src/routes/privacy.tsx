@@ -1,10 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { InfoPage, InfoSection as Section } from '#/components/info-page'
-import { getPrivacyHead } from '#/lib/seo'
+import { getInfoPageHead } from '#/lib/seo'
 import { authorName, siteName, xHandle, xUrl } from '#/lib/site'
 
 export const Route = createFileRoute('/privacy')({
-  head: getPrivacyHead,
+  head: () => getInfoPageHead('privacy', 'ja'),
   component: PrivacyPolicy
 })
 

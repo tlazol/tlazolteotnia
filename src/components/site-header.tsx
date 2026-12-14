@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
-import { type InfoLocale, infoPageLabels, infoPagePaths } from '#/lib/info-pages'
+import { infoPageLabels, infoPagePaths, infoPages } from '#/lib/info-pages'
+import { type Locale, localeRoutes } from '#/lib/locale'
 import { artStationUrl, authorAccount, authorName, siteName, xUrl } from '#/lib/site'
 import { SiteWordmark } from './site-wordmark'
 
@@ -8,10 +9,10 @@ export function SiteHeader({
   children,
   revealMenu,
   toggleRef,
-  locale = 'ja'
+  locale
 }: {
   children: ReactNode
-  locale?: InfoLocale
+  locale: Locale
   revealMenu: boolean
   toggleRef: RefObject<HTMLButtonElement | null>
 }) {
@@ -70,15 +71,18 @@ export function SiteHeader({
             if (event.target instanceof Element && event.target.closest('a')) setOpen(false)
           }}
         >
-          <Link to={locale === 'en' ? '/en' : '/'} activeOptions={{ exact: true }}>
+          <Link to={localeRoutes[locale].home} activeOptions={{ exact: true }}>
             Town
           </Link>
           <a href={artStationUrl}>ArtStation ↗</a>
           <a href={xUrl}>X / Twitter ↗</a>
           <a href="/rss.xml">RSS</a>
           <a href="/atom.xml">Atom</a>
-          <Link to={infoPagePaths.about[locale]}>{infoPageLabels.about[locale]}</Link>
-          <Link to={infoPagePaths.privacy[locale]}>{infoPageLabels.privacy[locale]}</Link>
+          {infoPages.map((page) => (
+            <Link key={page} to={infoPagePaths[page][locale]}>
+              {infoPageLabels[page][locale]}
+            </Link>
+          ))}
         </nav>
         {children}
       </div>

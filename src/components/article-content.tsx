@@ -1,14 +1,14 @@
 import { Link } from '@tanstack/react-router'
-import { marked } from 'marked'
 import { useMemo } from 'react'
 import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
+import { type Locale, localeRoutes, otherLocale } from '#/lib/locale'
 import { getRelatedPosts } from '#/lib/related-posts'
 import { resizedImage } from '#/lib/resized-image'
-import { authorName, getBlogPostOgImagePath, getEnglishBlogPostPath } from '#/lib/site'
-import { ArticleShort } from './article-short'
+import { authorName, getBlogPostOgImagePath } from '#/lib/site'
 import { ArticleSticker } from './article-sticker'
-import { MarkdownBlocks } from './markdown-body'
+import { MarkdownBody } from './markdown-body'
 import { TranslateMark } from './translate-mark'
+import { ArticleShort } from './youtube-video'
 
 // Related posts show their og-image at most 440px wide: one copy for screens
 // at 1x, one for 2x and more.
@@ -33,34 +33,32 @@ export function ArticleContent({
   post,
   posts = [],
   locale = 'ja',
-  hasEnglish = false
+  hasTranslation = false
 }: {
   post: BlogPost
   posts?: BlogPostSummary[]
-  /** 'en' renders the English edition, which links back to the Japanese original. */
-  locale?: 'ja' | 'en'
-  hasEnglish?: boolean
+  locale?: Locale
+  hasTranslation?: boolean
 }) {
   const text = labels[locale]
-  const translationLocale = locale === 'ja' ? 'en' : 'ja'
-  const tokens = useMemo(() => marked.lexer(post.body), [post.body])
+  const translationLocale = otherLocale(locale)
   const relatedPosts = useMemo(() => getRelatedPosts(post, posts), [post, posts])
   return (
     <article lang={locale === 'en' ? 'en' : undefined}>
       <header className="article-heading">
-        {(locale === 'en' || hasEnglish) && (
-          <a
+        {hasTranslation && (
+          <Link
             className="article-translation-link"
-            href={
-              translationLocale === 'en' ? getEnglishBlogPostPath(post.slug) : `/blog/${post.slug}`
-            }
+            to={localeRoutes[translationLocale].post}
+            params={{ slug: post.slug }}
+            preload={false}
             hrefLang={translationLocale}
             lang={translationLocale}
             aria-label={labels[translationLocale].read}
             title={labels[translationLocale].read}
           >
             <TranslateMark to={translationLocale} />
-          </a>
+          </Link>
         )}
         <ArticleSticker post={post} />
         <p className="article-byline">
@@ -75,31 +73,37 @@ export function ArticleContent({
         </p>
         <p className="article-description">{post.description}</p>
         <ul className="article-tags" aria-label={text.tags}>
-          {/* English editions carry English tags in their own frontmatter. */}
           {post.tags.map((tag) => (
             <li key={tag}>#{tag}</li>
           ))}
         </ul>
       </header>
-      {post.youtubeShort && <ArticleShort url={post.youtubeShort} title={post.title} />}
-      <MarkdownBlocks tokens={tokens} imageLoading="lazy" />
+      {post.youtubeShort && (
+        <ArticleShort locale={locale} url={post.youtubeShort} title={post.title} />
+      )}
+      <MarkdownBody body={post.body} locale={locale} imageLoading="lazy" />
       {relatedPosts.length > 0 && (
         <section className="related-posts" aria-labelledby="related-posts-heading">
           <h2 id="related-posts-heading">{text.related}</h2>
           <ul className="related-posts__list">
             {relatedPosts.map((related) => (
               <li key={related.slug}>
-                <Link to="/blog/$slug" params={{ slug: related.slug }} preload={false}>
+                <Link
+                  to={localeRoutes[locale].post}
+                  params={{ slug: related.slug }}
+                  preload={false}
+                >
                   <img
                     className="related-posts__image"
                     {...resizedImage(getBlogPostOgImagePath(related.slug), relatedImageWidths)}
                     sizes="(max-width: 500px) 88vw, 440px"
-                    alt={related.title}
+                    alt={locale === 'ja' ? related.title : ''}
                     width={1200}
                     height={630}
                     loading="lazy"
                     decoding="async"
                   />
+                  {locale === 'en' && <span className="related-posts__title">{related.title}</span>}
                 </Link>
               </li>
             ))}

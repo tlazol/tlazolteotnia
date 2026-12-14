@@ -38,6 +38,13 @@ describe('blog post parser', () => {
     expect(draft).toMatchObject({ slug: 'draft', draft: true, body: 'Post body.' })
   })
 
+  it.each(['content/blog/Bad.md', 'content/blog/en/two_words.md'])(
+    'rejects filenames the post routes cannot serve: %s',
+    (path) => {
+      expect(() => parseBlogPost(validFrontmatter, path)).toThrow(`${path}: slug:`)
+    }
+  )
+
   it('reports missing frontmatter separately from YAML errors', () => {
     expectValidationError('No frontmatter', 'frontmatter block is required')
     expectValidationError('---\ntitle: [\n---\nBody', 'YAML:')

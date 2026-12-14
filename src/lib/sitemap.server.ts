@@ -1,7 +1,8 @@
-import { getBlogFeedPosts, getEnglishBlogPosts } from '#/lib/blog.server'
-import { getBlogPostModifiedDate } from '#/lib/blog-post'
-import { infoPagePaths, infoPageUpdatedAt } from '#/lib/info-pages'
-import { getBlogPostUrl, getEnglishBlogPostUrl, siteOrigin } from '#/lib/site'
+import { getPublishedPosts } from '#/lib/blog.server'
+import { getBlogPostModifiedDate, getLatestPostModifiedDate } from '#/lib/blog-post'
+import { infoPagePaths, infoPages, infoPageUpdatedAt } from '#/lib/info-pages'
+import { localeRoutes, locales } from '#/lib/locale'
+import { getAbsoluteUrl, getBlogPostUrl } from '#/lib/site'
 
 let document: string | undefined
 
@@ -17,45 +18,27 @@ export function createSitemapResponse() {
 }
 
 function buildSitemap() {
-  const posts = getBlogFeedPosts()
-  const entries = posts.map((post) => ({
-    loc: getBlogPostUrl(post.slug),
-    lastmod: getBlogPostModifiedDate(post)
-  }))
-  // The home page lists every post, so it changes whenever any post does.
-  const homeLastmod = entries
-    .map((entry) => entry.lastmod)
-    .sort()
-    .at(-1)
-  const englishEntries = getEnglishBlogPosts().map((post) => ({
-    loc: getEnglishBlogPostUrl(post.slug),
-    lastmod: getBlogPostModifiedDate(post)
-  }))
-  const infoEntries = Object.entries(infoPagePaths).flatMap(([page, paths]) =>
-    Object.values(paths).map((path) => ({
-      loc: `${siteOrigin}${path}`,
-      lastmod: infoPageUpdatedAt[page as keyof typeof infoPagePaths]
+  const towns = locales.flatMap((locale) => {
+    const posts = getPublishedPosts(locale)
+    return [
+      { loc: getAbsoluteUrl(localeRoutes[locale].home), lastmod: getLatestPostModifiedDate(posts) },
+      ...posts.map((post) => ({
+        loc: getBlogPostUrl(post.slug, locale),
+        lastmod: getBlogPostModifiedDate(post)
+      }))
+    ]
+  })
+  const info = infoPages.flatMap((page) =>
+    locales.map((locale) => ({
+      loc: getAbsoluteUrl(infoPagePaths[page][locale]),
+      lastmod: infoPageUpdatedAt[page]
     }))
   )
-  const urls = [
-    { loc: `${siteOrigin}/`, lastmod: homeLastmod },
-    ...entries,
-    // The English town lists every English post, so it changes whenever one does.
-    {
-      loc: `${siteOrigin}/en`,
-      lastmod: englishEntries
-        .map((entry) => entry.lastmod)
-        .sort()
-        .at(-1)
-    },
-    ...englishEntries,
-    ...infoEntries
-  ]
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...urls.map(
+    ...[...towns, ...info].map(
       ({ loc, lastmod }) =>
         `  <url><loc>${escapeXml(loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`
     ),

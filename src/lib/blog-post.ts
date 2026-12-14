@@ -1,4 +1,6 @@
 import { parse as parseYaml } from 'yaml'
+import { isValidSlug } from '#/lib/blog-slug'
+import type { ResidentAppearance } from '#/lib/island-resident-design'
 import { getYouTubeShortId, getYouTubeShortUrl } from '#/lib/youtube'
 
 export type BlogPost = {
@@ -15,6 +17,8 @@ export type BlogPost = {
 }
 
 export type BlogPostSummary = Omit<BlogPost, 'body'>
+
+export type TownPostSummary = BlogPostSummary & ResidentAppearance
 
 export type BlogPostRecord = BlogPost & {
   draft: boolean
@@ -119,8 +123,14 @@ export function parseBlogPost(source: string, sourcePath: string): BlogPostRecor
   const draft = requiredBoolean(frontmatter.draft, sourcePath, 'draft', issues)
   const body = source.slice(match[0].length)
 
-  if (!slug) {
-    issues.push(issue(sourcePath, 'slug', 'Markdown filename must produce a non-empty slug'))
+  if (!isValidSlug(slug)) {
+    issues.push(
+      issue(
+        sourcePath,
+        'slug',
+        'Markdown filename must use lowercase letters, digits, and single hyphens between words'
+      )
+    )
   }
 
   if (draft === false && !body.trim()) {
@@ -198,6 +208,15 @@ export function toPublicBlogPost(post: BlogPostRecord): BlogPost {
 /** The date a post last changed in a way readers would notice. */
 export function getBlogPostModifiedDate(post: { date: string; updated?: string }) {
   return post.updated ?? post.date
+}
+
+export function getLatestPostModifiedDate(posts: readonly BlogPostSummary[]) {
+  let latest: string | undefined
+  for (const post of posts) {
+    const modified = getBlogPostModifiedDate(post)
+    if (latest === undefined || modified > latest) latest = modified
+  }
+  return latest
 }
 
 export function sortBlogPostsNewestFirst<Post extends { date: string }>(posts: Post[]) {

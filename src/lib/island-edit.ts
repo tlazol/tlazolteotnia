@@ -1,3 +1,5 @@
+import { editMessages } from './island-edit-messages'
+import { decorNames, groundNames } from './island-material-names'
 import { isProtectedIndex } from './island-policy'
 import { elevationCode, elevationLevel, naturalLevel } from './island-relief'
 import {
@@ -9,7 +11,6 @@ import {
   decorKindOf,
   decorLookAt,
   type Ground,
-  groundNames,
   type IslandWorld,
   isEditableTile,
   isWetGround,
@@ -18,6 +19,7 @@ import {
   MIN_ELEVATION_LEVEL,
   WATER
 } from './island-world'
+import type { Locale } from './locale'
 
 export type IslandTool = 'land' | 'erase' | 'raise' | 'lower' | 'decor' | 'remove'
 export type BrushSize = 1 | 3
@@ -33,15 +35,6 @@ export type TileState = { ground: Ground; decor: number; elevation?: number }
 export type TileEdit = TileState & { index: number }
 // soft reasons describe a no-op (already sea, already grass) rather than a refusal.
 export type TilePlan = { edit: TileEdit | null; reason: string | null; soft?: boolean }
-
-export const toolNames: Record<IslandTool, string> = {
-  land: '土地を足す・塗り替える',
-  erase: '土地を削る',
-  raise: '土地を一段盛る',
-  lower: '土地を一段掘る',
-  decor: '装飾を置く',
-  remove: '装飾を撤去'
-}
 
 export type IslandCommand =
   | { tool: 'land'; ground: LandGround }
@@ -144,55 +137,57 @@ export function planCommand(
   }
 }
 
-export function planTileEdit(
+function planTileEdit(
   world: IslandWorld,
   x: number,
   y: number,
-  options: EditOptions
+  options: EditOptions,
+  locale: Locale
 ): TilePlan {
-  if (!isEditableTile(world, x, y)) return { edit: null, reason: '編集できる範囲の外です' }
+  if (!isEditableTile(world, x, y)) return { edit: null, reason: editMessages[locale].outside }
   const index = y * world.columns + x
   const plan = planCommand(world, index, commandOf(options))
   if (plan.edit) return { edit: plan.edit, reason: null }
-  return { edit: null, ...explain(world, index, options, plan.code) }
+  return { edit: null, ...explain(world, index, options, plan.code, locale) }
 }
 
 function explain(
   world: IslandWorld,
   index: number,
   options: EditOptions,
-  code: SkipCode
+  code: SkipCode,
+  locale: Locale
 ): { reason: string; soft?: boolean } {
+  const text = editMessages[locale]
   const existing = decorKindOf(world.decor[index])
   switch (code) {
     case 'NO_CHANGE':
       if (options.tool === 'land')
-        return { reason: `もう${groundNames[options.ground]}です`, soft: true }
-      if (options.tool === 'raise') return { reason: 'これ以上高くできません', soft: true }
-      if (options.tool === 'lower') return { reason: 'これ以上深く掘れません', soft: true }
-      if (options.tool === 'erase') return { reason: 'ここはもう海です', soft: true }
+        return { reason: text.sameGround(groundNames[options.ground][locale]), soft: true }
+      if (options.tool === 'raise') return { reason: text.highest, soft: true }
+      if (options.tool === 'lower') return { reason: text.lowest, soft: true }
+      if (options.tool === 'erase') return { reason: text.sea, soft: true }
       if (options.tool === 'decor' && existing)
         return {
-          reason: `もう同じ${decorInfo[existing].name}があります`,
+          reason: text.sameDecor(decorNames[existing][locale]),
           soft: true
         }
-      return { reason: '撤去できる装飾がありません' }
+      return { reason: text.nothingToRemove }
     case 'PROTECTED_TILE':
       return {
-        reason: options.tool === 'erase' ? '島の中心は削れません' : '島の中心には置けません'
+        reason: options.tool === 'erase' ? text.protectedLand : text.protectedDecor
       }
     case 'DECOR_CONFLICT':
       return {
-        reason: `${existing ? decorInfo[existing].name : '装飾'}があります。先に「撤去」してください`
+        reason: text.conflict(existing ? decorNames[existing][locale] : text.decoration)
       }
     case 'INVALID_GROUND':
-      if (options.tool === 'raise' || options.tool === 'lower')
-        return { reason: '水面の高さは変えられません' }
+      if (options.tool === 'raise' || options.tool === 'lower') return { reason: text.waterLevel }
       return {
         reason:
           decorInfo[options.decor].on === 'water'
-            ? `${decorInfo[options.decor].name}は海に浮かべてください`
-            : '海の上には置けません'
+            ? text.needsWater(decorNames[options.decor][locale])
+            : text.needsLand
       }
   }
 }
@@ -217,16 +212,16 @@ export function planBrush(
   world: IslandWorld,
   x: number,
   y: number,
-  options: EditOptions
+  options: EditOptions,
+  locale: Locale = 'ja'
 ): BrushPlan {
   const tiles: BrushPlan['tiles'] = []
   const edits: TileEdit[] = []
   let reason: string | null = null
   let soft = false
   // Decorations are placed and removed one at a time.
-  const brush = options.tool === 'decor' || options.tool === 'remove' ? 1 : options.brush
-  for (const tile of brushTiles(x, y, brush)) {
-    const plan = planTileEdit(world, tile.x, tile.y, options)
+  for (const tile of brushTiles(x, y, brushFor(options))) {
+    const plan = planTileEdit(world, tile.x, tile.y, options, locale)
     tiles.push({ ...tile, allowed: plan.edit !== null })
     if (plan.edit) edits.push(plan.edit)
     else if (tile.x === x && tile.y === y) {

@@ -1,5 +1,6 @@
 import { createClientOnlyFn } from '@tanstack/react-start'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { TownPostSummary } from '#/lib/blog-post'
 import {
   clampView,
   defaultZoom,
@@ -25,6 +26,7 @@ import {
   tilesAlong
 } from '#/lib/island-edit'
 import { tileHeight } from '#/lib/island-relief'
+import { getResidentDesign } from '#/lib/island-resident-design'
 import {
   createResidents,
   footOf,
@@ -34,8 +36,8 @@ import {
 } from '#/lib/island-residents'
 import type { IslandRenderer, ResidentScreen } from '#/lib/island-three.client'
 import { ISLAND_CENTER, type IslandWorld, layoutResidentHomes, TILE_SIZE } from '#/lib/island-world'
+import type { Locale } from '#/lib/locale'
 import type { SceneSize } from '#/lib/scene-math'
-import type { TownCatalog } from './town-catalog'
 
 const loadRenderer = createClientOnlyFn(() => import('#/lib/island-three.client'))
 // Resolves once the browser has painted the next frame.
@@ -50,14 +52,16 @@ export type CursorInfo = { reason: string | null; soft: boolean; x: number; y: n
 type Stroke = { command: IslandCommand; targets: number[]; limit: number; sent: boolean }
 
 export function useIsland({
-  catalog,
+  posts,
+  locale,
   initialSlug,
   backdrop,
   active = true,
   onPositions,
   onOutcome
 }: {
-  catalog: TownCatalog
+  locale: Locale
+  posts: TownPostSummary[]
   initialSlug: string | null
   backdrop: boolean
   // While false, neither the connection nor the renderer is loaded.
@@ -97,10 +101,13 @@ export function useIsland({
     renderer.current?.setBackdrop(backdrop)
   }, [backdrop])
   const initialTarget = useRef(initialSlug)
-  const latestCatalog = useRef(catalog)
-  latestCatalog.current = catalog
+  const latestPosts = useRef(posts)
+  latestPosts.current = posts
   // Rebuild only when the set of posts really changes, not on every loader refresh.
-  const postsKey = catalog.posts.map((post) => `${post.slug}@${post.date}`).join('|')
+  const postsKey = useMemo(
+    () => posts.map((post) => `${post.slug}@${post.residentSilhouette ?? ''}`).join('|'),
+    [posts]
+  )
 
   const setView = useCallback((next: IslandView) => {
     const clamped = clampView(next, sizeRef.current)
@@ -177,7 +184,8 @@ export function useIsland({
     }
     // Fetch the renderer while the island itself is still on its way.
     void loadRenderer().catch(() => {})
-    void loadConnection().then((module) => {
+    async function connect() {
+      const module = await loadConnection()
       if (cancelled) return
       live = module.createBrowserIslandConnection({
         island: (world) => {
@@ -247,6 +255,13 @@ export function useIsland({
         }
       }
       document.addEventListener('visibilitychange', visibility)
+    }
+    void connect().catch((error) => {
+      if (cancelled) return
+      live?.stop()
+      connection.current = null
+      console.error('Island connection unavailable', error)
+      setStatus('failed')
     })
     return () => {
       cancelled = true
@@ -266,7 +281,7 @@ export function useIsland({
     if (!world) return
     let cancelled = false
     setStatus('loading')
-    const { posts: currentPosts, residents: designs } = latestCatalog.current
+    const currentPosts = latestPosts.current
     const slugs = currentPosts.map((post) => post.slug)
     residents.current = createResidents(slugs, layoutResidentHomes(slugs.length))
     settleResidents(world, residents.current)
@@ -286,7 +301,7 @@ export function useIsland({
         renderer.current = module.createIslandRenderer(canvas.current, {
           world,
           residents: residents.current,
-          designs,
+          designs: new Map(currentPosts.map((post) => [post.slug, getResidentDesign(post)])),
           onFrame: (positions, nextView) => {
             view.current = nextView
             islandSession.view = nextView
@@ -350,14 +365,14 @@ export function useIsland({
         return null
       }
       const tile = chosenTile ?? pickTile(point, options.tool)
-      const plan = planBrush(drawn.current, tile.x, tile.y, options)
+      const plan = planBrush(drawn.current, tile.x, tile.y, options, locale)
       const settled = settledTile.current
       if (settled && (settled.x !== tile.x || settled.y !== tile.y)) settledTile.current = null
       const soft = plan.soft || (settledTile.current !== null && !plan.edits.length)
       renderer.current?.setCursor({ tiles: plan.tiles, soft, center: tile })
       return { reason: plan.reason, soft, ...point }
     },
-    [pickTile]
+    [pickTile, locale]
   )
 
   // Adds the tiles under a pointer path to the stroke, up to its limit.
@@ -379,7 +394,7 @@ export function useIsland({
           current.limit
         )
         if (current.targets.length > before) continue
-        const plan = planBrush(world, step.x, step.y, options)
+        const plan = planBrush(world, step.x, step.y, options, locale)
         if (plan.reason && !plan.soft) reason = plan.reason
         else if (plan.reason && !reason) {
           reason = plan.reason
@@ -389,7 +404,7 @@ export function useIsland({
       redraw([])
       return { reason, soft }
     },
-    [redraw]
+    [redraw, locale]
   )
 
   const strokeTo = useCallback(
@@ -401,11 +416,11 @@ export function useIsland({
         : [tile]
       lastStrokeTile.current = tile
       const { reason, soft } = extend(path, options)
-      const after = planBrush(drawn.current, tile.x, tile.y, options)
+      const after = planBrush(drawn.current, tile.x, tile.y, options, locale)
       renderer.current?.setCursor({ tiles: after.tiles, soft: true, center: tile })
       return { reason, soft, ...point }
     },
-    [extend, pickTile]
+    [extend, pickTile, locale]
   )
 
   const startStroke = useCallback(
@@ -459,7 +474,7 @@ export function useIsland({
     applyAt(tile: { x: number; y: number }, options: EditOptions) {
       const world = drawn.current
       if (!world) return null
-      const plan = planBrush(world, tile.x, tile.y, options)
+      const plan = planBrush(world, tile.x, tile.y, options, locale)
       if (!startStroke(options)) return plan
       extend([tile], options)
       finish()

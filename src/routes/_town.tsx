@@ -1,19 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ArticleTown } from '#/components/article-town'
-import { TownCatalogProvider } from '#/components/town-catalog'
-import { getHomeData } from '#/lib/blog.functions'
+import { townRouteOptions } from '#/lib/town-routes'
 
-// Pathless layout: the town stays mounted while posts open over it at /blog/$slug.
+const locale = 'ja'
+
 export const Route = createFileRoute('/_town')({
-  loader: () => getHomeData(),
-  component: TownLayout
+  ...townRouteOptions(locale),
+  component: () => <ArticleTown {...Route.useLoaderData()} locale={locale} />
 })
-
-function TownLayout() {
-  const { posts } = Route.useLoaderData()
-  return (
-    <TownCatalogProvider posts={posts}>
-      <ArticleTown />
-    </TownCatalogProvider>
-  )
-}

@@ -3,6 +3,10 @@
 // same path without the old parameters.
 const legacyParams = ['topic', 'q']
 
+export function isLegacyBlogIndex(pathname: string) {
+  return /^\/blog\/?$/i.test(pathname)
+}
+
 export function getLegacyRedirect(request: Request): Response | undefined {
   if (request.method !== 'GET' && request.method !== 'HEAD') return
   const url = new URL(request.url)

@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises'
-import { marked } from 'marked'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { MarkdownBlocks, MarkdownBody } from '../src/components/markdown-body'
+import { MarkdownBody } from '../src/components/markdown-body'
 import { parseBlogPost } from '../src/lib/blog-post'
 import {
   getUnknownMarkdownTokenPolicy,
@@ -39,6 +38,14 @@ describe('MarkdownBody', () => {
 
     expect(html).not.toContain('<iframe')
     expect(html).toContain('<a href=')
+  })
+
+  it('uses English labels for inline videos and untitled diagrams in English posts', () => {
+    const body = 'https://youtu.be/vDjW_dRyKXY\n\n```mermaid\nflowchart TD\nA --> B\n```'
+    const html = renderToStaticMarkup(<MarkdownBody body={body} locale="en" />)
+    expect(html).toContain('title="YouTube video player"')
+    expect(html).toContain('>Watch on YouTube</a>')
+    expect(html).toContain('<figcaption>Diagram</figcaption>')
   })
 
   it('renders paragraphs, inline formatting, lists, tables, quotes, rules, and breaks', () => {
@@ -196,12 +203,10 @@ describe('MarkdownBody', () => {
     expect(html).toContain('<p>')
     expect(html.length).toBeGreaterThan(1_000)
   })
-})
 
-describe('MarkdownBlocks', () => {
   it('lazy-loads article images without preloading them', () => {
     const html = renderToStaticMarkup(
-      <MarkdownBlocks tokens={marked.lexer('![図](/images/figure.png)')} imageLoading="lazy" />
+      <MarkdownBody body="![図](/images/figure.png)" imageLoading="lazy" />
     )
     expect(html).toContain('loading="lazy"')
     expect(html).not.toContain('rel="preload"')

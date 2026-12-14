@@ -1,16 +1,53 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { IslandRenderer } from '#/lib/island-three.client'
 
+import type { Locale } from '#/lib/locale'
+
 const directions = [
-  { label: '前進', symbol: '↑', x: 0, y: -1, keys: ['ArrowUp', 'KeyW'] },
-  { label: '左に移動', symbol: '←', x: -1, y: 0, keys: ['ArrowLeft', 'KeyA'] },
-  { label: '後退', symbol: '↓', x: 0, y: 1, keys: ['ArrowDown', 'KeyS'] },
-  { label: '右に移動', symbol: '→', x: 1, y: 0, keys: ['ArrowRight', 'KeyD'] }
+  {
+    label: { ja: '前進', en: 'Move forward' },
+    symbol: '↑',
+    x: 0,
+    y: -1,
+    keys: ['ArrowUp', 'KeyW']
+  },
+  {
+    label: { ja: '左に移動', en: 'Move left' },
+    symbol: '←',
+    x: -1,
+    y: 0,
+    keys: ['ArrowLeft', 'KeyA']
+  },
+  { label: { ja: '後退', en: 'Move back' }, symbol: '↓', x: 0, y: 1, keys: ['ArrowDown', 'KeyS'] },
+  {
+    label: { ja: '右に移動', en: 'Move right' },
+    symbol: '→',
+    x: 1,
+    y: 0,
+    keys: ['ArrowRight', 'KeyD']
+  }
 ]
 type Direction = (typeof directions)[number]
 const autoResumeMs = 4000
 
-export function ResidentWalkControls({ renderer }: { renderer: IslandRenderer }) {
+const walkText = {
+  ja: { controls: '住民の移動', manual: '手動移動', auto: '自動移動', keys: 'WASD / 矢印キー' },
+  en: {
+    controls: 'Resident movement',
+    manual: 'Manual walking',
+    auto: 'Automatic walking',
+    keys: 'WASD / Arrow keys'
+  }
+} satisfies Record<Locale, unknown>
+
+export function ResidentWalkControls({
+  renderer,
+  locale
+}: {
+  renderer: IslandRenderer
+  locale: Locale
+}) {
+  const text = walkText[locale]
   const [manual, setManual] = useState(false)
   const held = useRef(new Map<string, Direction>())
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -78,14 +115,14 @@ export function ResidentWalkControls({ renderer }: { renderer: IslandRenderer })
   }, [renderer, resume, update])
 
   return (
-    <fieldset className="resident-walk" aria-label="住民の移動">
-      <div role="status">{manual ? '手動移動' : '自動移動'}</div>
+    <fieldset className="resident-walk" aria-label={text.controls}>
+      <div role="status">{manual ? text.manual : text.auto}</div>
       <div className="resident-walk__pad">
         {directions.map((dir) => (
           <button
-            key={dir.label}
+            key={dir.symbol}
             type="button"
-            aria-label={dir.label}
+            aria-label={dir.label[locale]}
             onPointerDown={(event) => {
               if (event.button !== 0) return
               event.currentTarget.setPointerCapture(event.pointerId)
@@ -102,7 +139,7 @@ export function ResidentWalkControls({ renderer }: { renderer: IslandRenderer })
           </button>
         ))}
       </div>
-      <small>WASD / 矢印キー</small>
+      <small>{text.keys}</small>
     </fieldset>
   )
 }

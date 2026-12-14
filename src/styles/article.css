@@ -184,6 +184,10 @@
 .related-posts__list a:focus-visible {
   outline: 2px solid var(--foil-lilac);
 }
+.related-posts__title {
+  display: block;
+  margin-top: 6px;
+}
 .related-posts__image {
   display: block;
   width: 100%;

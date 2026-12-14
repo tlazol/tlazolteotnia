@@ -1,9 +1,9 @@
-import { Link } from '@tanstack/react-router'
-import type { MouseEvent, Ref } from 'react'
+import type { Ref } from 'react'
 import type { BlogPostSummary } from '#/lib/blog-post'
-import type { InfoLocale } from '#/lib/info-pages'
+import type { Locale } from '#/lib/locale'
 import type { SceneSize } from '#/lib/scene-math'
 import { PixelIcon } from './island-icons'
+import { TownPostLink } from './town-post-link'
 
 // Above the resident's head when it fits, otherwise below its feet; always on screen.
 export function placeTownBubble(
@@ -29,35 +29,24 @@ export function placeTownBubble(
 const bubbleText = {
   ja: { firstPerson: 'この住民の視点で見る', close: '吹き出しを閉じる', read: '記事を読む' },
   en: { firstPerson: "See through this resident's eyes", close: 'Close', read: 'Read the post' }
-} satisfies Record<InfoLocale, unknown>
+} satisfies Record<Locale, unknown>
 
 export function TownBubble({
-  locale = 'ja',
+  locale,
   post,
   newestSlug,
   bubble,
   onFirstPerson,
-  onClose,
-  openPost
+  onClose
 }: {
-  locale?: InfoLocale
+  locale: Locale
   post: BlogPostSummary
   newestSlug?: string
   bubble: Ref<HTMLDivElement>
   onFirstPerson: () => void
   onClose: () => void
-  openPost: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
   const text = bubbleText[locale]
-  const content = (
-    <>
-      <span className="town-bubble__title">{post.title}</span>
-      <span className="town-bubble__description">{post.description}</span>
-      <span className="town-bubble__read">
-        {text.read} <span aria-hidden="true">↗</span>
-      </span>
-    </>
-  )
   return (
     <div ref={bubble} id="town-bubble" className="town-bubble" data-side="above" data-island-ui>
       <div className="town-bubble__meta">
@@ -75,27 +64,13 @@ export function TownBubble({
           ×
         </button>
       </div>
-      {locale === 'en' ? (
-        <Link
-          to="/en/blog/$slug"
-          params={{ slug: post.slug }}
-          preload={false}
-          aria-haspopup="dialog"
-          onClick={openPost}
-        >
-          {content}
-        </Link>
-      ) : (
-        <Link
-          to="/blog/$slug"
-          params={{ slug: post.slug }}
-          preload={false}
-          aria-haspopup="dialog"
-          onClick={openPost}
-        >
-          {content}
-        </Link>
-      )}
+      <TownPostLink locale={locale} slug={post.slug}>
+        <span className="town-bubble__title">{post.title}</span>
+        <span className="town-bubble__description">{post.description}</span>
+        <span className="town-bubble__read">
+          {text.read} <span aria-hidden="true">↗</span>
+        </span>
+      </TownPostLink>
     </div>
   )
 }

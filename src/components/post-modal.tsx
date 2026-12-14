@@ -1,25 +1,25 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react'
-import type { InfoLocale } from '#/lib/info-pages'
+import { type Locale, localeRoutes } from '#/lib/locale'
 import { getPostAccent } from '#/lib/post-accent'
 import { shouldOpenPostModal } from '#/lib/post-modal'
 import { PixelIcon } from './island-icons'
 
 const modalText = {
-  ja: { backdrop: '記事を閉じて街に戻る', close: '記事を閉じる', town: '/' },
-  en: { backdrop: 'Close the post and return to the island', close: 'Close the post', town: '/en' }
-} satisfies Record<InfoLocale, unknown>
+  ja: { backdrop: '記事を閉じて街に戻る', close: '記事を閉じる' },
+  en: { backdrop: 'Close the post and return to the island', close: 'Close the post' }
+} satisfies Record<Locale, unknown>
 
 export function PostModal({
   slug,
   title,
-  locale = 'ja',
+  locale,
   onClose,
   fallbackFocus,
   children
 }: {
   slug: string
   title: string
-  locale?: InfoLocale
+  locale: Locale
   onClose: () => void
   // Used when nothing had focus before opening, e.g. a post opened by URL.
   fallbackFocus?: () => HTMLElement | null | undefined
@@ -96,7 +96,7 @@ export function PostModal({
           <PixelIcon name="camera" size={22} />
           <span className="post-modal__title">{title}</span>
           <a
-            href={text.town}
+            href={localeRoutes[locale].home}
             className="post-modal__close"
             onClick={(event) => {
               if (!shouldOpenPostModal(event)) return

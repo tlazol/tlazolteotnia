@@ -142,7 +142,7 @@ WARNINGも出してくれるし親切ですね。
 ### service account key 関連
 push 通知送ったり 課金をしたりする際に使用する service account key ですが、少々不便な点もあります。
 
-詳しくは[こちら](https://0rga.org/blog/6ail8uOUIgGa096mngLddY)をご覧下さい。
+詳しくは[こちら](/blog/actions-builder-transactions-migration)をご覧下さい。
 
 ### Brand verification 関連
 ![Brand verification の Android apps で Access Play purchases をオンにした画面](/images/blog/dialogflow-actions-builder-migration-07.png)

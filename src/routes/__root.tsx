@@ -3,13 +3,14 @@ import {
   HeadContent,
   Outlet,
   Scripts,
-  useRouter,
   useRouterState
 } from '@tanstack/react-router'
+import { AppNotFound } from '#/components/error-page'
 import { getAnalyticsScripts } from '#/lib/analytics'
 import { getTextFontHead, textFontsHref } from '#/lib/fonts'
+import { getDocumentLang } from '#/lib/locale'
 import { siteName } from '#/lib/site'
-import { bodyClassName, headingResetClassName, siteShellClassName } from '#/lib/styles'
+import { bodyClassName } from '#/lib/styles'
 import appCss from '../app.css?url'
 import stickersCss from '../stickers.css?url'
 
@@ -38,13 +39,8 @@ export const Route = createRootRoute({
   }),
   component: Outlet,
   shellComponent: RootDocument,
-  errorComponent: AppError,
   notFoundComponent: AppNotFound
 })
-
-export function getDocumentLang(pathname: string) {
-  return pathname === '/en' || pathname.startsWith('/en/') ? 'en' : 'ja'
-}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   const lang = useRouterState({ select: (state) => getDocumentLang(state.location.pathname) })
@@ -61,50 +57,5 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <Scripts />
       </body>
     </html>
-  )
-}
-
-function AppNotFound() {
-  return <ErrorPage message="404" details="The requested page could not be found." />
-}
-
-function AppError({ error }: { error: unknown }) {
-  const router = useRouter()
-  return (
-    <ErrorPage
-      message="Oops!"
-      details={
-        import.meta.env.DEV && error instanceof Error
-          ? error.message
-          : 'An unexpected error occurred.'
-      }
-      retry={() => router.invalidate()}
-    />
-  )
-}
-
-function ErrorPage({
-  message,
-  details,
-  retry
-}: {
-  message: string
-  details: string
-  retry?: () => void
-}) {
-  return (
-    <main className={`${siteShellClassName} flex min-h-svh flex-col justify-center`}>
-      <h1
-        className={`${headingResetClassName} text-[clamp(2.4rem,18vw,7rem)] text-[var(--danger)]`}
-      >
-        {message}
-      </h1>
-      <p className="text-[var(--muted)]">{details}</p>
-      {retry && (
-        <button type="button" onClick={retry}>
-          Retry
-        </button>
-      )}
-    </main>
   )
 }

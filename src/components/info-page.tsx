@@ -1,20 +1,18 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import {
-  type InfoLocale,
   type InfoPage as InfoPageName,
   infoPageLabels,
   infoPagePaths,
+  infoPages,
   infoPageUpdatedAt
 } from '#/lib/info-pages'
+import { type Locale, localeRoutes, otherLocale } from '#/lib/locale'
 import { siteName } from '#/lib/site'
 import { headingResetClassName, siteShellClassName } from '#/lib/styles'
 
-const updatedLabel: Record<InfoLocale, string> = { ja: '最終更新日', en: 'Last updated' }
-const otherLanguageLabel: Record<InfoLocale, { label: string; lang: InfoLocale }> = {
-  ja: { label: 'English', lang: 'en' },
-  en: { label: '日本語', lang: 'ja' }
-}
+const updatedLabel: Record<Locale, string> = { ja: '最終更新日', en: 'Last updated' }
+const languageName: Record<Locale, string> = { ja: '日本語', en: 'English' }
 
 /** Shared layout for the about page and the privacy policy, in either language. */
 export function InfoPage({
@@ -23,10 +21,10 @@ export function InfoPage({
   children
 }: {
   page: InfoPageName
-  locale: InfoLocale
+  locale: Locale
   children: ReactNode
 }) {
-  const other = otherLanguageLabel[locale]
+  const other = otherLocale(locale)
   return (
     <main
       className={`${siteShellClassName} leading-[1.9] [&_a]:underline [&_a]:underline-offset-4 [&_p]:my-3 [&_ul]:list-disc`}
@@ -34,19 +32,19 @@ export function InfoPage({
       <nav className="flex gap-4" aria-label={locale === 'ja' ? 'サイト' : 'Site'}>
         <Link
           className="mr-auto text-[var(--muted)] !no-underline"
-          to={locale === 'en' ? '/en' : '/'}
+          to={localeRoutes[locale].home}
           activeOptions={{ exact: true }}
         >
           ← {siteName}
         </Link>
-        <a
+        <Link
           className="text-[var(--muted)] !no-underline"
-          href={infoPagePaths[page][other.lang]}
-          hrefLang={other.lang}
-          lang={other.lang}
+          to={infoPagePaths[page][other]}
+          hrefLang={other}
+          lang={other}
         >
-          {other.label}
-        </a>
+          {languageName[other]}
+        </Link>
       </nav>
       <h1 className={`${headingResetClassName} mt-6 text-[clamp(1.8rem,6vw,2.6rem)]`}>
         {infoPageLabels[page][locale]}
@@ -61,14 +59,13 @@ export function InfoPage({
 }
 
 /** Links to the about page and the privacy policy, so both can be reached from every page. */
-export function InfoPageLinks({ locale, className }: { locale: InfoLocale; className?: string }) {
-  const pages: InfoPageName[] = ['about', 'privacy']
+export function InfoPageLinks({ locale, className }: { locale: Locale; className?: string }) {
   return (
     <nav className={className} aria-label={locale === 'ja' ? 'サイト情報' : 'Site information'}>
       <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0">
-        {pages.map((page) => (
+        {infoPages.map((page) => (
           <li key={page}>
-            <a href={infoPagePaths[page][locale]}>{infoPageLabels[page][locale]}</a>
+            <Link to={infoPagePaths[page][locale]}>{infoPageLabels[page][locale]}</Link>
           </li>
         ))}
       </ul>

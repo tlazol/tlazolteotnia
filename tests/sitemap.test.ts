@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { getBlogFeedPosts, getEnglishBlogPosts } from '../src/lib/blog.server'
+import { getPublishedPosts } from '../src/lib/blog.server'
 import { getBlogPostModifiedDate } from '../src/lib/blog-post'
 import { createSitemapResponse } from '../src/lib/sitemap.server'
 
 describe('sitemap', () => {
   it('lists the home page and every published post with its last significant change', async () => {
-    const posts = getBlogFeedPosts()
-    const englishPosts = getEnglishBlogPosts()
+    const posts = getPublishedPosts('ja')
+    const englishPosts = getPublishedPosts('en')
     const response = createSitemapResponse()
     const xml = await response.text()
 

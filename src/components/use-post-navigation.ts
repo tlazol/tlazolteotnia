@@ -5,18 +5,12 @@ import {
   useNavigate,
   useRouter
 } from '@tanstack/react-router'
-import { type MouseEvent, useEffect, useRef } from 'react'
-import type { InfoLocale } from '#/lib/info-pages'
-import { shouldClosePostByHistoryBack, shouldOpenPostModal } from '#/lib/post-modal'
+import { useEffect, useRef } from 'react'
+import { type Locale, localeRoutes } from '#/lib/locale'
+import { shouldClosePostByHistoryBack } from '#/lib/post-modal'
 
-// Each town opens its own posts over itself: /blog/$slug over /, /en/blog/$slug over /en.
-const postRoutes = {
-  ja: { post: '/blog/$slug', loaded: '/_town/blog/$slug', town: '/' },
-  en: { post: '/en/blog/$slug', loaded: '/en/_town/blog/$slug', town: '/en' }
-} as const
-
-export function usePostNavigation(locale: InfoLocale = 'ja') {
-  const routes = postRoutes[locale]
+export function usePostNavigation(locale: Locale) {
+  const routes = localeRoutes[locale]
   const router = useRouter()
   const matchRoute = useMatchRoute()
   // A pending match opens the modal immediately while the post loader runs.
@@ -25,7 +19,7 @@ export function usePostNavigation(locale: InfoLocale = 'ja') {
     matchRoute({ to: routes.post, includeSearch: false })
   const openSlug = postParams ? postParams.slug : null
   const loadedSlug = useMatch({
-    from: routes.loaded,
+    from: routes.postId,
     shouldThrow: false,
     select: (match) => match.params.slug
   })
@@ -36,15 +30,11 @@ export function usePostNavigation(locale: InfoLocale = 'ja') {
   useEffect(() => {
     if (!openSlug) townHistoryIndex.current = historyIndex
   }, [openSlug, historyIndex])
-  function openPost(event: MouseEvent<HTMLAnchorElement>) {
-    // Safari does not focus links on click; the modal restores focus to this link.
-    if (shouldOpenPostModal(event)) event.currentTarget.focus({ preventScroll: true })
-  }
   function closePost() {
     const index = router.history.location.state.__TSR_index
     if (shouldClosePostByHistoryBack(townHistoryIndex.current, index)) router.history.back()
-    else void navigate({ to: routes.town, search: {} })
+    else void navigate({ to: routes.home, search: {} })
   }
 
-  return { openSlug, loaded: openSlug === loadedSlug, openPost, closePost }
+  return { openSlug, loaded: openSlug === loadedSlug, closePost }
 }

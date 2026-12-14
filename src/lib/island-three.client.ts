@@ -74,6 +74,7 @@ import { createDecor } from './island-decor.client'
 import { createFrameBudget, isSoftwareRenderer, webglRendererName } from './island-frame-budget'
 import { firelightMaterial, lightMaterial } from './island-lights.client'
 import { tileHeight } from './island-relief'
+import type { ResidentDesign } from './island-resident-design'
 import {
   createResidentGreetings,
   dropResident,
@@ -85,7 +86,6 @@ import {
   RESIDENT_FRAMES,
   RESIDENT_SCALE,
   type Resident,
-  type ResidentDesign,
   residentFootHeight,
   residentIsSwimming,
   residentOccupies,

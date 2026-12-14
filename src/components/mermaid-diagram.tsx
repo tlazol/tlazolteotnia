@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
+import type { Locale } from '#/lib/locale'
 import { observeVisibility } from './observe-visibility'
 
 let mermaidPromise: Promise<typeof import('mermaid')['default']> | undefined
@@ -33,11 +34,16 @@ function loadMermaid() {
   return mermaidPromise
 }
 
-export function MermaidDiagram({ code }: { code: string }) {
+const labels = {
+  ja: { title: 'フロー図', failed: '図を表示できませんでした。元の記述を確認する' },
+  en: { title: 'Diagram', failed: 'The diagram could not be displayed. View its source' }
+}
+
+export function MermaidDiagram({ code, locale }: { code: string; locale: Locale }) {
   const figure = useRef<HTMLElement>(null)
   const id = `mermaid-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const [result, setResult] = useState<{ code: string; src?: string; failed?: boolean }>()
-  const title = /^\s*accTitle:\s*(.+)$/m.exec(code)?.[1] ?? 'フロー図'
+  const title = /^\s*accTitle:\s*(.+)$/m.exec(code)?.[1] ?? labels[locale].title
   const description = /^\s*accDescr:\s*(.+)$/m.exec(code)?.[1] ?? title
   const current = result?.code === code ? result : undefined
 
@@ -76,7 +82,7 @@ export function MermaidDiagram({ code }: { code: string }) {
       {current?.src ? <img alt={description} src={current.src} /> : <p>{description}</p>}
       {current?.failed && (
         <details>
-          <summary>図を表示できませんでした。元の記述を確認する</summary>
+          <summary>{labels[locale].failed}</summary>
           <pre>
             <code>{code}</code>
           </pre>

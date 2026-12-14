@@ -1,7 +1,6 @@
-import { Link } from '@tanstack/react-router'
-import type { MouseEvent } from 'react'
 import type { BlogPostSummary } from '#/lib/blog-post'
-import type { InfoLocale } from '#/lib/info-pages'
+import type { Locale } from '#/lib/locale'
+import { TownPostLink } from './town-post-link'
 
 const listText = {
   ja: {
@@ -14,20 +13,18 @@ const listText = {
     failed: "The island couldn't be shown, so here is the list of posts.",
     empty: 'No posts yet.'
   }
-} satisfies Record<InfoLocale, unknown>
+} satisfies Record<Locale, unknown>
 
 export function TownArticleList({
-  locale = 'ja',
+  locale,
   posts,
   newestSlug,
-  failed,
-  openPost
+  failed
 }: {
-  locale?: InfoLocale
+  locale: Locale
   posts: BlogPostSummary[]
   newestSlug?: string
   failed: boolean
-  openPost: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
   const text = listText[locale]
   return (
@@ -41,26 +38,12 @@ export function TownArticleList({
         </p>
       )}
       <div className="town-list__posts">
-        {posts.map((post) =>
-          locale === 'en' ? (
-            <Link key={post.slug} to="/en/blog/$slug" params={{ slug: post.slug }} preload={false}>
-              <span>{post.title}</span>
-              {post.slug === newestSlug && <small>New</small>}
-            </Link>
-          ) : (
-            <Link
-              key={post.slug}
-              to="/blog/$slug"
-              params={{ slug: post.slug }}
-              preload={false}
-              aria-haspopup="dialog"
-              onClick={openPost}
-            >
-              <span>{post.title}</span>
-              {post.slug === newestSlug && <small>New</small>}
-            </Link>
-          )
-        )}
+        {posts.map((post) => (
+          <TownPostLink key={post.slug} locale={locale} slug={post.slug}>
+            <span>{post.title}</span>
+            {post.slug === newestSlug && <small>New</small>}
+          </TownPostLink>
+        ))}
         {!posts.length && <p role="status">{text.empty}</p>}
       </div>
     </section>

@@ -1,7 +1,11 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useState } from 'react'
 import type { PixelBuffer } from '../lib/island-art'
 import { BOAT_FRAME, BOAT_FRAMES, paintLoadingArt, SEA_TILE } from '../lib/island-loading'
-import type { ResidentDesign } from '../lib/island-residents'
+import {
+  getResidentDesign,
+  type ResidentAppearance,
+  type ResidentDesign
+} from '../lib/island-resident-design'
 
 type Status = 'loading' | 'ready' | 'failed'
 
@@ -30,11 +34,13 @@ function toDataUrl(buffer: PixelBuffer) {
 
 // The newest resident rows across the island's own sea while the renderer starts.
 export function TownLoading({
+  label,
   status,
-  rower = fallbackRower
+  rower
 }: {
+  label: string
   status: Status
-  rower?: ResidentDesign
+  rower?: ResidentAppearance
 }) {
   const [leaving, setLeaving] = useState(false)
   const [done, setDone] = useState(false)
@@ -55,7 +61,7 @@ export function TownLoading({
   }, [status])
   // Painted before the first paint after hydration; until then the plain sea shows.
   useLayoutEffect(() => {
-    const painted = paintLoadingArt(rower)
+    const painted = paintLoadingArt(rower ? getResidentDesign(rower) : fallbackRower)
     const [sea, shimmer, boat] = [painted.sea, painted.shimmer, painted.boat].map(toDataUrl)
     if (!sea || !shimmer || !boat) return
     setArt({
@@ -83,7 +89,7 @@ export function TownLoading({
           <div className="island-loading__boat-frames" />
         </div>
         <p className="island-loading__label">
-          島へ向かっています
+          {label}
           <span className="island-loading__dots" aria-hidden="true">
             <i />
             <i />

@@ -1,6 +1,8 @@
 import { marked, type Tokens } from 'marked'
 import type { BlogPostRecord } from '#/lib/blog-post'
-import { siteOrigin } from '#/lib/site'
+import { isLegacyBlogIndex } from '#/lib/legacy-redirect'
+import { getBlogPostPath, getDocumentLang, type Locale, locales } from '#/lib/locale'
+import { getBlogPostUrl, siteOrigin } from '#/lib/site'
 
 export type ContentValidationIssue = {
   path: string
@@ -29,17 +31,20 @@ export function validateContent({
   ogImageSlugs
 }: ContentValidationInput): ContentValidationIssue[] {
   const issues: ContentValidationIssue[] = []
-  const publishedSlugs = new Set(posts.filter((post) => !post.draft).map((post) => post.slug))
-  const draftSlugs = new Set(posts.filter((post) => post.draft).map((post) => post.slug))
+  const editions = {
+    ja: new Map(posts.map((post) => [post.slug, post])),
+    en: new Map(translations.map((post) => [post.slug, post]))
+  }
 
   for (const translation of translations) {
-    if (draftSlugs.has(translation.slug)) {
+    const original = editions.ja.get(translation.slug)
+    if (original?.draft) {
       issues.push({
         path: translation.sourcePath,
         reference: translation.slug,
         message: 'translation of a draft post'
       })
-    } else if (!publishedSlugs.has(translation.slug)) {
+    } else if (!original) {
       issues.push({
         path: translation.sourcePath,
         reference: translation.slug,
@@ -58,20 +63,24 @@ export function validateContent({
     }
   }
 
-  for (const post of [...posts, ...translations]) {
-    marked.walkTokens(marked.lexer(post.body), (token) => {
-      if (token.type === 'link') {
-        validateLink(token as Tokens.Link, post, publishedSlugs, draftSlugs, issues)
-      }
-
-      if (token.type === 'image') {
-        validateImage(token as Tokens.Image, post, publicImagePaths, issues)
-      }
-    })
+  for (const locale of locales) {
+    for (const post of editions[locale].values()) {
+      const baseUrl = getBlogPostUrl(post.slug, locale)
+      marked.walkTokens(marked.lexer(post.body), (token) => {
+        if (token.type !== 'link' && token.type !== 'image') return
+        const message = checkReference(
+          token as Tokens.Link | Tokens.Image,
+          baseUrl,
+          editions,
+          publicImagePaths
+        )
+        if (message) issues.push(invalidReference(post, token.href, message))
+      })
+    }
   }
 
-  for (const slug of publishedSlugs) {
-    if (!ogImageSlugs.has(slug)) {
+  for (const { draft, slug } of posts) {
+    if (!draft && !ogImageSlugs.has(slug)) {
       issues.push({
         path: `content/blog/${slug}.md`,
         reference: `/images/og/${slug}.png`,
@@ -81,13 +90,14 @@ export function validateContent({
   }
 
   for (const slug of ogImageSlugs) {
-    if (draftSlugs.has(slug)) {
+    const original = editions.ja.get(slug)
+    if (original?.draft) {
       issues.push({
         path: `public/images/og/${slug}.png`,
         reference: slug,
         message: 'draft posts must not have OG images'
       })
-    } else if (!publishedSlugs.has(slug)) {
+    } else if (!original) {
       issues.push({
         path: `public/images/og/${slug}.png`,
         reference: slug,
@@ -103,69 +113,50 @@ export function formatContentValidationIssue(issue: ContentValidationIssue) {
   return `${issue.path}: ${issue.reference}: ${issue.message}`
 }
 
-function validateLink(
-  token: Tokens.Link,
-  post: BlogPostRecord,
-  publishedSlugs: Set<string>,
-  draftSlugs: Set<string>,
-  issues: ContentValidationIssue[]
+type Editions = Record<Locale, ReadonlyMap<string, BlogPostRecord>>
+
+function checkReference(
+  token: Tokens.Link | Tokens.Image,
+  baseUrl: string,
+  editions: Editions,
+  publicImagePaths: Set<string>
 ) {
-  const url = parseUrl(token.href)
-
-  if (!url) {
-    issues.push(invalidReference(post, token.href, 'invalid link URL'))
+  const url = URL.parse(token.href, baseUrl)
+  if (!url) return `invalid ${token.type} URL`
+  if (!allowedProtocols.has(url.protocol))
+    return `${token.type} protocol is not allowed: ${url.protocol}`
+  if (url.origin !== siteOrigin) return
+  if (token.type === 'image') {
+    if (url.pathname.startsWith('/images/') && !publicImagePaths.has(url.pathname)) {
+      return 'local image does not exist'
+    }
     return
   }
-
-  if (!allowedProtocols.has(url.protocol)) {
-    issues.push(invalidReference(post, token.href, `link protocol is not allowed: ${url.protocol}`))
-    return
-  }
-
-  if (!token.href.startsWith('/blog/')) {
-    return
-  }
-
-  const slug = decodeURIComponent(url.pathname.slice('/blog/'.length)).replace(/\/$/, '')
-
-  if (draftSlugs.has(slug)) {
-    issues.push(invalidReference(post, token.href, 'link points to a draft post'))
-  } else if (!publishedSlugs.has(slug)) {
-    issues.push(invalidReference(post, token.href, 'linked public post does not exist'))
-  }
+  // Fragment and query references stay in this document, including during drafting.
+  if (token.href.startsWith('#') || token.href.startsWith('?')) return
+  return checkPostLink(url, editions)
 }
 
-function validateImage(
-  token: Tokens.Image,
-  post: BlogPostRecord,
-  publicImagePaths: Set<string>,
-  issues: ContentValidationIssue[]
-) {
-  const url = parseUrl(token.href)
-
-  if (!url) {
-    issues.push(invalidReference(post, token.href, 'invalid image URL'))
-    return
-  }
-
-  if (!allowedProtocols.has(url.protocol)) {
-    issues.push(
-      invalidReference(post, token.href, `image protocol is not allowed: ${url.protocol}`)
-    )
-    return
-  }
-
-  if (token.href.startsWith('/images/') && !publicImagePaths.has(url.pathname)) {
-    issues.push(invalidReference(post, token.href, 'local image does not exist'))
-  }
-}
-
-function parseUrl(reference: string) {
+function checkPostLink(url: URL, editions: Editions) {
+  let pathname: string
   try {
-    return new URL(reference, siteOrigin)
+    // Decode static segments as the router does, preserving encoded slashes.
+    pathname = decodeURI(url.pathname)
   } catch {
-    return null
+    return 'invalid link URL'
   }
+  const locale = getDocumentLang(pathname)
+  const prefix = getBlogPostPath('', locale)
+  const path = pathname.toLowerCase()
+  // /blog and /blog/ are legacy redirects to the Japanese home page.
+  if (isLegacyBlogIndex(pathname)) return
+  if (path !== prefix.slice(0, -1) && !path.startsWith(prefix)) return
+
+  // The static route matches without case sensitivity. Published slugs match exactly.
+  const slug = pathname.slice(prefix.length).replace(/\/$/, '')
+  const target = editions[locale].get(slug)
+  if (!target) return 'linked public post does not exist'
+  if (target.draft) return 'link points to a draft post'
 }
 
 function invalidReference(post: BlogPostRecord, reference: string, message: string) {

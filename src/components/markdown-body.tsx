@@ -1,8 +1,9 @@
 import { marked, type Token, type Tokens } from 'marked'
-import { createElement, Fragment, type ReactNode } from 'react'
+import { createElement, Fragment, type ReactNode, useMemo } from 'react'
 import { CodeBlock } from '#/components/code-block'
-import { MarkdownVideo } from '#/components/markdown-video'
 import { MermaidDiagram } from '#/components/mermaid-diagram'
+import { MarkdownVideo } from '#/components/youtube-video'
+import type { Locale } from '#/lib/locale'
 import {
   getMarkdownHeadingTag,
   getMarkdownVideo,
@@ -11,17 +12,22 @@ import {
 } from '#/lib/markdown'
 import { resizedImage } from '#/lib/resized-image'
 
-export function MarkdownBody({ body, baseUrl }: { body: string; baseUrl?: string }) {
-  return <MarkdownBlocks tokens={marked.lexer(body)} baseUrl={baseUrl} />
-}
-
 type MarkdownOptions = {
+  locale: Locale
   baseUrl?: string
   imageLoading?: 'lazy' | 'eager'
 }
 
-export function MarkdownBlocks({ tokens, ...options }: { tokens: Token[] } & MarkdownOptions) {
-  return <div className="markdown-body">{renderBlocks(tokens, options)}</div>
+export function MarkdownBody({
+  body,
+  locale = 'ja',
+  baseUrl,
+  imageLoading
+}: { body: string } & Partial<MarkdownOptions>) {
+  const tokens = useMemo(() => marked.lexer(body), [body])
+  return (
+    <div className="markdown-body">{renderBlocks(tokens, { locale, baseUrl, imageLoading })}</div>
+  )
 }
 
 function renderBlocks(tokens: Token[], options: MarkdownOptions): ReactNode[] {
@@ -47,7 +53,7 @@ function renderBlock(token: Token, key: number, options: MarkdownOptions): React
     case 'paragraph': {
       const paragraph = token as Tokens.Paragraph
       const video = getMarkdownVideo(paragraph.tokens)
-      if (video) return <MarkdownVideo key={key} {...video} />
+      if (video) return <MarkdownVideo key={key} locale={options.locale} {...video} />
 
       return <p key={key}>{renderMarkdownInline(paragraph.tokens, options)}</p>
     }
@@ -76,7 +82,7 @@ function renderBlock(token: Token, key: number, options: MarkdownOptions): React
       const code = token as Tokens.Code
 
       if (code.lang?.trim() === 'mermaid') {
-        return <MermaidDiagram code={code.text} key={key} />
+        return <MermaidDiagram code={code.text} key={key} locale={options.locale} />
       }
 
       return <CodeBlock code={code.text} info={code.lang} key={key} />

@@ -1,6 +1,9 @@
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { AppError } from '#/components/error-page'
+import { getHomeData } from '#/lib/blog.functions'
+import type { Locale } from '#/lib/locale'
 import { routeTree } from '#/routeTree.gen'
 
 vi.mock('../src/app.css?url', () => ({ default: '/app.css' }))
@@ -26,34 +29,29 @@ vi.mock('#/lib/blog.functions', () => {
     { ...post, slug: 'untagged', tags: [] },
     { ...post, slug: 'revised', tags: ['Revised'], updated: '2026-11-20' }
   ]
+  const english = [
+    { ...post, title: 'English sample', updated: '2026-12-11', body: 'English body' },
+    { ...post, slug: 'css-only', title: 'English CSS article' }
+  ]
   return {
-    getHomeData: async () => ({ posts }),
-    getPostData: async ({ data }: { data: { slug: string } }) => {
+    getHomeData: vi.fn(async ({ data }: { data: Locale }) => ({
+      posts: data === 'ja' ? posts : english
+    })),
+    getPostData: async ({ data }: { data: { slug: string; locale: Locale } }) => {
       if (data.slug === 'broken') throw new Error('Failed to load post')
-      const found = posts.find((candidate) => candidate.slug === data.slug)
-      return found ? { post: found, hasEnglish: found.slug === 'sample' } : null
-    },
-    getEnglishHomeData: async () => ({
-      posts: [{ ...post, title: 'English sample' }],
-      designPosts: posts
-    }),
-    getEnglishPostData: async ({ data }: { data: { slug: string } }) =>
-      data.slug === 'sample'
-        ? {
-            post: {
-              ...post,
-              title: 'English sample',
-              updated: '2026-12-11',
-              body: 'English body'
-            }
-          }
+      const catalog = data.locale === 'ja' ? posts : english
+      const found = catalog.find((candidate) => candidate.slug === data.slug)
+      return found
+        ? { post: found, hasTranslation: english.some((entry) => entry.slug === found.slug) }
         : null
+    }
   }
 })
 
 async function renderRoute(url: string) {
   const router = createRouter({
     routeTree,
+    defaultErrorComponent: AppError,
     history: createMemoryHistory({ initialEntries: [url] })
   })
   await router.load()
@@ -61,23 +59,61 @@ async function renderRoute(url: string) {
 }
 
 describe('post modal routes', () => {
-  it('renders loader errors in a closable modal even without an article summary', async () => {
-    const html = await renderRoute('/blog/broken')
-    expect(html).toContain('<dialog')
-    expect(html).toContain('記事を読み込めませんでした。')
-    expect(html).toMatch(
-      /<a href="\/" class="post-modal__close"><span[^>]*>記事を閉じる<\/span><\/a>/
-    )
-  })
+  it.each([
+    [
+      '/blog/broken',
+      '/',
+      '記事を閉じる',
+      '記事を読み込めませんでした',
+      '記事を読み込めませんでした。'
+    ],
+    [
+      '/en/blog/broken',
+      '/en',
+      'Close the post',
+      'Post could not be loaded',
+      'This post could not be loaded.'
+    ]
+  ])(
+    'renders the loader error at %s in a closable modal',
+    async (url, home, close, title, details) => {
+      const html = await renderRoute(url)
+      expect(html).toContain('<dialog')
+      expect(html).toContain(`<title>${title} | Tlazolteotnia</title>`)
+      expect(html).toContain(details)
+      expect(html).toContain(
+        `<a href="${home}" class="post-modal__close"><span class="sr-only">${close}</span></a>`
+      )
+    }
+  )
 
   it('renders the 404 page for missing articles', async () => {
     const html = await renderRoute('/blog/missing')
-    expect(html).toContain('The requested page could not be found.')
+    expect(html.match(/<title>(.*?)<\/title>/g)).toEqual([
+      '<title>ページが見つかりません | Tlazolteotnia</title>'
+    ])
+    expect(html).toContain('お探しのページが見つかりませんでした。')
   })
 
   it('renders the 404 page for malformed slugs', async () => {
     const html = await renderRoute('/blog/INVALID')
-    expect(html).toContain('The requested page could not be found.')
+    expect(html).toContain('お探しのページが見つかりませんでした。')
+  })
+
+  it('keeps the English language and canonical URL for case-insensitive routes', async () => {
+    const html = await renderRoute('/EN/BLOG/sample')
+    expect(html).toContain('<html lang="en">')
+    expect(html).toContain('rel="canonical" href="https://0rga.org/en/blog/sample"')
+    expect(html).toContain('hrefLang="en" href="https://0rga.org/en/blog/sample"')
+  })
+
+  it.each([
+    ['/', '再試行'],
+    ['/en', 'Retry']
+  ])('localizes the retry action when the island loader fails at %s', async (url, retry) => {
+    vi.mocked(getHomeData).mockRejectedValueOnce(new Error('Failed to load the island'))
+    const html = await renderRoute(url)
+    expect(html).toContain(`<button type="button">${retry}</button>`)
   })
 
   it('renders direct visits as the full article inside the modal', async () => {
@@ -179,13 +215,31 @@ describe('post modal routes', () => {
     ])
   })
 
-  it('links a Japanese post to its English edition', async () => {
-    const html = await renderRoute('/blog/sample')
-    expect(html).toContain('<html lang="ja">')
-    expect(html).toContain(
-      'href="/en/blog/sample" hrefLang="en" lang="en" aria-label="Read this post in English"'
+  it.each([
+    ['ja', '/blog/sample', 'en', '/en/blog/sample', 'Read this post in English'],
+    ['en', '/en/blog/sample', 'ja', '/blog/sample', 'この記事を日本語で読む']
+  ])('links the %s post to its translation', async (locale, path, other, target, label) => {
+    const html = await renderRoute(path)
+    expect(html).toContain(`<html lang="${locale}">`)
+    const link = /<header class="article-heading">(<a [^>]*>)/.exec(html)?.[1]
+    expect(link).toContain('class="article-translation-link"')
+    expect(link).toContain(`href="${target}"`)
+    expect(link).toContain(`hrefLang="${other}"`)
+    expect(link).toContain(`lang="${other}"`)
+    expect(link).toContain(`aria-label="${label}"`)
+  })
+
+  it('omits the translation link for untranslated posts', async () => {
+    expect(await renderRoute('/blog/related')).not.toContain('article-translation-link')
+  })
+
+  it('renders English island controls and links to posts in a dialog', async () => {
+    const html = await renderRoute('/en')
+    expect(html).toContain('aria-label="Edit island"')
+    expect(html).toContain('Sailing to the island')
+    expect(html).toMatch(
+      /<a(?=[^>]*href="\/en\/blog\/sample")(?=[^>]*aria-haspopup="dialog")[^>]*>/
     )
-    expect(await renderRoute('/blog/related')).not.toContain('/en/blog/')
   })
 
   it('renders the English edition in the post modal of the English town', async () => {
@@ -195,19 +249,27 @@ describe('post modal routes', () => {
     expect(html).toMatch(
       /<a href="\/en" class="post-modal__close"><span[^>]*>Close the post<\/span><\/a>/
     )
-    expect(html).toContain(
-      '<header class="article-heading"><a class="article-translation-link" href="/blog/sample"'
-    )
     expect(html).toContain('<article lang="en">')
     expect(html).toContain('English body')
+    expect(html).not.toContain('class="island-loading')
     expect(html).toContain('Updated')
     expect(html).toContain('aria-label="Tags"')
     expect(html).toContain('href="/blog/sample"')
-    expect(html).not.toContain('あわせて読みたい')
+    const related = html.slice(
+      html.indexOf('<section class="related-posts"'),
+      html.indexOf('</article>')
+    )
+    expect(related).toContain('Related posts')
+    expect(related).toContain('class="related-posts__title">English CSS article</span>')
+    expect(related).toContain('href="/en/blog/css-only"')
+    expect(related).not.toContain('href="/blog/')
   })
 
   it('renders the 404 page for posts without an English edition', async () => {
     const html = await renderRoute('/en/blog/related')
+    expect(html.match(/<title>(.*?)<\/title>/g)).toEqual([
+      '<title>Page not found | Tlazolteotnia</title>'
+    ])
     expect(html).toContain('The requested page could not be found.')
   })
 })

@@ -1,13 +1,15 @@
+import type { MetaDescriptor } from '@tanstack/react-router'
+import type { MetaHTMLAttributes } from 'react'
 import { type BlogPost, getBlogPostModifiedDate } from '#/lib/blog-post'
-import { type InfoLocale, type InfoPage, infoPageLabels, infoPagePaths } from '#/lib/info-pages'
+import { type InfoPage, infoPageLabels, infoPagePaths } from '#/lib/info-pages'
+import { type Locale, localeRoutes, locales, otherLocale } from '#/lib/locale'
 import {
   artStationUrl,
   authorName,
-  englishSiteDescription,
+  getAbsoluteUrl,
   getBlogPostOgImageUrl,
   getBlogPostUrl,
-  getEnglishBlogPostUrl,
-  siteDescription,
+  siteDescriptions,
   siteName,
   siteOgImageUrl,
   siteOrigin,
@@ -15,35 +17,76 @@ import {
   xUrl
 } from '#/lib/site'
 
-const homeUrl = `${siteOrigin}/`
-const englishHomeUrl = `${siteOrigin}/en`
-const personId = `${homeUrl}#person`
-const websiteId = `${homeUrl}#website`
+const homeUrls = {
+  ja: getAbsoluteUrl(localeRoutes.ja.home),
+  en: getAbsoluteUrl(localeRoutes.en.home)
+}
+const personId = `${homeUrls.ja}#person`
 const homeTitle = `${siteName} | ${new URL(siteOrigin).host}`
 const homeImageAlt = {
   ja: `${siteName} — 記事の住人がいる島`,
   en: `${siteName} — an island of blog posts`
 }
+const ogLocales = { ja: 'ja_JP', en: 'en_US' }
 
 const person = {
   '@type': 'Person',
   '@id': personId,
   name: authorName,
-  url: homeUrl,
+  url: homeUrls.ja,
   sameAs: [xUrl, artStationUrl]
 }
 
-type PostLocale = 'ja' | 'en'
+type JsonLdMeta = Extract<MetaDescriptor, { 'script:ld+json': unknown }>
 
-const ogLocales: Record<PostLocale, string> = { ja: 'ja_JP', en: 'en_US' }
+// TanStack’s HeadContent serializes this descriptor, while its React adapter types head.meta as HTML attributes.
+function jsonLd(
+  data: JsonLdMeta['script:ld+json']
+): JsonLdMeta & MetaHTMLAttributes<HTMLMetaElement> {
+  return { 'script:ld+json': data }
+}
 
-function getSharedMeta(locale: PostLocale = 'ja') {
-  return [
-    { property: 'og:site_name', content: siteName },
-    { property: 'og:locale', content: ogLocales[locale] },
-    { name: 'twitter:site', content: xHandle },
-    { name: 'twitter:creator', content: xHandle }
-  ]
+function getPageHead({
+  locale,
+  urls,
+  title,
+  description,
+  type = 'website',
+  hasTranslation = true
+}: {
+  locale: Locale
+  urls: Record<Locale, string>
+  title: string
+  description: string
+  type?: 'website' | 'article'
+  hasTranslation?: boolean
+}) {
+  const alternates = hasTranslation
+    ? [
+        ...locales.map((hrefLang) => ({ rel: 'alternate', hrefLang, href: urls[hrefLang] })),
+        { rel: 'alternate', hrefLang: 'x-default', href: urls.ja }
+      ]
+    : []
+  return {
+    meta: [
+      { title },
+      { name: 'description', content: description },
+      { property: 'og:title', content: title },
+      { property: 'og:description', content: description },
+      { property: 'og:type', content: type },
+      { property: 'og:url', content: urls[locale] },
+      { property: 'og:site_name', content: siteName },
+      { property: 'og:locale', content: ogLocales[locale] },
+      ...(hasTranslation
+        ? [{ property: 'og:locale:alternate', content: ogLocales[otherLocale(locale)] }]
+        : []),
+      { name: 'twitter:title', content: title },
+      { name: 'twitter:description', content: description },
+      { name: 'twitter:site', content: xHandle },
+      { name: 'twitter:creator', content: xHandle }
+    ],
+    links: [{ rel: 'canonical', href: urls[locale] }, ...alternates]
+  }
 }
 
 function getImageMeta(url: string, alt: string) {
@@ -59,148 +102,89 @@ function getImageMeta(url: string, alt: string) {
   ]
 }
 
-export function getHomeHead() {
-  return buildHomeHead('ja')
-}
-
-/** Head for /en, the English town that holds the posts with English editions. */
-export function getEnglishHomeHead() {
-  return buildHomeHead('en')
-}
-
-// Both towns are canonical for themselves and name each other, like the two editions of a post.
-function buildHomeHead(locale: PostLocale) {
-  const url = locale === 'en' ? englishHomeUrl : homeUrl
-  const description = locale === 'en' ? englishSiteDescription : siteDescription
+export function getHomeHead(locale: Locale) {
+  const url = homeUrls[locale]
+  const description = siteDescriptions[locale]
+  const head = getPageHead({ locale, urls: homeUrls, title: homeTitle, description })
   return {
+    ...head,
     meta: [
-      { title: homeTitle },
-      { name: 'description', content: description },
-      { property: 'og:title', content: homeTitle },
-      { property: 'og:description', content: description },
-      { property: 'og:type', content: 'website' },
-      { property: 'og:url', content: url },
+      ...head.meta,
       ...getImageMeta(siteOgImageUrl, homeImageAlt[locale]),
-      { name: 'twitter:title', content: homeTitle },
-      { name: 'twitter:description', content: description },
-      ...getSharedMeta(locale),
-      { property: 'og:locale:alternate', content: ogLocales[locale === 'en' ? 'ja' : 'en'] },
-      {
-        'script:ld+json': {
-          '@context': 'https://schema.org',
-          '@graph': [
-            {
-              '@type': 'WebSite',
-              '@id': locale === 'en' ? `${englishHomeUrl}#website` : websiteId,
-              url,
-              name: siteName,
-              description,
-              inLanguage: locale,
-              author: { '@id': personId }
-            },
-            person
-          ]
-        }
-      }
-    ],
-    links: [
-      { rel: 'canonical', href: url },
-      { rel: 'alternate', hrefLang: 'ja', href: homeUrl },
-      { rel: 'alternate', hrefLang: 'en', href: englishHomeUrl },
-      { rel: 'alternate', hrefLang: 'x-default', href: homeUrl }
+      jsonLd({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'WebSite',
+            '@id': `${url}#website`,
+            url,
+            name: siteName,
+            description,
+            inLanguage: locale,
+            author: { '@id': personId }
+          },
+          person
+        ]
+      })
     ]
   }
 }
 
-export function getPostHead(post?: BlogPost, options: { hasEnglish?: boolean } = {}) {
-  if (!post) return getMissingPostHead()
-  return buildPostHead(post, 'ja', options.hasEnglish ?? false)
-}
-
-/** Head for the English edition at /en/blog/$slug; the Japanese original always exists. */
-export function getEnglishPostHead(post?: BlogPost) {
-  if (!post) return getMissingPostHead()
-  return buildPostHead(post, 'en', true)
-}
-
-function getMissingPostHead() {
-  return {
-    meta: [{ title: 'Post not found' }, { name: 'robots', content: 'noindex' }]
+export function getPostHead(locale: Locale, post?: BlogPost, hasTranslation = locale === 'en') {
+  if (!post) {
+    // Missing posts render the root 404. This head is used when the article loader fails.
+    const title = locale === 'en' ? 'Post could not be loaded' : '記事を読み込めませんでした'
+    return { meta: [{ title: `${title} | ${siteName}` }, { name: 'robots', content: 'noindex' }] }
   }
-}
-
-function buildPostHead(post: BlogPost, locale: PostLocale, translated: boolean) {
+  const urls = { ja: getBlogPostUrl(post.slug, 'ja'), en: getBlogPostUrl(post.slug, 'en') }
+  const postUrl = urls[locale]
   const title = `${post.title} | ${siteName}`
-  const japaneseUrl = getBlogPostUrl(post.slug)
-  const englishUrl = getEnglishBlogPostUrl(post.slug)
-  const postUrl = locale === 'en' ? englishUrl : japaneseUrl
-  // Both editions share the original's card for now.
+  const head = getPageHead({
+    locale,
+    urls,
+    title,
+    description: post.description,
+    type: 'article',
+    hasTranslation
+  })
+  // Both editions share the original's card.
   const imageUrl = getBlogPostOgImageUrl(post.slug)
   const modified = getBlogPostModifiedDate(post)
-  // Each edition is canonical for itself and names the other, so search engines show
-  // readers the language they search in instead of folding one edition into the other.
-  const alternates = translated
-    ? [
-        { rel: 'alternate', hrefLang: 'ja', href: japaneseUrl },
-        { rel: 'alternate', hrefLang: 'en', href: englishUrl },
-        { rel: 'alternate', hrefLang: 'x-default', href: japaneseUrl }
-      ]
-    : []
 
   return {
+    ...head,
     meta: [
-      { title },
-      { name: 'description', content: post.description },
-      { property: 'og:title', content: title },
-      { property: 'og:description', content: post.description },
-      { property: 'og:type', content: 'article' },
-      { property: 'og:url', content: postUrl },
+      ...head.meta,
       ...getImageMeta(imageUrl, title),
-      { name: 'twitter:title', content: title },
-      { name: 'twitter:description', content: post.description },
-      ...getSharedMeta(locale),
-      ...(translated
-        ? [{ property: 'og:locale:alternate', content: ogLocales[locale === 'en' ? 'ja' : 'en'] }]
-        : []),
       { property: 'article:published_time', content: post.date },
       { property: 'article:modified_time', content: modified },
-      { property: 'article:author', content: homeUrl },
-      // TanStack keeps one meta per property, so tags go to JSON-LD keywords rather than
-      // repeated article:tag entries.
-      {
-        'script:ld+json': {
-          '@context': 'https://schema.org',
-          '@type': 'BlogPosting',
-          '@id': `${postUrl}#article`,
-          mainEntityOfPage: postUrl,
-          url: postUrl,
-          headline: post.title,
-          description: post.description,
-          image: imageUrl,
-          datePublished: post.date,
-          dateModified: modified,
-          inLanguage: locale,
-          keywords: post.tags,
-          ...(locale === 'en'
-            ? {
-                translationOfWork: { '@type': 'BlogPosting', '@id': `${japaneseUrl}#article` }
-              }
-            : {}),
-          author: person,
-          publisher: { '@id': personId },
-          isPartOf: { '@id': websiteId }
-        }
-      }
-    ],
-    links: [{ rel: 'canonical', href: postUrl }, ...alternates]
+      { property: 'article:author', content: homeUrls.ja },
+      // TanStack keeps one meta per property. JSON-LD keywords preserve every tag.
+      jsonLd({
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        '@id': `${postUrl}#article`,
+        mainEntityOfPage: postUrl,
+        url: postUrl,
+        headline: post.title,
+        description: post.description,
+        image: imageUrl,
+        datePublished: post.date,
+        dateModified: modified,
+        inLanguage: locale,
+        keywords: post.tags,
+        ...(locale === 'en'
+          ? { translationOfWork: { '@type': 'BlogPosting', '@id': `${urls.ja}#article` } }
+          : {}),
+        author: person,
+        publisher: { '@id': personId },
+        isPartOf: { '@id': `${homeUrls[locale]}#website` }
+      })
+    ]
   }
 }
 
-export function getPrivacyHead() {
-  return getInfoPageHead('privacy', 'ja')
-}
-
-const infoPageDescriptions: Record<InfoPage, Record<InfoLocale, string>> = {
+const infoPageDescriptions: Record<InfoPage, Record<Locale, string>> = {
   about: {
     ja: `${siteName} と書いている ${authorName} について、広告、免責事項、お問い合わせ先`,
     en: `About ${siteName} and its author ${authorName}, plus advertising, disclaimer and contact details`
@@ -211,28 +195,12 @@ const infoPageDescriptions: Record<InfoPage, Record<InfoLocale, string>> = {
   }
 }
 
-/** Head for the about page and the privacy policy; each edition names the other. */
-export function getInfoPageHead(page: InfoPage, locale: InfoLocale) {
-  const title = `${infoPageLabels[page][locale]} | ${siteName}`
-  const description = infoPageDescriptions[page][locale]
-  const url = `${siteOrigin}${infoPagePaths[page][locale]}`
-  const japaneseUrl = `${siteOrigin}${infoPagePaths[page].ja}`
-  const englishUrl = `${siteOrigin}${infoPagePaths[page].en}`
-  return {
-    meta: [
-      { title },
-      { name: 'description', content: description },
-      { property: 'og:title', content: title },
-      { property: 'og:description', content: description },
-      { property: 'og:type', content: 'website' },
-      { property: 'og:url', content: url },
-      ...getSharedMeta(locale)
-    ],
-    links: [
-      { rel: 'canonical', href: url },
-      { rel: 'alternate', hrefLang: 'ja', href: japaneseUrl },
-      { rel: 'alternate', hrefLang: 'en', href: englishUrl },
-      { rel: 'alternate', hrefLang: 'x-default', href: japaneseUrl }
-    ]
-  }
+export function getInfoPageHead(page: InfoPage, locale: Locale) {
+  const paths = infoPagePaths[page]
+  return getPageHead({
+    locale,
+    urls: { ja: getAbsoluteUrl(paths.ja), en: getAbsoluteUrl(paths.en) },
+    title: `${infoPageLabels[page][locale]} | ${siteName}`,
+    description: infoPageDescriptions[page][locale]
+  })
 }

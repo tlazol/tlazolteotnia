@@ -1,47 +1,52 @@
 import {
-  type BlogPostRecord,
+  type BlogPost,
   parseBlogPosts,
   sortBlogPostsNewestFirst,
+  type TownPostSummary,
   toPublicBlogPost
 } from '#/lib/blog-post'
+import { getResidentSilhouetteOverrides } from '#/lib/island-resident-design'
+import { type Locale, otherLocale } from '#/lib/locale'
 
-const blogSources = import.meta.glob<string>('/content/blog/*.md', {
+const japaneseSources = import.meta.glob<string>('/content/blog/*.md', {
+  eager: true,
+  import: 'default',
+  query: '?raw'
+})
+const englishSources = import.meta.glob<string>('/content/blog/en/*.md', {
   eager: true,
   import: 'default',
   query: '?raw'
 })
 
-// English editions of Japanese posts. Each file shares its slug with the original.
-const englishBlogSources = import.meta.glob<string>('/content/blog/en/*.md', {
-  eager: true,
-  import: 'default',
-  query: '?raw'
-})
-
-function parseSources(sources: Record<string, string>) {
-  return parseBlogPosts(
+function indexEdition(sources: Record<string, string>, originals?: ReadonlyMap<string, unknown>) {
+  const records = parseBlogPosts(
     Object.entries(sources).map(([path, source]) => ({ path: path.slice(1), source }))
   )
-}
-
-function publish(records: BlogPostRecord[]) {
-  return sortBlogPostsNewestFirst(records.filter((post) => !post.draft)).map(toPublicBlogPost)
+  const posts = sortBlogPostsNewestFirst(
+    records.filter((post) => !post.draft && (!originals || originals.has(post.slug)))
+  ).map(toPublicBlogPost)
+  return {
+    posts,
+    bySlug: new Map(posts.map((post) => [post.slug, post]))
+  }
 }
 
 function indexPosts() {
-  const posts = publish(parseSources(blogSources))
-  const bySlug = new Map(posts.map((post) => [post.slug, post]))
-  // Content validation rejects translations without a published original; this keeps a
-  // stray file from ever serving an English page that points nowhere.
-  const englishPosts = publish(parseSources(englishBlogSources)).filter((post) =>
-    bySlug.has(post.slug)
-  )
+  const ja = indexEdition(japaneseSources)
+  const en = indexEdition(englishSources, ja.bySlug)
+  const silhouettes = getResidentSilhouetteOverrides(ja.posts)
+  function homeData(posts: BlogPost[]) {
+    return {
+      posts: posts.map(({ body: _body, ...summary }): TownPostSummary => {
+        const residentSilhouette = silhouettes.get(summary.slug)
+        return residentSilhouette === undefined ? summary : { ...summary, residentSilhouette }
+      })
+    }
+  }
   return {
-    posts,
-    bySlug,
-    summaries: posts.map(({ body: _body, ...summary }) => summary),
-    englishPosts,
-    englishBySlug: new Map(englishPosts.map((post) => [post.slug, post]))
+    ja: { ...ja, home: homeData(ja.posts) },
+    en: { ...en, home: homeData(en.posts) }
   }
 }
 
@@ -51,35 +56,16 @@ function getIndex() {
   return index
 }
 
-export function loadHomeData() {
-  return { posts: getIndex().summaries }
+export function loadHomeData(locale: Locale) {
+  return getIndex()[locale].home
 }
 
-// The English town holds only translated posts, but residents keep the look they have in
-// the Japanese town, so their designs are still worked out from every post.
-export function loadEnglishHomeData() {
-  const { summaries, englishPosts } = getIndex()
-  return {
-    posts: englishPosts.map(({ body: _body, ...summary }) => summary),
-    designPosts: summaries
-  }
+export function loadPostData(locale: Locale, slug: string) {
+  const index = getIndex()
+  const post = index[locale].bySlug.get(slug)
+  return post ? { post, hasTranslation: index[otherLocale(locale)].bySlug.has(slug) } : null
 }
 
-export function loadPostData(slug: string) {
-  const { bySlug, englishBySlug } = getIndex()
-  const post = bySlug.get(slug)
-  return post ? { post, hasEnglish: englishBySlug.has(slug) } : null
-}
-
-export function loadEnglishPostData(slug: string) {
-  const post = getIndex().englishBySlug.get(slug)
-  return post ? { post } : null
-}
-
-export function getBlogFeedPosts() {
-  return getIndex().posts
-}
-
-export function getEnglishBlogPosts() {
-  return getIndex().englishPosts
+export function getPublishedPosts(locale: Locale) {
+  return getIndex()[locale].posts
 }

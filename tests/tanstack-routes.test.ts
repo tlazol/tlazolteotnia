@@ -1,14 +1,15 @@
 import { createMemoryHistory, createRouter } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
+import { getDocumentLang } from '#/lib/locale'
 import { requireRouteData } from '#/lib/route-helpers'
 import { createCspNonce, createHtmlSecurityHeaders } from '#/lib/security-headers'
-import { getDocumentLang } from '#/routes/__root'
 import { getLegacyBlogRedirect } from '#/routes/blog'
 import { routeTree } from '#/routeTree.gen'
 
 describe('TanStack route and server integration primitives', () => {
   it('redirects only the exact legacy blog URL with status 301', () => {
     expect(getLegacyBlogRedirect('/blog')).toMatchObject({ status: 301 })
+    expect(getLegacyBlogRedirect('/BLOG')).toMatchObject({ status: 301 })
     expect(getLegacyBlogRedirect('/blog/')).toMatchObject({ status: 301 })
     expect(getLegacyBlogRedirect('/blog/react-router-renewal')).toBeUndefined()
   })
@@ -31,6 +32,8 @@ describe('TanStack route and server integration primitives', () => {
   it('marks English pages with lang="en" and everything else with lang="ja"', () => {
     expect(getDocumentLang('/en/blog/some-post')).toBe('en')
     expect(getDocumentLang('/en')).toBe('en')
+    expect(getDocumentLang('/EN/about')).toBe('en')
+    expect(getDocumentLang('/English')).toBe('ja')
     expect(getDocumentLang('/blog/some-post')).toBe('ja')
     expect(getDocumentLang('/english-post')).toBe('ja')
   })
