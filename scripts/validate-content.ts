@@ -9,7 +9,6 @@ const contentDirectory = path.join(projectDirectory, 'content/blog')
 const japaneseDirectory = path.join(contentDirectory, 'ja')
 const englishDirectory = path.join(contentDirectory, 'en')
 const imagesDirectory = path.join(projectDirectory, 'public/images')
-const ogDirectory = path.join(imagesDirectory, 'og')
 
 async function markdownFilenames(directory: string) {
   return (await readdir(directory, { withFileTypes: true }))
@@ -48,16 +47,10 @@ export async function validateProjectContent() {
       .filter((filename) => typeof filename === 'string')
       .map((filename) => `/images/${filename.split(path.sep).join('/')}`)
   )
-  const ogImageSlugs = new Set(
-    (await readdir(ogDirectory))
-      .filter((filename) => filename.endsWith('.png'))
-      .map((filename) => filename.slice(0, -'.png'.length))
-  )
   const issues = validateContent({
     posts,
     translations,
-    publicImagePaths,
-    ogImageSlugs
+    publicImagePaths
   })
 
   if (issues.length > 0) {

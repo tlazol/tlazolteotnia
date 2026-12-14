@@ -259,7 +259,9 @@ describe('post modal routes', () => {
       html.indexOf('<section class="related-posts"'),
       html.indexOf('</article>')
     )
+    expect(getJsonLd(html).image).toBe('https://0rga.org/images/og/en/sample.png')
     expect(related).toContain('Related posts')
+    expect(related).toContain('src="/images/og/en/css-only.png"')
     expect(related).toContain('class="related-posts__title">English CSS article</span>')
     expect(related).toContain('href="/en/blog/css-only"')
     expect(related).not.toContain('href="/blog/')

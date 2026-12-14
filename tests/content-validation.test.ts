@@ -13,8 +13,11 @@ describe('content validation', () => {
     expect(
       validateContent({
         posts: [post, target],
-        publicImagePaths: new Set(['/images/blog/image.png']),
-        ogImageSlugs: new Set(['source', 'target'])
+        publicImagePaths: new Set([
+          '/images/blog/image.png',
+          '/images/og/source.png',
+          '/images/og/target.png'
+        ])
       })
     ).toEqual([])
   })
@@ -27,8 +30,7 @@ describe('content validation', () => {
     const draft = makePost('draft', 'Draft body.', true)
     const issues = validateContent({
       posts: [source, draft],
-      publicImagePaths: new Set(),
-      ogImageSlugs: new Set(['source'])
+      publicImagePaths: new Set(['/images/og/source.png'])
     })
 
     expect(issues).toEqual(
@@ -51,8 +53,7 @@ describe('content validation', () => {
     const draft = makePost('draft', 'Draft body.', true)
     const issues = validateContent({
       posts: [published, draft],
-      publicImagePaths: new Set(),
-      ogImageSlugs: new Set(['draft', 'orphan'])
+      publicImagePaths: new Set(['/images/og/draft.png', '/images/og/orphan.png'])
     })
 
     expect(issues.map((issue) => issue.message)).toEqual(
@@ -69,8 +70,7 @@ describe('content validation', () => {
     const post = makePost('source', '[unsafe](javascript:alert(1))')
     const issues = validateContent({
       posts: [post],
-      publicImagePaths: new Set(),
-      ogImageSlugs: new Set(['source'])
+      publicImagePaths: new Set(['/images/og/source.png'])
     })
 
     expect(issues[0]?.message).toContain('protocol is not allowed')
@@ -84,8 +84,7 @@ describe('translation validation', () => {
     const issues = validateContent({
       posts: [original],
       translations: [translation],
-      publicImagePaths: new Set(),
-      ogImageSlugs: new Set(['original'])
+      publicImagePaths: new Set(['/images/og/original.png', '/images/og/en/original.png'])
     })
 
     expect(issues).toEqual([
@@ -111,8 +110,13 @@ describe('translation validation', () => {
           'content/blog/en'
         )
       ],
-      publicImagePaths: new Set(),
-      ogImageSlugs: new Set(['source', 'live', 'draft', 'untranslated'])
+      publicImagePaths: new Set([
+        '/images/og/source.png',
+        '/images/og/live.png',
+        '/images/og/draft.png',
+        '/images/og/untranslated.png',
+        '/images/og/en/live.png'
+      ])
     })
 
     expect(issues.map(({ reference, message }) => [reference, message])).toEqual([
@@ -139,8 +143,11 @@ describe('translation validation', () => {
     const issues = validateContent({
       posts: [source, other],
       translations: [translation],
-      publicImagePaths: new Set(),
-      ogImageSlugs: new Set(['source', 'other'])
+      publicImagePaths: new Set([
+        '/images/og/source.png',
+        '/images/og/other.png',
+        '/images/og/en/source.png'
+      ])
     })
     expect(issues.map((issue) => issue.reference).sort()).toEqual(
       [
@@ -162,8 +169,7 @@ describe('translation validation', () => {
         makePost('draft', 'Body.', false, 'content/blog/en'),
         makePost('orphan', 'Body.', false, 'content/blog/en')
       ],
-      publicImagePaths: new Set(),
-      ogImageSlugs: new Set()
+      publicImagePaths: new Set()
     })
 
     expect(issues).toEqual([
@@ -187,8 +193,7 @@ describe('translation validation', () => {
       translations: [
         makePost('original', 'Body.', false, 'content/blog/en', ['AI エージェント', 'SSOT'])
       ],
-      publicImagePaths: new Set(),
-      ogImageSlugs: new Set(['original'])
+      publicImagePaths: new Set(['/images/og/original.png', '/images/og/en/original.png'])
     })
 
     expect(issues).toEqual([

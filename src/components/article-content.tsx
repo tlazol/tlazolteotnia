@@ -95,7 +95,10 @@ export function ArticleContent({
                 >
                   <img
                     className="related-posts__image"
-                    {...resizedImage(getBlogPostOgImagePath(related.slug), relatedImageWidths)}
+                    {...resizedImage(
+                      getBlogPostOgImagePath(related.slug, locale),
+                      relatedImageWidths
+                    )}
                     sizes="(max-width: 500px) 88vw, 440px"
                     alt={locale === 'ja' ? related.title : ''}
                     width={1200}

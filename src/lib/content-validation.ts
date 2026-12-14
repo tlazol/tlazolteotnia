@@ -2,7 +2,7 @@ import { marked, type Tokens } from 'marked'
 import type { BlogPostRecord } from '#/lib/blog-post'
 import { isLegacyBlogIndex } from '#/lib/legacy-redirect'
 import { getBlogPostPath, getDocumentLang, type Locale, locales } from '#/lib/locale'
-import { getBlogPostUrl, siteOrigin } from '#/lib/site'
+import { getBlogPostOgImagePath, getBlogPostUrl, siteOrigin } from '#/lib/site'
 
 export type ContentValidationIssue = {
   path: string
@@ -15,7 +15,6 @@ export type ContentValidationInput = {
   /** English editions from content/blog/en; each must share a slug with a published post. */
   translations?: BlogPostRecord[]
   publicImagePaths: Set<string>
-  ogImageSlugs: Set<string>
 }
 
 const allowedProtocols = new Set(['http:', 'https:', 'mailto:', 'tel:'])
@@ -27,8 +26,7 @@ const japaneseText = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/
 export function validateContent({
   posts,
   translations = [],
-  publicImagePaths,
-  ogImageSlugs
+  publicImagePaths
 }: ContentValidationInput): ContentValidationIssue[] {
   const issues: ContentValidationIssue[] = []
   const editions = {
@@ -63,8 +61,16 @@ export function validateContent({
     }
   }
 
+  const ogPosts = new Map<string, BlogPostRecord>()
   for (const locale of locales) {
     for (const post of editions[locale].values()) {
+      if (locale === 'ja' || editions.ja.get(post.slug)?.draft === false) {
+        const imagePath = getBlogPostOgImagePath(post.slug, locale)
+        ogPosts.set(imagePath, post)
+        if (!post.draft && !publicImagePaths.has(imagePath)) {
+          issues.push(invalidReference(post, imagePath, 'OG image is missing'))
+        }
+      }
       const baseUrl = getBlogPostUrl(post.slug, locale)
       marked.walkTokens(marked.lexer(post.body), (token) => {
         if (token.type !== 'link' && token.type !== 'image') return
@@ -79,29 +85,14 @@ export function validateContent({
     }
   }
 
-  for (const { draft, slug, sourcePath } of posts) {
-    if (!draft && !ogImageSlugs.has(slug)) {
+  for (const imagePath of publicImagePaths) {
+    if (!imagePath.startsWith('/images/og/') || !imagePath.endsWith('.png')) continue
+    const post = ogPosts.get(imagePath)
+    if (!post || post.draft) {
       issues.push({
-        path: sourcePath,
-        reference: `/images/og/${slug}.png`,
-        message: 'OG image is missing'
-      })
-    }
-  }
-
-  for (const slug of ogImageSlugs) {
-    const original = editions.ja.get(slug)
-    if (original?.draft) {
-      issues.push({
-        path: `public/images/og/${slug}.png`,
-        reference: slug,
-        message: 'draft posts must not have OG images'
-      })
-    } else if (!original) {
-      issues.push({
-        path: `public/images/og/${slug}.png`,
-        reference: slug,
-        message: 'OG image has no published post'
+        path: `public${imagePath}`,
+        reference: imagePath,
+        message: post ? 'draft posts must not have OG images' : 'OG image has no published post'
       })
     }
   }

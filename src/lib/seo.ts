@@ -147,8 +147,7 @@ export function getPostHead(locale: Locale, post?: BlogPost, hasTranslation = lo
     type: 'article',
     hasTranslation
   })
-  // Both editions share the original's card.
-  const imageUrl = getBlogPostOgImageUrl(post.slug)
+  const imageUrl = getBlogPostOgImageUrl(post.slug, locale)
   const modified = getBlogPostModifiedDate(post)
 
   return {

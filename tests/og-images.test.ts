@@ -1,8 +1,11 @@
 import { readdir } from 'node:fs/promises'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { formatOgCheckError, renderOgPng, selectPosts } from '../scripts/generate-og-images'
 import { getPublishedPosts } from '../src/lib/blog.server'
 import { type BlogPostRecord, parseBlogPost } from '../src/lib/blog-post'
+import { locales } from '../src/lib/locale'
+import { getBlogPostOgImagePath } from '../src/lib/site'
 
 describe('OG image generation', () => {
   const published = makePost('published')
@@ -54,16 +57,15 @@ describe('OG image generation', () => {
     expect(message).toContain('npm run og')
   })
 
-  it('has one tracked image for every current published slug', async () => {
-    const contentSlugs = getPublishedPosts('ja')
-      .map((post) => post.slug)
-      .sort()
-    const imageSlugs = (await readdir('public/images/og'))
+  it('has one image for every published edition', async () => {
+    const expectedPaths = locales.flatMap((locale) =>
+      getPublishedPosts(locale).map((post) => getBlogPostOgImagePath(post.slug, locale))
+    )
+    const imagePaths = (await readdir('public/images/og', { recursive: true }))
       .filter((filename) => filename.endsWith('.png'))
-      .map((filename) => filename.slice(0, -4))
-      .sort()
+      .map((filename) => `/images/og/${filename.split(path.sep).join('/')}`)
 
-    expect(imageSlugs).toEqual(contentSlugs)
+    expect(imagePaths.sort()).toEqual(expectedPaths.sort())
   })
 })
 

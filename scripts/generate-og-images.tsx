@@ -3,14 +3,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type BlogPostRecord, parseBlogPosts } from '../src/lib/blog-post'
+import { type Locale, locales } from '../src/lib/locale'
+import { getBlogPostOgImagePath } from '../src/lib/site'
 import { renderOgPng } from './og-image'
 
 export { renderOgPng, renderSvg } from './og-image'
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
 const projectDirectory = path.resolve(scriptDirectory, '..')
-const contentDirectory = path.join(projectDirectory, 'content/blog/ja')
-const outputDirectory = path.join(projectDirectory, 'public/images/og')
+const publicDirectory = path.join(projectDirectory, 'public')
 
 async function main() {
   const arguments_ = process.argv.slice(2)
@@ -31,33 +32,41 @@ async function main() {
 
 export async function generateOgImages({
   requestedSlug,
-  destinationDirectory = outputDirectory,
+  destinationDirectory = publicDirectory,
   log = true
 }: {
   requestedSlug?: string
   destinationDirectory?: string
   log?: boolean
 } = {}) {
-  const posts = await readPosts()
-  const targetPosts = selectPosts(posts, requestedSlug)
+  const [originals, translations] = await Promise.all([readPosts('ja'), readPosts('en')])
+  const selected = selectPosts(originals, requestedSlug)
+  const selectedSlugs = new Set(selected.map((post) => post.slug))
+  const editions = {
+    ja: selected,
+    en: translations.filter((post) => !post.draft && selectedSlugs.has(post.slug))
+  }
+  const generatedPaths: string[] = []
 
-  await mkdir(destinationDirectory, { recursive: true })
+  for (const locale of locales) {
+    for (const post of editions[locale]) {
+      const imagePath = getBlogPostOgImagePath(post.slug, locale)
+      const outputPath = path.join(destinationDirectory, imagePath)
+      await mkdir(path.dirname(outputPath), { recursive: true })
+      await writeFile(outputPath, await renderOgPng(post))
+      generatedPaths.push(imagePath)
 
-  for (const post of targetPosts) {
-    const png = await renderOgPng(post)
-    const outputPath = path.join(destinationDirectory, `${post.slug}.png`)
-
-    await writeFile(outputPath, png)
-
-    if (log) {
-      console.log(`Generated ${path.relative(projectDirectory, outputPath)}`)
+      if (log) {
+        console.log(`Generated ${path.relative(projectDirectory, outputPath)}`)
+      }
     }
   }
 
-  return targetPosts.map((post) => post.slug)
+  return generatedPaths
 }
 
-export async function readPosts(): Promise<BlogPostRecord[]> {
+export async function readPosts(locale: Locale): Promise<BlogPostRecord[]> {
+  const contentDirectory = path.join(projectDirectory, 'content/blog', locale)
   const entries = await readdir(contentDirectory, { withFileTypes: true })
   const filenames = entries
     .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
@@ -67,7 +76,7 @@ export async function readPosts(): Promise<BlogPostRecord[]> {
   return parseBlogPosts(
     await Promise.all(
       filenames.map(async (filename) => ({
-        path: `content/blog/ja/${filename}`,
+        path: `content/blog/${locale}/${filename}`,
         source: await readFile(path.join(contentDirectory, filename), 'utf8')
       }))
     )
@@ -100,35 +109,36 @@ export async function checkOgImages() {
   const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), 'tlazol-og-'))
 
   try {
-    const generatedSlugs = await generateOgImages({
+    const generatedPaths = await generateOgImages({
       destinationDirectory: temporaryDirectory,
       log: false
     })
-    const trackedSlugs = (await readdir(outputDirectory))
+    const trackedPaths = (
+      await readdir(path.join(publicDirectory, 'images/og'), { recursive: true })
+    )
       .filter((filename) => filename.endsWith('.png'))
-      .map((filename) => filename.slice(0, -'.png'.length))
-      .sort()
-    const generatedSlugSet = new Set(generatedSlugs)
+      .map((filename) => `/images/og/${filename.split(path.sep).join('/')}`)
+    const generatedPathSet = new Set(generatedPaths)
     const errors: string[] = []
 
-    for (const slug of generatedSlugs) {
+    for (const imagePath of generatedPaths) {
       try {
         const [generated, tracked] = await Promise.all([
-          readFile(path.join(temporaryDirectory, `${slug}.png`)),
-          readFile(path.join(outputDirectory, `${slug}.png`))
+          readFile(path.join(temporaryDirectory, imagePath)),
+          readFile(path.join(publicDirectory, imagePath))
         ])
 
         if (!generated.equals(tracked)) {
-          errors.push(`${slug}: generated image differs from public/images/og/${slug}.png`)
+          errors.push(`public${imagePath}: generated image differs`)
         }
       } catch {
-        errors.push(`${slug}: public/images/og/${slug}.png is missing`)
+        errors.push(`public${imagePath}: image is missing`)
       }
     }
 
-    for (const slug of trackedSlugs) {
-      if (!generatedSlugSet.has(slug)) {
-        errors.push(`${slug}: public/images/og/${slug}.png is orphaned`)
+    for (const imagePath of trackedPaths) {
+      if (!generatedPathSet.has(imagePath)) {
+        errors.push(`public${imagePath}: image is orphaned`)
       }
     }
 
@@ -136,7 +146,7 @@ export async function checkOgImages() {
       throw new Error(formatOgCheckError(errors))
     }
 
-    console.log(`Verified ${generatedSlugs.length} OG images.`)
+    console.log(`Verified ${generatedPaths.length} OG images.`)
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true })
   }

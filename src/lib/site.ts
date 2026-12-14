@@ -25,12 +25,12 @@ export function getBlogPostUrl(slug: string, locale: Locale = 'ja') {
   return getAbsoluteUrl(getBlogPostPath(slug, locale))
 }
 
-export function getBlogPostOgImagePath(slug: string) {
-  return `/images/og/${encodeURIComponent(slug)}.png`
+export function getBlogPostOgImagePath(slug: string, locale: Locale = 'ja') {
+  return `/images/og/${locale === 'en' ? 'en/' : ''}${encodeURIComponent(slug)}.png`
 }
 
-export function getBlogPostOgImageUrl(slug: string) {
-  return getAbsoluteUrl(getBlogPostOgImagePath(slug))
+export function getBlogPostOgImageUrl(slug: string, locale: Locale = 'ja') {
+  return getAbsoluteUrl(getBlogPostOgImagePath(slug, locale))
 }
 
 export function getCopyrightYears(currentYear: number) {
