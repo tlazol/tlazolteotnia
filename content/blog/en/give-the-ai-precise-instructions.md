@@ -1,7 +1,7 @@
 ---
 title: "I Want to Get Better at Putting the Image in My Head into Words for AI"
 date: "2026-12-14"
-description: "A record of rewriting an image-generation prompt five times to get AI to recreate a picture I drew years ago: how the output shifts with each detail, and how hard it is to put an image into words."
+description: "A record of rewriting an image-generation prompt five times to recreate a picture I drew years ago, and how hard it is to put an image in my head into words."
 tags: ["AI", "Image generation", "Prompts"]
 draft: false
 ---

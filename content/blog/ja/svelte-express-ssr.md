@@ -1,7 +1,7 @@
 ---
 title: "Svelte と Express.js で最低限の SSR を実装する"
 date: "2020-12-14"
-description: "Svelte と Express.js を組み合わせて、最低限の SSR を実装する方法をまとめたメモ。"
+description: "Sapper や SvelteKit を使わず、Svelte と Express.js だけで最低限の SSR を実装する。index.html を返す前に head の title や meta を文字列置換で書き換える方法を、コード付きで紹介する。"
 tags: ["Svelte", "SSR"]
 draft: false
 ---

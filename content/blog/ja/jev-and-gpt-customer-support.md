@@ -1,7 +1,7 @@
 ---
 title: "Jev は GPT や Claude と何が違うのか"
 date: "2026-10-09"
-description: "Jev と GPT や Claude を、出力、学習、処理の仕組みで比較。問い合わせアプリを例にした使い分けを図表で整理する。"
+description: "文章を生成せず判断と確率を返す Jev と、生成も判断もこなす GPT や Claude を、出力、学習の目標、処理の仕組みで比較。問い合わせアプリを例にした使い分けを図表で整理する。"
 tags: ["AI", "Jev", "プログラミング"]
 draft: false
 ---

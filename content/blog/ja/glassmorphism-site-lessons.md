@@ -1,7 +1,7 @@
 ---
 title: "自分のサイトまるごと Glassmorphism 適応してその後やめた事から得た知見"
 date: "2021-02-15"
-description: "自分のサイト全体へ Glassmorphism を適用し、その後やめた経験から UI と可読性の学びを整理した記事。"
+description: "サイト全体に Glassmorphism を 2 週間ほど適用してやめた。階層感の伝わりやすさなどの良さと、端末がカクつくレンダリングコスト、離脱率の悪化、可読性の悪さを比べ、向いているページを考えた。"
 tags: ["Glassmorphism", "UI", "UX"]
 draft: false
 ---

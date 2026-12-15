@@ -1,7 +1,7 @@
 ---
 title: "ひとつのドメインで複数のPWA(Service Worker)を配信する方法"
 date: "2020-05-26"
-description: "ひとつのドメイン配下で複数の PWA と Service Worker を配信するための構成方法を整理した記事。"
+description: "ひとつのドメインの別々のパスで、複数の PWA をそれぞれ独立して「ホーム画面に追加」できるようにした。パスごとに serviceWorker.js と manifest.json を置く構成とコードを備忘録としてまとめた。"
 tags: ["domain", "ServiceWorker", "PWA"]
 draft: false
 ---

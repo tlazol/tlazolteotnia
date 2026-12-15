@@ -1,7 +1,7 @@
 ---
 title: "クラウド E2E テストプラットフォーム LambdaTest を触ってみる"
 date: "2021-07-09"
-description: "クラウド E2E テストプラットフォーム LambdaTest の登録から実行までを試した時の操作メモ。"
+description: "クラウド E2E テストプラットフォーム LambdaTest を触ってみた。Real time testing、ローカルから実行できる Automation、複数ブラウザでの UI testing、Integrations を見て、Autify との違いも考えた。"
 tags: ["LambdaTest", "E2E"]
 draft: false
 ---

@@ -1,7 +1,7 @@
 ---
 title: "【Googleアシスタント】アクションを20個作り8個クローズして得た事"
 date: "2019-07-01"
-description: "Google アシスタントアクションを複数作り、いくつか閉じた経験から得た学びをまとめた記事。"
+description: "Google アシスタントのアクションを 20 個作り、8 個をクローズして得た知見。Implicit invocation の大切さと落とし穴、Google の予約語と重なる領域、課金の可能性、利用される時間帯、レビュー欄の使い方など。"
 tags: ["GoogleAssistant", "actionsongoogle", "スマートスピーカー", "dialogflow"]
 draft: false
 ---

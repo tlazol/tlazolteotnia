@@ -1,7 +1,7 @@
 ---
 title: "詳細解説: Dialogflow から Actions Builder への migration 手順"
 date: "2020-12-02"
-description: "Dialogflow から Actions Builder へ移行する手順を、画面操作と設定の流れに沿って詳しくまとめた記事。"
+description: "Google アシスタントのアクションを Dialogflow から Actions Builder へ移行する手順を、公式手順に沿ってスクリーンショット付きで解説する。gactions CLI での pull と push、User storage や service account key などの注意点も。"
 tags: ["Dialogflow", "Actions Builder", "GoogleAssistant"]
 draft: false
 ---

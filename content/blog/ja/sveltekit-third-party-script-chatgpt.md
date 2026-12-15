@@ -1,7 +1,7 @@
 ---
 title: "SvelteKit で 3rd Party Script を埋め込む 3 つの方法（ChatGPT代筆版）"
 date: "2023-03-27"
-description: "ChatGPT に依頼して作成した、SvelteKit で 3rd Party Script を読み込む方法の解説記事。"
+description: "「SvelteKit で 3rd Party Script を埋め込む 3 つの方法」を ChatGPT に読ませて書き直させた版。svelte:head、svelte:head と @html の組み合わせ、browser を使う方法を、ChatGPT の文章で紹介する。"
 tags: ["SvelteKit", "3rd Party Script"]
 draft: false
 ---

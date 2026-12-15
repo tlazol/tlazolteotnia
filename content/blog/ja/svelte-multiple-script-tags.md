@@ -1,7 +1,7 @@
 ---
 title: "Svelte に script タグを複数書いて広告タグなどを埋め込む方法"
 date: "2021-01-20"
-description: "Svelte で複数の `script` タグを書き分け、広告タグなどを埋め込む方法を整理したメモ。"
+description: "Svelte のコンポーネントに広告タグなどの script タグを足すとエラーになる。script の中で script 要素を作って埋め込む方法をまとめた古い記事で、SvelteKit 向けの新しい方法は別の記事にある。"
 tags: ["JavaScript", "Svelte"]
 draft: false
 ---

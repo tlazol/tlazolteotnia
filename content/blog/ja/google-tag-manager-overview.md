@@ -1,7 +1,7 @@
 ---
 title: "なんとなく分かる Google Tag Manager"
 date: "2020-11-20"
-description: "Google Tag Manager の基本概念と導入時に押さえたい考え方をざっくり理解するための記事。"
+description: "Google Tag Manager でできることを、Google Analytics との関係からざっくり説明する。変数、トリガー、タグの役割を、リンクのクリックをイベント計測する例で紹介し、dataLayer にも触れる。"
 tags: ["Google Tag Manager", "GTM"]
 draft: false
 ---

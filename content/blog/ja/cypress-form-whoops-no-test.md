@@ -1,7 +1,7 @@
 ---
 title: "Cypress で Form を操作した時に「Whoops, there is no test to run.」と出る時の対処法"
 date: "2021-04-15"
-description: "Cypress で form 操作時に `Whoops, there is no test to run.` が表示される原因と対処法のメモ。"
+description: "Cypress で Form を操作すると「Whoops, there is no test to run.」と出て落ちる原因は、form の target 属性だった。submit の前に target を書き換えてクラッシュを防ぐ方法をまとめたメモ。"
 tags: ["Cypress"]
 draft: false
 ---

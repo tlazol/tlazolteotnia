@@ -1,7 +1,7 @@
 ---
 title: "vue.jsでlightsoutを作って遊ぶ"
 date: "2018-01-30"
-description: "Vue.js で Lights Out を実装しながら、コンポーネント設計とゲームロジックを試した記録。"
+description: "Vue.js（2.1.10）でライツアウトを作った記録。25 個のマスの状態を配列で持ち、クリックで上下左右を反転させ、computed でクリアを判定し、開始時にランダムに押してクリアできる盤面を作る。"
 tags: ["JavaScript", "game", "Vue.js", "lightsout"]
 draft: false
 ---

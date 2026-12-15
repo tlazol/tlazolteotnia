@@ -1,7 +1,7 @@
 ---
 title: "Glassmorphism をやってみてわかった事"
 date: "2021-01-29"
-description: "Glassmorphism を実装してみて感じたデザイン上の良さ、難しさ、使いどころをまとめた記事。"
+description: "このサイトに Glassmorphism を取り入れてみて分かったことをまとめた。実装の基本、レンダリングコストの高さ、文字の読みにくさと drop-shadow での対策、背景の選び方、iOS での background-size: cover の挙動の差など。"
 tags: ["Glassmorphism", "UI"]
 draft: false
 ---
