@@ -1,7 +1,7 @@
 import { parse as parseYaml } from 'yaml'
-import { isValidSlug } from '#/lib/blog-slug'
-import type { ResidentAppearance } from '#/lib/island-resident-design'
-import { getYouTubeShortId, getYouTubeShortUrl } from '#/lib/youtube'
+import { isValidSlug } from './blog-slug.ts'
+import type { ResidentAppearance } from './island-resident-design'
+import { getYouTubeShortId, getYouTubeShortUrl } from './youtube.ts'
 
 export type BlogPost = {
   slug: string
@@ -18,7 +18,7 @@ export type BlogPost = {
 
 export type BlogPostSummary = Omit<BlogPost, 'body'>
 
-export type TownPostSummary = BlogPostSummary & ResidentAppearance
+export type TownPostSummary = Pick<BlogPost, 'title' | 'date' | 'description'> & ResidentAppearance
 
 export type BlogPostRecord = BlogPost & {
   draft: boolean
@@ -205,23 +205,11 @@ export function toPublicBlogPost(post: BlogPostRecord): BlogPost {
   return publicPost
 }
 
-/** The date a post last changed in a way readers would notice. */
-export function getBlogPostModifiedDate(post: { date: string; updated?: string }) {
-  return post.updated ?? post.date
-}
-
-export function getLatestPostModifiedDate(posts: readonly BlogPostSummary[]) {
-  let latest: string | undefined
-  for (const post of posts) {
-    const modified = getBlogPostModifiedDate(post)
-    if (latest === undefined || modified > latest) latest = modified
-  }
-  return latest
-}
-
-export function sortBlogPostsNewestFirst<Post extends { date: string }>(posts: Post[]) {
-  return [...posts].sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
-}
+export {
+  getBlogPostModifiedDate,
+  getLatestPostModifiedDate,
+  sortBlogPostsNewestFirst
+} from './post-dates.ts'
 
 export function formatBlogPostValidationIssue(issue: BlogPostValidationIssue) {
   const label = issue.kind === 'yaml' ? 'YAML' : issue.field

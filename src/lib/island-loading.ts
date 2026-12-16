@@ -7,10 +7,10 @@ import {
   type PixelBuffer,
   type Rgba,
   setPixel
-} from './island-art'
+} from './island-art.ts'
 import type { ResidentDesign } from './island-resident-design'
-import { paintResidentSheet, RESIDENT_FRAME } from './island-residents'
-import { hash2 } from './island-world'
+import { paintResidentSheet, RESIDENT_FRAME } from './island-residents.ts'
+import { hash2 } from './island-world.ts'
 
 // Art for the loading screen: the same sea and the same residents as the
 // island, painted once so the animation itself can run on CSS transforms while
@@ -67,7 +67,7 @@ const mix = (a: Rgba, b: Rgba, t: number): Rgba => [
 ]
 
 // Turquoise water in the island's own depth bands, with reef showing through.
-function paintSea() {
+export function paintSea() {
   const sea = createBuffer(SEA_TILE, SEA_TILE)
   for (let y = 0; y < SEA_TILE; y++) {
     for (let x = 0; x < SEA_TILE; x++) {
@@ -90,7 +90,7 @@ function paintSea() {
 
 // Light rippling over the water, wave dashes and glints of sun: a clear layer
 // that drifts faster than the sea below it.
-function paintShimmer() {
+export function paintShimmer() {
   const shimmer = createBuffer(SEA_TILE, SEA_TILE)
   const foam = (alpha: number): Rgba => [c.foam[0], c.foam[1], c.foam[2], Math.round(alpha * 255)]
   for (let y = 0; y < SEA_TILE; y++) {
@@ -165,7 +165,7 @@ function line(buffer: PixelBuffer, ax: number, ay: number, bx: number, by: numbe
 }
 
 // Two frames of a resident rowing: the oar reaches forward, then pulls back.
-function paintBoat(design: ResidentDesign) {
+export function paintBoat(design: ResidentDesign) {
   const { width, height } = BOAT_FRAME
   const strip = createBuffer(width * BOAT_FRAMES, height)
   const sheet = paintResidentSheet(design)
@@ -203,8 +203,4 @@ function paintBoat(design: ResidentDesign) {
     blit(strip, cell, frame * width, 2)
   }
   return strip
-}
-
-export function paintLoadingArt(design: ResidentDesign) {
-  return { sea: paintSea(), shimmer: paintShimmer(), boat: paintBoat(design) }
 }

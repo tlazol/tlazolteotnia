@@ -1,4 +1,4 @@
-import { hashSlug } from './scene-math'
+import { hashSlug } from './scene-math.ts'
 
 const hairStyles = [
   'short',

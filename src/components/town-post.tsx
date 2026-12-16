@@ -1,30 +1,9 @@
-import { useLoaderData } from '@tanstack/react-router'
-import type { BlogPost } from '#/lib/blog-post'
-import { type Locale, localeRoutes } from '#/lib/locale'
+import type { ComponentProps } from 'react'
+import type { Locale } from '#/lib/locale'
 import { ArticleContent } from './article-content'
 
-export function TownPost({
-  locale,
-  post,
-  hasTranslation
-}: {
-  locale: Locale
-  post: BlogPost
-  hasTranslation: boolean
-}) {
-  const posts = useLoaderData({
-    from: localeRoutes[locale].townId,
-    select: (catalog) => catalog.posts
-  })
-  return (
-    <ArticleContent
-      key={post.slug}
-      locale={locale}
-      post={post}
-      posts={posts}
-      hasTranslation={hasTranslation}
-    />
-  )
+export function TownPost(props: ComponentProps<typeof ArticleContent>) {
+  return <ArticleContent key={props.post.slug} {...props} />
 }
 
 export function PostLoadError({ locale }: { locale: Locale }) {

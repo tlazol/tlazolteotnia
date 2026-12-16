@@ -3,13 +3,34 @@ import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { islandThumbnails } from './scripts/island-thumbnails.ts'
+import { pageModule } from './scripts/page-module.ts'
+import { publishedContent } from './scripts/published-content.ts'
 
 export default defineConfig({
   plugins: [
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    pageModule(),
+    publishedContent(),
+    islandThumbnails(),
     tailwindcss(),
     tanstackStart(),
     viteReact()
   ],
+  // Coalesce static dependencies without pulling in any lazy route or renderer.
+  environments: {
+    client: {
+      build: {
+        manifest: true,
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [{ name: 'app', tags: ['$initial'] }]
+            }
+          }
+        }
+      }
+    }
+  },
   resolve: { tsconfigPaths: true }
 })

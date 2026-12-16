@@ -1,32 +1,13 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BlogPostValidationError, parseBlogPosts } from '../src/lib/blog-post'
+import { BlogPostValidationError } from '../src/lib/blog-post'
 import { formatContentValidationIssue, validateContent } from '../src/lib/content-validation'
+import { markdownFilenames, readPosts } from './read-posts'
 
 const projectDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const contentDirectory = path.join(projectDirectory, 'content/blog')
-const japaneseDirectory = path.join(contentDirectory, 'ja')
-const englishDirectory = path.join(contentDirectory, 'en')
 const imagesDirectory = path.join(projectDirectory, 'public/images')
-
-async function markdownFilenames(directory: string) {
-  return (await readdir(directory, { withFileTypes: true }))
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-    .map((entry) => entry.name)
-    .sort()
-}
-
-async function readSources(directory: string) {
-  const relative = path.relative(projectDirectory, directory).split(path.sep).join('/')
-  const filenames = await markdownFilenames(directory)
-  return Promise.all(
-    filenames.map(async (filename) => ({
-      path: `${relative}/${filename}`,
-      source: await readFile(path.join(directory, filename), 'utf8')
-    }))
-  )
-}
 
 export async function validateProjectContent() {
   const misplaced = await markdownFilenames(contentDirectory)
@@ -40,8 +21,10 @@ export async function validateProjectContent() {
         .join('\n')
     )
   }
-  const posts = parseBlogPosts(await readSources(japaneseDirectory))
-  const translations = parseBlogPosts(await readSources(englishDirectory))
+  const [posts, translations] = await Promise.all([
+    readPosts('ja', projectDirectory),
+    readPosts('en', projectDirectory)
+  ])
   const publicImagePaths = new Set(
     (await readdir(imagesDirectory, { recursive: true }))
       .filter((filename) => typeof filename === 'string')

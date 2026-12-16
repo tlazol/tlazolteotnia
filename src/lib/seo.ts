@@ -1,6 +1,7 @@
 import type { MetaDescriptor } from '@tanstack/react-router'
 import type { MetaHTMLAttributes } from 'react'
-import { type BlogPost, getBlogPostModifiedDate } from '#/lib/blog-post'
+import type { BlogPost } from '#/lib/blog-post'
+import { getBlogPostModifiedDate } from '#/lib/post-dates'
 import { type InfoPage, infoPageLabels, infoPagePaths } from '#/lib/info-pages'
 import { type Locale, localeRoutes, locales, otherLocale } from '#/lib/locale'
 import {

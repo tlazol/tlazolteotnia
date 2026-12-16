@@ -3,12 +3,12 @@
 // same corner, grounds from their lit texels, so what the palette shows is
 // what lands on the island.
 
-import { groundTextures, hex, islandPalette, type PixelBuffer, type Rgba } from './island-art'
-import { type GlassShade, glassFacets } from './island-lamp-glass'
-import { decorModel } from './island-models'
-import { palette, slotOnRamp, surfaceEmission } from './island-palette'
-import { decorVoxelStep, voxelSurface } from './island-voxels'
-import { type DecorKind, HOTSPRING, type LandGround, SHALLOWS, SWAMP } from './island-world'
+import { groundTextures, hex, islandPalette, type PixelBuffer, type Rgba } from './island-art.ts'
+import { type GlassShade, glassFacets } from './island-lamp-glass.ts'
+import { decorModel } from './island-models.ts'
+import { palette, slotOnRamp, surfaceEmission } from './island-palette.ts'
+import { decorVoxelStep, voxelSurface } from './island-voxels.ts'
+import { type DecorKind, HOTSPRING, type LandGround, SHALLOWS, SWAMP } from './island-world.ts'
 
 type Vec3 = readonly [number, number, number]
 const unit = (x: number, y: number, z: number): Vec3 => {

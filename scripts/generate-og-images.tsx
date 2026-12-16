@@ -2,10 +2,11 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { type BlogPostRecord, parseBlogPosts } from '../src/lib/blog-post'
-import { type Locale, locales } from '../src/lib/locale'
+import type { BlogPostRecord } from '../src/lib/blog-post'
+import { locales } from '../src/lib/locale'
 import { getBlogPostOgImagePath } from '../src/lib/site'
 import { renderOgPng } from './og-image'
+import { readPosts } from './read-posts'
 
 export { renderOgPng, renderSvg } from './og-image'
 
@@ -39,7 +40,10 @@ export async function generateOgImages({
   destinationDirectory?: string
   log?: boolean
 } = {}) {
-  const [originals, translations] = await Promise.all([readPosts('ja'), readPosts('en')])
+  const [originals, translations] = await Promise.all([
+    readPosts('ja', projectDirectory),
+    readPosts('en', projectDirectory)
+  ])
   const selected = selectPosts(originals, requestedSlug)
   const selectedSlugs = new Set(selected.map((post) => post.slug))
   const editions = {
@@ -63,24 +67,6 @@ export async function generateOgImages({
   }
 
   return generatedPaths
-}
-
-export async function readPosts(locale: Locale): Promise<BlogPostRecord[]> {
-  const contentDirectory = path.join(projectDirectory, 'content/blog', locale)
-  const entries = await readdir(contentDirectory, { withFileTypes: true })
-  const filenames = entries
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-    .map((entry) => entry.name)
-    .sort()
-
-  return parseBlogPosts(
-    await Promise.all(
-      filenames.map(async (filename) => ({
-        path: `content/blog/${locale}/${filename}`,
-        source: await readFile(path.join(contentDirectory, filename), 'utf8')
-      }))
-    )
-  )
 }
 
 export function selectPosts(posts: BlogPostRecord[], requestedSlug?: string) {

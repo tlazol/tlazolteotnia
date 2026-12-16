@@ -13,20 +13,8 @@ import {
   worldToScreen
 } from '#/lib/island-camera'
 import type { ConnectionState, EditOutcome, IslandConnection } from '#/lib/island-connection.client'
-import {
-  applyEdits,
-  brushIndices,
-  cloneIsland,
-  collectStrokeTargets,
-  commandOf,
-  type EditOptions,
-  type IslandCommand,
-  overlayPreview,
-  planBrush,
-  planStroke,
-  type TileEdit,
-  tilesAlong
-} from '#/lib/island-edit'
+import { applyEdits, commandOf, type EditOptions, planBrush, tilesAlong } from '#/lib/island-edit'
+import { createIslandPreview, type Stroke } from '#/lib/island-preview'
 import { tileHeight } from '#/lib/island-relief'
 import { getResidentDesign } from '#/lib/island-resident-design'
 import {
@@ -50,15 +38,11 @@ const loadConnection = createClientOnlyFn(() => import('#/lib/island-connection.
 export type IslandStatus = 'loading' | 'ready' | 'failed'
 export type CursorInfo = { reason: string | null; soft: boolean; x: number; y: number } | null
 
-// A stroke being drawn, or sent and waiting for the island's answer.
-type Stroke = { command: IslandCommand; targets: number[]; limit: number; sent: boolean }
-
 export function useIsland({
   posts,
   locale,
   initialSlug,
   backdrop,
-  active = true,
   onPositions,
   onOutcome
 }: {
@@ -66,8 +50,6 @@ export function useIsland({
   posts: TownPostSummary[]
   initialSlug: string | null
   backdrop: boolean
-  // While false, neither the connection nor the renderer is loaded.
-  active?: boolean
   onPositions: (positions: ResidentScreen[], view: IslandView) => void
   onOutcome?: (outcome: EditOutcome) => void
 }) {
@@ -79,11 +61,7 @@ export function useIsland({
   const surface = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<IslandRenderer | null>(null)
-  // The island as the server last confirmed it, and the copy that is drawn:
-  // confirmed plus this visitor's unsent or unanswered stroke.
-  const confirmed = useRef<IslandWorld | null>(null)
-  const drawn = useRef<IslandWorld | null>(null)
-  const preview = useRef<TileEdit[]>([])
+  const island = useRef<ReturnType<typeof createIslandPreview> | null>(null)
   const stroke = useRef<Stroke | null>(null)
   const connection = useRef<IslandConnection | null>(null)
   const residents = useRef<Resident[]>([])
@@ -134,7 +112,7 @@ export function useIsland({
     const foot = target
       ? { x: target.x + target.offsetX, y: target.y + target.offsetY }
       : footOf(ISLAND_CENTER)
-    const world = drawn.current
+    const world = island.current?.drawn
     let h = 0
     if (world)
       h = target
@@ -164,31 +142,15 @@ export function useIsland({
     } else setView(view.current)
   }, [size, applyView, setView, homeView])
 
-  // Redraws the preview over the confirmed island at the touched tiles.
   const redraw = useCallback((touched: Iterable<number>) => {
-    const base = confirmed.current
-    const target = drawn.current
-    if (!base || !target) return
-    const current = stroke.current
-    const indices = new Set(touched)
-    // A height command is relative. Once sent, let incoming authoritative tiles
-    // replace their previews so our own patch cannot apply the step twice.
-    const pendingHeight =
-      current?.sent && (current.command.tool === 'raise' || current.command.tool === 'lower')
-    const next = pendingHeight
-      ? preview.current.filter((edit) => !indices.has(edit.index))
-      : current
-        ? planStroke(base, current.command, current.targets)
-        : []
-    for (const edit of preview.current) indices.add(edit.index)
-    preview.current = next
-    renderer.current?.updateTiles(overlayPreview(target, base, indices, next))
+    if (!island.current) return
+    const changed = island.current.refresh(stroke.current, touched)
+    renderer.current?.updateTiles(changed)
   }, [])
 
   // The shared island: one connection for the page's lifetime, kept across
   // post modals and resident rebuilds.
   useEffect(() => {
-    if (!active) return
     let cancelled = false
     let live: IslandConnection | null = null
     const visibility = () => {
@@ -201,16 +163,12 @@ export function useIsland({
       if (cancelled) return
       live = module.createBrowserIslandConnection({
         island: (world) => {
-          const first = !confirmed.current
-          if (first) {
-            confirmed.current = world
-            drawn.current = cloneIsland(world)
-            preview.current = []
+          if (!island.current) {
+            island.current = createIslandPreview(world)
             setIslandKey((key) => key + 1)
             return
           }
-          const base = confirmed.current
-          if (!base) return
+          const base = island.current.confirmed
           const changed: number[] = []
           for (let i = 0; i < base.ground.length; i++)
             if (
@@ -225,7 +183,7 @@ export function useIsland({
           redraw(changed)
         },
         patch: (edits) => {
-          const base = confirmed.current
+          const base = island.current?.confirmed
           if (!base) return
           applyEdits(base, edits)
           redraw(edits.map((edit) => edit.index))
@@ -256,13 +214,13 @@ export function useIsland({
       live.start()
       // Development only: lets browser checks compare what each visitor holds.
       if (import.meta.env.DEV) {
-        const world = (target: IslandWorld | null) =>
+        const world = (target: IslandWorld | undefined) =>
           target
             ? `${Array.from(target.ground).join('')}|${Array.from(target.decor).join(',')}|${target.elevation.join(',')}`
             : null
         ;(window as unknown as Record<string, unknown>).__islandDebug = {
-          confirmed: () => world(confirmed.current),
-          drawn: () => world(drawn.current),
+          confirmed: () => world(island.current?.confirmed),
+          drawn: () => world(island.current?.drawn),
           state: () => live?.state()
         }
       }
@@ -281,15 +239,15 @@ export function useIsland({
       live?.stop()
       connection.current = null
     }
-  }, [redraw, active])
+  }, [redraw])
 
   // Nothing could be loaded in time: let the page fall back to the article list.
   useEffect(() => {
-    if (shared?.initialFailed && !drawn.current) setStatus('failed')
+    if (shared?.initialFailed && !island.current) setStatus('failed')
   }, [shared?.initialFailed])
 
   useEffect(() => {
-    const world = drawn.current
+    const world = island.current?.drawn
     if (!world) return
     let cancelled = false
     setStatus('loading')
@@ -342,7 +300,7 @@ export function useIsland({
 
   const editBlocked = useCallback(() => {
     const live = connection.current
-    if (!live || !confirmed.current || stroke.current?.sent) return true
+    if (!live || !island.current || stroke.current?.sent) return true
     return live.editBlock() !== null || !live.canSendSoon()
   }, [])
 
@@ -352,7 +310,7 @@ export function useIsland({
         view.current,
         sizeRef.current,
         point,
-        confirmed.current,
+        island.current?.confirmed,
         tool === 'raise' || tool === 'lower'
       ),
     []
@@ -362,7 +320,7 @@ export function useIsland({
       view.current,
       sizeRef.current,
       { x: (tile.x + 0.5) * TILE_SIZE, y: (tile.y + 0.5) * TILE_SIZE },
-      drawn.current ? tileHeight(drawn.current, tile.x, tile.y) : 0
+      island.current ? tileHeight(island.current.drawn, tile.x, tile.y) : 0
     )
 
   // Shows what the current tool would do at a screen point, and why not.
@@ -372,12 +330,12 @@ export function useIsland({
       options: EditOptions,
       chosenTile?: { x: number; y: number }
     ): CursorInfo => {
-      if (!point || !drawn.current) {
+      if (!point || !island.current) {
         renderer.current?.setCursor(null)
         return null
       }
       const tile = chosenTile ?? pickTile(point, options.tool)
-      const plan = planBrush(drawn.current, tile.x, tile.y, options, locale)
+      const plan = planBrush(island.current.drawn, tile.x, tile.y, options, locale)
       const settled = settledTile.current
       if (settled && (settled.x !== tile.x || settled.y !== tile.y)) settledTile.current = null
       const soft = plan.soft || (settledTile.current !== null && !plan.edits.length)
@@ -389,46 +347,25 @@ export function useIsland({
 
   // Adds the tiles under a pointer path to the stroke, up to its limit.
   const extend = useCallback(
-    (tiles: Array<{ x: number; y: number }>, options: EditOptions) => {
-      const base = confirmed.current
-      const current = stroke.current
-      const world = drawn.current
-      if (!base || !current || !world) return { reason: null, soft: false }
-      let reason: string | null = null
-      let soft = false
-      for (const step of tiles) {
-        const before = current.targets.length
-        collectStrokeTargets(
-          base,
-          current.command,
-          current.targets,
-          brushIndices(base, step.x, step.y, options),
-          current.limit
-        )
-        if (current.targets.length > before) continue
-        const plan = planBrush(world, step.x, step.y, options, locale)
-        if (plan.reason && !plan.soft) reason = plan.reason
-        else if (plan.reason && !reason) {
-          reason = plan.reason
-          soft = true
-        }
-      }
-      redraw([])
+    (tiles: Point[], options: EditOptions) => {
+      if (!island.current || !stroke.current) return { reason: null, soft: false }
+      const { reason, soft, added } = island.current.extend(stroke.current, tiles, options, locale)
+      if (added.length) renderer.current?.updateTiles(added)
       return { reason, soft }
     },
-    [redraw, locale]
+    [locale]
   )
 
   const strokeTo = useCallback(
     (point: { x: number; y: number }, options: EditOptions) => {
-      if (!stroke.current || stroke.current.sent || !drawn.current) return null
+      if (!stroke.current || stroke.current.sent || !island.current) return null
       const tile = pickTile(point, options.tool)
       const path = lastStrokeTile.current
         ? tilesAlong(lastStrokeTile.current, tile).slice(1)
         : [tile]
       lastStrokeTile.current = tile
       const { reason, soft } = extend(path, options)
-      const after = planBrush(drawn.current, tile.x, tile.y, options, locale)
+      const after = planBrush(island.current.drawn, tile.x, tile.y, options, locale)
       renderer.current?.setCursor({ tiles: after.tiles, soft: true, center: tile })
       return { reason, soft, ...point }
     },
@@ -484,7 +421,7 @@ export function useIsland({
     },
     // Applies the tool once at a tile, for keyboard editing.
     applyAt(tile: { x: number; y: number }, options: EditOptions) {
-      const world = drawn.current
+      const world = island.current?.drawn
       if (!world) return null
       const plan = planBrush(world, tile.x, tile.y, options, locale)
       if (!startStroke(options)) return plan

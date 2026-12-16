@@ -1,8 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { useMemo } from 'react'
 import type { BlogPost, BlogPostSummary } from '#/lib/blog-post'
 import { type Locale, localeRoutes, otherLocale } from '#/lib/locale'
-import { getRelatedPosts } from '#/lib/related-posts'
 import { resizedImage } from '#/lib/resized-image'
 import { authorName, getBlogPostOgImagePath } from '#/lib/site'
 import { ArticleSticker } from './article-sticker'
@@ -31,18 +29,17 @@ const labels = {
 
 export function ArticleContent({
   post,
-  posts = [],
+  relatedPosts = [],
   locale = 'ja',
   hasTranslation = false
 }: {
   post: BlogPost
-  posts?: BlogPostSummary[]
+  relatedPosts?: Pick<BlogPostSummary, 'slug' | 'title'>[]
   locale?: Locale
   hasTranslation?: boolean
 }) {
   const text = labels[locale]
   const translationLocale = otherLocale(locale)
-  const relatedPosts = useMemo(() => getRelatedPosts(post, posts), [post, posts])
   return (
     <article lang={locale === 'en' ? 'en' : undefined}>
       <header className="article-heading">

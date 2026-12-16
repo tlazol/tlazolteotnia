@@ -1,3 +1,5 @@
+import pages from 'virtual:public-pages'
+import { publicPage } from '#/lib/public-page'
 import handler from '@tanstack/react-start/server-entry'
 import { handleIslandRequest } from '#/lib/island-api.server'
 import { getLegacyRedirect } from '#/lib/legacy-redirect'
@@ -7,6 +9,9 @@ export { IslandRoom } from '#/lib/island-room.server'
 
 export default {
   async fetch(request: Request, env: Env) {
+    const page = publicPage(request, pages)
+    if (page) return page
+
     // The shared island's API, including the WebSocket upgrade, is answered
     // before the app; its responses (101 included) are returned as they are.
     const island = await handleIslandRequest(request, env)

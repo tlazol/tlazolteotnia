@@ -370,11 +370,6 @@
   background-repeat: repeat;
   background-size: var(--tile) var(--tile);
   image-rendering: pixelated;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-.island-loading.is-painted :is(.island-loading__sea, .island-loading__shimmer) {
-  opacity: 1;
 }
 .island-loading__sea {
   background-image: var(--loading-sea);
@@ -394,11 +389,7 @@
   width: calc(var(--loading-boat-w) * var(--px));
   height: calc(var(--loading-boat-h) * var(--px));
   overflow: hidden;
-  visibility: hidden;
   animation: island-loading-bob 1.4s steps(1) infinite;
-}
-.island-loading.is-painted .island-loading__boat {
-  visibility: visible;
 }
 .island-loading__boat-frames {
   width: calc(100% * var(--loading-boat-frames));

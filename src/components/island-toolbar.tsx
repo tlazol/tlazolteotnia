@@ -1,18 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import type { PixelBuffer } from '#/lib/island-art'
+import { createClientOnlyFn } from '@tanstack/react-start'
+import { memo, useEffect, useId, useState } from 'react'
 import type { EditOptions, IslandTool } from '#/lib/island-edit'
 import { decorNames, groundNames, groupNames, resortLightNames } from '#/lib/island-material-names'
-import { type ConnectionState, type EditBlock, editBlock } from '#/lib/island-status'
-import type { ThumbnailRequest, ThumbnailResponse } from '#/lib/island-thumbnails.worker'
-import {
-  type DecorKind,
-  decorGroups,
-  decorInfo,
-  decorKinds,
-  groundGroups,
-  type LandGround,
-  landGrounds
-} from '#/lib/island-world'
+import { type ConnectionState, type EditBlock, editBlock, estimateActor } from '#/lib/island-status'
+import { type DecorKind, decorGroups, decorInfo, groundGroups } from '#/lib/island-world'
 import type { Locale } from '#/lib/locale'
 import { type IconName, PixelIcon } from './island-icons'
 import { IslandStatus } from './island-quota-status'
@@ -98,10 +89,6 @@ export const toolShortcuts = Object.fromEntries(
   [...tools, ...heightTools].map(({ key, tool }) => [key, tool])
 )
 
-// Pixels of ground across a swatch; it is shown at two screen pixels each, as
-// the island is at its first zoom.
-const GROUND_SWATCH = 9
-
 function GroundSwatch({ src }: { src: string | undefined }) {
   return src ? (
     <img className="island-swatch" src={src} alt="" />
@@ -110,64 +97,20 @@ function GroundSwatch({ src }: { src: string | undefined }) {
   )
 }
 
-type Thumbnails = {
-  grounds: Partial<Record<LandGround, string>>
-  decor: Partial<Record<DecorKind, string[]>>
-}
+const loadThumbnails = createClientOnlyFn(() => import('virtual:island-thumbnails'))
 
-// Pictures of every ground and every look of every decoration, drawn in a
-// worker the way the island draws them. Nothing is drawn until the toolbar is
-// first opened; the decoration picked then comes first.
-function useThumbnails(open: boolean, firstKind: DecorKind) {
-  const [thumbnails, setThumbnails] = useState<Thumbnails>({ grounds: {}, decor: {} })
-  const firstKindRef = useRef(firstKind)
-  firstKindRef.current = firstKind
-  const [started, setStarted] = useState(false)
-  if (open && !started) setStarted(true)
+function useThumbnails(open: boolean) {
+  const [thumbnails, setThumbnails] = useState<typeof import('virtual:island-thumbnails').default>()
   useEffect(() => {
-    if (!started) return
-    const canvas = document.createElement('canvas')
-    const context = canvas.getContext('2d')
-    if (!context) return
-    const toUrl = ({ width, height, data }: PixelBuffer) => {
-      canvas.width = width
-      canvas.height = height
-      context.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0)
-      return canvas.toDataURL()
-    }
-    const worker = new Worker(new URL('../lib/island-thumbnails.worker.ts', import.meta.url), {
-      type: 'module'
-    })
-    worker.onmessage = (event: MessageEvent<ThumbnailResponse>) => {
-      const message = event.data
-      if (message.type === 'grounds') {
-        const grounds = Object.fromEntries(
-          message.grounds.map(([ground, buffer]) => [ground, toUrl(buffer)])
-        )
-        setThumbnails((previous) => ({ ...previous, grounds }))
-      } else if (message.type === 'decor') {
-        const looks = message.looks.map(toUrl)
-        setThumbnails((previous) => ({
-          ...previous,
-          decor: { ...previous.decor, [message.kind]: looks }
-        }))
-      } else {
-        console.error('Palette thumbnails failed:', message.message)
-      }
-    }
-    const first = firstKindRef.current
-    const request: ThumbnailRequest = {
-      grounds: landGrounds,
-      groundSize: GROUND_SWATCH,
-      kinds: [first, ...decorKinds.filter((kind) => kind !== first)]
-    }
-    worker.postMessage(request)
-    return () => worker.terminate()
-  }, [started])
+    if (!open || thumbnails) return
+    void loadThumbnails()
+      .then((module) => setThumbnails(module.default))
+      .catch((error) => console.error('Palette thumbnails failed:', error))
+  }, [open, thumbnails])
   return thumbnails
 }
 
-export function IslandToolbar({
+export const IslandToolbar = memo(function IslandToolbar({
   locale,
   open,
   options,
@@ -188,15 +131,23 @@ export function IslandToolbar({
   now: () => number
 }) {
   const text = toolbarText[locale]
-  const { grounds: swatches, decor: thumbnails } = useThumbnails(open, options.decor)
+  const thumbnails = useThumbnails(open)
+  const swatches = thumbnails?.grounds
+  const decorLooks = thumbnails?.decor
+  const time = now()
+  const block: EditBlock = shared ? editBlock(shared, time) : 'connecting'
+  const counting =
+    open &&
+    (block === 'limited' ||
+      (shared?.actor &&
+        estimateActor(shared.actor, time + shared.serverOffset).nextRefillAt !== null))
   const [, tick] = useState(0)
   // Countdowns and refills repaint once a second; nothing is sent for them.
   useEffect(() => {
-    if (!open) return
+    if (!counting) return
     const timer = window.setInterval(() => tick((value) => value + 1), 1000)
     return () => window.clearInterval(timer)
-  }, [open])
-  const block: EditBlock = shared ? editBlock(shared, now()) : 'connecting'
+  }, [counting])
   const showGround = options.tool === 'land'
   const groundGroup =
     groundGroups.find((group) => group.grounds.some((ground) => ground === options.ground)) ??
@@ -250,7 +201,7 @@ export function IslandToolbar({
                       if (group !== groundGroup) onOptions({ ...options, ground: group.grounds[0] })
                     }}
                   >
-                    <GroundSwatch src={swatches[group.grounds[0]]} />
+                    <GroundSwatch src={swatches?.[group.grounds[0]]} />
                     {groupNames[group.id][locale]}
                   </button>
                 ))}
@@ -267,7 +218,7 @@ export function IslandToolbar({
                     aria-pressed={options.ground === ground}
                     onClick={() => onOptions({ ...options, ground })}
                   >
-                    <GroundSwatch src={swatches[ground]} />
+                    <GroundSwatch src={swatches?.[ground]} />
                     {groundNames[ground][locale]}
                   </button>
                 ))}
@@ -278,7 +229,7 @@ export function IslandToolbar({
             <DecorLooks
               locale={locale}
               kind={options.decor}
-              thumbnails={thumbnails[options.decor]}
+              thumbnails={decorLooks?.[options.decor]}
               selected={options.looks?.[options.decor] ?? 0}
               disabled={disabled}
               onSelect={(look) =>
@@ -301,10 +252,10 @@ export function IslandToolbar({
                       title={decorNames[decor][locale]}
                       onClick={() => onOptions({ ...options, decor })}
                     >
-                      {thumbnails[decor] ? (
+                      {decorLooks?.[decor] ? (
                         <img
                           className="island-thumb"
-                          src={thumbnails[decor][options.looks?.[decor] ?? 0]}
+                          src={decorLooks[decor][options.looks?.[decor] ?? 0]}
                           alt=""
                         />
                       ) : (
@@ -372,7 +323,7 @@ export function IslandToolbar({
       </div>
     </section>
   )
-}
+})
 
 // The chosen decoration's name and looks, shown above the palette. The first
 // look is picked until the visitor chooses another.

@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import type { BlogPostSummary } from '#/lib/blog-post'
+import type { TownPostSummary } from '#/lib/blog-post'
 import type { Locale } from '#/lib/locale'
 import { PixelIcon } from './island-icons'
 import { TownPostLink } from './town-post-link'
@@ -18,7 +18,7 @@ export function TownBubble({
   onClose
 }: {
   locale: Locale
-  post: BlogPostSummary
+  post: TownPostSummary
   newestSlug?: string
   bubble: Ref<HTMLDivElement>
   onFirstPerson: () => void

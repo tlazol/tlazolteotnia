@@ -9,7 +9,8 @@ import { routeTree } from '#/routeTree.gen'
 vi.mock('../src/app.css?url', () => ({ default: '/app.css' }))
 vi.mock('../src/stickers.css?url', () => ({ default: '/stickers.css' }))
 
-vi.mock('#/lib/blog.functions', () => {
+vi.mock('#/lib/blog.functions', async () => {
+  const { getRelatedPosts } = await import('#/lib/related-posts')
   const post = {
     slug: 'sample',
     title: 'Sample article',
@@ -42,7 +43,11 @@ vi.mock('#/lib/blog.functions', () => {
       const catalog = data.locale === 'ja' ? posts : english
       const found = catalog.find((candidate) => candidate.slug === data.slug)
       return found
-        ? { post: found, hasTranslation: english.some((entry) => entry.slug === found.slug) }
+        ? {
+            post: found,
+            relatedPosts: getRelatedPosts(found, catalog),
+            hasTranslation: english.some((entry) => entry.slug === found.slug)
+          }
         : null
     }
   }
@@ -117,7 +122,10 @@ describe('post modal routes', () => {
   })
 
   it('renders direct visits as the full article inside the modal', async () => {
+    vi.mocked(getHomeData).mockClear()
     const html = await renderRoute('/blog/sample')
+    expect(getHomeData).not.toHaveBeenCalled()
+    expect(html).not.toContain('class="town-list"')
     expect(html.match(/<dialog\b/g)).toHaveLength(1)
     expect(html).not.toContain('<details')
     expect(html).not.toContain('記事ショート')

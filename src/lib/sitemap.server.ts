@@ -1,5 +1,5 @@
 import { getPublishedPosts } from '#/lib/blog.server'
-import { getBlogPostModifiedDate, getLatestPostModifiedDate } from '#/lib/blog-post'
+import { getBlogPostModifiedDate, getLatestPostModifiedDate } from '#/lib/post-dates'
 import { infoPagePaths, infoPages, infoPageUpdatedAt } from '#/lib/info-pages'
 import { localeRoutes, locales } from '#/lib/locale'
 import { getAbsoluteUrl, getBlogPostUrl } from '#/lib/site'

@@ -9,9 +9,12 @@ describe('public article data', () => {
   it('loads and renders an article without visitor state or a database', () => {
     const result = loadPostData('ja', 'react-router-renewal')
     expect(result).not.toBeNull()
-    expect(Object.keys(result ?? {})).toEqual(['post', 'hasTranslation'])
+    expect(Object.keys(result ?? {})).toEqual(['post', 'hasTranslation', 'relatedPosts'])
     if (!result) throw new Error('Expected a published article')
     expect(result.post.slug).toBe('react-router-renewal')
+    expect(result.relatedPosts.length).toBeGreaterThan(0)
+    for (const related of result.relatedPosts)
+      expect(Object.keys(related)).toEqual(['slug', 'title'])
     const html = renderToStaticMarkup(<ArticleContent post={result.post} />)
     expect(html).toContain(result.post.description)
     expect(html).not.toContain('読んだ気分を、絵文字でぽちっと。')

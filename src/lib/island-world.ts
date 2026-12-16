@@ -1,7 +1,7 @@
 // The island is a grid of ground tiles with at most one decoration per tile.
 // Everything here is plain data so edits, saving and rendering stay separate.
 
-import { LEAF_TONES } from './island-palette'
+import { LEAF_TONES } from './island-palette.ts'
 
 export const ISLAND_COLUMNS = 80
 export const ISLAND_ROWS = 60
@@ -289,11 +289,20 @@ export function createDefaultIsland(): IslandWorld {
   const set = (x: number, y: number, ground: Ground) => {
     if (isEditableTile(world, x, y)) world.ground[y * columns + x] = ground
   }
+  // Scan only the box a ragged ellipse can reach, including its outermost
+  // wobble. The tile-center tests inside the box still decide its exact edge.
+  const bounds = (cx: number, cy: number, rx: number, ry: number, reach: number) => ({
+    x0: Math.max(0, Math.floor(cx - rx * reach)),
+    y0: Math.max(0, Math.floor(cy - ry * reach)),
+    x1: Math.min(columns, Math.ceil(cx + rx * reach)),
+    y1: Math.min(rows, Math.ceil(cy + ry * reach))
+  })
   // grassy 0 leaves the blob all sand; 1 covers it in grass up to a beach rim,
   // and a little over 1 narrows that beach.
   const blob = (cx: number, cy: number, rx: number, ry: number, seed: number, grassy = 1) => {
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < columns; x++) {
+    const { x0, x1, y0, y1 } = bounds(cx, cy, rx, ry, 1 + 0.13 + 0.09 + 0.05 + 0.06)
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
         const dx = (x + 0.5 - cx) / rx
         const dy = (y + 0.5 - cy) / ry
         const angle = Math.atan2(dy, dx)
@@ -312,8 +321,9 @@ export function createDefaultIsland(): IslandWorld {
     }
   }
   const carve = (cx: number, cy: number, rx: number, ry: number, beach = 1.35) => {
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < columns; x++) {
+    const { x0, x1, y0, y1 } = bounds(cx, cy, rx, ry, 1.15 * Math.max(1, beach))
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
         const d = Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)
         const wobble = 1 + (valueNoise(x / 2.5, y / 2.5, 71) - 0.5) * 0.3
         if (d < wobble) world.ground[y * columns + x] = WATER
@@ -337,8 +347,9 @@ export function createDefaultIsland(): IslandWorld {
     ground: Ground,
     over: (ground: Ground) => boolean = anyLand
   ) => {
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < columns; x++) {
+    const { x0, x1, y0, y1 } = bounds(cx, cy, rx, ry, 1 + 0.45 / 2)
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
         const d = Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)
         const wobble = 1 + (valueNoise(x / 2.5, y / 2.5, 80 + seed) - 0.5) * 0.45
         if (d < wobble && over(groundAt(world, x, y))) set(x, y, ground)
@@ -743,12 +754,17 @@ export function nearestWalkable(
   isTaken: (x: number, y: number) => boolean = () => false
 ): { x: number; y: number } | null {
   let fallback: { x: number; y: number } | null = null
-  const limit = Math.max(world.columns, world.rows)
+  const limit = Math.min(
+    Math.max(world.columns, world.rows),
+    Math.max(x, y, world.columns - 1 - x, world.rows - 1 - y)
+  )
   for (let r = 0; r <= limit; r++) {
     let best: { x: number; y: number; d: number } | null = null
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
+    for (let dy = Math.max(-r, -y); dy <= Math.min(r, world.rows - 1 - y); dy++) {
+      // Only the top and bottom rows span the ring. Skip straight from the
+      // left edge to the right on every other row, preserving tie order.
+      const stride = Math.abs(dy) === r ? 1 : 2 * r
+      for (let dx = -r; dx <= r; dx += stride) {
         const tx = x + dx
         const ty = y + dy
         if (!isWalkable(world, tx, ty)) continue

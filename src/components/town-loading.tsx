@@ -1,50 +1,21 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useState } from 'react'
-import type { PixelBuffer } from '../lib/island-art'
-import { BOAT_FRAME, BOAT_FRAMES, paintLoadingArt, SEA_TILE } from '../lib/island-loading'
-import {
-  getResidentDesign,
-  type ResidentAppearance,
-  type ResidentDesign
-} from '../lib/island-resident-design'
+import { useEffect, useState } from 'react'
+import art from 'virtual:loading-art'
+import type { Locale } from '../lib/locale'
 
 type Status = 'loading' | 'ready' | 'failed'
-
-const fallbackRower: ResidentDesign = {
-  hair: 'short',
-  accessory: 'strawHat',
-  outfit: 'pants',
-  hairColor: '#6a4535',
-  top: '#e0574f',
-  bottom: '#f4f0e6',
-  accent: '#f2c84b',
-  skin: '#fbd7bd'
-}
-
-function toDataUrl(buffer: PixelBuffer) {
-  const canvas = document.createElement('canvas')
-  canvas.width = buffer.width
-  canvas.height = buffer.height
-  const context = canvas.getContext('2d')
-  if (!context) return null
-  const image = context.createImageData(buffer.width, buffer.height)
-  image.data.set(buffer.data)
-  context.putImageData(image, 0, 0)
-  return `url(${canvas.toDataURL()})`
-}
 
 // The newest resident rows across the island's own sea while the renderer starts.
 export function TownLoading({
   label,
   status,
-  rower
+  locale
 }: {
   label: string
   status: Status
-  rower?: ResidentAppearance
+  locale: Locale
 }) {
   const [leaving, setLeaving] = useState(false)
   const [done, setDone] = useState(false)
-  const [art, setArt] = useState<CSSProperties | null>(null)
   useEffect(() => {
     if (status === 'loading') {
       setLeaving(false)
@@ -59,27 +30,11 @@ export function TownLoading({
     const timer = setTimeout(() => setDone(true), 450)
     return () => clearTimeout(timer)
   }, [status])
-  // Painted before the first paint after hydration; until then the plain sea shows.
-  useLayoutEffect(() => {
-    const painted = paintLoadingArt(rower ? getResidentDesign(rower) : fallbackRower)
-    const [sea, shimmer, boat] = [painted.sea, painted.shimmer, painted.boat].map(toDataUrl)
-    if (!sea || !shimmer || !boat) return
-    setArt({
-      '--loading-sea': sea,
-      '--loading-shimmer': shimmer,
-      '--loading-boat': boat,
-      '--loading-tile': SEA_TILE,
-      '--loading-boat-w': BOAT_FRAME.width,
-      '--loading-boat-h': BOAT_FRAME.height,
-      '--loading-boat-frames': BOAT_FRAMES
-    } as CSSProperties)
-    // The rower is chosen once: the art must not repaint under a running animation.
-  }, [])
   if (done) return null
   return (
     <div
-      className={`island-loading${leaving ? ' is-leaving' : ''}${art ? ' is-painted' : ''}`}
-      style={art ?? undefined}
+      className={`island-loading${leaving ? ' is-leaving' : ''}`}
+      style={art[locale]}
       role="status"
     >
       <div className="island-loading__sea" aria-hidden="true" />

@@ -17,7 +17,7 @@ import {
   SEA_LEVEL_CODE,
   valueNoise,
   WHITESAND
-} from './island-world'
+} from './island-world.ts'
 
 const STEP_HEIGHT = 4
 // Brick paving sits one unit above the underlying terrace.

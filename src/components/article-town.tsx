@@ -1,6 +1,8 @@
-import { Link, Outlet } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
+  memo,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -23,7 +25,11 @@ import {
 } from '#/lib/town-bubble-layout'
 import { PixelIcon } from './island-icons'
 import { IslandToolbar, toolShortcuts } from './island-toolbar'
-import { PostModal } from './post-modal'
+import {
+  positionResidentButton,
+  ResidentButtons,
+  type ResidentButtonState
+} from './resident-buttons'
 import { ResidentWalkControls } from './resident-walk-controls'
 import { SiteHeader } from './site-header'
 import { TownArticleList } from './town-article-list'
@@ -32,7 +38,9 @@ import { TownLoading } from './town-loading'
 import { townText } from './town-text'
 import { TranslateMark } from './translate-mark'
 import { type CursorInfo, useIsland } from './use-island'
-import { usePostNavigation } from './use-post-navigation'
+
+const MemoArticleList = memo(TownArticleList)
+const now = () => performance.now()
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -40,13 +48,23 @@ const isTyping = (target: EventTarget | null) =>
 
 // The English town at /en reuses the same island; its residents open English editions in the
 // same post modal, and only links and labels change.
-export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPostSummary[] }) {
+export function ArticleTown({
+  locale,
+  posts,
+  openSlug,
+  initialSlug,
+  children
+}: {
+  locale: Locale
+  posts: TownPostSummary[]
+  openSlug: string | null
+  initialSlug: string | null
+  children: ReactNode
+}) {
   const text = townText[locale]
   const other = otherLocale(locale)
   const languageLabel = other === 'en' ? 'View the island in English' : '島を日本語で見る'
-  const { openSlug, loaded, closePost } = usePostNavigation(locale)
   const newestSlug = posts[0]?.slug
-  const openedPost = openSlug ? posts.find((post) => post.slug === openSlug) : undefined
 
   const [editorOpen, setEditorOpen] = useState(false)
   const editorToggle = useRef<HTMLButtonElement>(null)
@@ -59,7 +77,7 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
   const [panTool, setPanTool] = useState(false)
   const [spaceHeld, setSpaceHeld] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const [activeSlug, setActiveSlug] = useState<string | null>(() => openSlug ?? null)
+  const [activeSlug, setActiveSlug] = useState<string | null>(initialSlug)
   const [firstPerson, setFirstPerson] = useState(false)
   const returnToMap = useRef<HTMLButtonElement>(null)
   const [cursor, setCursor] = useState<CursorInfo>(null)
@@ -67,12 +85,18 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
   const menuToggle = useRef<HTMLButtonElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const bubbleBounds = useRef<BubbleBounds>({ top: 0, bottom: 0 })
+  const bubbleSize = useRef<{
+    width: number
+    height: number
+    border: number
+    maxHeight: number
+  } | null>(null)
   const needsBubbleFraming = useRef(false)
   const tooltip = useRef<HTMLDivElement>(null)
-  const buttons = useRef(new Map<string, HTMLButtonElement>())
+  const buttons = useRef(new Map<string, ResidentButtonState>())
   const keyboardTile = useRef<{ x: number; y: number } | null>(null)
   const latestPositions = useRef<ResidentScreen[]>([])
-  const pendingBubbleFocus = useRef<string | null>(null)
+  const pendingBubbleFocus = useRef<string | null>(initialSlug)
 
   const latest = useRef({
     editorOpen,
@@ -88,54 +112,49 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
   const positionOverlay = useCallback((positions: ResidentScreen[], fromRenderer = false) => {
     latestPositions.current = positions
     const { activeSlug: active, editorOpen: currentEditorOpen, openSlug } = latest.current
-    const surfaceElement = scene.surface.current
-    const width = surfaceElement?.clientWidth ?? 0
-    const height = surfaceElement?.clientHeight ?? 0
-    for (const position of positions) {
-      const button = buttons.current.get(position.slug)
-      const boxWidth = Math.max(36, position.width * 0.8)
-      const boxHeight = Math.max(44, position.height)
-      const left = position.x - boxWidth / 2
-      const top = position.y - boxHeight + 2
-      const inView = left + boxWidth > 0 && top + boxHeight > 0 && left < width && top < height
-      if (button) {
-        button.dataset.swimming = String(position.swimming)
-        button.dataset.dragging = String(position.dragging)
-        button.style.width = `${boxWidth}px`
-        button.style.height = `${boxHeight}px`
-        // Keep the badge above the sprite, independent of the minimum hit area.
-        button.style.setProperty('--resident-height', `${position.height}px`)
-        button.style.transform = `translate(${left}px, ${top}px)`
-        const visible = inView && !currentEditorOpen
-        button.style.visibility = visible ? 'visible' : 'hidden'
-        button.tabIndex = visible ? 0 : -1
-      }
-      if (position.slug === active && bubble.current && !openSlug) {
-        const element = bubble.current
-        const bounds = bubbleBounds.current
-        element.style.maxHeight = `${maxBubbleHeight(bounds, position.maxHeadHeight)}px`
-        const bubbleSize = { width: element.offsetWidth, height: element.offsetHeight }
-        const framing = needsBubbleFraming.current
-        if (framing && fromRenderer) {
-          needsBubbleFraming.current = false
-          scene.frameResident(
-            { x: position.headX, y: position.y },
-            {
-              x: width / 2,
-              y: bubbleFocusY(bounds, bubbleSize.height, position.y - position.headY)
-            }
-          )
+    const viewport = scene.sizeRef.current
+    // The surface observer already supplies the size used for projection.
+    // Measure the bubble before moving hit areas and only when its size can change.
+    const element = bubble.current
+    const position =
+      element && active && !openSlug && positions.find((item) => item.slug === active)
+    if (position && element) {
+      const { width, height } = viewport
+      const bounds = bubbleBounds.current
+      const maxHeight = maxBubbleHeight(bounds, position.maxHeadHeight)
+      if (maxHeight !== bubbleSize.current?.maxHeight) {
+        element.style.maxHeight = `${maxHeight}px`
+        bubbleSize.current = {
+          width: element.offsetWidth,
+          height: element.offsetHeight,
+          border: element.clientLeft,
+          maxHeight
         }
-        const placement = placeTownBubble(position, bubbleSize, width, bounds)
-        const anchorX = placement.above ? position.headX : position.x
-        const anchorY = placement.above ? position.headY : position.y
-        const speakerVisible = anchorX >= 0 && anchorX < width && anchorY >= 0 && anchorY < height
-        // Keep a focused control mounted and visible while waiting for the reframed projection.
-        if (framing && !speakerVisible) continue
-        if (!framing && fromRenderer) element.style.removeProperty('opacity')
+      }
+      const size = bubbleSize.current
+      const framing = needsBubbleFraming.current
+      if (framing && fromRenderer) {
+        needsBubbleFraming.current = false
+        scene.frameResident(
+          { x: position.headX, y: position.y },
+          {
+            x: width / 2,
+            y: bubbleFocusY(bounds, size.height, position.y - position.headY)
+          }
+        )
+      }
+      const placement = placeTownBubble(position, size, width, bounds)
+      const anchorX = placement.above ? position.headX : position.x
+      const anchorY = placement.above ? position.headY : position.y
+      const speakerVisible = anchorX >= 0 && anchorX < width && anchorY >= 0 && anchorY < height
+      // Keep a focused control mounted and visible while waiting for the reframed projection.
+      if (!framing || speakerVisible) {
+        if (!framing && fromRenderer && element.style.opacity)
+          element.style.removeProperty('opacity')
         element.style.transform = `translate3d(${placement.left}px, ${placement.top}px, 0)`
-        element.style.setProperty('--tail-x', `${placement.tail - element.clientLeft}px`)
-        element.dataset.side = placement.above ? 'above' : 'below'
+        element.style.setProperty('--tail-x', `${placement.tail - size.border}px`)
+        const side = placement.above ? 'above' : 'below'
+        if (element.dataset.side !== side) element.dataset.side = side
         element.style.visibility = speakerVisible ? 'visible' : 'hidden'
         if (!speakerVisible && fromRenderer) {
           pendingBubbleFocus.current = null
@@ -148,20 +167,15 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
         }
       }
     }
+    for (const position of positions) {
+      const button = buttons.current.get(position.slug)
+      if (button) positionResidentButton(button, position, viewport, currentEditorOpen)
+    }
   }, [])
-
-  // A visitor who arrives on an article reads it first. Start the island, with its
-  // WebGL scene and live connection, only once they close the article, so it does
-  // not compete with the article for the main thread while the page loads.
-  const [islandActive, setIslandActive] = useState(() => !openSlug)
-  useEffect(() => {
-    if (!openSlug) setIslandActive(true)
-  }, [openSlug])
 
   // The speech bubbles' titles use the display font, which only article pages load up
   // front. Fetch it once the page has loaded so the first bubble does not wait for it.
   useEffect(() => {
-    if (!islandActive) return
     if (document.readyState === 'complete') {
       void loadDisplayFont()
       return
@@ -169,15 +183,14 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
     const load = () => void loadDisplayFont()
     window.addEventListener('load', load, { once: true })
     return () => window.removeEventListener('load', load)
-  }, [islandActive])
+  }, [])
 
   const [announcement, setAnnouncement] = useState('')
   const scene = useIsland({
     posts,
     locale,
-    initialSlug: openSlug,
+    initialSlug,
     backdrop: Boolean(openSlug),
-    active: islandActive,
     onPositions: (positions) => positionOverlay(positions, true),
     // Spoken briefly; the island and the gauge show the result on screen.
     onOutcome: (outcome) =>
@@ -319,6 +332,7 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
         top: wordmark.getBoundingClientRect().bottom - origin + 8,
         bottom: editorTab.getBoundingClientRect().top - origin - 8
       }
+      bubbleSize.current = null
       needsBubbleFraming.current = true
       setView(view.current)
     }
@@ -330,14 +344,14 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
     return () => observer.disconnect()
   }, [activeSlug, openSlug, setView, status, surface, view, viewerSlug])
 
-  function selectResident(slug: string, viaKeyboard = false) {
+  const selectResident = useCallback((slug: string, viaKeyboard: boolean) => {
     pendingBubbleFocus.current = viaKeyboard ? slug : null
     setActiveSlug((active) => (active === slug ? null : slug))
-  }
+  }, [])
   function closeBubble() {
     const slug = activeSlug
     setActiveSlug(null)
-    if (slug) buttons.current.get(slug)?.focus({ preventScroll: true })
+    if (slug) buttons.current.get(slug)?.element.focus({ preventScroll: true })
   }
   function leaveFirstPerson() {
     pendingBubbleFocus.current = activeSlug
@@ -470,7 +484,7 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
         {announcement}
       </p>
       <SiteHeader revealMenu={failed} toggleRef={menuToggle} locale={locale}>
-        <TownArticleList locale={locale} posts={posts} newestSlug={newestSlug} failed={failed} />
+        <MemoArticleList locale={locale} posts={posts} newestSlug={newestSlug} failed={failed} />
       </SiteHeader>
       {!openSlug && (
         <div className="island-top-actions">
@@ -540,41 +554,17 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
           aria-hidden="true"
           tabIndex={-1}
         />
-        {islandActive && <TownLoading label={text.sailing} status={status} rower={posts[0]} />}
-        {ready &&
-          !viewerSlug &&
-          posts.map((post) => (
-            <button
-              key={post.slug}
-              ref={(element) => {
-                if (element) buttons.current.set(post.slug, element)
-                else buttons.current.delete(post.slug)
-              }}
-              className={`island-resident${post.slug === newestSlug ? ' is-new' : ''}`}
-              type="button"
-              data-resident={post.slug}
-              title={text.residentHint}
-              aria-label={text.resident(post.title)}
-              aria-expanded={activeSlug === post.slug}
-              aria-controls={activeSlug === post.slug ? 'town-bubble' : undefined}
-              onClick={(event) => selectResident(post.slug, event.detail === 0)}
-              onPointerEnter={() => renderer.current?.focus(post.slug)}
-              onPointerLeave={(event) => {
-                if (!event.currentTarget.matches(':focus-visible')) renderer.current?.focus(null)
-              }}
-              onFocus={(event) => {
-                if (event.currentTarget.matches(':focus-visible'))
-                  renderer.current?.focus(post.slug)
-              }}
-              onBlur={() => renderer.current?.focus(null)}
-            >
-              {post.slug === newestSlug && (
-                <span className="island-resident__new" aria-hidden="true">
-                  NEW
-                </span>
-              )}
-            </button>
-          ))}
+        <TownLoading label={text.sailing} status={status} locale={locale} />
+        {ready && !viewerSlug && (
+          <ResidentButtons
+            posts={posts}
+            activeSlug={activeSlug}
+            locale={locale}
+            buttons={buttons}
+            renderer={renderer}
+            onSelect={selectResident}
+          />
+        )}
         {ready && activePost && !editing && !viewerSlug && (
           <TownBubble
             locale={locale}
@@ -621,7 +611,7 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
               panTool={panTool}
               onPanTool={setPanTool}
               shared={scene.shared}
-              now={() => performance.now()}
+              now={now}
             />
           )}
         </div>
@@ -629,23 +619,7 @@ export function ArticleTown({ locale, posts }: { locale: Locale; posts: TownPost
       {viewerSlug && renderer.current && (
         <ResidentWalkControls locale={locale} key={viewerSlug} renderer={renderer.current} />
       )}
-      {openSlug && (
-        <PostModal
-          slug={openSlug}
-          title={openedPost?.title ?? text.post}
-          locale={locale}
-          onClose={closePost}
-          fallbackFocus={() => bubble.current?.querySelector('a') ?? menuToggle.current}
-        >
-          {loaded ? (
-            <Outlet />
-          ) : (
-            <p className="post-modal__status" role="status">
-              {text.loading}
-            </p>
-          )}
-        </PostModal>
-      )}
+      {children}
     </main>
   )
 }

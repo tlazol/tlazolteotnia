@@ -1,4 +1,4 @@
-import { notFound } from '@tanstack/react-router'
+import { lazyRouteComponent, notFound } from '@tanstack/react-router'
 import { getHomeData, getPostData } from '#/lib/blog.functions'
 import { isValidSlug } from '#/lib/blog-slug'
 import { getDisplayFontScripts } from '#/lib/fonts'
@@ -6,14 +6,19 @@ import type { Locale } from '#/lib/locale'
 import { requireRouteData } from '#/lib/route-helpers'
 import { getPostHead } from '#/lib/seo'
 
-// Posts and catalogs come from the same Markdown build. Reuse them on short
-// return visits; the live island connection manages its own state.
-const articleStaleTime = 5 * 60_000
+// Prerendered loader timestamps date from the build. Keep that edition until
+// its route leaves the cache; the island's live state has its own connection.
+const articleCache = { staleTime: Infinity, gcTime: 5 * 60_000 }
+
+export const Island = lazyRouteComponent(() => import('#/components/article-town'), 'ArticleTown')
 
 export function townRouteOptions(locale: Locale) {
   return {
-    staleTime: articleStaleTime,
-    loader: () => getHomeData({ data: locale })
+    ...articleCache,
+    loader: async () => {
+      const [catalog] = await Promise.all([getHomeData({ data: locale }), Island.preload?.()])
+      return catalog
+    }
   }
 }
 
@@ -24,7 +29,7 @@ export function postRouteOptions(locale: Locale) {
   }
 
   return {
-    staleTime: articleStaleTime,
+    ...articleCache,
     loader,
     head: ({ loaderData }: { loaderData?: Awaited<ReturnType<typeof loader>> }) => ({
       ...getPostHead(locale, loaderData?.post, loaderData?.hasTranslation),

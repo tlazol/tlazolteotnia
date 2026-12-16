@@ -66,6 +66,7 @@ function patchGeometry(
   lamps: DecorPlacement[]
 ) {
   const positions: number[] = [],
+    normals: number[] = [],
     uv: number[] = [],
     colors: number[] = [],
     indices: number[] = []
@@ -87,12 +88,21 @@ function patchGeometry(
         [left, front]
       ]
       const tint = 0.96 + hash2(x, y, 516) * 0.055
-      function quad(vertices: number[][], material: number, light = 1, height = TILE_SIZE) {
+      // Every face is axis-aligned and has its own four vertices.
+      function quad(
+        vertices: number[][],
+        material: number,
+        side = -1,
+        light = 1,
+        height = TILE_SIZE
+      ) {
         const first = positions.length / 3
         const u = ((material % BANDS) + (x % 4) / 4) / BANDS
         const v = (Math.floor(material / BANDS) + (y % 4) / 4) / BANDS
         for (let i = 0; i < 4; i++) {
           positions.push(...vertices[i])
+          if (side < 0) normals.push(0, 0, 1)
+          else normals.push(neighbors[side][0], neighbors[side][1], 0)
           uv.push(
             u + (i === 1 || i === 2 ? 1 / (4 * BANDS) : 0),
             v + (i > 1 ? height / (SWATCH * BANDS) : 0)
@@ -123,6 +133,7 @@ function patchGeometry(
               [...a, top]
             ],
             material,
+            side,
             light,
             Math.min(16, top - bottom)
           )
@@ -160,6 +171,7 @@ function patchGeometry(
                 [...p, h - 3]
               ],
               DECK,
+              i,
               0.62
             )
           }
@@ -170,12 +182,14 @@ function patchGeometry(
         }
       }
     }
+  // Open sea is already drawn by the water plane.
+  if (!positions.length) return null
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(Float32Array.from(positions), 3))
   geometry.setAttribute('color', new BufferAttribute(Float32Array.from(colors), 3))
   geometry.setAttribute('uv', new BufferAttribute(Float32Array.from(uv), 2))
   geometry.setIndex(indices)
-  geometry.computeVertexNormals()
+  geometry.setAttribute('normal', new BufferAttribute(Int8Array.from(normals), 3))
   return geometry
 }
 
@@ -229,6 +243,14 @@ export function createTerrain(
     const lamps: DecorPlacement[] = []
     const geometry = patchGeometry(world, x, y, lamps)
     removeLamps(key)
+    if (!geometry) {
+      if (mesh) {
+        mesh.removeFromParent()
+        mesh.geometry.dispose()
+        patches.delete(key)
+      }
+      return
+    }
     if (lamps.length) {
       const fixtures = new InstancedMesh(lampBox, lampMaterial, lamps.length)
       const matrix = new Matrix4().makeScale(1.5, 1.5, 2.6)
@@ -270,6 +292,7 @@ export function createTerrain(
         }
       }
       for (const key of dirty) rebuild(key)
+      return dirty
     },
     dispose() {
       for (const key of lampsByPatch.keys()) removeLamps(key)

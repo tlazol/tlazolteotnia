@@ -6,45 +6,25 @@ import {
   type PixelBuffer,
   type Rgba,
   setPixel
-} from './island-art'
-import { tileHeight } from './island-relief'
+} from './island-art.ts'
+import { planJourney } from './island-journey.ts'
+import { tileHeight } from './island-relief.ts'
 import type { ResidentDesign } from './island-resident-design'
 import {
-  BLACKSAND,
-  BRICK,
-  CLAY,
-  CLOVER,
-  COBBLE,
-  DECK,
-  DRYGRASS,
   decorAt,
   decorBlocksWalking,
-  GRASS,
-  GRAVEL,
-  type Ground,
   groundAt,
-  HOTSPRING,
   hash2,
   type IslandWorld,
   inBounds,
   isWalkable,
   isWetGround,
-  LAVA,
-  MOSS,
-  MUD,
   nearestWalkable,
-  PATH,
-  ROCK,
-  SAND,
   SHALLOWS,
-  SOIL,
-  STEPPING,
-  SWAMP,
   TILE_SIZE,
-  WATER,
-  WHITESAND
-} from './island-world'
-import { hashSlug } from './scene-math'
+  WATER
+} from './island-world.ts'
+import { hashSlug } from './scene-math.ts'
 
 // ---- Sprites --------------------------------------------------------------
 
@@ -272,19 +252,18 @@ function paintBody(p: Painter, d: ResidentDesign, facing: Facing, step: number, 
   }
 }
 
-function paintHead(p: Painter, d: ResidentDesign, facing: Facing, bob: number) {
+function paintHead(p: Painter, d: ResidentDesign, facing: Facing) {
   const skin = hex(d.skin)
   const hair = hex(d.hairColor)
   const hairDark = shade(d.hairColor, -0.22)
   const hairLight = shade(d.hairColor, 0.35)
-  const dy = -bob
   const side = facing === 'side'
   const diagonal = facing === 'downSide' || facing === 'upSide'
   const back = facing === 'up' || facing === 'upSide'
   const hood = d.accessory === 'hood'
   const main = hood ? hex(d.top) : hair
   const dark = hood ? shade(d.top, -0.25) : hairDark
-  const behind = (x: number, y: number, w: number, h: number) => p.rect(x, y + dy, w, h, dark)
+  const behind = (x: number, y: number, w: number, h: number) => p.rect(x, y, w, h, dark)
 
   // Hair that hangs behind the head.
   if (!hood) {
@@ -320,7 +299,7 @@ function paintHead(p: Painter, d: ResidentDesign, facing: Facing, bob: number) {
         if (diagonal) {
           behind(4, 9, 2, 3)
           behind(3, 12, 2, 2)
-          p.px(4, 14 + dy, hex(d.accent))
+          p.px(4, 14, hex(d.accent))
         } else if (back) behind(7, 10, 2, 5)
         else if (side) behind(3, 10, 2, 4)
         break
@@ -336,8 +315,7 @@ function paintHead(p: Painter, d: ResidentDesign, facing: Facing, bob: number) {
   }
 
   // Head and face.
-  for (let y = 2; y <= 12; y++)
-    for (let x = 2; x <= 13; x++) if (inHead(x, y)) p.px(x, y + dy, skin)
+  for (let y = 2; y <= 12; y++) for (let x = 2; x <= 13; x++) if (inHead(x, y)) p.px(x, y, skin)
   const fringe = (x: number) => {
     switch (d.hair) {
       case 'spiky':
@@ -363,56 +341,55 @@ function paintHead(p: Painter, d: ResidentDesign, facing: Facing, bob: number) {
       if (hood && !back && !side)
         covered ||= y < 6 || x <= (diagonal ? 5 : 4) || x >= (diagonal ? 13 : 11)
       if (!covered) continue
-      p.px(x, y + dy, x >= 11 || y >= 10 ? dark : main)
+      p.px(x, y, x >= 11 || y >= 10 ? dark : main)
     }
   }
   if (!hood) {
     // A shine on the hair for volume.
-    if (back) p.rect(7, 4 + dy, 2, 1, hairLight)
-    else p.rect(5, 4 + dy, 2, 1, hairLight)
+    if (back) p.rect(7, 4, 2, 1, hairLight)
+    else p.rect(5, 4, 2, 1, hairLight)
     if (d.hair === 'spiky') {
-      for (const x of [5, 8, 10]) p.px(x, 2 + dy, hair)
-      p.px(2, 6 + dy, hair)
-      p.px(13, 6 + dy, hair)
+      for (const x of [5, 8, 10]) p.px(x, 2, hair)
+      p.px(2, 6, hair)
+      p.px(13, 6, hair)
     }
     if (d.hair === 'buns')
       for (const x of side ? [5] : diagonal ? [3, 10] : [3, 11]) {
-        p.rect(x, 1 + dy, 2, 2, hair)
-        p.px(x + 1, 2 + dy, hairDark)
+        p.rect(x, 1, 2, 2, hair)
+        p.px(x + 1, 2, hairDark)
       }
     if (d.hair === 'braid' && facing === 'down') {
-      p.rect(11, 10 + dy, 1, 4, hairDark)
-      p.px(11, 14 + dy, hex(d.accent))
+      p.rect(11, 10, 1, 4, hairDark)
+      p.px(11, 14, hex(d.accent))
     }
-    if (d.hair === 'ponytail' && facing === 'down') p.rect(7, 2 + dy, 2, 1, hex(d.accent))
+    if (d.hair === 'ponytail' && facing === 'down') p.rect(7, 2, 2, 1, hex(d.accent))
   }
 
   // Dot eyes and rosy cheeks.
   const eye = hex('#2b2236')
   const blush = hex('#f29a9a')
   if (facing === 'down') {
-    for (const x of [5, 10]) p.rect(x, 8 + dy, 1, 2, eye)
-    p.px(4, 10 + dy, blush)
-    p.px(11, 10 + dy, blush)
+    for (const x of [5, 10]) p.rect(x, 8, 1, 2, eye)
+    p.px(4, 10, blush)
+    p.px(11, 10, blush)
   } else if (facing === 'downSide') {
-    for (const x of [7, 11]) p.rect(x, 8 + dy, 1, 2, eye)
-    p.px(6, 10 + dy, blush)
+    for (const x of [7, 11]) p.rect(x, 8, 1, 2, eye)
+    p.px(6, 10, blush)
   } else if (side) {
-    p.rect(10, 8 + dy, 1, 2, eye)
-    p.px(11, 10 + dy, blush)
+    p.rect(10, 8, 1, 2, eye)
+    p.px(11, 10, blush)
   }
-  paintAccessory(p, d, facing, dy)
+  paintAccessory(p, d, facing)
 }
 
-function paintAccessory(p: Painter, d: ResidentDesign, facing: Facing, dy: number) {
+function paintAccessory(p: Painter, d: ResidentDesign, facing: Facing) {
   const accent = hex(d.accent)
   const accentDark = shade(d.accent, -0.3)
   const side = facing === 'side'
   const diagonal = facing === 'downSide' || facing === 'upSide'
   const front = facing === 'down' || facing === 'downSide'
   const offset = facing === 'downSide' ? 2 : 0
-  const r = (x: number, y: number, w: number, h: number, color: Rgba) =>
-    p.rect(x, y + dy, w, h, color)
+  const r = p.rect
   switch (d.accessory) {
     case 'cap':
       r(5, 2, 6, 1, accent)
@@ -550,40 +527,43 @@ function paintAccessory(p: Painter, d: ResidentDesign, facing: Facing, dy: numbe
 export function paintResidentSheet(design: ResidentDesign, swimming = false) {
   const { width, height } = RESIDENT_FRAME
   const sheet = createBuffer(width * RESIDENT_FRAMES, height * facings.length)
+  const cell = createBuffer(width, height)
+  const p = painter(cell, 1, 1)
+  const head = createBuffer(width, height)
+  const headPainter = painter(head, 1, 0)
+  const headPixels = new Uint32Array(head.data.buffer)
+  const cellPixels = new Uint32Array(cell.data.buffer)
+  const sheetPixels = new Uint32Array(sheet.data.buffer)
+  const ink = hex('#2b2236')
+  const skin = hex(design.skin)
   facings.forEach((facing, row) => {
+    // Across a walk cycle the same head moves vertically by one pixel.
+    headPixels.fill(0)
+    paintHead(headPainter, design, facing)
     for (let frame = 0; frame < RESIDENT_FRAMES; frame++) {
-      const cell = createBuffer(width, height)
-      const p = painter(cell, 1, 1)
+      cellPixels.fill(0)
       const bob = frame === 0 ? 0 : 1
-      paintBody(p, design, facing, frame, bob)
-      paintHead(p, design, facing, bob)
-      if (swimming) {
-        // Submerge the body; the head bobs above paddling hands.
-        cell.data.fill(0)
-        const waterPainter = painter(cell, 1, 4)
-        paintHead(waterPainter, design, facing, bob)
-        for (let y = 15; y < height; y++) cell.data.fill(0, y * width * 4, (y + 1) * width * 4)
-        p.rect(frame === 1 ? 1 : 2, 13, 2, 1, hex(design.skin))
-        p.rect(frame === 2 ? 13 : 12, 13, 2, 1, hex(design.skin))
+      if (!swimming) paintBody(p, design, facing, frame, bob)
+      const headOffset = ((swimming ? 4 : 1) - bob) * width
+      const end = (swimming ? 15 : height) * width - headOffset
+      for (let i = 0; i < end; i++) {
+        if (headPixels[i]) cellPixels[headOffset + i] = headPixels[i]
       }
-      outline(cell, hex('#2b2236'))
+      if (swimming) {
+        p.rect(frame === 1 ? 1 : 2, 13, 2, 1, skin)
+        p.rect(frame === 2 ? 13 : 12, 13, 2, 1, skin)
+      }
+      outline(cell, ink)
       if (swimming) {
         p.rect(3, 15, 10, 1, hex('#b5f4f5'))
         p.px(frame === 1 ? 0 : 1, 14, hex('#ffffff'))
         p.px(frame === 2 ? 15 : 14, 14, hex('#ffffff'))
         p.rect(frame === 1 ? 5 : 7, 16, 4, 1, hex('#67cbdc'))
       }
-      for (let y = 0; y < height; y++)
-        for (let x = 0; x < width; x++) {
-          const i = (y * width + x) * 4
-          if (!cell.data[i + 3]) continue
-          setPixel(sheet, frame * width + x, row * height + y, [
-            cell.data[i],
-            cell.data[i + 1],
-            cell.data[i + 2],
-            cell.data[i + 3]
-          ])
-        }
+      for (let y = 0; y < height; y++) {
+        const start = (row * height + y) * sheet.width + frame * width
+        for (let x = 0; x < width; x++) sheetPixels[start + x] = cellPixels[y * width + x]
+      }
     }
   })
   return sheet
@@ -736,7 +716,6 @@ const cardinalSteps = [
   [-1, 0],
   [0, -1]
 ] as const
-const neighborSteps = [...cardinalSteps, [1, 1], [-1, 1], [-1, -1], [1, -1]] as const
 
 // Cast from a bank, pier or shallow into the next open water tile.
 function canCast(world: IslandWorld, resident: Resident, dx: number, dy: number) {
@@ -757,9 +736,6 @@ function canStep(
 ) {
   return open(nx, ny) && (nx === x || ny === y || (open(nx, y) && open(x, ny)))
 }
-
-// The sea, lakes and springs alike are for swimming in.
-const isWet = isWetGround
 
 export function residentIsSwimming(world: IslandWorld, resident: Resident) {
   return residentFootHeight(world, resident) === 0
@@ -851,193 +827,6 @@ export function dropResident(
   if (resident.action === 'fish') takeOverResident(resident)
   Object.assign(resident, footOf(tile), { tile, target: null, route: [], frame: 0, wait: 0.6 })
   return true
-}
-
-// Residents like firm footing: trails and paving first, then boards and
-// stepping stones, grass, bare ground and, last of all, mud and water. A route pays
-// `cost` for each tile it steps onto, so a trail is worth a modest detour but
-// never a long way round. Where journeys end: around the spot a journey aims
-// for (see aimJourney), a footing is picked by `odds`, then a tile on it.
-const FOOTINGS = [
-  { cost: 4, odds: 34 },
-  { cost: 5, odds: 20 },
-  { cost: 7, odds: 22 },
-  { cost: 9, odds: 16 },
-  { cost: 16, odds: 8 }
-] as const
-// Grounds that share a footing are equally welcome underfoot.
-const FOOTING: Record<Ground, number> = {
-  [PATH]: 0,
-  [COBBLE]: 0,
-  [BRICK]: 0,
-  [DECK]: 1,
-  [STEPPING]: 1,
-  [GRASS]: 2,
-  [MOSS]: 2,
-  [DRYGRASS]: 2,
-  [CLOVER]: 2,
-  [SAND]: 3,
-  [WHITESAND]: 3,
-  [BLACKSAND]: 3,
-  [SOIL]: 3,
-  [CLAY]: 3,
-  [GRAVEL]: 3,
-  [ROCK]: 3,
-  [LAVA]: 3,
-  [MUD]: 4,
-  [SWAMP]: 4,
-  [SHALLOWS]: 4,
-  [HOTSPRING]: 4,
-  [WATER]: 4
-}
-// Swimmers paddle about the shallows instead of heading for open water.
-const MAX_STROKES_FROM_SHORE = 3
-// Journeys head for a dry spot drawn evenly from land within MAX_TRIP tiles,
-// picked as the least crowded of AIM_CANDIDATES, and end on the best footing
-// within AIM_RADIUS of it. Many short trips roam the whole island without
-// funnelling everyone across the middle, and trails win only locally instead of
-// drawing everyone to the paved plaza.
-const MAX_TRIP = 20
-// Most trips stay on dry land; now and then one swims over to another shore.
-const CROSSING_ODDS = 0.1
-const AIM_CANDIDATES = 5
-const AIM_RADIUS = 3
-// How near another resident, or where one is heading, counts towards a crowd.
-const CROWD_RADIUS = 6
-
-const chebyshev = (ax: number, ay: number, bx: number, by: number) =>
-  Math.max(Math.abs(ax - bx), Math.abs(ay - by))
-
-// Narrows each footing's destinations to the dry tiles around the chosen aim.
-function aimJourney(
-  world: IslandWorld,
-  residents: Resident[],
-  resident: Resident,
-  destinations: number[][],
-  swims: Uint8Array,
-  decision: number
-) {
-  const { columns } = world
-  const crossing = hash2(resident.seed & 0xffff, decision, 6) < CROSSING_ODDS
-  const ashore = destinations.flat().filter((index) => !isWet(world.ground[index] as Ground))
-  const landward = ashore.filter((index) => !swims[index])
-  const dry = !crossing && landward.length ? landward : ashore
-  const nearby = dry.filter(
-    (index) =>
-      Math.hypot(
-        (index % columns) - resident.tile.x,
-        Math.floor(index / columns) - resident.tile.y
-      ) <= MAX_TRIP
-  )
-  const aims = nearby.length ? nearby : dry
-  if (!aims.length) return destinations
-  const crowd: Array<{ x: number; y: number }> = []
-  for (const other of residents) {
-    if (other === resident) continue
-    crowd.push(other.tile)
-    const goal = other.route[other.route.length - 1]
-    if (goal) crowd.push(goal)
-  }
-  let aim = aims[0]
-  let fewest = Number.POSITIVE_INFINITY
-  for (let k = 0; k < AIM_CANDIDATES; k++) {
-    const index = aims[Math.floor(hash2(resident.seed & 0xffff, decision * 8 + k, 5) * aims.length)]
-    const x = index % columns
-    const y = Math.floor(index / columns)
-    const count = crowd.filter((spot) => chebyshev(spot.x, spot.y, x, y) <= CROWD_RADIUS).length
-    if (count < fewest) {
-      fewest = count
-      aim = index
-    }
-  }
-  const ax = aim % columns
-  const ay = Math.floor(aim / columns)
-  // Nobody makes for the water; swimming only happens on the way across it.
-  return destinations.map((tiles) =>
-    tiles.filter(
-      (index) =>
-        !isWet(world.ground[index] as Ground) &&
-        chebyshev(index % columns, Math.floor(index / columns), ax, ay) <= AIM_RADIUS
-    )
-  )
-}
-
-// A journey crosses the island along the most comfortable route, around
-// trees, rocks and other residents.
-function planJourney(world: IslandWorld, residents: Resident[], resident: Resident) {
-  const start = resident.tile.y * world.columns + resident.tile.x
-  const previous = new Int32Array(world.ground.length).fill(-1)
-  const cost = new Float64Array(world.ground.length).fill(Number.POSITIVE_INFINITY)
-  const strokes = new Uint8Array(world.ground.length)
-  // Whether the route to each tile swims at all, however short the swim.
-  const swims = new Uint8Array(world.ground.length)
-  // Each tile is checked from several neighbors. Decode its passability once per search.
-  const passable = world.decor.map((code) => (decorBlocksWalking(code) ? 0 : 1))
-  for (const other of residents) {
-    if (other === resident) continue
-    passable[other.tile.y * world.columns + other.tile.x] = 0
-    if (other.target) passable[other.target.y * world.columns + other.target.x] = 0
-  }
-  const tileOpen = (x: number, y: number) =>
-    inBounds(world, x, y) && passable[y * world.columns + x] === 1
-  // Cheapest-first search; step costs are whole numbers, so tiles queue by total cost.
-  const queues: number[][] = [[start]]
-  const reached: number[] = []
-  // Candidate destinations, listed per footing.
-  const destinations: number[][] = FOOTINGS.map(() => [])
-  previous[start] = start
-  cost[start] = 0
-  for (let total = 0; total < queues.length; total++) {
-    for (const index of queues[total] ?? []) {
-      if (cost[index] !== total) continue
-      const x = index % world.columns
-      const y = Math.floor(index / world.columns)
-      const ground = groundAt(world, x, y)
-      if (index !== start) reached.push(index)
-      if (
-        Math.hypot(x - resident.tile.x, y - resident.tile.y) >= 8 &&
-        (!isWet(ground) || strokes[index] <= MAX_STROKES_FROM_SHORE)
-      )
-        destinations[FOOTING[ground]].push(index)
-      for (const [dx, dy] of neighborSteps) {
-        const nx = x + dx
-        const ny = y + dy
-        const next = ny * world.columns + nx
-        if (!canStep(x, y, nx, ny, tileOpen)) continue
-        const nextGround = world.ground[next] as Ground
-        const footing = FOOTINGS[FOOTING[nextGround]].cost
-        const nextCost = total + (dx && dy ? Math.round(footing * Math.SQRT2) : footing)
-        if (nextCost >= cost[next]) continue
-        cost[next] = nextCost
-        previous[next] = index
-        strokes[next] = isWet(nextGround) ? Math.min(255, strokes[index] + 1) : 0
-        swims[next] = swims[index] | (isWet(nextGround) ? 1 : 0)
-        if (!queues[nextCost]) queues[nextCost] = []
-        queues[nextCost].push(next)
-      }
-    }
-  }
-  const decision = performanceSeed(resident)
-  let choices = reached
-  const near = aimJourney(world, residents, resident, destinations, swims, decision)
-  const open = FOOTINGS.map((footing, i) => ({ ...footing, tiles: near[i] })).filter(
-    (footing) => footing.tiles.length
-  )
-  let pick =
-    hash2(resident.seed & 0xffff, decision, 4) * open.reduce((sum, { odds }) => sum + odds, 0)
-  for (const footing of open) {
-    choices = footing.tiles
-    pick -= footing.odds
-    if (pick < 0) break
-  }
-  if (!choices.length) return []
-  let end = choices[Math.floor(hash2(resident.seed & 0xffff, decision, 3) * choices.length)]
-  const route = []
-  while (end !== start) {
-    route.push({ x: end % world.columns, y: Math.floor(end / world.columns) })
-    end = previous[end]
-  }
-  return route.reverse()
 }
 
 // Terrain edits only displace residents trapped under solid decoration.
@@ -1197,7 +986,8 @@ export function stepResidents(
       resident.frame = 0
       resident.wait -= dt
       if (resident.wait > 0) continue
-      if (!resident.route.length) resident.route = planJourney(world, residents, resident)
+      if (!resident.route.length)
+        resident.route = planJourney(world, residents, resident, performanceSeed(resident))
       const next = resident.route.shift()
       if (!next || !startStep(world, residents, resident, next)) {
         resident.route = []

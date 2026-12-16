@@ -3,7 +3,6 @@ import {
   AmbientLight,
   BoxGeometry,
   BufferGeometry,
-  CanvasTexture,
   Color,
   DataTexture,
   DepthStencilFormat,
@@ -136,25 +135,13 @@ const Z = { sky: 20 }
 const rawColor = (value: string) =>
   new Color().setHex(Number.parseInt(value.slice(1), 16), LinearSRGBColorSpace)
 
-function textureFrom(buffer: PixelBuffer) {
-  const canvas = document.createElement('canvas')
-  canvas.width = buffer.width
-  canvas.height = buffer.height
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('2D canvas unavailable')
-  context.putImageData(
-    new ImageData(new Uint8ClampedArray(buffer.data), buffer.width, buffer.height),
-    0,
-    0
-  )
-  return pixelTexture(new CanvasTexture(canvas))
-}
-
-function pixelTexture<T extends Texture>(texture: T) {
-  texture.magFilter = NearestFilter
-  texture.minFilter = NearestFilter
-  texture.generateMipmaps = false
-  texture.colorSpace = NoColorSpace
+// Sprite pixels are already raw RGBA. Share them with the texture and
+// first-person picking, keeping the top-left orientation of the painted art.
+function textureFrom({ data, width, height }: PixelBuffer) {
+  const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+  const texture = new DataTexture(bytes, width, height)
+  texture.flipY = true
+  texture.needsUpdate = true
   return texture
 }
 
@@ -727,7 +714,6 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
 
   // Sea, lying at height 0 in the world.
   const field = createShoreField(world)
-  updateShoreField(world, field)
   const shoreTexture = track(
     new DataTexture(
       field.sea,
@@ -869,6 +855,9 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     },
     fail
   )
+  // Build the shore while the decor worker is generating the meshes.
+  updateShoreField(world, field)
+  const rendered = { ground: world.ground.slice(), elevation: world.elevation.slice() }
   const terrain = createTerrain(world, scenery, night, decor.firelightScene, firelight)
   renderer.shadowMap.needsUpdate = true
   // Editing aids: corner dots near the cursor and the edge of the editable area.
@@ -900,10 +889,22 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   ground.add(grid)
   grid.visible = false
   // Overlay the same terrain triangles as the brush is picking.
-  function syncGrid() {
-    grid.clear()
-    grid.add(seaGrid)
-    for (const patch of terrain.patches.values()) grid.add(new Mesh(patch.geometry, gridMaterial))
+  const gridMeshes = new Map<number, Mesh>()
+  function syncGrid(keys: Iterable<number>) {
+    for (const key of keys) {
+      const patch = terrain.patches.get(key)
+      const mesh = gridMeshes.get(key)
+      if (!patch) {
+        mesh?.removeFromParent()
+        gridMeshes.delete(key)
+      } else if (mesh) {
+        mesh.geometry = patch.geometry
+      } else {
+        const overlay = new Mesh(patch.geometry, gridMaterial)
+        gridMeshes.set(key, overlay)
+        grid.add(overlay)
+      }
+    }
   }
 
   // Residents: one sheet texture each, cut into frames by UV offset, standing
@@ -918,16 +919,25 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   const bubbleMaterial = track(
     new SpriteMaterial({ map: track(textureFrom(bubbleArt)), alphaTest: 0.5 })
   )
-  const residentMeshes = residents.map((resident) => {
-    const design = designs.get(resident.slug)
+  function residentSheet(design: ResidentDesign | undefined, swimming: boolean) {
     const buffer = design
-      ? paintResidentSheet(design)
+      ? paintResidentSheet(design, swimming)
       : createBuffer(RESIDENT_FRAME.width * RESIDENT_FRAMES, RESIDENT_FRAME.height * facings.length)
     const texture = track(textureFrom(buffer))
-    const swimBuffer = design ? paintResidentSheet(design, true) : buffer
-    const swimTexture = track(textureFrom(swimBuffer))
-    for (const map of [texture, swimTexture])
-      map.repeat.set(1 / RESIDENT_FRAMES, 1 / facings.length)
+    texture.repeat.set(1 / RESIDENT_FRAMES, 1 / facings.length)
+    const headHeights = residentHeadHeights(buffer)
+    return {
+      buffer,
+      texture,
+      headHeights,
+      maxHeadHeight: Math.max(...headHeights.flat()) * RESIDENT_SCALE
+    }
+  }
+  const residentMeshes = residents.map((resident) => {
+    const design = designs.get(resident.slug)
+    const walk = residentSheet(design, false)
+    const { texture } = walk
+    let swim: typeof walk | undefined
     const mesh = new Mesh(
       residentGeometry,
       track(
@@ -962,21 +972,18 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     const standing = new Group()
     standing.add(mesh)
     scene.add(standing)
-    const headHeights = residentHeadHeights(buffer)
-    const swimHeadHeights = residentHeadHeights(swimBuffer)
     return {
       standing,
       mesh,
       bubble,
-      texture,
-      swimTexture,
       silhouette,
-      buffer,
-      swimBuffer,
-      headHeights,
-      swimHeadHeights,
-      maxHeadHeight: Math.max(...headHeights.flat()) * RESIDENT_SCALE,
-      maxSwimHeadHeight: Math.max(...swimHeadHeights.flat()) * RESIDENT_SCALE,
+      sheet: walk,
+      // Most residents stay on land. Paint a swimming sheet on first use.
+      sheetFor(swimming: boolean) {
+        if (!swimming) return walk
+        swim ??= residentSheet(design, true)
+        return swim
+      },
       headHeight: residentHeight
     }
   })
@@ -1013,29 +1020,33 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   // The world's y runs south, so a flat picture is flipped to keep its top north.
   const flatGeometry = (buffer: PixelBuffer) =>
     track(new PlaneGeometry(buffer.width, buffer.height)).scale(1, -1, 1)
-  const flatMesh = (buffer: PixelBuffer, color?: string, opacity = 1) => {
-    const mesh = new Mesh(
+  const flatMesh = (buffer: PixelBuffer, color?: string) =>
+    new Mesh(
       flatGeometry(buffer),
       track(
         new MeshBasicMaterial({
           map: track(textureFrom(buffer)),
           transparent: true,
           depthWrite: false,
-          opacity,
+          forceSinglePass: true,
           side: DoubleSide,
           ...(color ? { color: rawColor(color) } : {})
         })
       )
     )
-    mesh.frustumCulled = false
+  const shadowBuffer = paintShadow()
+  // Clone the transform only. Every contact shadow shares the same quad,
+  // texture and material, and is culled by the camera like the sprite itself.
+  const shadowTemplate = flatMesh(shadowBuffer)
+  const residentShadows = residents.map(() => {
+    const mesh = shadowTemplate.clone()
     ground.add(mesh)
     return mesh
-  }
-  const shadowBuffer = paintShadow()
-  const residentShadows = residents.map(() => flatMesh(shadowBuffer))
+  })
   const ring = ringBuffer()
   const selectedRing = flatMesh(ring, '#ffe66b')
   const focusRing = flatMesh(ring, '#ffffff')
+  ground.add(selectedRing, focusRing)
   selectedRing.visible = false
   focusRing.visible = false
 
@@ -1106,7 +1117,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   )
   const gullShadowMaterial = track(
     new MeshBasicMaterial({
-      map: track(textureFrom(shadowBuffer)),
+      map: shadowTemplate.material.map,
       transparent: true,
       depthTest: false,
       depthWrite: false
@@ -1152,6 +1163,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
         transparent: true,
         depthWrite: false,
         opacity,
+        forceSinglePass: true,
         side: DoubleSide,
         color: rawColor(color)
       })
@@ -1163,7 +1175,6 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       if (depth < 26 || depth > 70) continue
       if (swimmers.some((other) => Math.hypot(other.x - x, other.y - y) < 150)) continue
       const mesh = new Mesh(geometry, material)
-      mesh.frustumCulled = false
       ground.add(mesh)
       swimmers.push({
         mesh,
@@ -1223,6 +1234,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     material.side = DoubleSide
     const mesh = new InstancedMesh(geometry, material, 9)
     mesh.frustumCulled = false
+    material.forceSinglePass = true
     mesh.renderOrder = 30
     mesh.count = 0
     ground.add(mesh)
@@ -1344,7 +1356,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
         height: residentHeight * view.zoom,
         headX: x - Math.sin(resident.tilt) * headHeight,
         headY: y - Math.cos(resident.tilt) * headHeight,
-        maxHeadHeight: (swimming ? sprite.maxSwimHeadHeight : sprite.maxHeadHeight) * view.zoom,
+        maxHeadHeight: sprite.sheet.maxHeadHeight * view.zoom,
         swimming,
         dragging
       }
@@ -1396,14 +1408,8 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     // foreshortening so one sprite pixel still covers one map art pixel.
     const heightScale = viewer ? 1 : 1 / pitchCos
     residents.forEach((resident, i) => {
-      const {
-        standing,
-        mesh,
-        bubble,
-        texture: walkTexture,
-        swimTexture,
-        silhouette
-      } = residentMeshes[i]
+      const sprite = residentMeshes[i]
+      const { standing, mesh, bubble, silhouette } = sprite
       mesh.visible = viewer !== resident
       silhouette.visible = !viewer
       const isDragged = dragged?.resident === resident
@@ -1420,7 +1426,8 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
         line.scale.set(float.position.x - 13, 1, base + rodTipHeight - float.position.z)
       }
       const swimming = base === 0 && !isDragged
-      const texture = swimming ? swimTexture : walkTexture
+      sprite.sheet = sprite.sheetFor(swimming)
+      const { texture, headHeights } = sprite.sheet
       mesh.material.map = texture
       silhouette.material.uniforms.map.value = texture
       silhouette.material.uniforms.uvTransform.value = texture.matrix
@@ -1438,8 +1445,6 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
           : projectGround(view, heading.x, heading.y)
       )
       const row = facings.indexOf(facing)
-      const sprite = residentMeshes[i]
-      const headHeights = swimming ? sprite.swimHeadHeights : sprite.headHeights
       sprite.headHeight = headHeights[row][resident.frame] * RESIDENT_SCALE
       texture.offset.set(resident.frame / RESIDENT_FRAMES, 1 - (row + 1) / facings.length)
       texture.updateMatrix()
@@ -1571,8 +1576,11 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       fail(error)
     }
   }
+  // The canvas stays hidden until the decorations are ready. Avoid rebuilding
+  // the shadow map and drawing a partial scene after each worker message.
+  let ready = false
   function wake() {
-    if (!frame && !disposed && !failed) frame = requestAnimationFrame(draw)
+    if (ready && !frame && !disposed && !failed) frame = requestAnimationFrame(draw)
   }
   function visibility() {
     if (document.hidden) {
@@ -1592,7 +1600,10 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   canvas.addEventListener('webglcontextlost', contextLost)
 
   return {
-    ready: decor.ready,
+    ready: decor.ready.then(() => {
+      ready = true
+      wake()
+    }),
     // While reading, redraw the island only when its view or contents change.
     setBackdrop(value: boolean) {
       backdrop = value
@@ -1618,7 +1629,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
         const sprite = residentMeshes[index]
         const map = sprite.mesh.material.map
         if (!map) continue
-        const sheet = map === sprite.swimTexture ? sprite.swimBuffer : sprite.buffer
+        const sheet = sprite.sheet.buffer
         const uv = map.transformUv(hit.uv)
         const x = Math.min(sheet.width - 1, Math.floor(uv.x * sheet.width))
         const y = Math.min(sheet.height - 1, Math.floor(uv.y * sheet.height))
@@ -1642,37 +1653,54 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     // Rebuild the affected terrain patches, decoration batches and shoreline.
     updateTiles(indices: number[]) {
       if (!indices.length || failed || disposed) return
-      let minX = Infinity
-      let minY = Infinity
-      let maxX = -Infinity
-      let maxY = -Infinity
+      const terrainTiles: number[] = []
+      let minX = Infinity,
+        minY = Infinity,
+        maxX = -Infinity,
+        maxY = -Infinity
+      let heightChanged = false
       for (const index of indices) {
-        const x = index % world.columns
-        const y = Math.floor(index / world.columns)
-        minX = Math.min(minX, x)
-        minY = Math.min(minY, y)
-        maxX = Math.max(maxX, x)
-        maxY = Math.max(maxY, y)
+        const ground = world.ground[index]
+        const elevation = world.elevation[index]
+        if (ground !== rendered.ground[index]) {
+          rendered.ground[index] = ground
+          const x = index % world.columns
+          const y = Math.floor(index / world.columns)
+          minX = Math.min(minX, x)
+          minY = Math.min(minY, y)
+          maxX = Math.max(maxX, x)
+          maxY = Math.max(maxY, y)
+        } else if (elevation === rendered.elevation[index]) continue
+        if (elevation !== rendered.elevation[index]) {
+          rendered.elevation[index] = elevation
+          heightChanged = true
+        }
+        terrainTiles.push(index)
       }
       try {
-        const cells = TILE_SIZE / SHORE_CELL
-        // A whole-island change (reset) only needs one pass.
-        updateShoreField(
-          world,
-          field,
-          (minX - 1) * cells,
-          (minY - 1) * cells,
-          (maxX + 2) * cells,
-          (maxY + 2) * cells
-        )
-        elevationTexture.needsUpdate = true
-        shoreTexture.needsUpdate = true
-        lakeTexture.needsUpdate = true
-        springs = findSprings()
+        if (minX <= maxX) {
+          const cells = TILE_SIZE / SHORE_CELL
+          const { coastChanged, lakeChanged } = updateShoreField(
+            world,
+            field,
+            (minX - 1) * cells,
+            (minY - 1) * cells,
+            (maxX + 2) * cells,
+            (maxY + 2) * cells
+          )
+          if (coastChanged) shoreTexture.needsUpdate = true
+          if (lakeChanged) {
+            lakeTexture.needsUpdate = true
+            springs = findSprings()
+          }
+        }
+        if (heightChanged) elevationTexture.needsUpdate = true
+        if (terrainTiles.length) {
+          const dirty = terrain.update(terrainTiles)
+          if (editing || gridMeshes.size) syncGrid(dirty)
+        }
         settleResidents(world, residents)
-        terrain.update(indices)
         decor.update(indices)
-        if (editing) syncGrid()
         renderer.shadowMap.needsUpdate = true
       } catch (error) {
         fail(error)
@@ -1704,7 +1732,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     },
     setEditing(value: boolean) {
       editing = value
-      if (editing) syncGrid()
+      if (editing && !gridMeshes.size) syncGrid(terrain.patches.keys())
       grid.visible = editing
       if (!editing) this.setCursor(null)
       wake()

@@ -1,4 +1,5 @@
-import { type BlogPostSummary, sortBlogPostsNewestFirst } from './blog-post'
+import type { BlogPostSummary } from './blog-post'
+import { sortBlogPostsNewestFirst } from './post-dates'
 
 export function getRelatedPosts(post: BlogPostSummary, posts: BlogPostSummary[]) {
   const tags = new Set(post.tags)

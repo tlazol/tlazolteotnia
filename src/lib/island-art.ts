@@ -30,7 +30,7 @@ import {
   valueNoise,
   WATER,
   WHITESAND
-} from './island-world'
+} from './island-world.ts'
 
 // ---- Shared pixel helpers -------------------------------------------------
 
@@ -199,6 +199,10 @@ for (const ground of [
 // always join up with their neighbors. Decks are the exception: boards keep to
 // their tiles, and the shore neither erodes toward a deck nor grows around it.
 export function terrainClass(world: IslandWorld, px: number, py: number) {
+  return sampleGround(world, px, py, false)
+}
+
+function sampleGround(world: IslandWorld, px: number, py: number, shoreOnly: boolean) {
   const own = groundAt(world, Math.floor(px / TILE_SIZE), Math.floor(py / TILE_SIZE))
   if (own === DECK) return DECK
   const u = (px + 0.5) / TILE_SIZE - 0.5
@@ -213,14 +217,39 @@ export function terrainClass(world: IslandWorld, px: number, py: number) {
   const g11 = groundAt(world, x0 + 1, y0 + 1)
   // Inside one ground the blend below always picks that ground, so skip it.
   if (g00 === g10 && g00 === g01 && g00 === g11) return g00
-  const mix = (a: number, b: number, c2: number, d: number) =>
-    a + (b - a) * fx + (c2 - a) * fy + (a - b - c2 + d) * fx * fy
-  const solid = (g: Ground) => +(g !== WATER && (own !== WATER || g !== DECK))
-  const land = mix(solid(g00), solid(g10), solid(g01), solid(g11))
+  const a = +(g00 !== WATER && (own !== WATER || g00 !== DECK))
+  const b = +(g10 !== WATER && (own !== WATER || g10 !== DECK))
+  const c = +(g01 !== WATER && (own !== WATER || g01 !== DECK))
+  const d = +(g11 !== WATER && (own !== WATER || g11 !== DECK))
+  const land = blend(a, b, c, d, fx, fy)
   if (land === 0) return WATER
+  // The sea shader only needs to distinguish open water, dry land and pools.
+  // Keep the exact blend where pools meet other grounds.
+  const dry = shoreOnly && !(poolMasks[g00] || poolMasks[g10] || poolMasks[g01] || poolMasks[g11])
+  if (dry && land === 1) return SAND
   const noise =
     (valueNoise(px / 9, py / 9, 3) - 0.5) * 0.55 + (hash2(px >> 1, py >> 1, 9) - 0.5) * 0.1
   if (land <= 0.5 + noise) return WATER
+  if (dry) return SAND
+  return blendGround(g00, g10, g01, g11, land, px, py, fx, fy)
+}
+
+function blend(a: number, b: number, c: number, d: number, fx: number, fy: number) {
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
+}
+
+function blendGround(
+  g00: Ground,
+  g10: Ground,
+  g01: Ground,
+  g11: Ground,
+  land: number,
+  px: number,
+  py: number,
+  fx: number,
+  fy: number
+) {
+  const mix = (a: number, b: number, c: number, d: number) => blend(a, b, c, d, fx, fy)
   const share = (g: Ground) => mix(+(g00 === g), +(g10 === g), +(g01 === g), +(g11 === g))
   // How much of this spot belongs to grounds of one family.
   const cover = (family: number) =>
@@ -758,11 +787,10 @@ export const groundTextures: Record<LandGround, { pixel: Pixel; ramp: RampName }
   [HOTSPRING]: { ramp: 'springBank', pixel: clear }
 }
 
-const poolMasks: Partial<Record<Ground, number>> = {
-  [SWAMP]: 255,
-  [SHALLOWS]: POOL_MASK.shallows,
-  [HOTSPRING]: POOL_MASK.spring
-}
+const poolMasks = new Uint8Array(GROUND_COUNT)
+poolMasks[SWAMP] = 255
+poolMasks[SHALLOWS] = POOL_MASK.shallows
+poolMasks[HOTSPRING] = POOL_MASK.spring
 
 // Distance from each 2×2 pixel cell to the nearest land, for the sea's depth
 // colors and the surf, and which cells are fresh water, and of which kind.
@@ -777,52 +805,92 @@ export function createShoreField(world: IslandWorld) {
     height,
     land: new Uint8Array(width * height),
     lake: new Uint8Array(width * height),
-    distance: new Uint8Array(width * height),
+    distance: new Uint8Array(width * height).fill(255),
     // The same distances carried on past the map's edge, as far as they reach,
     // so the sea's colors run out into the open water instead of stopping there.
-    sea: new Uint8Array((width + 2 * SHORE_RANGE) * (height + 2 * SHORE_RANGE))
+    sea: new Uint8Array((width + 2 * SHORE_RANGE) * (height + 2 * SHORE_RANGE)).fill(255)
   }
 }
 export type ShoreField = ReturnType<typeof createShoreField>
 
-const FAR = 1e9
-
-// One pass of the exact squared-distance transform (Felzenszwalb & Huttenlocher).
-function transformLine(
-  f: Float32Array,
-  n: number,
-  out: Float32Array,
-  hull: Int32Array,
-  bounds: Float32Array
+// Distances saturate one SHORE_RANGE away from land. Only the output within
+// that radius of a changed cell can change, and only land up to one more
+// radius away can influence it. Include the sea beyond the island's edges.
+function updateDistances(
+  field: ShoreField,
+  left: number,
+  top: number,
+  right: number,
+  bottom: number
 ) {
-  let k = 0
-  hull[0] = 0
-  bounds[0] = -FAR
-  bounds[1] = FAR
-  for (let q = 1; q < n; q++) {
-    let s = 0
-    while (k >= 0) {
-      const p = hull[k]
-      s = (f[q] + q * q - (f[p] + p * p)) / (2 * q - 2 * p)
-      if (s > bounds[k]) break
-      k--
+  const { width, height, land, sea, distance } = field
+  const pad = SHORE_RANGE
+  const stride = width + 2 * pad
+  const y0 = top - pad,
+    y1 = bottom + pad
+  const x0 = left - pad,
+    x1 = right + pad
+  const first = Math.max(0, x0 - pad)
+  const last = Math.min(width, x1 + pad)
+  const span = last - first
+  const vertical = new Uint8Array(span * (y1 - y0)).fill(pad)
+  // Binary input: a downwards and an upwards scan find the nearest land
+  // in a column, without constructing a parabola for every cell.
+  for (let x = first; x < last; x++) {
+    let nearest = y0 - pad
+    for (let y = Math.max(0, y0 - pad); y < y1; y++) {
+      if (y < height && land[y * width + x]) nearest = y
+      if (y >= y0) vertical[(y - y0) * span + x - first] = Math.min(pad, y - nearest)
     }
-    k++
-    hull[k] = q
-    bounds[k] = s
-    bounds[k + 1] = FAR
+    nearest = y1 + pad
+    for (let y = Math.min(height, y1 + pad) - 1; y >= y0; y--) {
+      if (y >= 0 && land[y * width + x]) nearest = y
+      if (y >= y1) continue
+      const i = (y - y0) * span + x - first
+      vertical[i] = Math.min(vertical[i], nearest - y)
+    }
   }
-  k = 0
-  for (let q = 0; q < n; q++) {
-    while (bounds[k + 1] < q) k++
-    const p = hull[k]
-    out[q] = (q - p) * (q - p) + f[p]
+  // Horizontal pass of the exact squared-distance transform (Felzenszwalb
+  // & Huttenlocher). Keep only columns with reachable land on the hull.
+  const hull = new Int32Array(span)
+  const bounds = new Float64Array(span + 1)
+  const squared = new Int32Array(span)
+  for (let y = y0; y < y1; y++) {
+    let k = -1
+    for (let q = 0; q < span; q++) {
+      const d = vertical[(y - y0) * span + q]
+      if (d >= pad) continue
+      squared[q] = d * d
+      let s = -Infinity
+      while (k >= 0) {
+        const p = hull[k]
+        s = (squared[q] + q * q - squared[p] - p * p) / (2 * (q - p))
+        if (s > bounds[k]) break
+        k--
+      }
+      hull[++k] = q
+      bounds[k] = s
+    }
+    const row = (y + pad) * stride + pad
+    if (k < 0) sea.fill(255, row + x0, row + x1)
+    else {
+      bounds[k + 1] = Infinity
+      k = 0
+      for (let x = x0; x < x1; x++) {
+        const q = x - first
+        while (bounds[k + 1] < q) k++
+        const p = hull[k]
+        const d2 = (q - p) ** 2 + squared[p]
+        sea[row + x] = d2 >= pad * pad ? 255 : Math.round((Math.sqrt(d2) / pad) * 255)
+      }
+    }
+    if (y >= 0 && y < height) {
+      const start = Math.max(0, x0)
+      distance.set(sea.subarray(row + start, row + Math.min(width, x1)), y * width + start)
+    }
   }
 }
 
-// Resamples land inside a cell rectangle (cell centers), then recomputes every
-// distance: the transform is linear in the field's size, so a whole pass is
-// cheaper than working out how far an edit reaches.
 export function updateShoreField(
   world: IslandWorld,
   field: ShoreField,
@@ -832,40 +900,29 @@ export function updateShoreField(
   cy1 = field.height
 ) {
   const { width, height } = field
+  let left = width,
+    top = height,
+    right = 0,
+    bottom = 0
+  let lakeChanged = false
   for (let y = Math.max(0, cy0); y < Math.min(height, cy1); y++)
     for (let x = Math.max(0, cx0); x < Math.min(width, cx1); x++) {
-      const kind = terrainClass(world, x * SHORE_CELL + 1, y * SHORE_CELL + 1)
-      field.land[y * width + x] = kind === WATER || kind === DECK ? 0 : 1
-      field.lake[y * width + x] = poolMasks[kind] ?? 0
+      const kind = sampleGround(world, x * SHORE_CELL + 1, y * SHORE_CELL + 1, true)
+      const i = y * width + x
+      const mask = poolMasks[kind]
+      if (field.lake[i] !== mask) {
+        lakeChanged = true
+        field.lake[i] = mask
+      }
+      const land = kind === WATER || kind === DECK ? 0 : 1
+      if (field.land[i] === land) continue
+      field.land[i] = land
+      left = Math.min(left, x)
+      top = Math.min(top, y)
+      right = Math.max(right, x + 1)
+      bottom = Math.max(bottom, y + 1)
     }
-  const pad = SHORE_RANGE
-  const wide = width + 2 * pad
-  const tall = height + 2 * pad
-  const size = Math.max(wide, tall)
-  const f = new Float32Array(size)
-  const out = new Float32Array(size)
-  const hull = new Int32Array(size)
-  const bounds = new Float32Array(size + 1)
-  const squared = new Float32Array(wide * tall)
-  for (let x = 0; x < wide; x++) {
-    const inside = x >= pad && x < pad + width
-    for (let y = 0; y < tall; y++)
-      f[y] =
-        inside && y >= pad && y < pad + height && field.land[(y - pad) * width + x - pad] ? 0 : FAR
-    transformLine(f, tall, out, hull, bounds)
-    for (let y = 0; y < tall; y++) squared[y * wide + x] = out[y]
-  }
-  for (let y = 0; y < tall; y++) {
-    for (let x = 0; x < wide; x++) f[x] = squared[y * wide + x]
-    transformLine(f, wide, out, hull, bounds)
-    for (let x = 0; x < wide; x++)
-      field.sea[y * wide + x] = Math.round(
-        (Math.min(SHORE_RANGE, Math.sqrt(out[x])) / SHORE_RANGE) * 255
-      )
-  }
-  for (let y = 0; y < height; y++)
-    field.distance.set(
-      field.sea.subarray((y + pad) * wide + pad, (y + pad) * wide + pad + width),
-      y * width
-    )
+  const coastChanged = right > left
+  if (coastChanged) updateDistances(field, left, top, right, bottom)
+  return { coastChanged, lakeChanged }
 }

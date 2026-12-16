@@ -18,10 +18,10 @@ export function usePostNavigation(locale: Locale) {
     matchRoute({ to: routes.post, pending: true, includeSearch: false }) ||
     matchRoute({ to: routes.post, includeSearch: false })
   const openSlug = postParams ? postParams.slug : null
-  const loadedSlug = useMatch({
+  const match = useMatch({
     from: routes.postId,
     shouldThrow: false,
-    select: (match) => match.params.slug
+    select: (match) => ({ slug: match.params.slug, title: match.loaderData?.post.title })
   })
   const navigate = useNavigate({ from: '/' })
   // Posts opened from the island close by going back, so they do not stack history entries.
@@ -36,5 +36,6 @@ export function usePostNavigation(locale: Locale) {
     else void navigate({ to: routes.home, search: {} })
   }
 
-  return { openSlug, loaded: openSlug === loadedSlug, closePost }
+  const loaded = openSlug === match?.slug
+  return { openSlug, loaded, title: loaded ? match?.title : undefined, closePost }
 }

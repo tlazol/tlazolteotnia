@@ -2,9 +2,9 @@ export const locales = ['ja', 'en'] as const
 export type Locale = (typeof locales)[number]
 
 export const localeRoutes = {
-  ja: { home: '/', post: '/blog/$slug', townId: '/_town', postId: '/_town/blog/$slug' },
-  en: { home: '/en', post: '/en/blog/$slug', townId: '/en/_town', postId: '/en/_town/blog/$slug' }
-} as const satisfies Record<Locale, { home: string; post: string; townId: string; postId: string }>
+  ja: { home: '/', post: '/blog/$slug', indexId: '/_town/', postId: '/_town/blog/$slug' },
+  en: { home: '/en', post: '/en/blog/$slug', indexId: '/en/_town/', postId: '/en/_town/blog/$slug' }
+} as const satisfies Record<Locale, { home: string; post: string; indexId: string; postId: string }>
 
 export function getDocumentLang(pathname: string): Locale {
   const englishHome = localeRoutes.en.home

@@ -135,14 +135,25 @@ export function createDecor(
       if (!geo) {
         geo = new BufferGeometry()
         const { surface } = data
-        geo.setAttribute('position', new BufferAttribute(surface.position, 3))
-        geo.setAttribute('normal', new BufferAttribute(surface.normal, 3))
-        geo.setIndex(new BufferAttribute(surface.indices, 1))
+        // Tone variants share a shape for their entire lifetime. Reuse the
+        // same attributes so Three only uploads the shape once.
+        const base = batch.geometry.values().next().value
+        geo.setAttribute(
+          'position',
+          base?.attributes.position ?? new BufferAttribute(surface.position, 3)
+        )
+        geo.setAttribute(
+          'normal',
+          base?.attributes.normal ?? new BufferAttribute(surface.normal, 3)
+        )
+        geo.setIndex(base?.index ?? new BufferAttribute(surface.indices, 1))
         const colors = new Uint8Array(surface.slots.length * 3)
-        surface.slots.forEach((slot, i) => {
-          const c = palette[leafToneSlot(slot, tone)]
-          colors.set([c.r, c.g, c.b], i * 3)
-        })
+        for (let i = 0; i < surface.slots.length; i++) {
+          const c = palette[leafToneSlot(surface.slots[i], tone)]
+          colors[i * 3] = c.r
+          colors[i * 3 + 1] = c.g
+          colors[i * 3 + 2] = c.b
+        }
         geo.setAttribute('color', new BufferAttribute(colors, 3, true))
         if (data.kind === 'relic' || data.kind === 'resortLight') {
           geo.setAttribute(
@@ -190,48 +201,57 @@ export function createDecor(
     }
   }
 
+  const materials = new Map<string, MeshLambertMaterial>()
+  function animatedMaterial({ kind, sway, bob }: VoxelResult) {
+    const hasEmission = kind === 'relic' || kind === 'resortLight'
+    const key = `voxel:${sway}:${bob}:${hasEmission}`
+    const cached = materials.get(key)
+    if (cached) return cached
+    const animated = material.clone()
+    animated.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = time
+      shader.vertexShader =
+        'uniform float uTime;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+          #include <begin_vertex>
+          float wave = sin(uTime * 1.8 + instanceMatrix[3].x * 0.3);
+          transformed.x += wave * clamp(position.z / 30.0, 0.0, 1.0) * ${sway.toFixed(2)};
+          transformed.z += wave * ${bob.toFixed(2)};
+        `
+        )
+      if (hasEmission) {
+        shader.vertexShader =
+          'attribute float emission; varying float vEmission;\n' +
+          shader.vertexShader.replace(
+            '#include <color_vertex>',
+            '#include <color_vertex>\nvEmission = emission;'
+          )
+        shader.fragmentShader =
+          'varying float vEmission;\n' +
+          shader.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            `
+              outgoingLight = mix(outgoingLight, vColor.rgb, vEmission);
+              #include <opaque_fragment>
+              gl_FragColor.a = 1.0 - vEmission;
+              `
+          )
+      }
+    }
+    animated.customProgramCacheKey = () => key
+    materials.set(key, animated)
+    return animated
+  }
+
   worker.onmessage = ({ data }: MessageEvent<VoxelResult>) => {
     try {
       const batch = batches.get(`${data.kind}:${data.look}`)
       if (!batch) return
       batch.data = data
       if (data.shades) batch.glass = glassGeometry(data.shades)
-      const animated = material.clone()
-      const hasEmission = data.kind === 'relic' || data.kind === 'resortLight'
-      animated.onBeforeCompile = (shader) => {
-        shader.uniforms.uTime = time
-        shader.vertexShader =
-          'uniform float uTime;\n' +
-          shader.vertexShader.replace(
-            '#include <begin_vertex>',
-            `
-          #include <begin_vertex>
-          float wave = sin(uTime * 1.8 + instanceMatrix[3].x * 0.3);
-          transformed.x += wave * clamp(position.z / 30.0, 0.0, 1.0) * ${data.sway.toFixed(2)};
-          transformed.z += wave * ${data.bob.toFixed(2)};
-        `
-          )
-        if (hasEmission) {
-          shader.vertexShader =
-            'attribute float emission; varying float vEmission;\n' +
-            shader.vertexShader.replace(
-              '#include <color_vertex>',
-              '#include <color_vertex>\nvEmission = emission;'
-            )
-          shader.fragmentShader =
-            'varying float vEmission;\n' +
-            shader.fragmentShader.replace(
-              '#include <opaque_fragment>',
-              `
-              outgoingLight = mix(outgoingLight, vColor.rgb, vEmission);
-              #include <opaque_fragment>
-              gl_FragColor.a = 1.0 - vEmission;
-              `
-            )
-        }
-      }
-      animated.customProgramCacheKey = () => `voxel:${data.sway}:${data.bob}:${hasEmission}`
-      batch.material = animated
+      batch.material = animatedMaterial(data)
       rebuild(batch)
       changed()
       if (--pending === 0) loaded()
@@ -282,10 +302,10 @@ export function createDecor(
       worker.terminate()
       lightBox.dispose()
       glassMaterial.dispose()
+      for (const animated of materials.values()) animated.dispose()
       for (const batch of batches.values()) {
         for (const geometry of batch.geometry.values()) geometry.dispose()
         for (const mesh of batch.meshes) mesh.dispose()
-        batch.material?.dispose()
         batch.glass?.dispose()
         batch.particles?.geometry.dispose()
         batch.firelight?.dispose()

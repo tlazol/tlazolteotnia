@@ -2,7 +2,7 @@ import { Feed } from 'feed'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MarkdownBody } from '#/components/markdown-body'
 import { getPublishedPosts } from '#/lib/blog.server'
-import { getBlogPostModifiedDate, getLatestPostModifiedDate } from '#/lib/blog-post'
+import { getBlogPostModifiedDate, getLatestPostModifiedDate } from '#/lib/post-dates'
 import {
   authorName,
   copyrightCurrentYear,

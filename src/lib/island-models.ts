@@ -9,7 +9,7 @@ import {
   type Outline,
   type RampName,
   rampSlot
-} from './island-palette'
+} from './island-palette.ts'
 import {
   box,
   capsule,
@@ -19,7 +19,7 @@ import {
   roundCone,
   sphere,
   type Vec3
-} from './island-sdf'
+} from './island-sdf.ts'
 import type { DecorKind } from './island-world'
 
 // 'flame' is a drawn flame: steady colors, its tip leaning from side to side.

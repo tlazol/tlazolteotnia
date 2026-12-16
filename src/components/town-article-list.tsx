@@ -1,4 +1,4 @@
-import type { BlogPostSummary } from '#/lib/blog-post'
+import type { TownPostSummary } from '#/lib/blog-post'
 import type { Locale } from '#/lib/locale'
 import { TownPostLink } from './town-post-link'
 
@@ -22,7 +22,7 @@ export function TownArticleList({
   failed
 }: {
   locale: Locale
-  posts: BlogPostSummary[]
+  posts: TownPostSummary[]
   newestSlug?: string
   failed: boolean
 }) {

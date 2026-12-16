@@ -1,3 +1,4 @@
+import { createClientOnlyFn } from '@tanstack/react-start'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import type { Locale } from '#/lib/locale'
@@ -5,7 +6,7 @@ import { observeVisibility } from './observe-visibility'
 
 let mermaidPromise: Promise<typeof import('mermaid')['default']> | undefined
 
-function loadMermaid() {
+const loadMermaid = createClientOnlyFn(() => {
   mermaidPromise ??= import('mermaid').then(({ default: mermaid }) => {
     mermaid.initialize({
       startOnLoad: false,
@@ -32,7 +33,7 @@ function loadMermaid() {
   })
 
   return mermaidPromise
-}
+})
 
 const labels = {
   ja: { title: 'フロー図', failed: '図を表示できませんでした。元の記述を確認する' },
