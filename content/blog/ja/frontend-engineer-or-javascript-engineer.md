@@ -1,7 +1,7 @@
 ---
 title: "その肩書は Front-End Engineer なのか JavaScript Engineer なのか"
 date: "2021-03-10"
-description: "Front-End Engineer と JavaScript Engineer という肩書きの違いを、役割と専門性の観点から考えたメモ。"
+description: "Front-End Engineer と名乗る人の多くは、実は JavaScript Engineer ではないか。HTML、CSS、SEO、パフォーマンス改善、技術選定などのスキルを独断と偏見の比較表にして、肩書きの使い分けを考えた。"
 tags: ["Front-End Engineer", "JavaScript Engineer"]
 draft: false
 ---

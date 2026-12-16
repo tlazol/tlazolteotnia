@@ -1,7 +1,7 @@
 ---
 title: "NightmareJSとphantomJSとpuppeteerのパフォーマンス検証してみた"
 date: "2018-01-29"
-description: "リリース後5分以内に重要なURLへe2eテストを行うため、主要なヘッドレスブラウザのパフォーマンスを検証したメモ。"
+description: "リリース後すぐに重要な URL へ E2E テストをかけたくて、phantomJS、NightmareJS、puppeteer の速さを比べた。Yahoo のトップの画面キャプチャを取るまでの時間を測り、puppeteer を採用した。"
 tags: ["JavaScript", "Node.js", "PhantomJS", "nightmarejs", "puppeteer"]
 draft: false
 ---

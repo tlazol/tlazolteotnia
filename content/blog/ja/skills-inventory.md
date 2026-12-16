@@ -1,7 +1,7 @@
 ---
 title: "Skills の棚卸しするぞい！"
 date: "2026-10-21"
-description: "AI エージェントに入れている Skills を一覧にして、いまの自分に必要なものを考える。"
+description: "AI エージェントに入れている Skills を一覧にして棚卸しした。いまのモデルなら要らないものを消し、karpathy-guidelines のように消すか悩むものも、まず消して様子を見る。"
 tags: ["AI", "Skills", "Codex"]
 draft: false
 ---

@@ -1,7 +1,7 @@
 ---
 title: "currentColor 便利だよというお話"
 date: "2021-02-16"
-description: "CSS の `currentColor` を使って色指定を親要素から自然に継承させる便利さを紹介するメモ。"
+description: "CSS の currentColor を使うと、a タグのように既定の色を持つ子要素にも親の color を引き継がせられる。同じ色を何度も書かずに済み、親の color を変えるだけで子の色もまとめて変わる。"
 tags: ["CSS", "color", "currentColor"]
 draft: false
 ---

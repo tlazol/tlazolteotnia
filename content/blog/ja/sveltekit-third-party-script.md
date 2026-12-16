@@ -1,7 +1,7 @@
 ---
 title: "SvelteKit で 3rd Party Script を埋め込む 3 つの方法"
 date: "2023-03-23"
-description: "SvelteKit で広告タグなどの 3rd Party Script を埋め込むための代表的な 3 つの方法を整理したメモ。"
+description: "SvelteKit を 1.0.0 から 1.5.0 に上げた時に得た、広告や GTM などの 3rd Party Script を埋め込む 3 つの方法。svelte:head、svelte:head と @html の合わせ技、browser を使う方法をコード付きで紹介する。"
 tags: ["SvelteKit", "3rd Party Script"]
 draft: false
 ---

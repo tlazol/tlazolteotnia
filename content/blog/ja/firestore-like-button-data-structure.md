@@ -1,7 +1,7 @@
 ---
 title: "NoSQL データベース Cloud Firestore でいいねボタンを作ったらデータ構造を何度も変えた話"
 date: "2021-01-27"
-description: "Cloud Firestore でいいねボタンを作る過程で、データ構造を試行錯誤した記録。"
+description: "Cloud Firestore でいいねボタンを作ったとき、ページごとの数と全体の合計を両立させるためにデータ構造を何度も変えた。通信回数や秒間の書き込み上限で 4 案を比べ、サブコレクションに落ち着くまでの記録。"
 tags: ["Cloud Firestore"]
 draft: false
 ---

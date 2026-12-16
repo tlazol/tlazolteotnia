@@ -1,7 +1,7 @@
 ---
 title: "Dialogflow から Actions Builder への migration した後に 管理画面のシミュレーターでバージョンを戻せなくなる時の対処法"
 date: "2021-05-20"
-description: "Dialogflow から Actions Builder へ移行後、シミュレーターで旧バージョンに戻せない時の対処法。"
+description: "Dialogflow から Actions Builder へ移行した後、シミュレーターで Dialogflow 版を起動できなくなる。アクションのページでユーザデータをリセットしてからバージョンを指定する、データ引き継ぎテストのための対処法。"
 tags: ["Dialogflow", "Actions Builder", "migration"]
 draft: false
 ---

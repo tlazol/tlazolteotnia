@@ -1,7 +1,7 @@
 ---
 title: "ローカルにインストールしている Docker daemon（Colima）が macOS 更新のたびに落ちるから備忘録を残すスレ"
 date: "2026-07-22"
-description: "macOS の更新後に Colima が起動しなくなった場合の復旧手順をまとめたメモ。毎回落ちるのやめてほしい。"
+description: "macOS を更新するたびに Colima（Docker daemon）が落ちるので、状態の確認、起動の試行、強制停止、再起動のコマンドを備忘録に残した。毎回落ちるのやめてほしい。"
 tags: ["Colima", "Docker", "macOS"]
 draft: false
 ---

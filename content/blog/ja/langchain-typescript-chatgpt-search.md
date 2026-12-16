@@ -1,7 +1,7 @@
 ---
 title: "LangChain + TypeScript で chatGPT が知らないことも答えてもらう（ソースコード付き）"
 date: "2023-04-07"
-description: "LangChain と TypeScript を使い、ChatGPT が知らない最新情報を検索や Web 取得で補わせる実装メモ。"
+description: "ChatGPT が知らない情報を、LangChain と TypeScript で答えさせる実装メモ。SerpAPI で Google 検索させる方法と、Puppeteer で集めたページを pinecone に入れて答えさせる方法を、ソースコード付きで試す。"
 tags: ["LangChain", "TypeScript", "chatGPT"]
 draft: false
 ---

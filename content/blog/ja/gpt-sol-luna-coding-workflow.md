@@ -1,7 +1,7 @@
 ---
 title: "GPT-6.1 Sol で設計して GPT-6 Luna で開発ループさせる"
 date: "2026-11-11"
-description: "Sol high で設計し、Luna xhigh / max で実装する。作業の分け方、引き継ぐ内容、Sol に戻す条件を考えた。"
+description: "利用上限を気にしながら、GPT-6.1 Sol high で調査と spec.md 作りを、GPT-6 Luna xhigh / max で開発ループを回す。仕様を小さく分けることと、Luna に渡すプロンプトも Sol に書かせる流れをまとめた。"
 tags: ["AI", "Codex", "GPT"]
 draft: false
 ---

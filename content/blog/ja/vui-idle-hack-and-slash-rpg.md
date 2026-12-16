@@ -1,7 +1,7 @@
 ---
 title: "VUIで放置系ハクスラRPGを作った話"
 date: "2019-03-15"
-description: "VUI で放置系ハクスラ RPG を作った時の設計、会話、実装上の工夫をまとめた記事。"
+description: "Google アシスタント向けに、声で遊ぶ放置系ハクスラ RPG「勇者と逆さまの塔」を作った経緯と工夫。Push 通知や Table card の実装、武器の鑑定の簡略化、武器パラメータの統一、8 つの職業の作り方。"
 tags: ["GoogleAssistant", "actionsongoogle", "スマートスピーカー", "dialogflow", "vui"]
 draft: false
 ---

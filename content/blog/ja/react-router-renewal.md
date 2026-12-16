@@ -1,7 +1,7 @@
 ---
 title: "SvelteKit から React Router でサイトをリニューアルした話"
 date: "2026-05-15"
-description: "SvelteKit で作っていた 0rga.org を React Router で作り直したときの構成、Markdown 移行、UI の作り直しについての記録。"
+description: "SvelteKit で作っていた 0rga.org を React Router v7 で作り直した記録。Contentful をやめて記事を Markdown ファイルで管理し、marked で React の要素に描画する仕組み、コードブロックの改善、UI の作り直しについて。"
 tags: ["React Router", "React", "SvelteKit"]
 draft: false
 ---

@@ -1,7 +1,7 @@
 ---
 title: "SSMLで発話できない文字を発話する方法"
 date: "2019-06-13"
-description: "SSML でそのまま発話できない文字を Google アシスタントに読ませるための方法をまとめたメモ。"
+description: "Google アシスタントが発話できない「垓」などの漢数字を、SSML で読み上げさせる方法。sub や say-as を組み合わせたパターンを試し、「100垓円」を「ヒャクガイエン」と発話させるまでの記録。"
 tags: ["actionsongoogle", "SSML", "Googleアシスタント"]
 draft: false
 ---

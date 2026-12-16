@@ -1,7 +1,7 @@
 ---
 title: "チャット UI を作るなら Enter = 送信の文化圏の人たちは Enter = 変換確定の文化圏を考慮しろ"
 date: "2026-07-16"
-description: "Enter キーで送信するチャット UI が、IME で変換を確定する利用者の誤送信を招く問題について考えた雑記。"
+description: "Enter キーで送信するチャット UI は、Enter で変換を確定する IME 利用者の誤送信を招く。「Enter キーで送信しない」設定が増えてきた今も、世界中の利用者を考えた設計をしてほしいという雑記。"
 tags: ["UI", "IME", "i18n"]
 draft: false
 ---

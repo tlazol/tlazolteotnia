@@ -1,7 +1,7 @@
 ---
 title: "Firebase と Contentful で自分だけの Markdown で書ける Blog を作る"
 date: "2020-12-17"
-description: "Firebase と Contentful を使い、Markdown で書ける自分用ブログを作った手順の記録。"
+description: "Contentful でブログ記事を Markdown で書き、Firebase の Cloud Functions と Hosting で公開する自分用ブログの作り方。Express.js、contentful.js、markdown-it を使う手順を、スクリーンショットとコード付きで解説する。"
 tags: ["Firebase", "Contentful", "Markdown"]
 draft: false
 ---

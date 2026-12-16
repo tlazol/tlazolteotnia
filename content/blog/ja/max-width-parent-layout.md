@@ -1,7 +1,7 @@
 ---
 title: "max-width を 親に書かないでほしいと言うお話"
 date: "2021-03-09"
-description: "親要素に `max-width` を置くレイアウトが子要素の自由度を下げる問題を整理した CSS 記事。"
+description: "親要素に max-width を書くと、一部の子要素だけを横幅いっぱいにするデザイン変更に対応できなくなる。max-width を子要素に書けば見た目は同じまま拡張しやすくなることを、コードと画面で説明する。"
 tags: ["CSS", "max-width"]
 draft: false
 ---

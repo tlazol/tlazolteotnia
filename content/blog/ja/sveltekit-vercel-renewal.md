@@ -1,7 +1,7 @@
 ---
 title: "SvelteKit + Vercel でサイトをリニューアルした話"
 date: "2022-01-05"
-description: "SvelteKit と Vercel でサイトをリニューアルした時の技術選定、実装、所感をまとめた記録。"
+description: "Svelte と ConoHa で作っていたサイトを、SvelteKit と Vercel でリニューアルした。乗り換えた理由と、ファイルシステムベースのルーティングや表示の速さなど、それぞれの良かった点と気になった点をまとめた。"
 tags: ["SvelteKit", "Vercel"]
 draft: false
 ---

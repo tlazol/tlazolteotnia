@@ -1,7 +1,7 @@
 ---
 title: "Google アシスタントアクションを、ActionsBuilderにマイグレートする際のtransactionsでの注意点"
 date: "2020-11-04"
-description: "Actions Builder へ移行する際の transactions 設定で注意したい点をまとめたメモ。"
+description: "Google アシスタントのアクションを Actions Builder へ移行したとき、transactions で 403 PERMISSION_DENIED が出た原因のメモ。jwtClient の service account key は元のプロジェクトで、entitlement の消費は新規プロジェクトの key で発行する。"
 tags: ["GoogleAssistant", "ActionsBuilder"]
 draft: false
 ---

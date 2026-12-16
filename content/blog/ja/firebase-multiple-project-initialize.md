@@ -1,7 +1,7 @@
 ---
 title: "ひとつのアプリで複数の Firebase プロジェクトを使う時の Initialize のやり方"
 date: "2021-01-14"
-description: "ひとつのアプリから複数の Firebase プロジェクトを初期化して使う方法をまとめたメモ。"
+description: "ひとつのアプリで複数の Firebase プロジェクトを使うと、2 つめからはユニークな名前が必要になる。firebase.apps.length で初期化済みかを確かめ、2 つめ以降にだけ名前を付けるコードを紹介するメモ。"
 tags: ["JavaScript", "Firebase", "Cloud Firestore"]
 draft: false
 ---

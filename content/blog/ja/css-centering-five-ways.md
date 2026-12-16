@@ -1,7 +1,7 @@
 ---
 title: "CSS で上下左右中央揃えにする 5 つの方法"
 date: "2021-07-21"
-description: "CSS で要素を上下左右中央に揃える 5 つの方法と、それぞれの使いどころを整理したメモ。"
+description: "CSS で要素を上下左右中央に揃える 5 つの方法を、コード付きで紹介する。flexbox、table-cell、line-height、position と margin: auto、transform を使うやり方と、それぞれの注意点。"
 tags: ["CSS", "上下左右中央揃え"]
 draft: false
 ---

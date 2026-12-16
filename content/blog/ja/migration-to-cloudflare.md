@@ -1,7 +1,7 @@
 ---
 title: "Vercel から Cloudflare に移行した話"
 date: "2026-07-06"
-description: "0rga.org を Vercel から Cloudflare へ移行したときの構成変更、OG 画像生成、デザイン変更をまとめた記録。"
+description: "0rga.org を Vercel から Cloudflare に移行した備忘録。移行した理由と月額の節約、AI と進めた Workers 向けの構成変更、OG 画像を静的生成に変えたこと、ついでのデザイン変更を人力で書いた。"
 tags: ["Cloudflare", "Vercel", "React Router"]
 draft: false
 ---
