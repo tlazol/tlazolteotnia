@@ -42,4 +42,6 @@ That's all.
 
 ---
 
-*Originally published on [0rga.org](https://0rga.org/en/blog/people-who-use-enter-to-send-need-to-think-about-people-who-use-it-to-convert).*
+**Related post**
+
+- [How AGENTS.md and automated tests guide a coding agent](https://0rga.org/en/blog/understanding-harnesses-again)

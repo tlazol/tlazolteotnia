@@ -140,4 +140,7 @@ If there's a next time, I want to put what I learned to use.
 
 ---
 
-*Originally published on [0rga.org](https://0rga.org/en/blog/designing-a-data-platform-with-codex).*
+**Related posts**
+
+- [How I work with AI agents when there's no source code to rely on](https://0rga.org/en/blog/ai-agents-without-ssot)
+- [Where skills, tests, and code reviews fit in an AI agent's harness](https://0rga.org/en/blog/understanding-harnesses-again)

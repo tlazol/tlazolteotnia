@@ -97,4 +97,7 @@ On projects without an SSOT or anything like it, I recommend breaking down what 
 
 ---
 
-*Originally published on [0rga.org](https://0rga.org/en/blog/ai-agents-without-ssot).*
+**Related posts**
+
+- [How I get AI to cut the fluff from technical writing](https://0rga.org/en/blog/anti-poem-skill)
+- [What I learned when Codex dug up an old design from Git history](https://0rga.org/en/blog/designing-a-data-platform-with-codex)

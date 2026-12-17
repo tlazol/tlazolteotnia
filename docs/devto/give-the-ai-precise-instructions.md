@@ -232,4 +232,7 @@ I realized that if I don't keep training this skill of putting an image into wor
 
 ---
 
-*Originally published on [0rga.org](https://0rga.org/en/blog/give-the-ai-precise-instructions).*
+**Related posts**
+
+- [Why I built a skill to stop AI from writing poetry in technical docs](https://0rga.org/en/blog/anti-poem-skill)
+- [How I give an AI agent the context it needs to write a report](https://0rga.org/en/blog/ai-agents-without-ssot)

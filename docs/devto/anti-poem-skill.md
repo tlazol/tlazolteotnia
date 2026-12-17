@@ -118,4 +118,7 @@ This is a skill for keeping my peace of mind.
 
 ---
 
-*Originally published on [0rga.org](https://0rga.org/en/blog/anti-poem-skill).*
+**Related posts**
+
+- [What I do before asking an AI agent to write a proposal](https://0rga.org/en/blog/ai-agents-without-ssot)
+- [How I rewrote an image prompt five times to recreate an old drawing](https://0rga.org/en/blog/give-the-ai-precise-instructions)

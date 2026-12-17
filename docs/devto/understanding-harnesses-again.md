@@ -97,4 +97,7 @@ Here's to working together, harness.
 
 ---
 
-*Originally published on [0rga.org](https://0rga.org/en/blog/understanding-harnesses-again).*
+**Related posts**
+
+- [What happened when I let Codex design a data platform and had to start over 13 times](https://0rga.org/en/blog/designing-a-data-platform-with-codex)
+- [How I work with AI agents when there's no source code to serve as the single source of truth](https://0rga.org/en/blog/ai-agents-without-ssot)
