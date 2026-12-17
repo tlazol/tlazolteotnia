@@ -1,17 +1,40 @@
 import { Link } from '@tanstack/react-router'
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { memo, type RefObject, useEffect, useRef, useState } from 'react'
+import type { TownPostSummary } from '#/lib/blog-post'
+import { loadMenuFonts } from '#/lib/fonts'
 import { infoPageLabels, infoPagePaths, infoPages } from '#/lib/info-pages'
 import { type Locale, localeRoutes } from '#/lib/locale'
 import { artStationUrl, authorAccount, authorName, siteName, xUrl } from '#/lib/site'
 import { SiteWordmark } from './site-wordmark'
+import { listText, TownArticleList } from './town-article-list'
+
+const MemoArticleList = memo(TownArticleList)
+const profile = `@${authorAccount} · Art, code & little experiments.`
+const menuLinks = [
+  [artStationUrl, 'ArtStation ↗'],
+  [xUrl, 'X / Twitter ↗'],
+  ['/rss.xml', 'RSS'],
+  ['/atom.xml', 'Atom']
+]
+
+function menuLabels(locale: Locale) {
+  return [
+    authorName,
+    profile,
+    'Town',
+    ...menuLinks.map(([, label]) => label),
+    ...infoPages.map((page) => infoPageLabels[page][locale]),
+    ...Object.values(listText[locale])
+  ].join(' ')
+}
 
 export function SiteHeader({
-  children,
+  posts,
   revealMenu,
   toggleRef,
   locale
 }: {
-  children: ReactNode
+  posts: TownPostSummary[]
   locale: Locale
   revealMenu: boolean
   toggleRef: RefObject<HTMLButtonElement | null>
@@ -25,6 +48,7 @@ export function SiteHeader({
 
   useEffect(() => {
     if (!open) return
+    void loadMenuFonts(menuLabels(locale), posts)
     function dismiss(event: PointerEvent) {
       if (event.target instanceof Element && event.target.closest('dialog')) return
       if (event.target instanceof Node && !header.current?.contains(event.target)) setOpen(false)
@@ -41,7 +65,7 @@ export function SiteHeader({
       document.removeEventListener('pointerdown', dismiss)
       document.removeEventListener('keydown', handleEscape)
     }
-  }, [open, toggleRef])
+  }, [open, toggleRef, locale, posts])
 
   return (
     <header className="site-header" ref={header}>
@@ -63,7 +87,7 @@ export function SiteHeader({
       <div className="site-menu" id="site-menu" hidden={!open}>
         <div className="site-menu__profile">
           <strong>{authorName}</strong>
-          <span>@{authorAccount} · Art, code & little experiments.</span>
+          <span>{profile}</span>
         </div>
         <nav
           aria-label={locale === 'en' ? 'Site menu' : 'サイトメニュー'}
@@ -74,17 +98,23 @@ export function SiteHeader({
           <Link to={localeRoutes[locale].home} activeOptions={{ exact: true }}>
             Town
           </Link>
-          <a href={artStationUrl}>ArtStation ↗</a>
-          <a href={xUrl}>X / Twitter ↗</a>
-          <a href="/rss.xml">RSS</a>
-          <a href="/atom.xml">Atom</a>
+          {menuLinks.map(([href, label]) => (
+            <a key={href} href={href}>
+              {label}
+            </a>
+          ))}
           {infoPages.map((page) => (
             <Link key={page} to={infoPagePaths[page][locale]}>
               {infoPageLabels[page][locale]}
             </Link>
           ))}
         </nav>
-        {children}
+        <MemoArticleList
+          locale={locale}
+          posts={posts}
+          newestSlug={posts[0]?.slug}
+          failed={revealMenu}
+        />
       </div>
     </header>
   )

@@ -1,39 +1,58 @@
-// Web fonts come from Google Fonts. Their stylesheets are added by public/load-fonts.js
+import { townText } from '#/components/town-text'
+import type { TownPostSummary } from '#/lib/blog-post'
+import { localeRoutes, locales } from '#/lib/locale'
+
+// Text fonts come from Google Fonts. Their stylesheets are added by public/load-fonts.js
 // (an async first-party script, so the CSP allows it by host) instead of a <link> in
 // the HTML: a parser-inserted stylesheet blocks the first paint until Google answers,
-// and the full stylesheet is over 100 KB compressed. Text first paints in a fallback
-// font and swaps in when the font arrives, as display=swap already did.
+// so text first paints in a fallback font and swaps in when the font arrives.
 
 const googleFonts = 'https://fonts.googleapis.com/css2'
 
-/** Body text (Noto Sans JP) and code, bylines and labels (IBM Plex Mono), on every page. */
-export const textFontsHref = `${googleFonts}?family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap`
+// Share the variable range so both stylesheets contribute glyphs to the same face.
+// A static 700 subset would take precedence over the full range for bold text.
+const noto = 'family=Noto+Sans+JP:wght@400..700'
+export const textFontsHref = `${googleFonts}?family=IBM+Plex+Mono:wght@400;500;600;700&${noto}&display=swap`
 
-/** Article title stickers and the town's speech bubbles only. */
-export const displayFontHref = `${googleFonts}?family=WDXL+Lubrifont+JP+N&display=swap`
+// Only static public characters belong in a third-party URL. Never include a
+// visitor's selection, island state or quota.
+function islandFontsHref(labels: string) {
+  const text = encodeURIComponent([...new Set(labels)].join(''))
+  return `${googleFonts}?family=IBM+Plex+Mono:wght@700&${noto}&text=${text}&display=swap`
+}
+
+/** Only the loading message, editor tab and NEW badge are visible on arrival. */
+export function initialTextFontsHref(routeId: string | undefined) {
+  const locale = locales.find((key) => localeRoutes[key].indexId === routeId)
+  if (!locale) return textFontsHref
+  const { sailing, editor } = townText[locale]
+  return islandFontsHref(`${sailing}${editor}NEW`)
+}
 
 function loaderScript(href: string) {
   return { src: `/load-fonts.js?href=${encodeURIComponent(href)}`, async: true }
 }
 
 /** Head entries for every page: fetch the text fonts early without blocking the paint. */
-export function getTextFontHead() {
+export function getTextFontHead(routeId: string | undefined) {
+  const href = initialTextFontsHref(routeId)
   return {
     links: [
       { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
       { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' as const },
-      { rel: 'preload', as: 'style', href: textFontsHref }
+      { rel: 'preload', as: 'style', href }
     ],
-    scripts: [loaderScript(textFontsHref)]
+    scripts: [loaderScript(href)]
   }
 }
 
-/** Head scripts for article pages, whose title shows the display font before JS runs. */
-export function getDisplayFontScripts() {
-  return [loaderScript(displayFontHref)]
-}
-
 const stylesheets = new Map<string, Promise<void>>()
+
+function findStylesheet(href: string) {
+  return Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).find(
+    (element) => element.getAttribute('href') === href
+  )
+}
 
 /**
  * Adds a font stylesheet once (unless load-fonts.js already did) and resolves when it
@@ -44,9 +63,7 @@ function loadStylesheet(href: string) {
   let loading = stylesheets.get(href)
   if (loading) return loading
   loading = new Promise<void>((resolve) => {
-    let link = Array.from(
-      document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')
-    ).find((element) => element.getAttribute('href') === href)
+    let link = findStylesheet(href)
     if (link?.sheet) {
       resolve()
       return
@@ -55,7 +72,13 @@ function loadStylesheet(href: string) {
       link = document.createElement('link')
       link.rel = 'stylesheet'
       link.href = href
-      document.head.appendChild(link)
+      // Later @font-face rules win. Keep the small UI subsets last so opening
+      // a post doesn't fetch the same toolbar glyphs again in much larger files.
+      const before =
+        href === textFontsHref
+          ? document.head.querySelector('link[rel="stylesheet"][href*="&text="]')
+          : null
+      document.head.insertBefore(link, before)
     }
     link.addEventListener('load', () => resolve(), { once: true })
     link.addEventListener('error', () => resolve(), { once: true })
@@ -70,6 +93,31 @@ export function loadTextFonts() {
   return loadStylesheet(textFontsHref)
 }
 
-export function loadDisplayFont() {
-  return loadStylesheet(displayFontHref)
+export function loadEditorFonts(labels: string) {
+  if (findStylesheet(textFontsHref)?.sheet) return
+  return loadStylesheet(islandFontsHref(labels))
+}
+
+// Use the same sorted character set for everyone viewing this edition. Split
+// long URLs between code points, keeping the count and New badge together in
+// the first request. Only those labels need the monospace face.
+export function loadMenuFonts(labels: string, posts: readonly Pick<TownPostSummary, 'title'>[]) {
+  if (findStylesheet(textFontsHref)?.sheet) return
+  const mono = '0123456789New'
+  const chars = new Set(labels + posts.map((post) => post.title).join(''))
+  for (const char of mono) chars.delete(char)
+  const requests = []
+  let families = `family=IBM+Plex+Mono:wght@400&${noto}`
+  let text = mono
+  for (const char of [...chars].sort()) {
+    const encoded = encodeURIComponent(char)
+    if (text.length + encoded.length > 1800) {
+      requests.push(loadStylesheet(`${googleFonts}?${families}&text=${text}&display=swap`))
+      families = noto
+      text = ''
+    }
+    text += encoded
+  }
+  requests.push(loadStylesheet(`${googleFonts}?${families}&text=${text}&display=swap`))
+  return Promise.all(requests)
 }

@@ -3,11 +3,15 @@ import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '#/components/error-page'
 import { getHomeData } from '#/lib/blog.functions'
+import { textFontsHref } from '#/lib/fonts'
 import type { Locale } from '#/lib/locale'
 import { routeTree } from '#/routeTree.gen'
 
 vi.mock('../src/app.css?url', () => ({ default: '/app.css' }))
 vi.mock('../src/stickers.css?url', () => ({ default: '/stickers.css' }))
+vi.mock('virtual:title-fonts', () => ({
+  default: { ja: '/assets/titles-ja.woff2', en: '/assets/titles-en.woff2' }
+}))
 
 vi.mock('#/lib/blog.functions', async () => {
   const { getRelatedPosts } = await import('#/lib/related-posts')
@@ -64,6 +68,36 @@ async function renderRoute(url: string) {
 }
 
 describe('post modal routes', () => {
+  it.each(['/', '/en'])(
+    'keeps full font stylesheets out of the initial head at %s',
+    async (url) => {
+      const html = await renderRoute(url)
+      const head = html.slice(0, html.indexOf('</head>'))
+      expect(head).toMatch(/<link rel="preload" as="style" href="[^"]*&amp;text=/)
+      expect(head).not.toContain(encodeURIComponent(textFontsHref))
+      expect(head).not.toContain('as="font"')
+    }
+  )
+
+  it.each([
+    ['/', 'ja'],
+    ['/blog/sample', 'ja'],
+    ['/en', 'en'],
+    ['/en/blog/sample', 'en']
+  ])('declares the local title font for the edition at %s', async (path, locale) => {
+    const html = await renderRoute(path)
+    expect(html).toContain(`src:url(/assets/titles-${locale}.woff2)`)
+    expect(html).not.toContain('WDXL%2BLubrifont')
+  })
+
+  it.each(['/blog/sample', '/en/blog/sample', '/about', '/en/privacy'])(
+    'requests the full text fonts on a direct visit to %s',
+    async (url) => {
+      const html = await renderRoute(url)
+      expect(html).toContain(`/load-fonts.js?href=${encodeURIComponent(textFontsHref)}`)
+    }
+  )
+
   it.each([
     [
       '/blog/broken',

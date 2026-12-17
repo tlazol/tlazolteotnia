@@ -1,12 +1,14 @@
 import { createClientOnlyFn } from '@tanstack/react-start'
 import { memo, useEffect, useId, useState } from 'react'
+import { loadEditorFonts } from '#/lib/fonts'
 import type { EditOptions, IslandTool } from '#/lib/island-edit'
+import { editMessages } from '#/lib/island-edit-messages'
 import { decorNames, groundNames, groupNames, resortLightNames } from '#/lib/island-material-names'
 import { type ConnectionState, type EditBlock, editBlock, estimateActor } from '#/lib/island-status'
 import { type DecorKind, decorGroups, decorInfo, groundGroups } from '#/lib/island-world'
 import type { Locale } from '#/lib/locale'
 import { type IconName, PixelIcon } from './island-icons'
-import { IslandStatus } from './island-quota-status'
+import { IslandStatus, quotaFontText } from './island-quota-status'
 
 type ToolButton = {
   tool: IslandTool
@@ -89,6 +91,30 @@ export const toolShortcuts = Object.fromEntries(
   [...tools, ...heightTools].map(({ key, tool }) => [key, tool])
 )
 
+// Request one stable character set for every tool, including tooltips, so
+// switching materials and ticking the countdown never trigger new requests.
+export function editorFontText(locale: Locale) {
+  const labels = [
+    ...tools.map((tool) => tool.short),
+    ...heightTools.map((tool) => tool.short),
+    ...Object.values(groupNames),
+    ...Object.values(groundNames),
+    ...Object.values(decorNames),
+    ...resortLightNames
+  ]
+  const messages = Object.values(editMessages[locale]).map((message) =>
+    typeof message === 'string' ? message : message('')
+  )
+  const { height, pan } = toolbarText[locale]
+  return [
+    height,
+    pan,
+    ...labels.map((label) => label[locale]),
+    ...messages,
+    quotaFontText(locale)
+  ].join('')
+}
+
 function GroundSwatch({ src }: { src: string | undefined }) {
   return src ? (
     <img className="island-swatch" src={src} alt="" />
@@ -131,6 +157,9 @@ export const IslandToolbar = memo(function IslandToolbar({
   now: () => number
 }) {
   const text = toolbarText[locale]
+  useEffect(() => {
+    void loadEditorFonts(editorFontText(locale))
+  }, [locale])
   const thumbnails = useThumbnails(open)
   const swatches = thumbnails?.grounds
   const decorLooks = thumbnails?.decor

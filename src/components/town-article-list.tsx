@@ -2,7 +2,7 @@ import type { TownPostSummary } from '#/lib/blog-post'
 import type { Locale } from '#/lib/locale'
 import { TownPostLink } from './town-post-link'
 
-const listText = {
+export const listText = {
   ja: {
     heading: '記事一覧',
     failed: '島を表示できないため、記事一覧を表示しています。',

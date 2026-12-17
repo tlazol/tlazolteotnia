@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router'
 import {
-  memo,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useCallback,
@@ -10,7 +9,7 @@ import {
   useState
 } from 'react'
 import type { TownPostSummary } from '#/lib/blog-post'
-import { loadDisplayFont } from '#/lib/fonts'
+import { loadTextFonts } from '#/lib/fonts'
 import { gridStep, panView, stepZoom, zoomViewAt } from '#/lib/island-camera'
 import type { EditOptions } from '#/lib/island-edit'
 import { createIslandInput } from '#/lib/island-input'
@@ -32,14 +31,12 @@ import {
 } from './resident-buttons'
 import { ResidentWalkControls } from './resident-walk-controls'
 import { SiteHeader } from './site-header'
-import { TownArticleList } from './town-article-list'
 import { TownBubble } from './town-bubble'
 import { TownLoading } from './town-loading'
 import { townText } from './town-text'
 import { TranslateMark } from './translate-mark'
 import { type CursorInfo, useIsland } from './use-island'
 
-const MemoArticleList = memo(TownArticleList)
 const now = () => performance.now()
 
 const isTyping = (target: EventTarget | null) =>
@@ -67,6 +64,9 @@ export function ArticleTown({
   const newestSlug = posts[0]?.slug
 
   const [editorOpen, setEditorOpen] = useState(false)
+  // An offscreen toolbar still downloads fonts. Mount on first use, then keep
+  // it mounted for the slide-out animation.
+  const [editorUsed, setEditorUsed] = useState(false)
   const editorToggle = useRef<HTMLButtonElement>(null)
   const [options, setOptions] = useState<EditOptions>({
     tool: 'land',
@@ -173,18 +173,6 @@ export function ArticleTown({
     }
   }, [])
 
-  // The speech bubbles' titles use the display font, which only article pages load up
-  // front. Fetch it once the page has loaded so the first bubble does not wait for it.
-  useEffect(() => {
-    if (document.readyState === 'complete') {
-      void loadDisplayFont()
-      return
-    }
-    const load = () => void loadDisplayFont()
-    window.addEventListener('load', load, { once: true })
-    return () => window.removeEventListener('load', load)
-  }, [])
-
   const [announcement, setAnnouncement] = useState('')
   const scene = useIsland({
     posts,
@@ -211,6 +199,10 @@ export function ArticleTown({
   const editing = editorOpen && ready
   const activePost = posts.find((post) => post.slug === activeSlug)
   const viewerSlug = ready && firstPerson && !openSlug ? activePost?.slug : undefined
+
+  useEffect(() => {
+    if (activePost) void loadTextFonts()
+  }, [activePost])
 
   useEffect(() => {
     if (!openSlug || !ready) return
@@ -362,8 +354,10 @@ export function ArticleTown({
     setEditorOpen(open)
     setPanTool(false)
     setSpaceHeld(false)
-    if (open) setActiveSlug(null)
-    else editorToggle.current?.focus({ preventScroll: true })
+    if (open) {
+      setEditorUsed(true)
+      setActiveSlug(null)
+    } else editorToggle.current?.focus({ preventScroll: true })
   }
   function zoomBy(direction: 1 | -1) {
     const next = stepZoom(view.current.zoom, direction)
@@ -483,9 +477,7 @@ export function ArticleTown({
       <p className="sr-only" role="status">
         {announcement}
       </p>
-      <SiteHeader revealMenu={failed} toggleRef={menuToggle} locale={locale}>
-        <MemoArticleList locale={locale} posts={posts} newestSlug={newestSlug} failed={failed} />
-      </SiteHeader>
+      <SiteHeader posts={posts} revealMenu={failed} toggleRef={menuToggle} locale={locale} />
       {!openSlug && (
         <div className="island-top-actions">
           <Link
@@ -593,7 +585,7 @@ export function ArticleTown({
               type="button"
               disabled={!ready}
               aria-expanded={editing}
-              aria-controls="island-toolbar"
+              aria-controls={ready && editorUsed ? 'island-toolbar' : undefined}
               aria-label={editing ? text.closeEditor : text.editor}
               title={editing ? text.closeEditor : text.editor}
               onClick={() => toggleEditor(!editorOpen)}
@@ -602,7 +594,7 @@ export function ArticleTown({
               <span>{text.editor}</span>
             </button>
           </div>
-          {ready && (
+          {ready && editorUsed && (
             <IslandToolbar
               locale={locale}
               open={editing}

@@ -1,7 +1,6 @@
 import { lazyRouteComponent, notFound } from '@tanstack/react-router'
 import { getHomeData, getPostData } from '#/lib/blog.functions'
 import { isValidSlug } from '#/lib/blog-slug'
-import { getDisplayFontScripts } from '#/lib/fonts'
 import type { Locale } from '#/lib/locale'
 import { requireRouteData } from '#/lib/route-helpers'
 import { getPostHead } from '#/lib/seo'
@@ -31,9 +30,7 @@ export function postRouteOptions(locale: Locale) {
   return {
     ...articleCache,
     loader,
-    head: ({ loaderData }: { loaderData?: Awaited<ReturnType<typeof loader>> }) => ({
-      ...getPostHead(locale, loaderData?.post, loaderData?.hasTranslation),
-      scripts: getDisplayFontScripts()
-    })
+    head: ({ loaderData }: { loaderData?: Awaited<ReturnType<typeof loader>> }) =>
+      getPostHead(locale, loaderData?.post, loaderData?.hasTranslation)
   }
 }

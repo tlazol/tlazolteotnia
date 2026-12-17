@@ -65,6 +65,11 @@
   background-color: #12f76c;
   background-image: repeating-linear-gradient(135deg, #ffffff06 0 32px, transparent 32px 64px);
 }
+/* Screen-reader labels still participate in layout and can fetch whole font ranges. */
+.island-page > .sr-only,
+.island-toolbar .sr-only {
+  font-family: sans-serif;
+}
 .sticker-surface {
   position: relative;
   width: 100%;

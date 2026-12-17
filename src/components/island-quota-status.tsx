@@ -49,6 +49,12 @@ const statusText = {
   }
 } satisfies Record<Locale, unknown>
 
+export function quotaFontText(locale: Locale) {
+  const text = statusText[locale]
+  const labels = Object.values(connectionLabels).map((label) => label[locale])
+  return ['0123456789 /:,–', text.island, text.resume(''), ...labels].join('')
+}
+
 // Quota gauge, refill countdown, connection state and the island-wide count.
 export function IslandStatus({
   locale,
