@@ -99,6 +99,41 @@ export function paintFishSchool() {
   return buffer
 }
 
+// Side view of a striped reef fish. Two tail positions share one sheet.
+export function paintReefFish(gold: boolean) {
+  const sheet = createBuffer(32, 11)
+  const colors: Record<string, Rgba> = {
+    '#': hex('#123955'),
+    o: hex(gold ? '#ff9342' : '#159bc4'),
+    '+': hex(gold ? '#ffd55a' : '#82ece7'),
+    '.': hex('#fff7d1')
+  }
+  const body = [
+    '       ###',
+    '      #+++#',
+    '     #++..+###',
+    '    #oo#..#+++#',
+    '   #+oo#..#o#.+#',
+    '  #++oo#..#ooo+#',
+    '   #ooo#..#ooo#',
+    '    #++#..#++#',
+    '     ##...###',
+    '       #++#',
+    '        ##'
+  ]
+  for (const f of [0, 1]) {
+    const offset = f * 16
+    for (let y = 2 + f; y <= 8 - f; y++) {
+      for (let x = 0; x <= 3 - Math.abs(y - 5); x++)
+        setPixel(sheet, offset + x, y, x === 0 ? colors['#'] : colors['+'])
+    }
+    for (const [y, row] of body.entries())
+      for (const [x, key] of [...row].entries())
+        if (key !== ' ') setPixel(sheet, offset + x, y, colors[key])
+  }
+  return sheet
+}
+
 export function paintTurtle() {
   const buffer = createBuffer(16, 12)
   const shell = [hex('#6fe76d'), hex('#4ebe5d'), hex('#2f993d')]

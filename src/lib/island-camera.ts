@@ -33,12 +33,31 @@ export const WORLD_HEIGHT = ISLAND_ROWS * TILE_SIZE
 export const islandSession: { view?: IslandView } = {}
 
 export const DEFAULT_PITCH = Math.asin(0.6)
+export const DIVE_PITCH = -Math.PI / 15
 export const CAMERA_DISTANCE = 3000
 
-export function rotateView(view: IslandView, quarterTurns: number, tilt = 0): IslandView {
+export function underwater(view: IslandView) {
+  return (view.pitch ?? DEFAULT_PITCH) < 0
+}
+
+export function rotateView(
+  view: IslandView,
+  quarterTurns: number,
+  tilt = 0,
+  canDive = true
+): IslandView {
   const turn = ((view.turn ?? 0) + quarterTurns) % 4
-  const pitch = Math.max(0, Math.min(Math.PI / 2, (view.pitch ?? DEFAULT_PITCH) + tilt))
-  return { ...view, turn: turn < 0 ? turn + 4 : turn, pitch }
+  // Give the shallow underwater arc more drag travel on both the way in and out.
+  const start = view.pitch ?? DEFAULT_PITCH
+  const angle = (start < 0 ? start * 3 : start) + tilt
+  const pitch =
+    angle < 0 ? Math.max(canDive ? DIVE_PITCH : 0, angle / 3) : Math.min(Math.PI / 2, angle)
+  return {
+    ...view,
+    turn: turn < 0 ? turn + 4 : turn,
+    pitch,
+    frameY: pitch < 0 ? undefined : view.frameY
+  }
 }
 
 export function cameraAxis(view: IslandView) {
@@ -103,7 +122,7 @@ export function screenToWorld(view: IslandView, size: SceneSize, point: Point): 
   const u = (point.x - size.width / 2) / view.zoom
   // The sea projects to a line at the horizon. Ease out vertical panning
   // over the last few degrees instead of sending the center off the island.
-  const gain = axis.sin < 0.1 ? axis.sin * 100 : 1 / axis.sin
+  const gain = Math.abs(axis.sin) < 0.1 ? axis.sin * 100 : 1 / axis.sin
   const v = ((point.y - screenCenterY(view, size)) * gain) / view.zoom
   return { x: view.x + axis.y * u + axis.x * v, y: view.y - axis.x * u + axis.y * v }
 }
@@ -117,6 +136,8 @@ export function tileAt(
   world?: IslandWorld | null,
   pickPitWall = false
 ) {
+  // The underside is scenery. A ray from below must never paint through the island.
+  if (underwater(view)) return { x: -1, y: -1 }
   if (!world) {
     const base = screenToWorld(view, size, point)
     return { x: Math.floor(base.x / TILE_SIZE), y: Math.floor(base.y / TILE_SIZE) }

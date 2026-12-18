@@ -1,13 +1,44 @@
-import { Group, InstancedMesh, MeshLambertMaterial, Scene, ShaderMaterial } from 'three'
+import { Group, InstancedMesh, Matrix4, MeshLambertMaterial, Scene, ShaderMaterial } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { createDecor } from '../src/lib/island-decor.client'
 import { decorModel } from '../src/lib/island-models'
 import { createTerrain } from '../src/lib/island-terrain.client'
+import { createReef } from '../src/lib/island-underwater.client'
 import { voxelSurface } from '../src/lib/island-voxels'
 import type { VoxelRequest, VoxelResult } from '../src/lib/island-voxels.worker'
-import { createIsland, decorCode, GRASS, WATER } from '../src/lib/island-world'
+import { createIsland, DECK, decorCode, GRASS, TILE_SIZE, WATER } from '../src/lib/island-world'
 
 describe('island mesh lifetime', () => {
+  it('rebuilds the submerged shoreline and pier posts from the current island', () => {
+    const world = createIsland(8, 8)
+    const reef = createReef(world, { value: 0 }, '')
+    const group = new Group()
+    group.add(reef.group)
+    const matrix = new Matrix4()
+    try {
+      reef.rebuild()
+      expect(reef.mesh.count).toBe(0)
+      world.ground[27] = GRASS
+      world.ground[28] = DECK
+      const before = world.ground.slice()
+      reef.rebuild()
+      expect(reef.mesh.count).toBe(2)
+      reef.mesh.getMatrixAt(0, matrix)
+      expect(matrix.elements[0]).toBe(TILE_SIZE)
+      expect(matrix.elements[14] + matrix.elements[10] / 2).toBe(0)
+      reef.mesh.getMatrixAt(1, matrix)
+      expect(matrix.elements[0]).toBeLessThan(TILE_SIZE)
+      expect(matrix.elements[14]).toBeLessThan(0)
+      expect(world.ground).toEqual(before)
+      world.ground.fill(WATER)
+      reef.rebuild()
+      expect(reef.mesh.count).toBe(0)
+    } finally {
+      reef.dispose()
+    }
+    expect(group.children).toHaveLength(0)
+  })
+
   it('adds and removes terrain patches as the last land disappears', () => {
     const world = createIsland(16, 8)
     const scene = new Group()

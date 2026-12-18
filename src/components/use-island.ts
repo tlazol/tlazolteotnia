@@ -9,6 +9,7 @@ import {
   islandSession,
   type Point,
   tileAt,
+  underwater,
   viewOn,
   worldToScreen
 } from '#/lib/island-camera'
@@ -124,7 +125,8 @@ export function useIsland({
       h = target
         ? residentFootHeight(world, target)
         : tileHeight(world, ISLAND_CENTER.x, ISLAND_CENTER.y)
-    return viewOn(foot, sizeRef.current, zoom, view.current.turn, h + 12, view.current.pitch)
+    const pitch = underwater(view.current) ? undefined : view.current.pitch
+    return viewOn(foot, sizeRef.current, zoom, view.current.turn, h + 12, pitch)
   }, [])
 
   useEffect(() => {

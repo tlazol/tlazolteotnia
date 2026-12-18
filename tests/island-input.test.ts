@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   cameraAxis,
   DEFAULT_PITCH,
+  DIVE_PITCH,
   frameView,
   panView,
+  rotateView,
   screenToWorld,
   tileAt,
   worldToScreen,
@@ -173,16 +175,43 @@ describe('camera gestures', () => {
     }
   )
 
-  it('drags up to sea level and down to overhead, reversing immediately at either limit', () => {
+  it('drags up underwater and down to overhead, reversing immediately at either limit', () => {
     const { input, bindings, mapPointer } = setup()
     bindings.view = () => ({ x: 640, y: 480, zoom: 2, turn: 1.25, pitch: 0.4 })
     input.pointerDown(mapPointer(400))
     for (const clientY of [100, 110, 550, 540]) input.pointerMove({ ...mapPointer(400), clientY })
     const views = vi.mocked(bindings.setView).mock.calls
-    expect(views[0][0]).toEqual({ ...bindings.view(), pitch: 0 })
-    expect(views[1][0].pitch).toBeCloseTo(Math.PI / 60)
+    expect(views[0][0]).toEqual({ ...bindings.view(), pitch: DIVE_PITCH })
+    expect(views[1][0].pitch).toBeCloseTo(DIVE_PITCH + Math.PI / 180)
     expect(views[2][0]).toEqual({ ...bindings.view(), pitch: Math.PI / 2 })
     expect(views[3][0].pitch).toBeCloseTo(Math.PI / 2 - Math.PI / 60)
+  })
+
+  it('crosses sea level in both directions without changing the rotation center', () => {
+    const { bindings } = setup()
+    const start = { ...bindings.view(), turn: 0.75 }
+    const below = rotateView(start, 0.5, -0.9)
+    expect(below.pitch).toBeLessThan(0)
+    expect(rotateView(below, -0.5, 0.9)).toEqual(start)
+    const size = bindings.size()
+    const view = { ...below, pitch: DIVE_PITCH }
+    const panned = panView(view, size, 36, 25)
+    const point = worldToScreen(panned, size, view)
+    expect(point.x).toBeCloseTo(436)
+    expect(point.y).toBeCloseTo(325)
+    const zoomed = zoomViewAt(panned, size, 3, point)
+    expect(worldToScreen(zoomed, size, view).y).toBeCloseTo(point.y)
+    expect(tileAt(view, size, point, createIsland())).toEqual({ x: -1, y: -1 })
+  })
+
+  it('stops at the waterline during an editor camera drag', () => {
+    const { input, bindings, mapPointer } = setup()
+    bindings.editing = () => true
+    const start = { ...mapPointer(400), button: 2, pointerType: 'mouse' }
+    input.pointerDown(start)
+    input.pointerMove({ ...start, clientY: 0 })
+    expect(bindings.setView).toHaveBeenLastCalledWith({ ...bindings.view(), turn: 0, pitch: 0 })
+    expect(bindings.strokeStart).not.toHaveBeenCalled()
   })
 
   it.each([0, 0.08, 0.3])('frames a speaker without losing the island at pitch %s', (pitch) => {

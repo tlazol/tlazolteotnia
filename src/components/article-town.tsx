@@ -10,7 +10,14 @@ import {
 } from 'react'
 import type { TownPostSummary } from '#/lib/blog-post'
 import { loadTextFonts } from '#/lib/fonts'
-import { gridStep, panView, stepZoom, zoomViewAt } from '#/lib/island-camera'
+import {
+  DEFAULT_PITCH,
+  gridStep,
+  panView,
+  stepZoom,
+  underwater,
+  zoomViewAt
+} from '#/lib/island-camera'
 import type { EditOptions } from '#/lib/island-edit'
 import { createIslandInput } from '#/lib/island-input'
 import type { ResidentScreen } from '#/lib/island-three.client'
@@ -167,9 +174,10 @@ export function ArticleTown({
         }
       }
     }
+    const hideResidents = currentEditorOpen || underwater(scene.view.current)
     for (const position of positions) {
       const button = buttons.current.get(position.slug)
-      if (button) positionResidentButton(button, position, viewport, currentEditorOpen)
+      if (button) positionResidentButton(button, position, viewport, hideResidents)
     }
   }, [])
 
@@ -235,7 +243,10 @@ export function ArticleTown({
       surface: () => scene.surface.current,
       view: () => scene.view.current,
       size: () => scene.sizeRef.current,
-      setView: (next) => sceneRef.current.setView(next),
+      setView: (next) => {
+        if (underwater(next) && latest.current.activeSlug) setActiveSlug(null)
+        sceneRef.current.setView(next)
+      },
       ready: () => sceneRef.current.status === 'ready',
       firstPerson: () => latest.current.firstPerson,
       lookAround: (dx, dy) => sceneRef.current.renderer.current?.lookAround(dx, dy),
@@ -356,6 +367,7 @@ export function ArticleTown({
     setPanTool(false)
     setSpaceHeld(false)
     if (open) {
+      if (underwater(view.current)) setView({ ...view.current, pitch: DEFAULT_PITCH })
       setEditorUsed(true)
       setActiveSlug(null)
     } else editorToggle.current?.focus({ preventScroll: true })

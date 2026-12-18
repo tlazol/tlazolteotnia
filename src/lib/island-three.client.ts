@@ -59,12 +59,14 @@ import {
   CAMERA_DISTANCE,
   cameraAxis,
   DEFAULT_PITCH,
+  DIVE_PITCH,
   frameView,
   type IslandView,
   type Point,
   projectGround,
   screenCenterY,
   tileAt,
+  underwater,
   WORLD_HEIGHT,
   WORLD_WIDTH,
   worldToScreen
@@ -96,8 +98,16 @@ import {
   stepResidents,
   takeOverResident
 } from './island-residents'
-import { GULL_FRAME, paintFishSchool, paintGull, paintShadow, paintTurtle } from './island-sprites'
+import {
+  GULL_FRAME,
+  paintFishSchool,
+  paintGull,
+  paintReefFish,
+  paintShadow,
+  paintTurtle
+} from './island-sprites'
 import { createTerrain } from './island-terrain.client'
+import { createReef, underwaterGlsl } from './island-underwater.client'
 import {
   EDIT_MARGIN,
   HOTSPRING,
@@ -683,6 +693,8 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   const afterglow = { value: 0 }
   const sunrise = { value: 0 }
   const horizon = { value: 0 }
+  const dive = { value: 0 }
+  const centerDepth = { value: 0.5 }
   const sky = new Mesh(
     blit.geometry,
     track(
@@ -798,6 +810,24 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   clouds.frustumCulled = false
   overlay.add(clouds)
 
+  let reef: ReturnType<typeof createReef> | undefined
+  let reefDirty = true
+  function setDive(amount: number) {
+    dive.value = amount
+    water.visible = !amount
+    if (amount && !reef) {
+      reef = createReef(world, clock, noiseGlsl)
+      ground.add(reef.group)
+    }
+    if (reef) {
+      reef.group.visible = amount > 0
+      if (amount && reefDirty) {
+        reef.rebuild()
+        reefDirty = false
+      }
+    }
+  }
+
   // Opaque scenery has alpha 1 in the world image. Inlays store the fraction
   // that still needs the hour's tint, so their cores stay lit after sundown.
   const daylightTint = new Color()
@@ -808,8 +838,11 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
         uniform sampler2D uImage;
         uniform vec3 uTint;
         varying vec2 vUv;
+        ${noiseGlsl}
+        ${underwaterGlsl}
         void main() {
           vec4 world = texture2D(uImage, vUv);
+          if (uDive > 0.0) world.rgb = underwaterColor(world.rgb, vUv);
           vec3 lit = world.rgb * mix(vec3(1.0), uTint, world.a);
           // Spread a little of a visible seam's light to its four neighbors.
           float halo = 4.0 - textureOffset(uImage, vUv, ivec2(-1, 0)).a
@@ -819,7 +852,14 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
           gl_FragColor = vec4(lit + halo * world.a * vec3(0.012, 0.059, 0.052), 1.0);
         }
       `,
-      uniforms: { uImage: { value: target.texture }, uTint: { value: daylightTint } },
+      uniforms: {
+        uImage: { value: target.texture },
+        uTint: { value: daylightTint },
+        uDepth: { value: depth },
+        uCenterDepth: centerDepth,
+        uDive: dive,
+        uTime: clock
+      },
       depthTest: false,
       depthWrite: false
     })
@@ -1209,7 +1249,62 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   }
   addSwimmers(paintFishSchool(), 7, '#0d4f7a', 0.5, 1)
   addSwimmers(paintTurtle(), 2, '#d8ffe0', 0.85, 2)
+  // Each color shares one draw call. Build the schools only on the first dive.
+  function createFish() {
+    const group = new Group()
+    scene.add(group)
+    const geometry = track(new PlaneGeometry(16, 11))
+    const schools = [false, true].map((gold) => {
+      const map = track(textureFrom(paintReefFish(gold)))
+      map.repeat.x = 0.5
+      const material = track(new MeshBasicMaterial({ map, alphaTest: 0.5, side: DoubleSide }))
+      const mesh = track(new InstancedMesh(geometry, material, 40))
+      mesh.frustumCulled = false
+      group.add(mesh)
+      return { mesh, map }
+    })
+    const matrix = new Matrix4()
+    const position = new Vector3()
+    const scale = new Vector3()
+    const flip = new Matrix4().makeRotationY(Math.PI)
+    const count = 16
+    function swim() {
+      const axis = cameraAxis(view)
+      for (const [i, { mesh, map }] of schools.entries()) {
+        mesh.count = 0
+        map.offset.x = (Math.floor(time * 4 + i) % 2) * 0.5
+      }
+      for (let i = 0; i < count; i++) {
+        const { mesh } = schools[i % 2]
+        const depth = 165 + hash2(i, 0, 878) * 140
+        const speed = (i % 2 ? -1 : 1) * (0.025 + hash2(i, 1, 877) * 0.03)
+        const angle = (i * 2 * Math.PI) / count + speed * time - 0.06
+        const left = speed * (axis.x * Math.cos(angle) + axis.y * Math.sin(angle)) > 0
+        for (let j = 0; j < 3 + (i % 3); j++) {
+          const a = angle + j * 0.04
+          const radius = 580 + (j % 2) * 52
+          position.set(
+            WORLD_WIDTH / 2 + Math.cos(a) * radius,
+            -WORLD_HEIGHT / 2 - Math.sin(a) * radius,
+            -depth + Math.sin(time * 1.5 + j) * 5 + (j % 2) * 26
+          )
+          scale.setScalar(0.7 + hash2(i, j, 876) * 0.85)
+          matrix.compose(position, camera.quaternion, scale)
+          if (left) matrix.multiply(flip)
+          mesh.setMatrixAt(mesh.count++, matrix)
+        }
+      }
+      for (const { mesh } of schools) mesh.instanceMatrix.needsUpdate = true
+    }
+    return { group, swim }
+  }
+  let fish: ReturnType<typeof createFish> | undefined
   function placeWildlife(dt: number) {
+    if (dive.value) {
+      fish ??= createFish()
+      fish.group.visible = true
+      fish.swim()
+    } else if (fish) fish.group.visible = false
     for (const gull of gulls) {
       gull.x += gull.direction * gull.speed * dt
       if (gull.x < -160 || gull.x > WORLD_WIDTH + 160) {
@@ -1232,7 +1327,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       const angle = swimmer.phase + time * swimmer.speed
       const x = Math.round(swimmer.x + Math.cos(angle) * swimmer.radius * 1.6)
       const y = Math.round(swimmer.y + Math.sin(angle) * swimmer.radius)
-      swimmer.mesh.visible = fieldDistance(x, y) > 9
+      swimmer.mesh.visible = !dive.value && fieldDistance(x, y) > 9
       swimmer.mesh.position.set(x, y + 0.05, 0.05)
       swimmer.mesh.scale.x = Math.sin(angle) * swimmer.speed > 0 ? -1 : 1
     }
@@ -1310,6 +1405,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
 
   function placeCamera() {
     if (!size.width || !size.height) return
+    setDive(!viewer && underwater(view) ? (view.pitch ?? 0) / DIVE_PITCH : 0)
     if (viewer) {
       sky.visible = true
       foreground.visible = false
@@ -1344,13 +1440,15 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     camera.updateProjectionMatrix()
     // The far edge of the sea is the horizon. Only draw the backdrop when
     // the water leaves part of the viewport uncovered.
-    const slope = Math.tan(view.pitch ?? DEFAULT_PITCH)
+    const slope = Math.tan(Math.max(0, view.pitch ?? DEFAULT_PITCH))
     const farEdge = CAMERA_DISTANCE * slope
     const nearEdge = -(CAMERA_DISTANCE - camera.near) * slope
-    sky.visible = camera.top > farEdge
+    // Measure haze from the orbit center, independent of the map's heading.
+    centerDepth.value = 0.5 - ((axis.x * view.x + axis.y * view.y) * axis.cos) / camera.far
+    sky.visible = dive.value > 0 || camera.top > farEdge
     if (sky.visible)
       horizon.value = (2 * (farEdge - camera.bottom)) / (camera.top - camera.bottom) - 1
-    foreground.visible = camera.bottom < nearEdge
+    foreground.visible = !dive.value && camera.bottom < nearEdge
     if (foreground.visible) foreground.position.set(0, nearEdge, -camera.near - 1)
     overlayCamera.left = camera.left
     overlayCamera.right = camera.right
@@ -1585,7 +1683,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       renderer.clear()
       const activeCamera = viewer ? eyeCamera : camera
       renderer.render(scene, activeCamera)
-      if (!viewer) renderer.render(overlay, overlayCamera)
+      if (!viewer && !dive.value) renderer.render(overlay, overlayCamera)
       renderer.setRenderTarget(litTarget)
       renderer.render(tintScene, blitCamera)
       inverseProjection.value = activeCamera.projectionMatrixInverse
@@ -1730,6 +1828,8 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
         }
         if (heightChanged) elevationTexture.needsUpdate = true
         if (terrainTiles.length) {
+          reefDirty = true
+          if (dive.value) setDive(dive.value)
           const dirty = terrain.update(terrainTiles)
           if (editing || gridMeshes.size) syncGrid(dirty)
         }
@@ -1870,6 +1970,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       cancelAnimationFrame(frame)
       clearInterval(lightTimer)
       decor.dispose()
+      reef?.dispose()
       terrain.dispose()
       sun.shadow.dispose()
       document.removeEventListener('visibilitychange', visibility)

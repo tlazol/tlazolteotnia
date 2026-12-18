@@ -216,7 +216,8 @@ export function createIslandInput(bind: IslandInputBindings) {
           const next = rotateView(
             gesture.view,
             (-4 * dx) / size.width,
-            (Math.PI * dy) / size.height
+            (Math.PI * dy) / size.height,
+            !bind.editing()
           )
           // Start the next delta here so reversing at either limit works immediately.
           gesture.view = next
