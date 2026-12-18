@@ -15,8 +15,16 @@ import {
 } from './island-world'
 import type { SceneSize } from './scene-math'
 
-// The view center is a map coordinate at sea level. turn is measured in quarter turns.
-export type IslandView = { x: number; y: number; zoom: number; turn?: number }
+// The center is at sea level. Turn is in quarter turns, pitch in radians above the horizon.
+export type IslandView = {
+  x: number
+  y: number
+  zoom: number
+  turn?: number
+  pitch?: number
+  // Extra room for the conversation bubble at low angles, in CSS pixels.
+  frameY?: number
+}
 export type Point = { x: number; y: number }
 
 export const zoomLevels = [0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6] as const
@@ -24,16 +32,24 @@ export const WORLD_WIDTH = ISLAND_COLUMNS * TILE_SIZE
 export const WORLD_HEIGHT = ISLAND_ROWS * TILE_SIZE
 export const islandSession: { view?: IslandView } = {}
 
-export const pitchSin = 0.6
-export const pitchCos = 0.8
-export function rotateView(view: IslandView, quarterTurns: number): IslandView {
+export const DEFAULT_PITCH = Math.asin(0.6)
+export const CAMERA_DISTANCE = 3000
+
+export function rotateView(view: IslandView, quarterTurns: number, tilt = 0): IslandView {
   const turn = ((view.turn ?? 0) + quarterTurns) % 4
-  return { ...view, turn: turn < 0 ? turn + 4 : turn }
+  const pitch = Math.max(0, Math.min(Math.PI / 2, (view.pitch ?? DEFAULT_PITCH) + tilt))
+  return { ...view, turn: turn < 0 ? turn + 4 : turn, pitch }
 }
 
-export function cameraAxis(view: IslandView): Point {
+export function cameraAxis(view: IslandView) {
   const angle = (0.5 - (view.turn ?? 0)) * (Math.PI / 2)
-  return { x: Math.cos(angle), y: Math.sin(angle) }
+  const pitch = view.pitch ?? DEFAULT_PITCH
+  return {
+    x: Math.cos(angle),
+    y: Math.sin(angle),
+    sin: Math.sin(pitch),
+    cos: pitch === Math.PI / 2 ? 0 : Math.cos(pitch)
+  }
 }
 
 // Rotate grid-key movement together with the map, keeping one tile per key.
@@ -70,23 +86,30 @@ export function stepZoom(zoom: number, direction: 1 | -1) {
 
 export function projectGround(view: IslandView, x: number, y: number, height = 0): Point {
   const axis = cameraAxis(view)
-  return { x: axis.y * x - axis.x * y, y: pitchSin * (axis.x * x + axis.y * y) - pitchCos * height }
+  return { x: axis.y * x - axis.x * y, y: axis.sin * (axis.x * x + axis.y * y) - axis.cos * height }
+}
+
+export function screenCenterY(view: IslandView, size: SceneSize) {
+  return size.height / 2 + (view.frameY ?? 0)
 }
 
 export function worldToScreen(view: IslandView, size: SceneSize, point: Point, height = 0): Point {
   const p = projectGround(view, point.x - view.x, point.y - view.y, height)
-  return { x: size.width / 2 + p.x * view.zoom, y: size.height / 2 + p.y * view.zoom }
+  return { x: size.width / 2 + p.x * view.zoom, y: screenCenterY(view, size) + p.y * view.zoom }
 }
 
 export function screenToWorld(view: IslandView, size: SceneSize, point: Point): Point {
   const axis = cameraAxis(view)
   const u = (point.x - size.width / 2) / view.zoom
-  const v = (point.y - size.height / 2) / (view.zoom * pitchSin)
+  // The sea projects to a line at the horizon. Ease out vertical panning
+  // over the last few degrees instead of sending the center off the island.
+  const gain = axis.sin < 0.1 ? axis.sin * 100 : 1 / axis.sin
+  const v = ((point.y - screenCenterY(view, size)) * gain) / view.zoom
   return { x: view.x + axis.y * u + axis.x * v, y: view.y - axis.x * u + axis.y * v }
 }
 
-// Walk the short pick ray from above the highest terrace to the deepest pit. Within
-// each tile, the first intersection may be its top or its exposed cliff face.
+// Walk the pick ray in camera depth, so even a horizontal ray can hit a cliff.
+// Only traverse the part between the highest terrace and the deepest pit.
 export function tileAt(
   view: IslandView,
   size: SceneSize,
@@ -94,26 +117,42 @@ export function tileAt(
   world?: IslandWorld | null,
   pickPitWall = false
 ) {
-  const base = screenToWorld(view, size, point)
-  const seaTile = { x: Math.floor(base.x / TILE_SIZE), y: Math.floor(base.y / TILE_SIZE) }
-  if (!world) return seaTile
+  if (!world) {
+    const base = screenToWorld(view, size, point)
+    return { x: Math.floor(base.x / TILE_SIZE), y: Math.floor(base.y / TILE_SIZE) }
+  }
   const axis = cameraAxis(view)
-  const dx = (axis.x * pitchCos) / pitchSin
-  const dy = (axis.y * pitchCos) / pitchSin
-  let z = MAX_GROUND_HEIGHT
-  let x = Math.floor((base.x + z * dx) / TILE_SIZE)
-  let y = Math.floor((base.y + z * dy) / TILE_SIZE)
+  const u = (point.x - size.width / 2) / view.zoom
+  const v = (point.y - screenCenterY(view, size)) / view.zoom
+  const originX = view.x + axis.y * u + axis.x * v * axis.sin
+  const originY = view.y - axis.x * u + axis.y * v * axis.sin
+  const originZ = -v * axis.cos
+  const dx = axis.x * axis.cos
+  const dy = axis.y * axis.cos
+  const centerDepth = view.x * dx + view.y * dy
+  let depth = CAMERA_DISTANCE - centerDepth
+  let far = -CAMERA_DISTANCE - centerDepth
+  if (axis.sin > 0) {
+    depth = Math.min(depth, (MAX_GROUND_HEIGHT - originZ) / axis.sin)
+    far = Math.max(far, (MIN_GROUND_HEIGHT - originZ) / axis.sin)
+  } else if (originZ <= 0 || originZ > MAX_GROUND_HEIGHT) return { x: -1, y: -1 }
+  let x = Math.floor((originX + depth * dx) / TILE_SIZE)
+  let y = Math.floor((originY + depth * dy) / TILE_SIZE)
   let previousX = x
   let previousY = y
-  while (z > MIN_GROUND_HEIGHT) {
-    const nextX = dx === 0 ? -Infinity : ((x + (dx < 0 ? 1 : 0)) * TILE_SIZE - base.x) / dx
-    const nextY = dy === 0 ? -Infinity : ((y + (dy < 0 ? 1 : 0)) * TILE_SIZE - base.y) / dy
-    const exit = Math.max(nextX, nextY)
+  while (depth > far) {
+    const nextX = dx === 0 ? -Infinity : ((x + (dx < 0 ? 1 : 0)) * TILE_SIZE - originX) / dx
+    const nextY = dy === 0 ? -Infinity : ((y + (dy < 0 ? 1 : 0)) * TILE_SIZE - originY) / dy
+    const exit = Math.max(nextX, nextY, far)
     const height = tileHeight(world, x, y)
-    if (height >= Math.max(MIN_GROUND_HEIGHT, exit)) {
+    if (height >= originZ + exit * axis.sin) {
       // A narrow pit can hide its floor. When shaping it, its exposed inner
       // wall belongs to the excavated tile on the near side of this boundary.
-      if (pickPitWall && height > z && inBounds(world, previousX, previousY)) {
+      if (
+        pickPitWall &&
+        height > originZ + depth * axis.sin &&
+        inBounds(world, previousX, previousY)
+      ) {
         const code = world.elevation[previousY * world.columns + previousX]
         if (
           code &&
@@ -128,9 +167,9 @@ export function tileAt(
     previousY = y
     if (nextX >= nextY) x -= Math.sign(dx)
     if (nextY >= nextX) y -= Math.sign(dy)
-    z = exit
+    depth = exit
   }
-  return seaTile
+  return { x: -1, y: -1 }
 }
 
 export function clampView(view: IslandView, size: SceneSize, previous?: Point): IslandView {
@@ -164,8 +203,21 @@ export function zoomViewAt(view: IslandView, size: SceneSize, zoom: number, poin
 }
 
 export function translateView(view: IslandView, size: SceneSize, dx: number, dy: number) {
-  const center = screenToWorld(view, size, { x: size.width / 2 - dx, y: size.height / 2 - dy })
+  const center = screenToWorld(view, size, {
+    x: size.width / 2 - dx,
+    y: screenCenterY(view, size) - dy
+  })
   return { ...view, ...center }
+}
+
+export function frameView(view: IslandView, size: SceneSize, dx: number, dy: number): IslandView {
+  const pitch = view.pitch ?? DEFAULT_PITCH
+  if (pitch >= DEFAULT_PITCH) return translateView(view, size, dx, dy)
+  // As the sea flattens, shift the framing on screen instead of moving the
+  // orbit center far offshore to make room above the speaker.
+  const ratio = Math.sin(pitch) / Math.sin(DEFAULT_PITCH)
+  const { x, y } = translateView({ ...view, pitch: DEFAULT_PITCH }, size, dx, dy * ratio)
+  return { ...view, x, y, frameY: (view.frameY ?? 0) + dy * (1 - ratio * ratio) }
 }
 
 export function panView(view: IslandView, size: SceneSize, dx: number, dy: number) {
@@ -177,7 +229,13 @@ export function viewOn(
   size: SceneSize,
   zoom = defaultZoom(size),
   turn = 0,
-  height = 0
+  height = 0,
+  pitch = DEFAULT_PITCH
 ): IslandView {
-  return panView({ ...target, turn, zoom }, size, 0, size.height * 0.08 + height * pitchCos * zoom)
+  return panView(
+    { ...target, turn, zoom, pitch },
+    size,
+    0,
+    size.height * 0.08 + height * Math.cos(pitch) * zoom
+  )
 }

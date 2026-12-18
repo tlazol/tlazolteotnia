@@ -56,14 +56,15 @@ import {
   updateShoreField
 } from './island-art'
 import {
+  CAMERA_DISTANCE,
   cameraAxis,
+  DEFAULT_PITCH,
+  frameView,
   type IslandView,
   type Point,
-  pitchCos,
-  pitchSin,
   projectGround,
+  screenCenterY,
   tileAt,
-  translateView,
   WORLD_HEIGHT,
   WORLD_WIDTH,
   worldToScreen
@@ -395,7 +396,7 @@ void main() {
 }
 `
 
-// Eye-level sky. Project clouds onto a layer above the island so that they
+// Project clouds onto a layer above the island so that they
 // narrow towards the horizon and stay in place as a resident looks around.
 const skyFragment = /* glsl */ `
 uniform float uTime;
@@ -588,8 +589,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   const overlay = new Scene()
   const overlayCamera = new OrthographicCamera(0, 1, 0, -1, 0.1, 100)
   overlayCamera.position.z = 50
-  const camera = new OrthographicCamera(0, 1, 0, -1, 1, 6000)
-  camera.up.set(0, 0, 1)
+  const camera = new OrthographicCamera(0, 1, 0, -1, 1, CAMERA_DISTANCE * 2)
   const eyeCamera = new PerspectiveCamera(90, 1, 0.35, 6000)
   eyeCamera.up.set(0, 0, 1)
   const ground = new Group()
@@ -682,11 +682,13 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   const night = { value: 0 }
   const afterglow = { value: 0 }
   const sunrise = { value: 0 }
+  const horizon = { value: 0 }
   const sky = new Mesh(
     blit.geometry,
     track(
       new ShaderMaterial({
         uniforms: {
+          uHorizon: horizon,
           uInverseProjection: { value: eyeCamera.projectionMatrixInverse },
           uCameraWorld: { value: eyeCamera.matrixWorld },
           uAfterglow: afterglow,
@@ -696,10 +698,17 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
         },
         vertexShader: /* glsl */ `
           uniform mat4 uInverseProjection, uCameraWorld;
+          uniform float uHorizon;
           varying vec3 vRay;
           void main() {
-            vec4 eye = uInverseProjection * vec4(position.xy, 1.0, 1.0);
-            vRay = mat3(uCameraWorld) * eye.xyz;
+            if (isOrthographic) {
+              vec2 right = vec2(viewMatrix[0].x, viewMatrix[1].x);
+              float aspect = projectionMatrix[1].y / projectionMatrix[0].x;
+              vRay = vec3(vec2(-right.y, right.x) + right * position.x * aspect, position.y - uHorizon);
+            } else {
+              vec4 eye = uInverseProjection * vec4(position.xy, 1.0, 1.0);
+              vRay = mat3(uCameraWorld) * eye.xyz;
+            }
             gl_Position = vec4(position.xy, 1.0, 1.0);
           }
         `,
@@ -753,12 +762,23 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       }
     })
   )
-  const seaSize = 6000
-  const seaGeometry = track(new PlaneGeometry(WORLD_WIDTH + seaSize, WORLD_HEIGHT + seaSize))
+  const seaSize = 2 * CAMERA_DISTANCE
+  const seaGeometry = track(
+    new PlaneGeometry(WORLD_WIDTH + 2 * seaSize, WORLD_HEIGHT + 2 * seaSize)
+  )
   seaGeometry.translate(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 0)
   const water = new Mesh(seaGeometry, waterMaterial)
   water.frustumCulled = false
   ground.add(water)
+  // Continue the ocean down from the near clip plane when the sea is edge-on.
+  // The negative map Y samples open water and hides submerged scenery.
+  const foreground = new Mesh(
+    track(new PlaneGeometry(2 * seaSize, seaSize).translate(0, -seaSize / 2, 0)),
+    waterMaterial
+  )
+  foreground.scale.y = 0.5
+  camera.add(foreground)
+  scene.add(camera)
   const skyGeometry = track(new PlaneGeometry(WORLD_WIDTH + seaSize, WORLD_HEIGHT + seaSize))
   const clouds = new Mesh(
     skyGeometry,
@@ -1244,7 +1264,6 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
 
   let view: IslandView = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2, zoom: 2 }
   let size: SceneSize = { width: 0, height: 0 }
-  let lastTurn: number | undefined
   let dragged: {
     resident: Resident
     original: Resident
@@ -1292,6 +1311,8 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
   function placeCamera() {
     if (!size.width || !size.height) return
     if (viewer) {
+      sky.visible = true
+      foreground.visible = false
       eyeCamera.aspect = size.width / size.height
       eyeCamera.updateProjectionMatrix()
       sizeImage(Math.ceil(size.width / 2), Math.ceil(size.height / 2), 0, 0, 0.5 / pixelRatio)
@@ -1301,13 +1322,14 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     // Snap so art pixels land on whole device pixels.
     const center = projectGround(view, view.x, view.y)
     const left = Math.round((center.x - size.width / 2 / view.zoom) * unit) / unit
-    const top = Math.round((center.y - size.height / 2 / view.zoom) * unit) / unit
-    if (lastTurn !== (view.turn ?? 0)) {
-      lastTurn = view.turn ?? 0
-      const axis = cameraAxis(view)
-      camera.position.set(axis.x * pitchCos * 3000, -axis.y * pitchCos * 3000, pitchSin * 3000)
-      camera.lookAt(0, 0, 0)
-    }
+    const top = Math.round((center.y - screenCenterY(view, size) / view.zoom) * unit) / unit
+    const axis = cameraAxis(view)
+    camera.position
+      .set(axis.x * axis.cos, -axis.y * axis.cos, axis.sin)
+      .multiplyScalar(CAMERA_DISTANCE)
+    // Keep north tied to the current turn even when looking straight down.
+    camera.up.set(-axis.x * axis.sin, axis.y * axis.sin, axis.cos)
+    camera.lookAt(0, 0, 0)
     // The small image starts on a whole art pixel; the scale-up shifts it by
     // the rest.
     const density = Math.min(1, view.zoom)
@@ -1320,6 +1342,16 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     camera.top = -imageTop / density
     camera.bottom = -(imageTop + imageHeight) / density
     camera.updateProjectionMatrix()
+    // The far edge of the sea is the horizon. Only draw the backdrop when
+    // the water leaves part of the viewport uncovered.
+    const slope = Math.tan(view.pitch ?? DEFAULT_PITCH)
+    const farEdge = CAMERA_DISTANCE * slope
+    const nearEdge = -(CAMERA_DISTANCE - camera.near) * slope
+    sky.visible = camera.top > farEdge
+    if (sky.visible)
+      horizon.value = (2 * (farEdge - camera.bottom)) / (camera.top - camera.bottom) - 1
+    foreground.visible = camera.bottom < nearEdge
+    if (foreground.visible) foreground.position.set(0, nearEdge, -camera.near - 1)
     overlayCamera.left = camera.left
     overlayCamera.right = camera.right
     overlayCamera.top = camera.top
@@ -1404,9 +1436,11 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
     const rotation = (viewer ? eyeCamera : camera).quaternion
     right.set(1, 0, 0).applyQuaternion(rotation)
     const yaw = Math.atan2(right.y, right.x)
-    // A vertical sprite stays above its feet beside cliffs. Compensate for
-    // foreshortening so one sprite pixel still covers one map art pixel.
-    const heightScale = viewer ? 1 : 1 / pitchCos
+    // Above the usual pitch, lean sprites toward the camera so they keep
+    // their screen height without stretching to infinity at the pole.
+    const pitch = viewer ? 0 : (view.pitch ?? DEFAULT_PITCH)
+    const lean = Math.max(0, pitch - DEFAULT_PITCH)
+    const heightScale = 1 / Math.cos(pitch - lean)
     residents.forEach((resident, i) => {
       const sprite = residentMeshes[i]
       const { standing, mesh, bubble, silhouette } = sprite
@@ -1451,7 +1485,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       const footX = resident.x
       const footY = resident.y
       standing.position.set(footX, -footY, base + residentLift)
-      standing.rotation.set(Math.PI / 2, 0, yaw, 'ZXY')
+      standing.rotation.set(Math.PI / 2 - lean, 0, yaw, 'ZXY')
       standing.scale.y = heightScale
       mesh.position.set(resident.offsetX, -resident.offsetY + (isDragged ? 5 : 0), 0)
       mesh.rotation.z = resident.tilt
@@ -1534,7 +1568,7 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
           // Their animated hops and the user's pan stay independent of this motion.
           const foot = worldToScreen(view, size, followed, footHeight(followed))
           if (foot.x !== previous.x || foot.y !== previous.y) {
-            view = translateView(view, size, previous.x - foot.x, previous.y - foot.y)
+            view = frameView(view, size, previous.x - foot.x, previous.y - foot.y)
             if (!viewer) placeCamera()
           }
         }
@@ -1758,7 +1792,6 @@ export function createIslandRenderer(canvas: HTMLCanvasElement, options: IslandR
       eyePitch = initialEyePitch
       eyeCamera.zoom = 1
       followHeading = true
-      sky.visible = viewer !== null
       placeCamera()
       wake()
     },

@@ -56,13 +56,12 @@ type Gesture =
   | { kind: 'look' }
   | { kind: 'eyePinch'; distance: number; zoom: number }
   | { kind: 'trackpadPinch'; zoom: number }
-  | { kind: 'pan'; start: Point; view: IslandView; moved: boolean; id: number }
-  | { kind: 'rotate'; start: Point; view: IslandView; id: number }
+  | { kind: 'rotate' | 'pan'; start: Point; view: IslandView; moved: boolean; id: number }
   | { kind: 'resident'; start: Point; moved: boolean; id: number }
   | { kind: 'stroke'; id: number }
-  | { kind: 'pinch'; distance: number; angle: number; anchor: Point; view: IslandView }
+  | { kind: 'pinch'; distance: number; anchor: Point; view: IslandView }
 
-// A right drag or two-finger twist orbits the camera. A pinch can also pan and zoom.
+// Drag to orbit the map. Two fingers pan and pinch to zoom without changing the angle.
 export function createIslandInput(bind: IslandInputBindings) {
   const pointers = new Map<number, Point>()
   let gesture: Gesture = { kind: 'none' }
@@ -73,13 +72,15 @@ export function createIslandInput(bind: IslandInputBindings) {
     const rect = bind.surface()?.getBoundingClientRect()
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) }
   }
+  function cameraDrag(id: number, start: Point, pan: boolean, moved = false): Gesture {
+    return { kind: pan ? 'pan' : 'rotate', start, view: bind.view(), moved, id }
+  }
   function pinchState(): Gesture {
-    const [a, b] = [...pointers.values()]
+    const [a, b] = pointers.values()
     const view = bind.view()
     return {
       kind: 'pinch',
       distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
-      angle: Math.atan2(b.y - a.y, b.x - a.x),
       anchor: screenToWorld(view, bind.size(), { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }),
       view
     }
@@ -135,20 +136,9 @@ export function createIslandInput(bind: IslandInputBindings) {
         return
       }
       if (pointers.size > 2) return
-      if (event.button === 2) {
-        event.preventDefault()
-        bind.hover(null)
-        gesture = { kind: 'rotate', start: point, view: bind.view(), id: event.pointerId }
-        bind.setDragging(true)
-        return
-      }
-      if (
-        resident &&
-        !bind.editing() &&
-        !bind.panning() &&
-        event.button === 0 &&
-        bind.residentStart
-      ) {
+      const primary = event.button === 0
+      const pan = event.button === 1 || (primary && bind.panning())
+      if (primary && !pan && resident && !bind.editing() && bind.residentStart) {
         gesture = { kind: 'resident', start: point, moved: false, id: event.pointerId }
         bind.residentStart(
           resident.dataset.resident ?? '',
@@ -156,18 +146,14 @@ export function createIslandInput(bind: IslandInputBindings) {
         )
         return
       }
-      const camera =
-        event.button === 1 ||
-        bind.panning() ||
-        !bind.editing() ||
-        (bind.canStroke ? !bind.canStroke() : false)
-      if (!camera && event.button === 0) {
+      if (primary && !pan && bind.editing() && (bind.canStroke?.() ?? true)) {
         gesture = { kind: 'stroke', id: event.pointerId }
         bind.strokeStart(point)
         return
       }
       event.preventDefault()
-      gesture = { kind: 'pan', start: point, view: bind.view(), moved: false, id: event.pointerId }
+      bind.hover(null)
+      gesture = cameraDrag(event.pointerId, point, pan)
     },
     pointerMove(event: PointerLike) {
       const point = local(event)
@@ -190,12 +176,11 @@ export function createIslandInput(bind: IslandInputBindings) {
         return
       }
       if (gesture.kind === 'pinch' && pointers.size >= 2) {
-        const [a, b] = [...pointers.values()]
+        const [a, b] = pointers.values()
         const distance = Math.hypot(b.x - a.x, b.y - a.y)
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
         const zoom = nearestZoom(gesture.view.zoom * (distance / gesture.distance))
-        const angle = Math.atan2(b.y - a.y, b.x - a.x)
-        const next = rotateView({ ...gesture.view, zoom }, (angle - gesture.angle) / (Math.PI / 2))
+        const next = { ...gesture.view, zoom }
         const size = bind.size()
         const underMid = screenToWorld(next, size, mid)
         bind.setView(
@@ -211,13 +196,6 @@ export function createIslandInput(bind: IslandInputBindings) {
         )
         return
       }
-      if (gesture.kind === 'rotate' && gesture.id === event.pointerId) {
-        // Dragging across the viewport makes one full orbit.
-        bind.setView(
-          rotateView(gesture.view, (4 * (gesture.start.x - point.x)) / bind.size().width)
-        )
-        return
-      }
       if (gesture.kind === 'resident' && gesture.id === event.pointerId) {
         if (!gesture.moved && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 4)
           return
@@ -226,13 +204,25 @@ export function createIslandInput(bind: IslandInputBindings) {
         bind.residentMove?.(screenToWorld(bind.view(), bind.size(), point))
         return
       }
-      if (gesture.kind === 'pan' && gesture.id === event.pointerId) {
+      if ((gesture.kind === 'rotate' || gesture.kind === 'pan') && gesture.id === event.pointerId) {
         const dx = point.x - gesture.start.x
         const dy = point.y - gesture.start.y
         if (!gesture.moved && Math.hypot(dx, dy) < 4) return
         if (!gesture.moved) bind.setDragging(true)
         gesture.moved = true
-        bind.setView(panView(gesture.view, bind.size(), dx, dy))
+        const size = bind.size()
+        // One orbit across the viewport, horizon to overhead in half its height.
+        if (gesture.kind === 'rotate') {
+          const next = rotateView(
+            gesture.view,
+            (-4 * dx) / size.width,
+            (Math.PI * dy) / size.height
+          )
+          // Start the next delta here so reversing at either limit works immediately.
+          gesture.view = next
+          gesture.start = point
+          bind.setView(next)
+        } else bind.setView(panView(gesture.view, size, dx, dy))
         return
       }
       if (gesture.kind === 'stroke' && gesture.id === event.pointerId) {
@@ -263,16 +253,18 @@ export function createIslandInput(bind: IslandInputBindings) {
         if (pointers.size === 0) end()
         else if (pointers.size >= 2) gesture = pinchState()
         else if (pointers.size === 1) {
-          // Keep panning with the finger that stayed down.
-          const [id, rest] = [...pointers.entries()][0]
-          gesture = { kind: 'pan', start: rest, view: bind.view(), moved: true, id }
+          // Restart from the remaining finger without turning its release into a tap.
+          const [[id, start]] = pointers
+          gesture = cameraDrag(id, start, bind.panning(), true)
         }
         return
       }
       if (gesture.kind === 'resident' && gesture.moved)
         bind.residentMove?.(screenToWorld(bind.view(), bind.size(), point))
-      if (gesture.kind === 'pan' && !gesture.moved && event.type === 'pointerup') bind.tap(point)
-      if (gesture.kind === 'pan' && gesture.moved) suppressClick = true
+      if (gesture.kind === 'rotate' || gesture.kind === 'pan') {
+        if (gesture.moved) suppressClick = true
+        else if (event.button === 0 && event.type === 'pointerup') bind.tap(point)
+      }
       end()
       if (event.pointerType !== 'touch' && bind.editing()) bind.hover(point)
     },
@@ -301,8 +293,13 @@ export function createIslandInput(bind: IslandInputBindings) {
         return
       }
       event.preventDefault()
-      if (gesture.kind === 'resident' || gesture.kind === 'rotate' || gesture.kind === 'pinch')
+      if (gesture.kind !== 'none') return
+      // Trackpad swipes arrive as pixel scrolls. Pinches report Ctrl+wheel.
+      if (!event.ctrlKey && event.deltaMode === 0) {
+        bind.setView(panView(bind.view(), bind.size(), -event.deltaX, -event.deltaY))
+        if (bind.editing() && !bind.panning()) bind.hover(local(event))
         return
+      }
       wheelDelta += event.deltaY * scale
       const threshold = event.ctrlKey ? 24 : 60
       if (Math.abs(wheelDelta) < threshold) return

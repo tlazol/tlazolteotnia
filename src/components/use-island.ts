@@ -4,11 +4,11 @@ import type { TownPostSummary } from '#/lib/blog-post'
 import {
   clampView,
   defaultZoom,
+  frameView,
   type IslandView,
   islandSession,
   type Point,
   tileAt,
-  translateView,
   viewOn,
   worldToScreen
 } from '#/lib/island-camera'
@@ -25,7 +25,13 @@ import {
   settleResidents
 } from '#/lib/island-residents'
 import type { IslandRenderer, ResidentScreen } from '#/lib/island-three.client'
-import { ISLAND_CENTER, type IslandWorld, layoutResidentHomes, TILE_SIZE } from '#/lib/island-world'
+import {
+  ISLAND_CENTER,
+  type IslandWorld,
+  inBounds,
+  layoutResidentHomes,
+  TILE_SIZE
+} from '#/lib/island-world'
 import type { Locale } from '#/lib/locale'
 import type { SceneSize } from '#/lib/scene-math'
 
@@ -102,7 +108,7 @@ export function useIsland({
 
   const frameResident = useCallback(
     (from: Point, to: Point) =>
-      applyView(translateView(view.current, sizeRef.current, to.x - from.x, to.y - from.y)),
+      applyView(frameView(view.current, sizeRef.current, to.x - from.x, to.y - from.y)),
     [applyView]
   )
 
@@ -118,7 +124,7 @@ export function useIsland({
       h = target
         ? residentFootHeight(world, target)
         : tileHeight(world, ISLAND_CENTER.x, ISLAND_CENTER.y)
-    return viewOn(foot, sizeRef.current, zoom, view.current.turn, h + 12)
+    return viewOn(foot, sizeRef.current, zoom, view.current.turn, h + 12, view.current.pitch)
   }, [])
 
   useEffect(() => {
@@ -360,10 +366,11 @@ export function useIsland({
     (point: { x: number; y: number }, options: EditOptions) => {
       if (!stroke.current || stroke.current.sent || !island.current) return null
       const tile = pickTile(point, options.tool)
-      const path = lastStrokeTile.current
-        ? tilesAlong(lastStrokeTile.current, tile).slice(1)
-        : [tile]
-      lastStrokeTile.current = tile
+      // A drag can cross the horizon. Never connect a stroke to a missed pick.
+      const onMap = inBounds(island.current.drawn, tile.x, tile.y)
+      const path =
+        onMap && lastStrokeTile.current ? tilesAlong(lastStrokeTile.current, tile).slice(1) : [tile]
+      lastStrokeTile.current = onMap ? tile : null
       const { reason, soft } = extend(path, options)
       const after = planBrush(island.current.drawn, tile.x, tile.y, options, locale)
       renderer.current?.setCursor({ tiles: after.tiles, soft: true, center: tile })

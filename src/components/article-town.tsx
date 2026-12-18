@@ -26,8 +26,8 @@ import { PixelIcon } from './island-icons'
 import { IslandToolbar, toolShortcuts } from './island-toolbar'
 import {
   positionResidentButton,
-  ResidentButtons,
-  type ResidentButtonState
+  type ResidentButtonState,
+  ResidentButtons
 } from './resident-buttons'
 import { ResidentWalkControls } from './resident-walk-controls'
 import { SiteHeader } from './site-header'
@@ -306,8 +306,9 @@ export function ArticleTown({
 
   useEffect(() => {
     renderer.current?.select(activeSlug)
+    if (!activeSlug && view.current.frameY) setView({ ...view.current, frameY: 0 })
     positionOverlay(latestPositions.current)
-  }, [activeSlug, renderer, status, positionOverlay])
+  }, [activeSlug, renderer, status, positionOverlay, view, setView])
 
   useLayoutEffect(() => {
     const element = bubble.current

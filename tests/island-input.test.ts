@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { cameraAxis, screenToWorld, tileAt, worldToScreen } from '../src/lib/island-camera'
+import {
+  cameraAxis,
+  DEFAULT_PITCH,
+  frameView,
+  panView,
+  screenToWorld,
+  tileAt,
+  worldToScreen,
+  zoomViewAt
+} from '../src/lib/island-camera'
 import { createIslandInput, type IslandInputBindings } from '../src/lib/island-input'
 import { tileHeight } from '../src/lib/island-relief'
 import {
@@ -20,7 +29,7 @@ function setup() {
   }
   const bindings: IslandInputBindings = {
     surface: () => null,
-    view: () => ({ x: 640, y: 480, zoom: 2 }),
+    view: () => ({ x: 640, y: 480, zoom: 2, pitch: DEFAULT_PITCH }),
     size: () => ({ width: 800, height: 600 }),
     setView: vi.fn(),
     ready: () => true,
@@ -51,7 +60,8 @@ function setup() {
     target: target as unknown as EventTarget,
     preventDefault: vi.fn()
   })
-  return { input, bindings, event }
+  const mapPointer = (x: number, id = 1) => ({ ...event(x, id), target: null })
+  return { input, bindings, event, mapPointer }
 }
 
 describe('resident gestures', () => {
@@ -140,7 +150,101 @@ describe('shared editing gestures', () => {
   })
 })
 
-describe('camera rotation', () => {
+describe('camera gestures', () => {
+  it.each(['mouse', 'touch'])(
+    'rotates around the map center on a primary %s drag',
+    (pointerType) => {
+      const { input, bindings, mapPointer } = setup()
+      const start = { ...mapPointer(400), pointerType }
+      input.pointerDown(start)
+      input.pointerMove({ ...start, clientX: 402 })
+      expect(bindings.setView).not.toHaveBeenCalled()
+      const end = { ...start, clientX: 600, clientY: 350 }
+      input.pointerMove(end)
+      expect(bindings.setView).toHaveBeenCalledExactlyOnceWith({
+        ...bindings.view(),
+        turn: 3,
+        pitch: expect.closeTo(DEFAULT_PITCH + Math.PI / 12, 10)
+      })
+      input.pointerUp(end)
+      expect(bindings.tap).not.toHaveBeenCalled()
+      expect(input.consumeResidentClick()).toBe(true)
+      expect(bindings.setDragging).toHaveBeenLastCalledWith(false)
+    }
+  )
+
+  it('drags up to sea level and down to overhead, reversing immediately at either limit', () => {
+    const { input, bindings, mapPointer } = setup()
+    bindings.view = () => ({ x: 640, y: 480, zoom: 2, turn: 1.25, pitch: 0.4 })
+    input.pointerDown(mapPointer(400))
+    for (const clientY of [100, 110, 550, 540]) input.pointerMove({ ...mapPointer(400), clientY })
+    const views = vi.mocked(bindings.setView).mock.calls
+    expect(views[0][0]).toEqual({ ...bindings.view(), pitch: 0 })
+    expect(views[1][0].pitch).toBeCloseTo(Math.PI / 60)
+    expect(views[2][0]).toEqual({ ...bindings.view(), pitch: Math.PI / 2 })
+    expect(views[3][0].pitch).toBeCloseTo(Math.PI / 2 - Math.PI / 60)
+  })
+
+  it.each([0, 0.08, 0.3])('frames a speaker without losing the island at pitch %s', (pitch) => {
+    const { bindings } = setup()
+    const view = { ...bindings.view(), pitch }
+    const size = bindings.size()
+    const framed = frameView(view, size, 30, 200)
+    const point = worldToScreen(framed, size, view)
+    expect(point.x).toBeCloseTo(430)
+    expect(point.y).toBeCloseTo(500)
+    expect(Math.hypot(framed.x - view.x, framed.y - view.y)).toBeLessThan(100)
+    const panned = panView(framed, size, 20, 0)
+    const moved = worldToScreen(panned, size, view)
+    expect(moved.x).toBeCloseTo(450)
+    expect(moved.y).toBeCloseTo(500)
+  })
+
+  it('keeps a tap on the map distinct from a drag or a two-finger gesture', () => {
+    const { input, bindings, mapPointer } = setup()
+    input.pointerDown(mapPointer(400))
+    input.pointerMove(mapPointer(402))
+    input.pointerUp(mapPointer(402))
+    input.pointerDown(mapPointer(200))
+    input.pointerDown(mapPointer(300, 2))
+    input.pointerUp(mapPointer(200))
+    input.pointerUp(mapPointer(300, 2))
+    expect(bindings.tap).toHaveBeenCalledExactlyOnceWith({ x: 402, y: 300 })
+    expect(bindings.setView).not.toHaveBeenCalled()
+  })
+
+  it('pans with the hand tool while editing', () => {
+    const { input, bindings, mapPointer } = setup()
+    bindings.editing = () => true
+    bindings.panning = () => true
+    input.pointerDown(mapPointer(400))
+    input.pointerMove(mapPointer(450))
+    const [view] = vi.mocked(bindings.setView).mock.calls[0]
+    expect(worldToScreen(view, bindings.size(), bindings.view()).x).toBeCloseTo(450)
+    expect(bindings.strokeStart).not.toHaveBeenCalled()
+  })
+
+  it('pans on both trackpad axes and still zooms on a pinch', () => {
+    const { input, bindings } = setup()
+    const wheel = {
+      deltaMode: 0,
+      deltaX: 24,
+      deltaY: -80,
+      clientX: 400,
+      clientY: 300,
+      preventDefault: vi.fn()
+    }
+    input.wheel(wheel as unknown as WheelEvent)
+    expect(wheel.preventDefault).toHaveBeenCalled()
+    const [view] = vi.mocked(bindings.setView).mock.calls[0]
+    const point = worldToScreen(view, bindings.size(), bindings.view())
+    expect(point.x).toBeCloseTo(376)
+    expect(point.y).toBeCloseTo(380)
+    expect(view.zoom).toBe(2)
+    input.wheel({ ...wheel, ctrlKey: true } as unknown as WheelEvent)
+    expect(bindings.setView).toHaveBeenLastCalledWith({ ...bindings.view(), zoom: 2.5 })
+  })
+
   it('lets the article preview scroll when the wheel is over it', () => {
     const { input, bindings } = setup()
     const wheel = {
@@ -245,15 +349,39 @@ describe('camera rotation', () => {
     expect(bindings.tap).not.toHaveBeenCalled()
   })
 
-  it('keeps the same world point between the fingers while twisting, zooming and panning', () => {
-    const { input, bindings, event } = setup()
+  it('pans with two fingers and resumes rotation from the remaining finger', () => {
+    const { input, bindings, mapPointer } = setup()
+    const anchor = bindings.view()
+    input.pointerDown(mapPointer(350))
+    input.pointerDown(mapPointer(450, 2))
+    input.pointerMove({ ...mapPointer(380), clientY: 340 })
+    input.pointerMove({ ...mapPointer(480, 2), clientY: 340 })
+    const [view] = vi.mocked(bindings.setView).mock.calls[1]
+    const point = worldToScreen(view, bindings.size(), anchor)
+    expect(point.x).toBeCloseTo(430)
+    expect(point.y).toBeCloseTo(340)
+    expect(view.zoom).toBe(anchor.zoom)
+    expect(view.turn).toBe(anchor.turn)
+    expect(view.pitch).toBe(anchor.pitch)
+    bindings.view = () => view
+    input.pointerUp({ ...mapPointer(380), clientY: 340 })
+    input.pointerMove({ ...mapPointer(580, 2), clientY: 340 })
+    expect(bindings.setView).toHaveBeenLastCalledWith({ ...view, turn: 3.5 })
+    input.pointerUp(mapPointer(580, 2))
+    expect(bindings.tap).not.toHaveBeenCalled()
+  })
+
+  it('keeps the heading and the point between the fingers when pinching at an angle', () => {
+    const { input, bindings, mapPointer } = setup()
+    bindings.view = () => ({ x: 640, y: 480, zoom: 2, turn: 1.25, pitch: 1.2 })
     const setView = vi.mocked(bindings.setView)
     const anchor = screenToWorld(bindings.view(), bindings.size(), { x: 250, y: 300 })
-    input.pointerDown(event(200))
-    input.pointerDown(event(300, 2))
-    input.pointerMove({ ...event(320, 2), clientY: 420 })
+    input.pointerDown(mapPointer(200))
+    input.pointerDown(mapPointer(300, 2))
+    input.pointerMove({ ...mapPointer(320, 2), clientY: 420 })
     const [next] = setView.mock.calls[0]
-    expect(next.turn).toBeCloseTo(0.5)
+    expect(next.turn).toBe(1.25)
+    expect(next.pitch).toBe(1.2)
     expect(next.zoom).toBe(3)
     const point = worldToScreen(next, bindings.size(), anchor)
     expect(point.x).toBeCloseTo(260)
@@ -263,6 +391,36 @@ describe('camera rotation', () => {
 
 describe('voxel terrain picking', () => {
   const size = { width: 800, height: 600 }
+  it('selects the nearest visible wall at sea level and misses the sky', () => {
+    const world = createIsland()
+    const view = { x: 648, y: 488, zoom: 2, turn: 0.5, pitch: 0 }
+    world.ground[30 * world.columns + 40] = ROCK
+    world.ground[30 * world.columns + 44] = SAND
+    const near = worldToScreen(view, size, view, 2)
+    const high = worldToScreen(view, size, view, 12)
+    expect(tileAt(view, size, near, world)).toEqual({ x: 44, y: 30 })
+    expect(tileAt(view, size, high, world)).toEqual({ x: 40, y: 30 })
+    expect(tileAt(view, size, { x: 400, y: 10 }, world)).toEqual({ x: -1, y: -1 })
+    expect(panView(view, size, 0, 100)).toEqual(view)
+    expect(zoomViewAt(view, size, 3, { x: 400, y: 10 })).toEqual({ ...view, zoom: 3 })
+  })
+
+  it.each([0.001, 0.3, 1.1, Math.PI / 2])('picks the projected terrace at pitch %s', (pitch) => {
+    const world = createIsland()
+    const view = { x: 640, y: 480, zoom: 2, turn: 1.7, pitch }
+    const tile = { x: 39, y: 28 }
+    const center = { x: (tile.x + 0.5) * TILE_SIZE, y: (tile.y + 0.5) * TILE_SIZE }
+    world.ground[tile.y * world.columns + tile.x] = ROCK
+    const point = worldToScreen(view, size, center, tileHeight(world, tile.x, tile.y))
+    expect(tileAt(view, size, point, world)).toEqual(tile)
+    if (pitch === Math.PI / 2) {
+      expect(point).toEqual(worldToScreen(view, size, center))
+      const ground = screenToWorld(view, size, point)
+      expect(ground.x).toBeCloseTo(center.x)
+      expect(ground.y).toBeCloseTo(center.y)
+    }
+  })
+
   it('picks a floor below sea level and lets the height tools reach a narrow pit by its wall', () => {
     const world = createIsland()
     world.ground.fill(SAND)
