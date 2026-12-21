@@ -66,4 +66,10 @@ describe('article sticker designs', () => {
       'Convert People'
     ])
   })
+
+  it('keeps contractions like "I\'m" on one line', () => {
+    const lines = wrapStickerTitle("I Think I'm Going to Quit Being a Programmer", 10)
+    expect(lines.some((line) => line.includes("I'm"))).toBe(true)
+    expect(lines.some((line) => /'$/.test(line) || /^m\b/.test(line.trim()))).toBe(false)
+  })
 })
