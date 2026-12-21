@@ -22,7 +22,7 @@ export type Sticker = {
 export function wrapStickerTitle(title: string, maxUnits = 10) {
   const unitsOf = (text: string) =>
     Array.from(text).reduce((sum, char) => sum + (/[\u0020-\u007e]/.test(char) ? 0.6 : 1), 0)
-  const tokens = title.match(/[A-Za-z0-9]+(?:[.+-][A-Za-z0-9]+)*|[^A-Za-z0-9]/gu) ?? []
+  const tokens = title.match(/[A-Za-z0-9]+(?:['’.+-][A-Za-z0-9]+)*|[^A-Za-z0-9]/gu) ?? []
   // Too-long words break after their hyphens first ("Enter-to-Convert" → "Enter-", "to-",
   // "Convert"), and only fall back to single characters when a piece is still too long.
   const split = (token: string) =>
