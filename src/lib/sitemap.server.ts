@@ -1,7 +1,8 @@
 import { getPublishedPosts } from '#/lib/blog.server'
-import { getBlogPostModifiedDate, getLatestPostModifiedDate } from '#/lib/post-dates'
+import { ichiretsuPath, ichiretsuUpdatedAt } from '#/lib/ichiretsu/page'
 import { infoPagePaths, infoPages, infoPageUpdatedAt } from '#/lib/info-pages'
 import { localeRoutes, locales } from '#/lib/locale'
+import { getBlogPostModifiedDate, getLatestPostModifiedDate } from '#/lib/post-dates'
 import { getAbsoluteUrl, getBlogPostUrl } from '#/lib/site'
 
 let document: string | undefined
@@ -35,10 +36,12 @@ function buildSitemap() {
     }))
   )
 
+  const apps = [{ loc: getAbsoluteUrl(ichiretsuPath), lastmod: ichiretsuUpdatedAt }]
+
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...[...towns, ...info].map(
+    ...[...towns, ...info, ...apps].map(
       ({ loc, lastmod }) =>
         `  <url><loc>${escapeXml(loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`
     ),

@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest'
+import { skillText } from '#/lib/ichiretsu/describe'
+import { enemyArts, paintEnemy } from '#/lib/ichiretsu/enemy-art'
+import { type Battle, type Op, type Skill, simulate } from '#/lib/ichiretsu/engine'
+import { decodeLine, encodeLine } from '#/lib/ichiretsu/save'
+import { chapters, stages } from '#/lib/ichiretsu/stages'
+import { statuses, statusIds } from '#/lib/ichiretsu/statuses'
+import { paintUnit } from '#/lib/ichiretsu/unit-art'
+import { gain, getUnit, heal, hit, inflict, units } from '#/lib/ichiretsu/units'
+import solutions from './fixtures/ichiretsu-solutions.json'
+
+const skill = (...ops: Op[]): Skill => ({ ops, magic: false })
+const spell = (...ops: Op[]): Skill => ({ ops, magic: true })
+const idle = skill()
+const dummy = (hp = 1000, rest: Partial<Battle['forms'][0]> = {}): Battle => ({
+  hp: 100,
+  rounds: 1,
+  forms: [{ name: '的', art: 'slime', hp, acts: [], ...rest }]
+})
+const dealt = (order: Skill[], battle = dummy()) => simulate(battle, order).dealt
+
+describe('ichiretsu rules', () => {
+  it('only helps attacks that come after the boost', () => {
+    const [warrior, priest, wizard] = ['warrior', 'priest', 'wizard'].map(getUnit)
+    expect(dealt([priest, wizard, warrior])).toBe(48)
+    expect(dealt([priest, warrior, wizard])).toBe(24)
+    expect(dealt([warrior, priest, wizard])).toBe(12)
+  })
+
+  it('adds before it multiplies', () => {
+    expect(dealt([skill(gain('strength', 3)), skill(gain('might', 3)), skill(hit(5))])).toBe(16)
+  })
+
+  it('counts a boost down only from the turn after it was given', () => {
+    const swing = skill(hit(10))
+    expect(dealt([skill(gain('might', 3)), swing, swing, swing, swing])).toBe(70)
+  })
+
+  it('spends "next attack" on a whole skill, but evasion and barriers on each hit', () => {
+    const flurry = skill(hit(2, { times: 3 }))
+    expect(dealt([skill(gain('charge', 1)), flurry, flurry])).toBe(24)
+    expect(dealt([flurry], dummy(100, { start: { evade: 2 } }))).toBe(2)
+    expect(dealt([flurry], dummy(100, { start: { barrier: 3 } }))).toBe(3)
+  })
+
+  it('treats an enchanted blade as both physical and elemental', () => {
+    const order = [gain('boltblade', 3), gain('might', 3), gain('arcana', 3), hit(5)]
+    expect(dealt(order.map((op) => skill(op)))).toBe(20)
+  })
+
+  it('ticks poison from the next turn, and vulnerability doubles it', () => {
+    expect(dealt([skill(inflict('poison', 5)), idle, idle])).toBe(9)
+    expect(dealt([skill(inflict('vulnerable', 9), inflict('poison', 5)), idle, idle])).toBe(18)
+  })
+
+  it('freezes everything a stopped side carries', () => {
+    const swing = skill(hit(10))
+    const order = [gain('might', 2), gain('stop', 2)].map((op) => skill(op))
+    expect(dealt([...order, swing, swing, swing, swing])).toBe(70)
+  })
+
+  it('reflects spells, not blades', () => {
+    const mirror = dummy(100, { start: { reflect: 1 } })
+    const bolt = spell(hit(10, { element: 'bolt' }))
+    expect(simulate(mirror, [bolt])).toMatchObject({ dealt: 0, hp: 90 })
+    expect(simulate(mirror, [skill(hit(10))])).toMatchObject({ dealt: 10, hp: 100 })
+  })
+
+  it('turns healing into damage for the undead', () => {
+    const healer = dummy(100, {
+      acts: [{ name: '回復', wait: 1, magic: true, ops: [heal(30)] }]
+    })
+    expect(dealt([skill(inflict('undead', 3)), idle], healer)).toBe(60)
+  })
+
+  it('loses the rest of an attack, and the debuffs, when a new form appears', () => {
+    const battle = dummy(10)
+    battle.forms.push({ name: '次', art: 'slime', hp: 50, acts: [] })
+    const result = simulate(
+      battle,
+      [skill(inflict('vulnerable', 9)), skill(hit(10, { times: 4 }))],
+      true
+    )
+    expect(result.dealt).toBe(10)
+    expect(result.log[1].after).toMatchObject({
+      form: 1,
+      hp: [100, 50],
+      statuses: [{ combo: 1 }, {}]
+    })
+  })
+
+  it('lets the enemy act on schedule unless it is delayed, stunned or beaten first', () => {
+    const club = dummy(100, { acts: [{ name: '棒', wait: 2, magic: false, ops: [hit(30)] }] })
+    expect(simulate(club, [idle, idle, idle]).hp).toBe(70)
+    expect(simulate(club, [skill({ do: 'delay', n: 2 }), idle, idle]).hp).toBe(100)
+    expect(simulate(club, [skill(inflict('stun', 1)), idle, idle]).hp).toBe(100)
+    expect(simulate(club, [idle, skill(hit(100)), idle])).toMatchObject({
+      won: true,
+      hp: 100,
+      turns: 2
+    })
+  })
+
+  it('counts a mutual fall as a win only if the enemy fell first', () => {
+    const linked = [skill(gain('link', 5)), skill({ do: 'pay', n: 50 }, hit(200))]
+    expect(simulate(dummy(200), linked).won).toBe(true)
+    const thorny = dummy(1000, { start: { thorns: 200 } })
+    expect(simulate(thorny, [skill(hit(5))])).toMatchObject({ won: false, end: 'fell' })
+  })
+
+  it('gives the same battle with and without a record', () => {
+    for (const stage of stages) {
+      const order = stage.first.map(getUnit)
+      const { log, ...result } = simulate(stage.battle, order, true)
+      expect(simulate(stage.battle, order)).toEqual({ ...result, log: [] })
+      expect(log).toHaveLength(result.turns)
+    }
+  })
+})
+
+describe('ichiretsu cast', () => {
+  it('has one hundred different people with different skills', () => {
+    expect(units).toHaveLength(100)
+    expect(new Set(units.map((unit) => unit.id)).size).toBe(100)
+    expect(new Set(units.map((unit) => unit.name)).size).toBe(100)
+    expect(new Set(units.map((unit) => skillText(unit.ops))).size).toBe(100)
+  })
+
+  it('can paint everyone, each with a look of their own', () => {
+    const pictures = units.map((unit, i) => paintUnit(unit, i).data.join())
+    expect(new Set(pictures).size).toBe(100)
+    for (const stage of stages)
+      for (const form of stage.battle.forms) expect(enemyArts).toContain(form.art)
+    for (const art of enemyArts) expect(paintEnemy(art).data.some((v) => v > 0)).toBe(true)
+  })
+
+  it('marks every status with its own character', () => {
+    expect(new Set(statusIds.map((id) => statuses[id].mark)).size).toBe(statusIds.length)
+    expect(new Set(statusIds.map((id) => statuses[id].name)).size).toBe(statusIds.length)
+  })
+})
+
+describe('ichiretsu stages', () => {
+  it('ends with twenty out of a hundred', () => {
+    expect(stages.at(-1)).toMatchObject({ pick: 20, chapter: chapters.length - 1 })
+    expect(stages.at(-1)?.pool).toHaveLength(100)
+    expect(new Set(stages.map((stage) => stage.id)).size).toBe(stages.length)
+  })
+
+  it.each(stages.map((stage) => [stage.id, stage] as const))('%s can be won', (id, stage) => {
+    expect(new Set(stage.pool).size).toBe(stage.pool.length)
+    for (const member of stage.pool) getUnit(member)
+    expect(stage.first).toHaveLength(stage.pick)
+    expect(simulate(stage.battle, stage.first.map(getUnit)).won).toBe(false)
+
+    const order = (solutions as Record<string, string[]>)[id]
+    expect(new Set(order).size).toBe(stage.pick)
+    expect(order.every((member) => stage.pool.includes(member))).toBe(true)
+    const result = simulate(stage.battle, order.map(getUnit))
+    expect(result.won).toBe(true)
+    expect(result.turns).toBe(stage.best)
+  })
+})
+
+describe('ichiretsu links', () => {
+  it('carries a line in the address and back', () => {
+    const order = stages[26].first
+    expect(decodeLine(`#${encodeLine('5-1', order)}`)).toEqual({ stage: '5-1', order })
+    expect(decodeLine('#2-3')).toEqual({ stage: '2-3', order: [] })
+    expect(decodeLine('#zz')).toBeNull()
+    expect(decodeLine('#1-1.zzzz0000')).toEqual({ stage: '1-1', order: ['warrior'] })
+  })
+})

@@ -17,6 +17,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TownIndexRouteImport } from './routes/_town.index'
+import { Route as AppIchiretsuRouteImport } from './routes/app.ichiretsu'
 import { Route as EnTownRouteImport } from './routes/en._town'
 import { Route as EnAboutRouteImport } from './routes/en.about'
 import { Route as EnPrivacyRouteImport } from './routes/en.privacy'
@@ -63,6 +64,11 @@ const TownIndexRoute = TownIndexRouteImport.update({
   path: '/',
   getParentRoute: () => TownRoute,
 } as any)
+const AppIchiretsuRoute = AppIchiretsuRouteImport.update({
+  id: '/app/ichiretsu',
+  path: '/app/ichiretsu',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EnTownRoute = EnTownRouteImport.update({
   id: '/en/_town',
   path: '/en',
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/app/ichiretsu': typeof AppIchiretsuRoute
   '/en': typeof EnTownRouteWithChildren
   '/en/about': typeof EnAboutRoute
   '/en/privacy': typeof EnPrivacyRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/app/ichiretsu': typeof AppIchiretsuRoute
   '/en/about': typeof EnAboutRoute
   '/en/privacy': typeof EnPrivacyRoute
   '/': typeof TownIndexRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/app/ichiretsu': typeof AppIchiretsuRoute
   '/en/_town': typeof EnTownRouteWithChildren
   '/en/about': typeof EnAboutRoute
   '/en/privacy': typeof EnPrivacyRoute
@@ -150,6 +159,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/rss.xml'
     | '/sitemap.xml'
+    | '/app/ichiretsu'
     | '/en'
     | '/en/about'
     | '/en/privacy'
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/rss.xml'
     | '/sitemap.xml'
+    | '/app/ichiretsu'
     | '/en/about'
     | '/en/privacy'
     | '/'
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/rss.xml'
     | '/sitemap.xml'
+    | '/app/ichiretsu'
     | '/en/_town'
     | '/en/about'
     | '/en/privacy'
@@ -196,6 +208,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RssDotxmlRoute: typeof RssDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  AppIchiretsuRoute: typeof AppIchiretsuRoute
   EnTownRoute: typeof EnTownRouteWithChildren
   EnAboutRoute: typeof EnAboutRoute
   EnPrivacyRoute: typeof EnPrivacyRoute
@@ -258,6 +271,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof TownIndexRouteImport
       parentRoute: typeof TownRoute
+    }
+    '/app/ichiretsu': {
+      id: '/app/ichiretsu'
+      path: '/app/ichiretsu'
+      fullPath: '/app/ichiretsu'
+      preLoaderRoute: typeof AppIchiretsuRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/en/_town': {
       id: '/en/_town'
@@ -337,6 +357,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RssDotxmlRoute: RssDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  AppIchiretsuRoute: AppIchiretsuRoute,
   EnTownRoute: EnTownRouteWithChildren,
   EnAboutRoute: EnAboutRoute,
   EnPrivacyRoute: EnPrivacyRoute,

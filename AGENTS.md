@@ -79,6 +79,17 @@ npx wrangler secret put ISLAND_COOKIE_SECRET
 
 ローカル検証では `.dev.vars` で `ISLAND_DAILY_TILE_LIMIT`、`ISLAND_NEW_ACTORS_PER_DAY`、`ISLAND_MAX_ACTOR_ROWS` を設定できる。既定値より厳しい値しか受け付けないので、設定ミスで本番の上限が緩むことはない。開発時は `window.__islandDebug` でクライアント側の島と接続状態を確認できる（本番ビルドからは除かれる）。
 
+## 百人一列（`/app/ichiretsu`）
+
+順番だけで勝つ戦闘パズル。画面もデータもブログや島とは独立していて、サーバー側の処理はない（記録は `localStorage`）。
+
+- `src/lib/ichiretsu/engine.ts` が戦闘のすべて。乱数も時計も使わない純粋関数で、画面、テスト、ソルバーが同じものを呼ぶ。
+- 状態は `statuses.ts`、100 人の技は `units.ts`、面は `stages.ts`。技の説明文は `describe.ts` がデータから作るので、手で書かない。
+- 絵は `unit-art.ts` と `enemy-art.ts` が実行時に描く。画像ファイルはない。
+- 技、状態、面のどれかを変えたら `npm run ichiretsu -- --write` を実行する（数分かかる）。全面の難しさを表示し、最短の列を `tests/fixtures/ichiretsu-solutions.json`、その手数を `best-turns.json` に保存する。変えた面だけなら `npm run ichiretsu -- 3-5 --write`。技を変えたときは全面に影響するので、面を絞らない。
+- 出力の見方: 「でたらめ」は無作為な列の勝率、「素朴」は強化を全部先に置いた列の勝率、「試行」は良くなった変更だけを残す人が解くまでの回数。章が進むほど前の 2 つが下がり、最後が上がるようにする。
+- `/app/ichiretsu#5-1.…` のリンクは `units.ts` の並び順で味方を表す。人を足すときは末尾に加え、並べ替えない。
+
 ## 廃止済みの機能
 
 記事の絵文字リアクション機能は廃止済み。D1 データベースは使っていない。
