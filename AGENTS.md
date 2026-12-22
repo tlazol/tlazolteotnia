@@ -86,6 +86,7 @@ npx wrangler secret put ISLAND_COOKIE_SECRET
 - `src/lib/ichiretsu/engine.ts` が戦闘のすべて。乱数も時計も使わない純粋関数で、画面、テスト、ソルバーが同じものを呼ぶ。
 - 状態は `statuses.ts`、100 人の技は `units.ts`、面は `stages.ts`。技の説明文は `describe.ts` がデータから作るので、手で書かない。
 - 絵は `unit-art.ts` と `enemy-art.ts` が実行時に描く。画像ファイルはない。
+- 味方は島の住民と同じ描き方にそろえる（2 頭身、点の目、平塗りに影 1 色、暗い縁取り 1 本）。頭と体の比率は `island-residents.ts` に合わせてある。見た目は `units.ts` に「髪型 帽子 持ち物 服 髪色 主色 副色 肌」の順で書く。
 - 技、状態、面のどれかを変えたら `npm run ichiretsu -- --write` を実行する（数分かかる）。全面の難しさを表示し、最短の列を `tests/fixtures/ichiretsu-solutions.json`、その手数を `best-turns.json` に保存する。変えた面だけなら `npm run ichiretsu -- 3-5 --write`。技を変えたときは全面に影響するので、面を絞らない。
 - 出力の見方: 「でたらめ」は無作為な列の勝率、「素朴」は強化を全部先に置いた列の勝率、「試行」は良くなった変更だけを残す人が解くまでの回数。章が進むほど前の 2 つが下がり、最後が上がるようにする。
 - `/app/ichiretsu#5-1.…` のリンクは `units.ts` の並び順で味方を表す。人を足すときは末尾に加え、並べ替えない。

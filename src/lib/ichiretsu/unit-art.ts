@@ -1,1179 +1,1172 @@
-import { ink, mix, Pixels, type Ramp, ramp, rgb } from './pixels.ts'
-import type { Look, Unit } from './units.ts'
+import { mix, Pixels, type Rgb, rgb } from './pixels.ts'
+import type { Unit } from './units.ts'
 
-export const UNIT_SIZE = 32
+// The party is drawn the way the island draws its residents: two heads tall, a big round
+// head, dot eyes, flat color with one darker side, and a single dark outline. The head,
+// hair and stubby body keep the residents' proportions; hats, clothes and gear add the job.
 
-const steel = ramp('b9c3d4')
-const gold = ramp('e0b040')
-const wood = ramp('8a5a32')
-const bone = ramp('e8e0c8')
-const leather = ramp('7a4c30')
-const white = rgb('fbf7ea')
-const red = rgb('d8402f')
-const skins = ['f6cfa6', 'eebd92', 'd99c6c', 'f9dcc0', 'b87a50']
+/** One painted pixel covers this many of the pixels that the stage and the enemies use. */
+export const UNIT_PIXEL = 2
+export const UNIT_WIDTH = 26
+export const UNIT_HEIGHT = 23
+// The figure is laid out on the residents' 16×17 grid, with room for tall hats and long
+// weapons around it. Everyone stands with their shoes on row 15 and faces right.
+const LEFT = 4
+const TOP = 6
 
-type Paint = (p: Pixels, main: Ramp, sub: Ramp, hair: Ramp, skin: Ramp) => void
+const palette = {
+  ink: '3a2c3c',
+  brown: '6a4535',
+  chestnut: 'a5653f',
+  blond: 'e3b867',
+  cream: 'f1dfae',
+  coral: 'd8645a',
+  pink: 'f2a6bd',
+  lilac: 'a58be0',
+  sky: '7fbfe6',
+  mint: '86cdb0',
+  snow: 'e8e6f0',
+  indigo: '4a5a9c',
+  red: 'e0574f',
+  orange: 'f08a3c',
+  yellow: 'f2c84b',
+  green: '7ac55a',
+  teal: '3fa79a',
+  blue: '4b8fd6',
+  royal: '5b62c9',
+  purple: '9a6bd6',
+  rose: 'e070a8',
+  ivory: 'f4f0e6',
+  night: '4a4458',
+  tan: '9b6a46',
+  abyss: '3d3357',
+  wine: 'a83a52',
+  moss: '5b7f4a',
+  lime: 'b6dd5c',
+  sand: 'e3cfa0',
+  steel: 'c3cddd',
+  iron: '7d879e'
+} as const
+export type Color = keyof typeof palette
+const color = (name: Color) => rgb(palette[name])
 
-// Everyone stands with their feet on row 30 and faces right, toward the enemy.
-const bodies: Record<string, Paint> = {
-  tunic(p, main, sub) {
-    legs(p, sub)
-    p.poly(
-      [
-        [10, 18],
-        [20, 18],
-        [21, 27],
-        [9, 27]
-      ],
-      main
-    )
-    p.rect(9, 24, 12, 1, sub[0])
-    p.rect(17, 24, 2, 1, gold[3])
-  },
-  armor(p, main, sub) {
-    legs(p, steel)
-    p.poly(
-      [
-        [10, 18],
-        [20, 18],
-        [21, 27],
-        [9, 27]
-      ],
-      main
-    )
-    p.ball(15, 21, 5, 4, sub)
-    p.rect(9, 25, 12, 1, gold[1])
-    p.ball(9, 19, 2.6, 2.4, sub)
-    p.ball(21, 19, 2.4, 2.2, sub)
-  },
-  robe(p, main, sub) {
-    p.poly(
-      [
-        [11, 18],
-        [19, 18],
-        [23, 31],
-        [7, 31]
-      ],
-      main
-    )
-    p.rect(15, 18, 2, 12, sub[2])
-    p.rect(17, 19, 1, 11, sub[1])
-    p.rect(7, 29, 16, 1, sub[2])
-  },
-  dress(p, main, sub, _hair, skin) {
-    p.rect(12, 28, 2, 3, skin[1])
-    p.rect(17, 28, 2, 3, skin[2])
-    p.poly(
-      [
-        [11, 18],
-        [19, 18],
-        [20, 22],
-        [24, 29],
-        [6, 29],
-        [10, 22]
-      ],
-      main
-    )
-    p.rect(10, 22, 10, 1, sub[2])
-    p.rect(7, 28, 17, 1, sub[3])
-  },
-  kimono(p, main, sub) {
-    p.poly(
-      [
-        [10, 18],
-        [20, 18],
-        [21, 31],
-        [9, 31]
-      ],
-      main
-    )
-    p.line(12, 18, 17, 23, sub[3])
-    p.line(19, 18, 15, 22, sub[2])
-    p.rect(9, 23, 12, 3, sub[1])
-    p.rect(9, 23, 12, 1, sub[2])
-  },
-  coat(p, main, sub) {
-    legs(p, sub)
-    p.poly(
-      [
-        [10, 18],
-        [20, 18],
-        [22, 29],
-        [8, 29]
-      ],
-      main
-    )
-    p.rect(15, 19, 3, 10, sub[2])
-    p.rect(15, 19, 1, 10, main[0])
-    for (const y of [20, 23, 26]) p.set(13, y, gold[3])
-  },
-  bare(p, main, sub, _hair, skin) {
-    legs(p, main)
-    p.poly(
-      [
-        [10, 18],
-        [20, 18],
-        [20, 25],
-        [10, 25]
-      ],
-      skin
-    )
-    p.line(12, 21, 18, 21, skin[1])
-    p.poly(
-      [
-        [9, 24],
-        [21, 24],
-        [21, 28],
-        [9, 28]
-      ],
-      main
-    )
-    p.line(11, 18, 18, 24, sub[1], 2)
-  },
-  cloak(p, main, sub) {
-    legs(p, sub)
-    p.poly(
-      [
-        [9, 17],
-        [18, 17],
-        [18, 29],
-        [4, 30]
-      ],
-      main
-    )
-    p.poly(
-      [
-        [13, 18],
-        [20, 18],
-        [21, 27],
-        [13, 27]
-      ],
-      sub
-    )
-    p.set(17, 18, gold[3])
-    p.set(18, 18, gold[2])
-  },
-  apron(p, main, sub) {
-    legs(p, leather)
-    p.poly(
-      [
-        [10, 18],
-        [20, 18],
-        [21, 27],
-        [9, 27]
-      ],
-      sub
-    )
-    p.poly(
-      [
-        [13, 19],
-        [20, 19],
-        [21, 29],
-        [12, 29]
-      ],
-      main
-    )
-    p.rect(9, 23, 12, 1, main[0])
+const outlineInk = rgb('2b2236')
+const white = rgb('ffffff')
+const black = rgb('000000')
+const blush = rgb('f29a9a')
+const shoe = rgb('5a3b32')
+const glow = rgb('fff3a8')
+const skins = ['ffe3d1', 'fbd7bd', 'eebd98', 'd39a72', 'a8714f'].map(rgb)
+const dark = (c: Rgb) => mix(c, black, 0.25)
+const pale = (c: Rgb) => mix(c, white, 0.35)
+
+type Ink = { main: Rgb; sub: Rgb; hair: Rgb; skin: Rgb }
+type Pen = (x: number, y: number, w: number, h: number, color: Rgb) => void
+type Paint = (r: Pen, ink: Ink) => void
+
+// ---- Clothes: rows 12–14, with the shoes below --------------------------------
+
+const feet = (r: Pen, sock: Rgb, boot = shoe) => {
+  for (const x of [5, 8]) {
+    r(x, 14, 2, 1, sock)
+    r(x, 15, 2, 1, boot)
   }
 }
-
-function legs(p: Pixels, r: Ramp) {
-  p.rect(11, 26, 3, 5, r[1])
-  p.rect(16, 26, 3, 5, r[2])
-  p.rect(11, 29, 4, 2, leather[0])
-  p.rect(16, 29, 4, 2, leather[1])
+const torso = (r: Pen, c: Rgb) => {
+  r(5, 12, 5, 3, c)
+  r(9, 12, 1, 3, dark(c))
+}
+const arms = (r: Pen, sleeve: Rgb, skin: Rgb) => {
+  r(10, 12, 1, 1, dark(sleeve))
+  r(4, 13, 1, 1, sleeve)
+  r(4, 14, 1, 1, skin)
 }
 
-function head(p: Pixels, hair: Ramp, skin: Ramp) {
-  p.ball(15, 11, 7, 6.6, skin)
-  // Hair: the back of the head and a fringe, leaving the face to the right.
-  for (let y = 4; y < 17; y++)
-    for (let x = 7; x < 23; x++) {
-      const inside = ((x - 15) / 7.4) ** 2 + ((y - 10.6) / 7) ** 2 <= 1
-      if (!inside) continue
-      if (y < 8 || x < 11 - (y > 13 ? 1 : 0) || (y < 9 && x < 21 && (x + y) % 3))
-        p.set(x, y, y < 6 ? hair[3] : x < 9 ? hair[0] : hair[y < 8 ? 2 : 1])
+const bodies = {
+  tunic(r, { main, sub, skin }) {
+    feet(r, skin)
+    torso(r, main)
+    r(5, 14, 5, 1, sub)
+    r(9, 14, 1, 1, dark(sub))
+    arms(r, main, skin)
+  },
+  armor(r, { main, sub, skin }) {
+    feet(r, sub, dark(sub))
+    torso(r, sub)
+    r(6, 12, 2, 1, pale(sub))
+    r(5, 14, 5, 1, main)
+    r(9, 14, 1, 1, dark(main))
+    arms(r, sub, skin)
+    r(3, 12, 2, 1, sub)
+    r(3, 13, 2, 1, dark(sub))
+    r(10, 12, 2, 1, dark(sub))
+  },
+  robe(r, { main, sub, skin }) {
+    torso(r, main)
+    r(4, 14, 7, 2, main)
+    r(10, 14, 1, 2, dark(main))
+    r(7, 12, 2, 4, sub)
+    r(4, 15, 7, 1, dark(main))
+    r(7, 15, 2, 1, dark(sub))
+    arms(r, main, skin)
+  },
+  dress(r, { main, sub, skin }) {
+    feet(r, skin)
+    torso(r, main)
+    r(4, 14, 7, 1, main)
+    r(10, 14, 1, 1, dark(main))
+    r(5, 13, 5, 1, sub)
+    r(9, 13, 1, 1, dark(sub))
+    arms(r, main, skin)
+  },
+  kimono(r, { main, sub, skin }) {
+    torso(r, main)
+    r(5, 15, 5, 1, dark(main))
+    r(8, 12, 1, 1, sub)
+    r(5, 13, 5, 1, sub)
+    r(9, 13, 1, 1, dark(sub))
+    r(3, 13, 2, 2, main)
+    r(10, 12, 1, 1, dark(main))
+    r(4, 15, 1, 1, skin)
+  },
+  coat(r, { main, sub, skin }) {
+    feet(r, dark(main))
+    torso(r, main)
+    r(4, 14, 2, 1, main)
+    r(7, 12, 2, 3, sub)
+    r(10, 14, 1, 1, dark(main))
+    arms(r, main, skin)
+  },
+  bare(r, { main, sub, skin }) {
+    feet(r, main)
+    torso(r, skin)
+    r(5, 14, 5, 1, main)
+    r(9, 14, 1, 1, dark(main))
+    r(6, 12, 1, 1, sub)
+    r(7, 13, 1, 1, sub)
+    arms(r, skin, skin)
+  },
+  cloak(r, { main, sub, skin }) {
+    r(2, 12, 4, 3, main)
+    r(2, 14, 3, 1, dark(main))
+    feet(r, dark(sub))
+    torso(r, sub)
+    r(4, 12, 7, 1, main)
+    r(8, 12, 1, 1, color('yellow'))
+    r(3, 13, 2, 2, main)
+    r(4, 14, 1, 1, skin)
+  },
+  apron(r, { main, sub, skin }) {
+    feet(r, dark(sub))
+    torso(r, sub)
+    r(7, 13, 3, 2, main)
+    r(7, 12, 1, 1, main)
+    r(9, 13, 1, 2, dark(main))
+    arms(r, sub, skin)
+  }
+} satisfies Record<string, Paint>
+
+// ---- Heads ------------------------------------------------------------------
+
+const inHead = (x: number, y: number) =>
+  ((x + 0.5 - 8) / 5.2) ** 2 + ((y + 0.5 - 7.5) / 4.6) ** 2 <= 1
+
+const manes = {
+  bald() {},
+  short() {},
+  spiky() {},
+  buns() {},
+  long(r, { hair }) {
+    r(2, 7, 4, 7, dark(hair))
+    r(11, 8, 2, 5, dark(hair))
+  },
+  twintails(r, { hair }) {
+    r(1, 6, 3, 6, dark(hair))
+    r(12, 5, 2, 4, dark(hair))
+  },
+  ponytail(r, { hair }) {
+    r(2, 6, 3, 7, dark(hair))
+  },
+  braid(r, { hair, sub }) {
+    r(3, 9, 3, 3, dark(hair))
+    r(3, 12, 2, 2, dark(hair))
+    r(3, 14, 1, 1, sub)
+  },
+  bob(r, { hair }) {
+    r(2, 6, 4, 6, dark(hair))
+  }
+} satisfies Record<string, Paint>
+type Hair = keyof typeof manes
+
+function fringe(style: Hair, x: number) {
+  if (style === 'spiky') return 6 + ((x * 3) % 4 === 0 ? 1 : 0)
+  if (style === 'short') return 5 + (x % 3 === 0 ? 1 : 0)
+  if (style === 'bob' || style === 'buns') return 6
+  return 6 + (x % 4 === 1 ? 1 : 0)
+}
+
+function head(r: Pen, style: Hair, { hair, skin }: Ink) {
+  for (let y = 2; y <= 12; y++)
+    for (let x = 2; x <= 13; x++) {
+      if (!inHead(x, y)) continue
+      const covered = style !== 'bald' && (y < fringe(style, x - 1) || x < 5 || (x === 5 && y < 9))
+      const c = covered ? hair : skin
+      r(x, y, 1, 1, covered && (x >= 11 || y >= 10) ? dark(c) : c)
     }
-  p.rect(15, 11, 1, 3, ink)
-  p.rect(20, 11, 1, 3, ink)
-  p.set(15, 11, white)
-  p.set(20, 11, white)
-  p.rect(13, 14, 1, 1, mix(skin[2], red, 0.35))
-  p.rect(18, 15, 1, 1, skin[0])
+  r(5, 4, 2, 1, pale(style === 'bald' ? skin : hair))
+  if (style === 'spiky') {
+    for (const x of [4, 7, 10]) r(x, 2, 1, 1, hair)
+    for (const x of [3, 7]) r(x, 1, 1, 1, hair)
+    r(2, 5, 1, 2, hair)
+  }
+  if (style === 'buns')
+    for (const x of [3, 10]) {
+      r(x, 1, 2, 2, hair)
+      r(x + 1, 2, 1, 1, dark(hair))
+    }
+  for (const x of [7, 11]) r(x, 8, 1, 2, outlineInk)
+  r(6, 10, 1, 1, blush)
 }
 
-const hats: Record<string, Paint> = {
+// ---- Hats and faces -----------------------------------------------------------
+
+/** A close-fitting cap down to `bottom`, lit from the left. */
+const cap = (r: Pen, c: Rgb, bottom: number) => {
+  r(5, 2, 6, 1, c)
+  r(4, 3, 8, 1, c)
+  r(3, 4, 10, bottom - 3, c)
+  r(11, 3, 1, 1, dark(c))
+  r(11, 4, 2, bottom - 3, dark(c))
+  r(5, 3, 2, 1, pale(c))
+}
+const hood = (r: Pen, c: Rgb) => {
+  cap(r, c, 5)
+  r(2, 5, 3, 6, c)
+  r(3, 11, 3, 1, dark(c))
+  r(2, 9, 2, 2, dark(c))
+  r(5, 6, 1, 3, c)
+  r(12, 6, 1, 5, dark(c))
+  r(6, 6, 6, 1, dark(c))
+}
+const horn = (r: Pen, x: number, flip: number, c: Rgb) => {
+  r(x, 3, 1, 2, dark(c))
+  r(x + flip, 1, 1, 3, c)
+  r(x + flip * 2, 0, 1, 2, c)
+}
+
+const hats = {
   none() {},
-  helm(p, main) {
-    dome(p, steel, 9)
-    p.rect(8, 8, 14, 1, steel[0])
-    p.rect(19, 9, 1, 5, steel[1])
-    p.limb(15, 4, 9, 2, 1.6, 1, main)
+  helm(r, { main }) {
+    const c = color('steel')
+    cap(r, c, 5)
+    r(3, 6, 2, 3, c)
+    r(3, 5, 10, 1, dark(c))
+    r(7, 0, 2, 2, main)
+    r(4, 0, 3, 1, main)
+    r(3, 1, 2, 1, dark(main))
   },
-  fullhelm(p, main) {
-    p.ball(15, 10.5, 7.6, 7.4, steel)
-    p.rect(14, 10, 8, 2, ink)
-    p.rect(18, 8, 1, 9, steel[1])
-    p.limb(15, 3, 8, 3, 2, 1, main)
+  fullhelm(r, { main, sub }) {
+    for (let y = 2; y <= 12; y++)
+      for (let x = 2; x <= 13; x++)
+        if (inHead(x, y)) r(x, y, 1, 1, x > 10 || y > 9 ? dark(sub) : sub)
+    r(5, 4, 2, 1, white)
+    r(6, 7, 7, 2, outlineInk)
+    r(7, 8, 1, 1, glow)
+    r(11, 8, 1, 1, glow)
+    r(9, 4, 1, 3, dark(sub))
+    r(6, 1, 4, 1, main)
+    r(4, 0, 4, 1, main)
+    r(2, 1, 3, 2, dark(main))
   },
-  crest(p, main) {
-    dome(p, gold, 9)
-    p.rect(8, 8, 14, 1, gold[0])
-    for (let i = 0; i < 9; i++)
-      p.rect(8 + i, 2 - (i > 2 && i < 7 ? 1 : 0), 1, 3, main[i % 2 ? 2 : 3])
+  crest(r, { main }) {
+    const c = color('yellow')
+    cap(r, c, 5)
+    r(3, 5, 10, 1, dark(c))
+    r(3, 6, 2, 3, c)
+    r(4, 0, 8, 1, main)
+    r(3, 1, 9, 1, main)
+    r(2, 2, 2, 4, dark(main))
   },
-  horned(p) {
-    dome(p, leather, 8)
-    p.limb(9, 6, 5, 0, 1.8, 0.6, bone)
-    p.limb(21, 6, 25, 0, 1.8, 0.6, bone)
+  horned(r) {
+    const c = color('iron')
+    cap(r, c, 5)
+    r(3, 5, 10, 1, color('tan'))
+    horn(r, 2, -1, color('ivory'))
+    horn(r, 13, 1, color('ivory'))
   },
-  dragon(p, main, sub) {
-    dome(p, main, 9)
-    p.limb(10, 5, 4, 2, 1.8, 0.6, sub)
-    p.poly(
-      [
-        [18, 5],
-        [26, 8],
-        [19, 9]
-      ],
-      main
-    )
-    p.set(20, 7, rgb('ffdf5f'))
+  devil(r, { sub }) {
+    r(3, 1, 2, 2, sub)
+    r(2, 0, 1, 2, dark(sub))
+    r(10, 1, 2, 2, sub)
+    r(12, 0, 1, 2, dark(sub))
+    r(-1, 9, 1, 3, sub)
+    r(0, 10, 2, 3, sub)
+    r(2, 12, 2, 2, dark(sub))
   },
-  thorn(p, main) {
-    dome(p, ramp('4a7a4a'), 9)
-    for (const x of [8, 12, 16, 20]) p.line(x, 4, x + 1, 1, ramp('4a7a4a')[3])
-    p.ball(10, 6, 2, 2, main)
+  dragon(r, { main, sub }) {
+    cap(r, main, 5)
+    r(3, 6, 2, 3, main)
+    r(11, 5, 4, 1, dark(main))
+    r(12, 4, 2, 1, main)
+    r(10, 3, 1, 1, glow)
+    r(3, 1, 2, 2, sub)
+    r(1, 0, 3, 1, sub)
+    r(7, 1, 2, 1, sub)
   },
-  band(p, main) {
-    p.rect(8, 7, 14, 2, main[2])
-    p.rect(8, 8, 14, 1, main[1])
-    p.line(8, 8, 3, 11, main[2])
-    p.line(8, 8, 4, 13, main[1])
+  thorn(r, { main, sub }) {
+    cap(r, main, 5)
+    r(3, 6, 2, 2, main)
+    for (const x of [4, 7, 10]) r(x, 1, 1, 1, main)
+    r(2, 3, 3, 2, sub)
+    r(3, 3, 1, 1, pale(sub))
+    r(9, 4, 2, 2, sub)
+    r(9, 4, 1, 1, pale(sub))
   },
-  bandana(p, main) {
-    dome(p, main, 8)
-    p.line(8, 8, 4, 12, main[1], 2)
+  band(r, { main }) {
+    r(3, 5, 10, 1, main)
+    r(11, 5, 2, 1, dark(main))
+    r(1, 6, 2, 1, main)
+    r(0, 7, 2, 2, dark(main))
+  },
+  bandana(r, { main }) {
+    cap(r, main, 5)
+    r(1, 6, 2, 1, main)
+    r(0, 7, 2, 2, dark(main))
+    r(7, 4, 1, 1, white)
+    r(10, 3, 1, 1, white)
+    r(5, 5, 1, 1, white)
+  },
+  tricorn(r, { main }) {
+    const c = color('abyss')
+    r(5, 1, 6, 3, c)
+    r(1, 3, 3, 2, c)
+    r(12, 3, 3, 2, c)
+    r(2, 5, 12, 1, c)
+    r(2, 4, 12, 1, main)
+    r(7, 2, 2, 2, white)
+  },
+  topknot(r, { hair, sub }) {
+    r(4, 0, 4, 2, hair)
+    r(3, 0, 1, 1, dark(hair))
+    r(6, 2, 2, 1, sub)
+  },
+  mask(r, { main, sub }) {
+    cap(r, main, 6)
+    r(2, 6, 3, 5, main)
+    r(5, 10, 7, 2, main)
+    r(10, 10, 2, 2, dark(main))
+    r(3, 6, 10, 1, sub)
+    r(0, 6, 3, 1, sub)
+    r(0, 7, 1, 2, dark(sub))
+  },
+  hood(r, { main }) {
+    hood(r, main)
+  },
+  skull(r, { main }) {
+    hood(r, main)
+    r(6, 1, 5, 3, color('ivory'))
+    r(7, 4, 3, 1, color('ivory'))
+    r(7, 2, 1, 1, outlineInk)
+    r(9, 2, 1, 1, outlineInk)
+  },
+  fur(r, { main }) {
+    cap(r, main, 5)
+    for (const x of [3, 10]) {
+      r(x, 1, 2, 2, main)
+      r(x + 1, 2, 1, 1, color('pink'))
+    }
+    for (let x = 3; x < 13; x++) r(x, 5 + (x % 2), 1, 1, color('sand'))
+  },
+  hunting(r, { main, sub }) {
+    cap(r, main, 4)
+    r(2, 5, 13, 1, dark(main))
+    r(4, 0, 1, 3, sub)
+    r(3, 0, 1, 2, dark(sub))
+  },
+  feather(r, { main, sub }) {
+    cap(r, main, 3)
+    r(3, 4, 11, 1, main)
+    r(2, 5, 13, 1, dark(main))
+    r(3, 0, 2, 3, sub)
+    r(1, -1, 2, 2, sub)
+    r(2, 1, 1, 1, dark(sub))
+  },
+  cap(r, { main, sub }) {
+    cap(r, main, 4)
+    r(7, 5, 8, 1, dark(sub))
+    r(7, 2, 2, 2, sub)
+  },
+  cowboy(r, { main }) {
+    r(5, 0, 6, 4, main)
+    r(7, 0, 2, 1, dark(main))
+    r(5, 3, 6, 1, outlineInk)
+    r(1, 4, 14, 1, main)
+    r(2, 5, 12, 1, dark(main))
+    r(0, 3, 2, 1, main)
+    r(14, 3, 2, 1, main)
+  },
+  sack(r, { main }) {
+    for (let y = 2; y <= 12; y++)
+      for (let x = 2; x <= 13; x++)
+        if (inHead(x, y)) r(x, y, 1, 1, x > 10 || y > 10 ? dark(main) : main)
+    r(4, 1, 2, 2, main)
+    r(3, 0, 2, 1, main)
+    for (const x of [7, 11]) r(x, 7, 1, 2, glow)
+  },
+  wizard(r, { main, sub }) {
+    r(1, 5, 14, 1, main)
+    r(11, 5, 4, 1, dark(main))
+    r(4, 3, 8, 2, main)
+    r(4, 4, 8, 1, sub)
+    r(5, 1, 6, 2, main)
+    r(5, -1, 4, 2, main)
+    r(3, -2, 4, 1, main)
+    r(2, -1, 2, 1, dark(main))
+    r(10, 1, 1, 3, dark(main))
+  },
+  crown(r) {
+    const c = color('yellow')
+    r(5, 2, 7, 2, c)
+    for (const x of [5, 8, 11]) r(x, 0, 1, 2, c)
+    r(8, 3, 1, 1, color('red'))
+    r(11, 2, 1, 2, dark(c))
+  },
+  tiara(r, { sub }) {
     for (const [x, y] of [
-      [12, 5],
-      [16, 4],
-      [19, 7]
+      [4, 2],
+      [6, 0],
+      [8, -1],
+      [10, 0],
+      [12, 2]
     ])
-      p.set(x, y, white)
+      r(x, y, 1, 5 - y, sub)
+    r(4, 4, 9, 1, pale(sub))
   },
-  tricorn(p, main) {
-    p.poly(
-      [
-        [6, 7],
-        [15, 0],
-        [25, 7],
-        [15, 9]
-      ],
-      main
-    )
-    p.line(6, 7, 25, 7, gold[2])
-    p.rect(14, 3, 3, 2, white)
+  circlet(r, { main }) {
+    r(3, 5, 10, 1, color('yellow'))
+    r(9, 4, 2, 2, main)
+    r(9, 4, 1, 1, white)
   },
-  topknot(p, _main, _sub, hair) {
-    p.ball(12, 3, 2.6, 2, hair)
-    p.rect(11, 4, 4, 1, red)
+  beard(r, { hair }) {
+    r(7, 11, 6, 2, hair)
+    r(8, 13, 4, 2, hair)
+    r(9, 15, 2, 1, dark(hair))
+    r(12, 11, 1, 2, dark(hair))
+    r(7, 7, 2, 1, hair)
+    r(11, 7, 2, 1, hair)
   },
-  mask(p, main, sub) {
-    dome(p, main, 9)
-    p.poly(
-      [
-        [12, 13],
-        [23, 13],
-        [21, 18],
-        [11, 18]
-      ],
-      main
-    )
-    p.rect(8, 8, 14, 1, sub[2])
-    p.line(8, 8, 3, 6, sub[2])
+  veil(r, { main, sub }) {
+    r(3, 3, 10, 2, main)
+    r(5, 2, 6, 1, main)
+    r(2, 5, 3, 7, main)
+    r(1, 9, 3, 4, dark(main))
+    r(3, 5, 10, 1, sub)
+    r(9, 6, 1, 1, sub)
   },
-  hood(p, main) {
-    hood(p, main)
+  cloth(r, { main }) {
+    const c = color('ivory')
+    cap(r, c, 5)
+    r(3, 5, 10, 1, main)
+    r(1, 5, 2, 3, c)
   },
-  skull(p, main) {
-    hood(p, main)
-    p.ball(16, 5, 3.4, 3, bone)
-    p.set(15, 5, ink)
-    p.set(18, 5, ink)
+  mitre(r, { main, sub }) {
+    r(4, 0, 8, 6, main)
+    r(5, -1, 6, 1, main)
+    r(6, -2, 4, 1, main)
+    r(11, 0, 1, 6, dark(main))
+    r(8, -1, 1, 5, sub)
+    r(6, 1, 5, 1, sub)
+    r(3, 5, 10, 1, sub)
   },
-  fur(p) {
-    dome(p, leather, 8)
-    for (let x = 7; x < 23; x++) p.rect(x, 7 + (x % 2), 1, 2, bone[1 + (x % 3)])
-    p.ball(9, 4, 1.8, 1.8, leather)
-    p.ball(20, 4, 1.8, 1.8, leather)
+  antlers(r) {
+    const c = color('tan')
+    for (const [x, s] of [
+      [4, -1],
+      [11, 1]
+    ]) {
+      r(x, 0, 1, 3, c)
+      r(x + s, -1, 1, 2, c)
+      r(x + s * 2, -3, 1, 3, c)
+      r(x + s * 3, 0, 1, 1, c)
+    }
+    r(5, 3, 7, 1, color('green'))
   },
-  hunting(p, main) {
-    dome(p, main, 7)
-    p.poly(
-      [
-        [7, 7],
-        [26, 8],
-        [22, 9],
-        [7, 9]
-      ],
-      main
-    )
-    p.line(10, 5, 5, 0, red)
+  flower(r, { sub }) {
+    for (const x of [3, 6, 9, 12]) {
+      const y = x === 3 || x === 12 ? 4 : 2
+      r(x - 1, y, 3, 1, sub)
+      r(x, y - 1, 1, 3, sub)
+      r(x, y, 1, 1, color('yellow'))
+    }
   },
-  feather(p, main, sub) {
-    dome(p, main, 7)
-    p.rect(6, 7, 18, 2, main[1])
-    p.line(10, 6, 4, 0, sub[3], 2)
+  halo(r, { sub }) {
+    r(5, -2, 6, 1, sub)
+    r(4, -1, 1, 1, sub)
+    r(11, -1, 1, 1, sub)
+    r(5, 0, 6, 1, dark(sub))
   },
-  cap(p, main, sub) {
-    dome(p, main, 8)
-    p.rect(17, 7, 8, 2, sub[2])
-    p.rect(17, 8, 8, 1, sub[0])
+  goggles(r) {
+    r(3, 4, 10, 2, color('brown'))
+    for (const x of [6, 10]) {
+      r(x, 3, 3, 3, color('yellow'))
+      r(x, 4, 2, 1, rgb('a8e6f5'))
+      r(x, 4, 1, 1, white)
+    }
   },
-  cowboy(p, main) {
-    p.poly(
-      [
-        [10, 1],
-        [20, 1],
-        [21, 7],
-        [9, 7]
-      ],
-      main
-    )
-    p.poly(
-      [
-        [3, 5],
-        [27, 5],
-        [24, 9],
-        [6, 9]
-      ],
-      main
-    )
-    p.rect(9, 5, 12, 1, main[0])
+  fangs(r, { sub }) {
+    // A high collar, slicked-back hair and one fang.
+    r(2, 9, 3, 4, sub)
+    r(2, 8, 1, 2, sub)
+    r(11, 10, 1, 1, white)
+    r(9, 5, 1, 2, rgb('3a2c3c'))
   },
-  sack(p, main) {
-    p.ball(15, 9.5, 8, 7.4, main)
-    p.poly(
-      [
-        [12, 3],
-        [8, -1],
-        [18, 3]
-      ],
-      main
-    )
-    p.rect(15, 11, 2, 2, white)
-    p.rect(20, 11, 2, 2, white)
+  turban(r, { main, sub }) {
+    r(4, 0, 8, 2, main)
+    r(3, 2, 10, 3, main)
+    r(2, 4, 11, 2, main)
+    r(11, 1, 2, 5, dark(main))
+    r(4, 3, 4, 1, pale(main))
+    r(7, 2, 4, 1, pale(main))
+    r(9, 3, 2, 2, sub)
+    r(9, 1, 1, 2, white)
   },
-  wizard(p, main, sub) {
-    p.poly(
-      [
-        [9, 7],
-        [22, 7],
-        [9, -2]
-      ],
-      main
-    )
-    p.poly(
-      [
-        [4, 6],
-        [27, 6],
-        [23, 10],
-        [7, 10]
-      ],
-      main
-    )
-    p.rect(9, 6, 13, 1, sub[2])
-    p.set(15, 3, sub[3])
+  beak(r, { main }) {
+    const c = color('ivory')
+    hood(r, main)
+    r(7, 7, 6, 4, c)
+    r(12, 8, 4, 3, c)
+    r(15, 9, 3, 2, c)
+    r(17, 10, 2, 2, dark(c))
+    r(8, 10, 8, 1, dark(c))
+    r(8, 7, 3, 2, color('red'))
+    r(9, 7, 1, 1, white)
+    r(2, 4, 13, 1, main)
+    r(5, 0, 6, 4, main)
+    r(5, 3, 6, 1, color('red'))
   },
-  crown(p, _main, sub) {
-    p.rect(9, 5, 12, 3, sub[2])
-    for (const x of [9, 12, 15, 18, 20]) p.line(x, 5, x, x === 15 ? 0 : 2, sub[3])
+  sprout(r) {
+    r(8, 0, 1, 2, color('moss'))
+    r(5, -1, 3, 2, color('green'))
+    r(9, -2, 3, 2, color('green'))
+    r(5, 0, 2, 1, dark(color('green')))
   },
-  circlet(p, main) {
-    p.rect(8, 7, 14, 1, gold[2])
-    p.rect(18, 6, 2, 3, main[3])
+  net(r, { main }) {
+    r(5, 0, 6, 3, main)
+    r(2, 3, 12, 1, main)
+    r(1, 4, 14, 1, dark(main))
+    for (let y = 5; y < 12; y++)
+      for (let x = 3; x < 14; x++) if ((x + y) % 3 === 0) r(x, y, 1, 1, color('sand'))
   },
-  spiky(p, _main, _sub, hair) {
+  gasmask(r, { main }) {
+    cap(r, main, 5)
+    r(2, 6, 3, 5, main)
+    r(5, 7, 8, 5, color('night'))
+    for (const x of [6, 10]) {
+      r(x, 7, 2, 2, color('lime'))
+      r(x, 7, 1, 1, white)
+    }
+    r(9, 10, 4, 3, color('iron'))
+    r(10, 11, 2, 1, outlineInk)
+  },
+  mandarin(r, { main, sub }) {
+    r(5, 0, 6, 4, main)
+    r(10, 0, 1, 4, dark(main))
+    r(4, 4, 8, 1, main)
+    r(3, 5, 10, 1, sub)
+    r(7, 2, 2, 2, color('yellow'))
+  },
+  bow(r, { main }) {
+    r(4, 0, 3, 3, main)
+    r(9, 0, 3, 3, main)
+    r(7, 1, 2, 2, dark(main))
+    r(4, 2, 1, 1, dark(main))
+  },
+  beret(r, { main }) {
+    r(4, 1, 8, 2, main)
+    r(3, 2, 10, 2, main)
+    r(3, 4, 9, 1, dark(main))
+    r(8, 0, 1, 1, dark(main))
+    r(5, 2, 2, 1, pale(main))
+  },
+  jester(r, { main, sub }) {
+    r(3, 3, 5, 3, main)
+    r(8, 3, 5, 3, sub)
+    r(2, 1, 4, 2, main)
+    r(10, 1, 4, 2, sub)
+    r(0, 2, 2, 2, main)
+    r(14, 2, 2, 2, sub)
+    r(0, 4, 1, 1, color('yellow'))
+    r(15, 4, 1, 1, color('yellow'))
+    r(6, 2, 4, 1, main)
+  },
+  tophat(r, { main, sub }) {
+    r(4, -2, 8, 6, main)
+    r(10, -2, 2, 6, dark(main))
+    r(5, -1, 1, 3, pale(main))
+    r(4, 2, 8, 2, sub)
+    r(2, 4, 12, 1, main)
+    r(11, 4, 3, 1, dark(main))
+  },
+  chef(r) {
+    const c = color('ivory')
+    r(3, -1, 10, 3, c)
+    r(4, -2, 4, 1, c)
+    r(9, -2, 3, 1, c)
+    r(4, 2, 8, 3, c)
+    r(10, 1, 2, 4, dark(c))
+    r(4, 4, 8, 1, dark(c))
+  },
+  straw(r, { sub }) {
+    r(6, 0, 4, 1, sub)
+    r(4, 1, 8, 1, sub)
+    r(3, 2, 10, 1, sub)
+    r(1, 3, 14, 1, sub)
+    r(0, 4, 16, 1, sub)
+    r(0, 5, 16, 1, dark(sub))
     for (const [x, y] of [
-      [7, 1],
-      [11, -1],
-      [16, -1],
-      [21, 1],
-      [4, 7]
+      [6, 1],
+      [5, 3],
+      [9, 2],
+      [11, 4]
     ])
-      p.poly(
-        [
-          [x, y],
-          [x + 7, 7],
-          [x + 1, 9]
-        ],
-        hair
-      )
+      r(x, y, 1, 1, dark(sub))
   },
-  veil(p, main, sub) {
-    p.poly(
-      [
-        [8, 4],
-        [21, 4],
-        [23, 8],
-        [7, 8]
-      ],
-      sub
-    )
-    p.poly(
-      [
-        [7, 7],
-        [11, 7],
-        [10, 21],
-        [4, 20]
-      ],
-      main
-    )
-    p.set(17, 5, gold[3])
+  eboshi(r) {
+    const c = color('abyss')
+    r(4, 4, 8, 1, c)
+    r(5, 0, 6, 4, c)
+    r(4, -2, 5, 3, c)
+    r(6, 0, 1, 3, pale(c))
+    r(3, 5, 10, 1, dark(c))
   },
-  cloth(p, main) {
-    dome(p, ramp('f2ead6'), 8)
-    p.rect(8, 7, 14, 1, main[1])
+  plume(r, { main, sub }) {
+    r(3, 5, 10, 1, color('yellow'))
+    r(5, 1, 2, 4, sub)
+    r(3, -1, 2, 3, main)
+    r(7, -2, 2, 6, main)
+    r(8, -2, 1, 2, sub)
+    r(10, 0, 2, 4, sub)
+    r(11, -1, 2, 2, main)
   },
-  beard(p, _main, _sub, hair) {
-    p.poly(
-      [
-        [13, 14],
-        [23, 13],
-        [20, 23],
-        [14, 21]
-      ],
-      hair
-    )
-    p.rect(17, 15, 3, 1, hair[0])
-  },
-  mitre(p, main, sub) {
-    p.poly(
-      [
-        [9, 8],
-        [21, 8],
-        [22, 3],
-        [15, -2],
-        [8, 3]
-      ],
-      main
-    )
-    p.rect(9, 7, 13, 1, sub[2])
-    p.rect(15, 1, 2, 6, sub[2])
-    p.rect(13, 3, 6, 1, sub[2])
-  },
-  antlers(p) {
-    for (const s of [-1, 1]) {
-      p.line(15 + s * 4, 5, 15 + s * 8, -1, wood[3])
-      p.line(15 + s * 6, 2, 15 + s * 10, 3, wood[2])
-    }
-  },
-  flower(p, _main, sub) {
+  snakes(r, { hair }) {
     for (const [x, y] of [
-      [9, 5],
-      [13, 3],
-      [18, 4],
-      [21, 7]
+      [3, 0],
+      [7, -1],
+      [11, 0]
     ]) {
-      p.ball(x, y, 1.9, 1.9, sub)
-      p.set(x, y, gold[3])
+      r(x, y, 2, 1, hair)
+      r(x, y + 1, 1, 3, dark(hair))
+      r(x + 1, y, 1, 1, color('red'))
+    }
+    r(0, 6, 2, 1, hair)
+    r(1, 7, 2, 1, dark(hair))
+    r(0, 6, 1, 1, color('red'))
+  },
+  pin(r, { hair, sub }) {
+    r(2, 1, 4, 3, hair)
+    r(3, 1, 1, 1, pale(hair))
+    r(0, 0, 2, 1, sub)
+    r(6, 2, 2, 1, sub)
+    r(0, 1, 1, 2, color('red'))
+  },
+  glasses(r) {
+    const c = color('iron')
+    for (const x of [6, 10]) {
+      r(x, 7, 3, 1, c)
+      r(x, 10, 3, 1, c)
+      r(x, 8, 1, 2, white)
+      r(x + 2, 8, 1, 2, white)
+    }
+    r(9, 8, 1, 1, c)
+    r(5, 8, 1, 1, c)
+  },
+  wings(r, { sub }) {
+    r(6, 0, 1, 2, color('yellow'))
+    r(5, -1, 1, 1, color('yellow'))
+    r(10, 0, 1, 2, color('yellow'))
+    r(11, -1, 1, 1, color('yellow'))
+    r(0, 10, 3, 3, sub)
+    r(-1, 9, 2, 2, sub)
+    r(1, 13, 3, 2, dark(sub))
+  },
+  oni(r) {
+    const c = color('yellow')
+    r(5, 1, 2, 2, c)
+    r(5, 0, 1, 1, c)
+    r(10, 1, 2, 2, c)
+    r(11, 0, 1, 1, c)
+    r(12, 11, 1, 1, white)
+  },
+  ears(r, { hair }) {
+    for (const x of [3, 10]) {
+      r(x, 1, 3, 2, hair)
+      r(x + 1, 0, 1, 1, hair)
+      r(x + 1, 2, 1, 1, color('pink'))
     }
   },
-  halo(p, _main, sub) {
-    for (let a = 0; a < 40; a++)
-      p.set(
-        15 + Math.cos((a * Math.PI) / 20) * 7,
-        1 + Math.sin((a * Math.PI) / 20) * 1.8,
-        sub[a % 3 ? 2 : 3]
-      )
-  },
-  goggles(p, _main, sub) {
-    p.rect(8, 6, 14, 2, leather[0])
-    p.ball(14, 7, 2.2, 2, sub)
-    p.ball(20, 7, 2.2, 2, sub)
-    p.set(13, 6, white)
-    p.set(19, 6, white)
-  },
-  slick(p, _main, _sub, hair) {
-    p.poly(
-      [
-        [8, 9],
-        [15, 3],
-        [22, 6],
-        [18, 9]
-      ],
-      hair
-    )
-    p.set(18, 16, white)
-  },
-  turban(p, main, sub) {
-    p.ball(15, 5, 8, 4.4, main)
-    p.line(8, 7, 20, 3, main[0])
-    p.line(11, 8, 22, 5, main[3])
-    p.ball(18, 5, 1.6, 1.6, sub)
-  },
-  beak(p, main) {
-    hood(p, main)
-    p.poly(
-      [
-        [16, 10],
-        [29, 14],
-        [16, 16]
-      ],
-      bone
-    )
-    p.rect(17, 11, 2, 2, red)
-  },
-  sprout(p, main) {
-    p.line(15, 4, 15, 1, main[1])
-    p.ball(12, 1, 2.6, 1.6, main)
-    p.ball(19, 1, 2.6, 1.6, main)
-  },
-  net(p, main) {
-    p.poly(
-      [
-        [4, 5],
-        [26, 5],
-        [22, 8],
-        [8, 8]
-      ],
-      main
-    )
-    p.poly(
-      [
-        [10, 1],
-        [20, 1],
-        [20, 5],
-        [10, 5]
-      ],
-      main
-    )
-    for (let y = 8; y < 18; y += 2)
-      for (let x = 8 + (y % 4) / 2; x < 23; x += 3) p.set(x, y, main[0])
-  },
-  gasmask(p, main) {
-    dome(p, main, 9)
-    p.ball(20, 15, 3, 2.6, steel)
-    p.rect(14, 10, 3, 3, rgb('9fe0c0'))
-    p.rect(19, 10, 3, 3, rgb('9fe0c0'))
-  },
-  mandarin(p, main, sub) {
-    p.poly(
-      [
-        [9, 1],
-        [20, 1],
-        [21, 7],
-        [8, 7]
-      ],
-      main
-    )
-    p.rect(8, 6, 13, 1, sub[2])
-    p.rect(14, 2, 2, 2, gold[3])
-  },
-  bow(p, main) {
-    p.poly(
-      [
-        [4, 1],
-        [11, 4],
-        [4, 9]
-      ],
-      main
-    )
-    p.poly(
-      [
-        [18, 1],
-        [11, 4],
-        [18, 8]
-      ],
-      main
-    )
-    p.ball(11, 5, 1.6, 1.6, main)
-  },
-  beret(p, main) {
-    p.ball(13, 5, 8, 3.8, main)
-    p.set(13, 1, main[0])
-  },
-  jester(p, main, sub) {
-    p.limb(12, 6, 4, 3, 3, 1.4, main)
-    p.limb(17, 5, 25, 2, 3, 1.4, sub)
-    p.ball(3, 5, 1.6, 1.6, gold)
-    p.ball(26, 4, 1.6, 1.6, gold)
-  },
-  tophat(p, main, sub) {
-    p.poly(
-      [
-        [10, -1],
-        [21, -1],
-        [20, 7],
-        [10, 7]
-      ],
-      main
-    )
-    p.rect(6, 6, 19, 2, main[1])
-    p.rect(10, 4, 11, 2, sub[2])
-  },
-  chef(p, main) {
-    p.ball(11, 2, 3.6, 3, main)
-    p.ball(18, 2, 4, 3, main)
-    p.rect(9, 4, 12, 4, main[2])
-    p.rect(9, 7, 12, 1, main[0])
-  },
-  straw(p) {
-    const s = ramp('d8b060')
-    p.poly(
-      [
-        [15, -1],
-        [28, 8],
-        [2, 8]
-      ],
-      s
-    )
-    p.line(15, 0, 8, 7, s[0])
-    p.line(15, 0, 21, 7, s[0])
-  },
-  bald(p, _main, _sub, hair, skin) {
-    p.ball(15, 8, 6.6, 5, skin)
-    p.rect(8, 9, 3, 4, hair[1])
-    p.set(12, 5, white)
-  },
-  eboshi(p) {
-    const s = ramp('2a2436')
-    p.poly(
-      [
-        [9, 7],
-        [20, 7],
-        [17, 2],
-        [8, -2]
-      ],
-      s
-    )
-    p.rect(8, 7, 14, 1, s[0])
-  },
-  plume(p, main, sub) {
-    for (const [x, y, r] of [
-      [5, 2, main],
-      [9, -1, sub],
-      [14, -2, main]
-    ] as const)
-      p.limb(13, 6, x, y, 2, 1, r)
-  },
-  snakes(p) {
-    const s = ramp('5a9a6a')
-    for (const [x, y] of [
-      [4, 4],
-      [8, 0],
-      [14, -1],
-      [21, 1],
-      [3, 11]
-    ]) {
-      p.limb(13, 7, x, y + 1, 2, 1.4, s)
-      p.set(x, y, red)
-    }
-  },
-  bun(p, _main, sub, hair) {
-    p.ball(9, 4, 3.4, 3, hair)
-    p.line(4, 1, 14, 6, sub[3])
-  },
-  glasses(p) {
-    p.rect(13, 10, 5, 1, ink)
-    p.rect(19, 10, 4, 1, ink)
-    p.rect(13, 14, 5, 1, ink)
-    p.rect(19, 14, 4, 1, ink)
-    p.rect(13, 10, 1, 5, ink)
-    p.rect(22, 10, 1, 5, ink)
-  },
-  antenna(p, _main, sub) {
-    p.line(12, 4, 8, -1, sub[1])
-    p.line(18, 4, 22, -1, sub[1])
-    p.ball(8, 0, 1.4, 1.4, gold)
-    p.ball(22, 0, 1.4, 1.4, gold)
-    // Wings sit behind the shoulders.
-    p.ball(5, 18, 4, 4.6, sub)
-    p.ball(6, 24, 3, 3, sub)
-  },
-  oni(p, main) {
-    p.limb(11, 5, 9, 0, 2, 0.6, gold)
-    p.limb(19, 5, 21, 0, 2, 0.6, gold)
-    p.rect(13, 14, 1, 1, main[2])
-  },
-  ears(p, _main, _sub, hair) {
-    p.poly(
-      [
-        [7, 7],
-        [7, -1],
-        [13, 5]
-      ],
-      hair
-    )
-    p.poly(
-      [
-        [17, 5],
-        [22, -1],
-        [23, 7]
-      ],
-      hair
-    )
-    p.line(9, 3, 9, 5, rgb('f2a6b8'))
-    p.line(21, 3, 21, 5, rgb('f2a6b8'))
+  helmGold(r, { main }) {
+    const c = color('yellow')
+    cap(r, main, 5)
+    r(3, 5, 10, 1, dark(main))
+    r(2, 5, 2, 4, main)
+    r(6, 1, 2, 2, c)
+    r(9, 1, 2, 2, c)
+    r(5, -1, 1, 2, c)
+    r(11, -1, 1, 2, c)
+    r(8, 2, 1, 2, c)
   }
+} satisfies Record<string, Paint>
+
+// ---- Gear -------------------------------------------------------------------
+
+type Gear = {
+  /** The top-left corner of the picture. */
+  at: readonly [number, number]
+  rows: readonly string[]
+  /** Gear held out on a pole, which needs a longer arm. */
+  pole?: boolean
+  /** Shown in the near hand, behind the body. */
+  near?: { at: readonly [number, number]; rows: readonly string[] }
 }
 
-function dome(p: Pixels, r: Ramp, bottom: number) {
-  for (let y = 2; y < bottom; y++)
-    for (let x = 6; x < 25; x++) {
-      const d = ((x - 15) / 7.8) ** 2 + ((y - 9.6) / 7.8) ** 2
-      if (d <= 1) p.set(x, y, x < 10 ? r[1] : y < 5 && x < 17 ? r[3] : x > 19 ? r[1] : r[2])
-    }
-}
+const pole = (rows: readonly string[], at: readonly [number, number]): Gear => ({
+  at,
+  rows,
+  pole: true
+})
+const shaft = (top: readonly string[], x: number, length: number) => [
+  ...top,
+  ...Array.from({ length }, () => `${' '.repeat(x)}w`)
+]
 
-function hood(p: Pixels, r: Ramp) {
-  for (let y = 2; y < 19; y++)
-    for (let x = 5; x < 25; x++) {
-      const outer = ((x - 14.6) / 8.4) ** 2 + ((y - 10.4) / 8.2) ** 2 <= 1
-      const face = ((x - 17.5) / 5.4) ** 2 + ((y - 12) / 5) ** 2 <= 1
-      if (outer && !face) p.set(x, y, x < 9 ? r[0] : y < 5 ? r[3] : x > 20 ? r[1] : r[2])
-      else if (outer && y < 9) p.set(x, y, r[0])
-    }
-}
-
-// Weapons sit in the front hand, around (23, 22).
-const weapons: Record<string, Paint> = {
-  none() {},
-  sword(p) {
-    blade(p, 24, 21, 29, 8, 2)
-    p.line(21, 19, 27, 22, gold[2], 1)
+// s d h: steel, its shade, its shine. g G: gold. w W: wood. m M u U: the wearer's colors.
+const gears = {
+  none: { at: [0, 0], rows: [] },
+  sword: {
+    at: [11, 4],
+    rows: ['       hs', '      hsd', '     hsd', '    hsd', '   hsd', ' ghsd', ' ggd', '  gg', ' G']
   },
-  twin(p) {
-    blade(p, 24, 21, 30, 11, 1)
-    blade(p, 7, 23, 1, 12, 1)
+  twin: {
+    at: [11, 6],
+    rows: ['      hs', '     hsd', '    hsd', '  ghsd', '  gd', '   g', ' G'],
+    near: { at: [-2, 8], rows: ['sh', 'dsh', ' dsh', '  dsg', '   g'] }
   },
-  greatsword(p) {
-    blade(p, 24, 22, 30, 3, 3)
-    p.line(20, 19, 28, 23, gold[2], 1)
+  greatsword: {
+    at: [11, -2],
+    rows: [
+      '       hhs',
+      '      hhss',
+      '      hssd',
+      '     hhssd',
+      '     hssd',
+      '    hhssd',
+      '    hssd',
+      '   hhssd',
+      '   hssd',
+      '   hssd',
+      ' gghsd',
+      '  gggg',
+      '   w gg',
+      '  w'
+    ]
   },
-  katana(p, _main, sub) {
-    p.line(23, 22, 27, 14, steel[3])
-    p.line(27, 14, 29, 5, steel[3])
-    p.line(24, 22, 28, 14, steel[1])
-    p.line(22, 26, 23, 22, sub[1], 2)
-    p.rect(22, 21, 4, 1, gold[2])
+  katana: {
+    at: [11, 2],
+    rows: [
+      '        h',
+      '       hs',
+      '       hs',
+      '      hs',
+      '      hs',
+      '     hs',
+      '    hs',
+      '   hs',
+      '  gs',
+      ' ugg',
+      ' u',
+      'u'
+    ]
   },
-  rapier(p) {
-    p.line(23, 21, 31, 9, steel[3])
-    p.ball(23, 21, 2, 2, gold)
+  rapier: {
+    at: [11, 3],
+    rows: [
+      '        h',
+      '       hh',
+      '       h',
+      '      hh',
+      '     hh',
+      '     h',
+      '    hh',
+      '  ghh',
+      ' ggg',
+      '  gg'
+    ]
   },
-  cutlass(p) {
-    p.line(23, 22, 28, 16, steel[2], 2)
-    p.line(28, 16, 29, 9, steel[3], 2)
-    p.ball(23, 22, 2, 1.6, gold)
+  cutlass: {
+    at: [11, 5],
+    rows: ['     hh', '    hssh', '     hss', '     hsd', '    hsd', '  ghsd', '  gsd', '  gg']
   },
-  dagger(p) {
-    blade(p, 24, 21, 28, 14, 1)
-    p.line(22, 20, 26, 22, gold[1])
+  dagger: { at: [11, 8], rows: ['     h', '    hs', '  ghd', '  gg', ' W g'] },
+  fists: {
+    at: [11, 11],
+    rows: [' mmm', 'mmmM', 'mmMM'],
+    near: { at: [1, 12], rows: ['mmm', 'mmM', ' MM'] }
   },
-  fists(p, main) {
-    p.ball(24, 21, 2.8, 2.6, main)
-    p.ball(8, 22, 2.6, 2.4, main)
+  spear: pole(shaft(['  h', ' hs', ' hsd', ' hsd', '  g', ' ggG'], 2, 12), [12, -2]),
+  lance: pole(
+    shaft(['  h', '  h', ' hs', ' hs', ' hsd', 'hhsd', 'hhsd', 'hssdd', ' ggg'], 2, 9),
+    [12, -2]
+  ),
+  axe: pole(shaft(['  W hs', '  Whssh', '  Wsssh', '  Wsssh', '  W dsd', '  W'], 2, 9), [12, 1]),
+  greataxe: pole(
+    shaft(['sh W hs', 'hssWssh', 'hssWsssh', 'hssWsssh', 'sssWssd', ' d W dd'], 3, 12),
+    [11, -2]
+  ),
+  bow: pole(
+    ['ww', 'hWw', 'h Ww', 'h  w', 'h  ww', 'hsssshs', 'h  ww', 'h  w', 'h Ww', 'hWw', 'ww'],
+    [13, 4]
+  ),
+  shield: {
+    at: [10, 8],
+    rows: ['ssssssss', 'smmggmMs', 'smmggmMs', 'sggggggs', 'smmggmMs', ' smggMs', '  sggs', '   ss']
   },
-  spear(p) {
-    p.line(19, 31, 28, 6, wood[2])
-    p.poly(
-      [
-        [26, 8],
-        [30, 8],
-        [30, 0]
-      ],
-      steel
-    )
+  tower: {
+    at: [10, 5],
+    rows: [
+      ' ssssss',
+      'smmmmmMd',
+      'smmmmmMd',
+      'smmggmMd',
+      'smggggMd',
+      'smggggMd',
+      'smmggmMd',
+      'smmmmmMd',
+      'smmmmmMd',
+      'smmmmmMd',
+      ' dddddd'
+    ]
   },
-  lance(p, _main, sub) {
-    p.line(17, 29, 30, 3, sub[2], 2)
-    p.poly(
-      [
-        [25, 9],
-        [31, 10],
-        [31, -1]
-      ],
-      steel
-    )
+  flail: {
+    at: [11, 6],
+    rows: [
+      '     WW',
+      '    W  d',
+      '    W  d',
+      '   W  hss',
+      '   W hsssd',
+      '  W  sssdd',
+      '  W  ssddd',
+      ' W    ddd'
+    ]
   },
-  axe(p) {
-    p.line(21, 28, 27, 9, wood[2])
-    p.poly(
-      [
-        [25, 9],
-        [31, 6],
-        [32, 15],
-        [26, 14]
-      ],
-      steel
-    )
+  boomerang: { at: [12, 7], rows: ['uuuuu', 'uuuuuu', '   UUu', '    Uu', '    Uu', '    UU'] },
+  gun: { at: [11, 10], rows: [' sssssssss', 'ddddddddddd', 'WWwd', 'Ww d', 'W'] },
+  staff: pole(shaft(['  uuu', ' uhuuU', ' uuuuU', '  uUU', ' g g', '  w'], 2, 12), [12, -2]),
+  wand: {
+    at: [12, 5],
+    rows: ['     y', '    yyy', '   yyhyy', '    yyy', '   w y', '  w', ' w', 'w']
   },
-  greataxe(p) {
-    p.line(20, 30, 27, 4, wood[2], 2)
-    p.poly(
-      [
-        [26, 4],
-        [32, 1],
-        [32, 14],
-        [26, 11]
-      ],
-      steel
-    )
-    p.poly(
-      [
-        [25, 4],
-        [20, 2],
-        [19, 11],
-        [24, 11]
-      ],
-      steel
-    )
+  torch: {
+    at: [12, 3],
+    rows: [
+      '    f',
+      '   ff',
+      '   fyf',
+      '  ffyf',
+      '  fyyf',
+      '   ff',
+      '   WW',
+      '   ww',
+      '  ww',
+      '  w',
+      ' w'
+    ]
   },
-  bow(p) {
-    for (let i = -9; i <= 9; i++) p.set(28 - (i * i) / 18, 19 + i, wood[i < 0 ? 3 : 1])
-    p.line(23.5, 10, 23.5, 28, white)
-    p.line(20, 19, 30, 19, steel[2])
+  orb: { at: [12, 8], rows: [' uuu', 'uhhuu', 'uhuuU', 'uuuUU', ' UUU'] },
+  book: { at: [11, 9], rows: ['mm   mm', 'mhhmhhm', 'mhhmhhm', 'mhhmhhM', 'mhhmhhM', ' MM MM'] },
+  jar: { at: [11, 8], rows: [' WWW', ' uuU', 'uuuuU', 'uhuuU', 'uuuuU', 'uuuUU', ' UUU'] },
+  flask: { at: [11, 7], rows: ['  WW', '  hh', '  hh', ' huuh', 'huhuuh', 'huuuUh', ' hhhh'] },
+  fan: {
+    at: [11, 6],
+    rows: ['   uuu', ' uummuuu', ' mmuummuu', '  uummuum', '   mmuum', '    wum', '   w', '  w']
   },
-  shield(p, main) {
-    p.poly(
-      [
-        [20, 14],
-        [30, 14],
-        [30, 23],
-        [25, 29],
-        [20, 23]
-      ],
-      main
-    )
-    p.line(20, 14, 30, 14, steel[3])
-    p.rect(24, 16, 2, 9, gold[2])
-    p.rect(22, 19, 6, 2, gold[2])
+  feathers: {
+    at: [11, 4],
+    rows: [
+      '  h h h',
+      ' uhuhuhu',
+      ' uhuhuhu',
+      ' uhuhuhu',
+      '  uhuhu',
+      '   UhU',
+      '    g',
+      '    w',
+      '   w'
+    ]
   },
-  tower(p, main) {
-    p.poly(
-      [
-        [18, 11],
-        [30, 11],
-        [30, 30],
-        [18, 30]
-      ],
-      main
-    )
-    p.rect(18, 11, 12, 1, steel[3])
-    p.rect(18, 29, 12, 1, steel[0])
-    p.ball(24, 20, 3, 3, gold)
+  hammer: pole(shaft([' sssssss', 'hhssssdd', 'hhssssdd', ' sssdddd'], 3, 10), [11, 2]),
+  wrench: {
+    at: [11, 5],
+    rows: [
+      '     h  s',
+      '    hs  s',
+      '    hsssd',
+      '     ssd',
+      '    hsd',
+      '   hsd',
+      '  hsd',
+      '  sd',
+      ' d'
+    ]
   },
-  flail(p) {
-    p.line(22, 22, 26, 14, wood[2])
-    p.line(26, 14, 28, 19, steel[1])
-    p.ball(28, 21, 3.4, 3.4, ramp('6a7284'))
-    p.set(27, 19, white)
+  snake: {
+    at: [11, 5],
+    rows: [
+      '   lll',
+      '   lklll r',
+      '   llllr',
+      '   lL',
+      '   llL',
+      '    llL',
+      '     lL',
+      '   llL',
+      ' lllL'
+    ]
   },
-  boomerang(p, main) {
-    p.line(24, 21, 30, 15, main[2], 2)
-    p.line(24, 14, 30, 15, main[3], 2)
+  bomb: {
+    at: [12, 6],
+    rows: ['    fy', '    Wf', '   W', '  kkk', ' khhkk', ' khkkk', ' kkkkk', '  kkk']
   },
-  gun(p) {
-    p.rect(21, 18, 10, 2, steel[1])
-    p.rect(21, 17, 10, 1, steel[3])
-    p.line(22, 20, 21, 24, wood[2], 2)
+  clock: {
+    at: [11, 7],
+    rows: ['   gg', '  gggg', ' ghhhhg', 'ghhkhhG', 'ghhkkhG', 'ghhhhhG', ' ghhhG', '  GGG']
   },
-  staff(p, main, sub) {
-    p.line(24, 30, 26, 9, wood[2])
-    p.ball(26, 7, 3, 3, sub)
-    p.set(25, 5, white)
-    void main
+  cane: pole(['  www', ' w', ' w', ' w', ' w', ' w', ' w', ' w', ' w', ' w'], [13, 6]),
+  ladle: {
+    at: [11, 4],
+    rows: [
+      '     sss',
+      '    hsssd',
+      '    hssdd',
+      '    sddd',
+      '    s',
+      '   s',
+      '   s',
+      '  s',
+      '  s',
+      ' s'
+    ]
   },
-  wand(p, _main, sub) {
-    p.line(23, 22, 28, 14, sub[1])
-    p.stamp(26, 10, ['  a  ', ' aaa ', 'aawaa', ' aaa ', '  a  '], { a: gold[3], w: white })
+  lantern: {
+    at: [12, 5],
+    rows: [
+      '  WWWW',
+      ' w  W',
+      'w   k',
+      '   kkk',
+      '  yyyyy',
+      '  yhhyy',
+      '  yhhyy',
+      '  yyyyy',
+      '   kkk'
+    ]
   },
-  torch(p) {
-    p.line(23, 25, 26, 15, wood[2], 2)
-    p.ball(26, 11, 3, 4, ramp('f07a2c'))
-    p.ball(26, 12, 1.6, 2.2, ramp('ffe070'))
+  whip: {
+    at: [11, 6],
+    rows: [
+      '     WWW',
+      '    W   W',
+      '        W',
+      '      WW',
+      '     W',
+      '     W',
+      '  w   WW',
+      ' w WWWW',
+      'wWW'
+    ]
   },
-  orb(p, _main, sub) {
-    p.ball(26, 18, 4, 4, sub)
-    p.set(24, 16, white)
-    p.set(25, 15, white)
+  needle: {
+    at: [12, 6],
+    rows: [
+      '  h',
+      '  h   h',
+      ' hs   h',
+      ' h   hs',
+      ' h  hs  h',
+      'hs hs hhs',
+      'h hs hs',
+      'hhshhs',
+      ' hhs'
+    ]
   },
-  book(p, main) {
-    p.poly(
-      [
-        [20, 18],
-        [31, 16],
-        [31, 24],
-        [20, 26]
-      ],
-      main
-    )
-    p.line(21, 19, 30, 17, white)
-    p.line(25, 18, 25, 25, gold[2])
+  scythe: pole(
+    [
+      '  hhhhhh',
+      ' hssssssW',
+      'hsd   ddW',
+      'sd      W',
+      'd       W',
+      ...Array.from({ length: 13 }, () => '        W')
+    ],
+    [7, -3]
+  ),
+  goblet: { at: [12, 9], rows: ['h   h', 'hrrrh', 'hrrrh', ' hrh', '  h', ' hhh'] },
+  lute: {
+    at: [10, 7],
+    rows: ['       WW', '      wWW', '     w', '  www', ' wwwww', 'wwkkwW', 'wwkkwW', ' wwwW']
   },
-  jar(p, _main, sub) {
-    p.ball(26, 22, 4, 4.4, sub)
-    p.rect(24, 16, 4, 2, sub[3])
-    p.rect(24, 18, 4, 1, sub[0])
+  flag: pole(
+    shaft(['  g', '  wmmmmm', '  wmmmmmm', '  wmggmmM', '  wmggmmM', '  wmmmmM', '  wMMMM'], 2, 11),
+    [12, -3]
+  ),
+  drum: {
+    at: [9, 9],
+    rows: ['      w', '  hhhhwh', ' hhhhhhhh', ' ghhhhhhg', ' mmgmmgmM', ' mgmmgmMM', '  mmmmMM']
   },
-  flask(p, _main, sub) {
-    p.ball(26, 21, 3.4, 3.2, sub)
-    p.rect(25, 14, 2, 4, rgb('dff0f0'))
-    p.rect(24, 13, 4, 1, wood[2])
-    p.set(25, 20, white)
+  falcon: {
+    at: [11, 5],
+    rows: ['   ooo', '   okoy', '   ooo', '  Wwoo', ' WWwwo', ' WWwo', 'WWw', 'W gg', '  mm']
   },
-  fan(p, main, sub) {
-    p.poly(
-      [
-        [22, 23],
-        [22, 12],
-        [28, 12],
-        [32, 18]
-      ],
-      sub
-    )
-    for (const [x, y] of [
-      [23, 13],
-      [27, 13],
-      [31, 18]
-    ])
-      p.line(22, 23, x, y, main[1])
+  key: {
+    at: [11, 4],
+    rows: [
+      '     ggg',
+      '    gg gg',
+      '    g   g',
+      '    gg gg',
+      '     ggG',
+      '    gG',
+      '   gG',
+      ' ggG',
+      ' GgG',
+      '  G'
+    ]
   },
-  feathers(p, _main, sub) {
-    p.line(22, 24, 25, 19, wood[1])
-    for (const x of [22, 25, 28, 30]) p.limb(25, 19, x, 10 + Math.abs(x - 25), 1.2, 1.6, sub)
+  cards: {
+    at: [11, 6],
+    rows: ['    hhh', ' hhhhrrh', ' hrrhrrh', 'hhrrhhhh', 'hkkhhhkk', 'hkkh hkk', 'hhhh  h']
   },
-  hammer(p) {
-    p.line(22, 27, 26, 13, wood[2])
-    p.poly(
-      [
-        [21, 9],
-        [31, 11],
-        [30, 16],
-        [20, 14]
-      ],
-      steel
-    )
+  talisman: { at: [12, 6], rows: [' hhhh', ' hrrh', ' hhrh', ' hrrh', ' hrhh', ' hrrh', ' hhhh'] },
+  mirror: {
+    at: [11, 4],
+    rows: [
+      '   ggg',
+      '  gcchg',
+      ' gcchccG',
+      ' gchcccG',
+      ' gcccccG',
+      '  gcccG',
+      '   GGG',
+      '   g',
+      '  g'
+    ]
   },
-  wrench(p) {
-    p.line(22, 26, 27, 14, steel[2], 2)
-    p.ball(28, 12, 2.6, 2.6, steel)
-    p.clear(29, 10)
-    p.clear(29, 11)
+  doll: {
+    at: [12, 4],
+    rows: ['WWWWW', 'h   h', 'h   h', ' hhh', ' hhh', ' khk', ' mmm', 'mmmmM', ' m m']
   },
-  snake(p) {
-    const s = ramp('4fa05a')
-    p.limb(22, 26, 27, 21, 1.8, 1.8, s)
-    p.limb(27, 21, 23, 16, 1.8, 1.6, s)
-    p.limb(23, 16, 28, 11, 1.6, 2.2, s)
-    p.set(29, 10, red)
+  bell: { at: [12, 7], rows: ['  w', '  g', ' ggg', ' hgG', ' hgG', 'hgggG', 'GGGGG', '  g'] },
+  pendulum: { at: [12, 11], rows: ['h', ' h', '  h', '  gg', ' ghgG', '  GG'] },
+  cauldron: {
+    at: [10, 6],
+    rows: [
+      '   l',
+      '     l',
+      '  l l',
+      ' llllll',
+      'kkkkkkkk',
+      ' kddkkk',
+      ' kdkkkk',
+      ' kkkkkk',
+      '  k  k'
+    ]
   },
-  bomb(p) {
-    p.ball(26, 20, 4, 4, ramp('3c3c4a'))
-    p.line(26, 16, 29, 12, wood[3])
-    p.ball(29, 11, 1.6, 1.6, ramp('ffb030'))
-  },
-  clock(p) {
-    p.ball(26, 19, 5, 5, gold)
-    p.ball(26, 19, 3.6, 3.6, ramp('f6f0dc'))
-    p.line(26, 19, 26, 16, ink)
-    p.line(26, 19, 28, 20, ink)
-  },
-  cane(p) {
-    p.line(24, 30, 25, 16, wood[2])
-    p.line(25, 16, 28, 16, wood[3])
-  },
-  ladle(p) {
-    p.line(23, 25, 27, 12, steel[2])
-    p.ball(28, 11, 2.8, 2.2, steel)
-  },
-  lantern(p) {
-    p.line(22, 18, 28, 14, wood[1])
-    p.ball(28, 20, 3, 3.8, ramp('ffc850'))
-    p.rect(26, 15, 5, 1, ink)
-    p.rect(26, 24, 5, 1, ink)
-  },
-  whip(p) {
-    for (let i = 0; i < 26; i++) p.set(23 + Math.sin(i / 4) * 4 + i / 6, 24 - i * 0.6, leather[2])
-  },
-  needle(p) {
-    for (const [x, y] of [
-      [27, 12],
-      [30, 15],
-      [31, 19]
-    ])
-      p.line(23, 21, x, y, steel[3])
-  },
-  scythe(p) {
-    p.line(20, 31, 27, 3, wood[1])
-    p.line(27, 3, 14, 2, steel[3], 2)
-    p.line(14, 2, 9, 7, steel[2])
-  },
-  lute(p) {
-    p.ball(21, 23, 4.4, 3.6, wood)
-    p.line(24, 21, 30, 13, wood[3], 2)
-    p.set(21, 23, ink)
-    p.rect(29, 11, 3, 2, wood[0])
-  },
-  flag(p, main) {
-    p.line(23, 31, 25, 0, wood[2])
-    p.poly(
-      [
-        [25, 0],
-        [32, 2],
-        [32, 11],
-        [25, 10]
-      ],
-      main
-    )
-    p.ball(29, 6, 1.8, 1.8, gold)
-  },
-  drum(p, main) {
-    p.poly(
-      [
-        [18, 20],
-        [30, 20],
-        [29, 29],
-        [19, 29]
-      ],
-      main
-    )
-    p.ball(24, 20, 6, 2.4, bone)
-    p.line(24, 18, 29, 12, wood[3])
-  },
-  falcon(p) {
-    const f = ramp('8a6238')
-    p.ball(26, 14, 3, 4, f)
-    p.ball(27, 9, 2.2, 2, bone)
-    p.set(29, 9, gold[2])
-    p.set(27, 8, ink)
-    p.poly(
-      [
-        [23, 11],
-        [18, 5],
-        [25, 14]
-      ],
-      f
-    )
-  },
-  key(p) {
-    p.line(23, 25, 28, 13, gold[2], 2)
-    p.ball(29, 11, 3, 3, gold)
-    p.clear(29, 11)
-    p.line(23, 25, 26, 26, gold[3])
-  },
-  cards(p, main) {
-    for (const [x, y] of [
-      [22, 13],
-      [25, 14],
-      [28, 16]
-    ]) {
-      p.rect(x, y, 4, 6, white)
-      p.rect(x + 1, y + 2, 2, 2, main[2])
-      p.rect(x, y, 1, 6, bone[1])
-    }
-  },
-  talisman(p) {
-    p.rect(24, 10, 5, 12, white)
-    p.rect(24, 10, 5, 1, bone[1])
-    p.line(26, 12, 26, 19, red)
-    p.line(25, 13, 28, 13, red)
-    p.line(25, 16, 28, 16, red)
-  },
-  mirror(p) {
-    p.ball(27, 16, 4.6, 5.4, gold)
-    p.ball(27, 16, 3.2, 4, ramp('bfe6f5'))
-    p.line(25, 17, 28, 13, white)
-    p.line(24, 27, 26, 21, gold[1], 2)
-  },
-  doll(p, main) {
-    p.ball(26, 16, 2.6, 2.4, ramp('f2dcc0'))
-    p.poly(
-      [
-        [24, 18],
-        [28, 18],
-        [30, 25],
-        [22, 25]
-      ],
-      main
-    )
-    p.line(26, 6, 24, 14, bone[2])
-    p.line(28, 6, 28, 14, bone[2])
-    p.set(25, 16, ink)
-    p.set(28, 16, ink)
-  },
-  bell(p) {
-    p.poly(
-      [
-        [25, 12],
-        [28, 12],
-        [31, 21],
-        [22, 21]
-      ],
-      gold
-    )
-    p.ball(26.5, 22, 1.4, 1.4, gold)
-  },
-  pendulum(p) {
-    p.line(24, 17, 29, 25, bone[2])
-    p.ball(29, 26, 2, 2, gold)
-  },
-  cauldron(p) {
-    p.ball(26, 24, 5, 4.4, ramp('3a3a4a'))
-    p.rect(21, 20, 11, 2, ramp('3a3a4a')[3])
-    p.rect(22, 19, 9, 2, rgb('9ade5a'))
-    p.set(25, 16, rgb('c8f28a'))
-    p.set(28, 14, rgb('9ade5a'))
-  },
-  club(p) {
-    const iron = ramp('5a5f70')
-    p.line(22, 27, 24, 21, wood[2], 2)
-    p.limb(24, 20, 29, 8, 2.4, 3.2, iron)
-    for (const [x, y] of [
-      [25, 14],
-      [29, 13],
-      [27, 9],
-      [30, 7]
-    ])
-      p.set(x, y, white)
+  club: {
+    at: [11, 1],
+    rows: [
+      '     ddkd',
+      '    dhdddd',
+      '    dddhdk',
+      '    hdddkd',
+      '    ddhdd',
+      '   ddddk',
+      '   dhdd',
+      '   ddk',
+      '  wkk',
+      '  ww',
+      ' ww',
+      ' W'
+    ]
   }
+} satisfies Record<string, Gear>
+
+// ---- Everyone ---------------------------------------------------------------
+
+export type Look = {
+  hair: Hair
+  hat: keyof typeof hats
+  gear: keyof typeof gears
+  body: keyof typeof bodies
+  /** Hair, main and second color. */
+  colors: readonly [Color, Color, Color]
+  /** From fair to dark. */
+  skin: number
 }
 
-function blade(p: Pixels, x0: number, y0: number, x1: number, y1: number, width: number) {
-  p.line(x0, y0, x1, y1, steel[2], width)
-  p.line(x0 - (width > 1 ? 1 : 0), y0, x1 - (width > 1 ? 1 : 0), y1, steel[3])
+/** Reads "hair hat gear body hair-color main second skin", as the cast writes it. */
+export function readLook(text: string): Look {
+  const [hair, hat, gear, body, first, main, sub, skin] = text.split(' ')
+  return { hair, hat, gear, body, colors: [first, main, sub], skin: Number(skin) } as Look
 }
 
-export function paintUnit(unit: Unit, index: number) {
-  const [hat, weapon, body, hair, main, sub] = unit.look as Look
-  const p = new Pixels(UNIT_SIZE + 2, UNIT_SIZE + 4)
-  const inner = new Pixels(UNIT_SIZE + 2, UNIT_SIZE + 4)
-  // Room above the head for tall hats.
-  const shifted = offset(inner, 1, 3)
-  const colors = [
-    ramp(main),
-    ramp(sub),
-    ramp(hair),
-    ramp(skins[(index * 7) % skins.length])
-  ] as const
-  bodies[body](shifted, ...colors)
-  // The back arm goes behind the head but over the body.
-  shifted.limb(10, 20, 8, 23, 1.6, 1.4, body === 'bare' ? colors[3] : colors[0])
-  head(shifted, colors[2], colors[3])
-  hats[hat](shifted, ...colors)
-  weapons[weapon](shifted, ...colors)
-  shifted.limb(19, 20, 22, 21, 1.6, 1.3, body === 'bare' ? colors[3] : colors[0])
-  shifted.ball(23, 21.5, 1.5, 1.5, colors[3])
-  p.data.set(inner.data)
-  return p.outline(ink)
-}
+export function paintUnit(unit: Pick<Unit, 'look'>) {
+  const look = readLook(unit.look)
+  const [hair, main, sub] = look.colors.map(color)
+  const ink: Ink = { hair, main, sub, skin: skins[look.skin] }
+  const p = new Pixels(UNIT_WIDTH, UNIT_HEIGHT)
+  const pen: Pen = (x, y, w, h, c) => p.rect(x + LEFT, y + TOP, w, h, c)
+  const gear: Gear = gears[look.gear]
+  const keys: Record<string, Rgb> = {
+    s: color('steel'),
+    d: color('iron'),
+    h: white,
+    g: color('yellow'),
+    G: dark(color('yellow')),
+    w: color('chestnut'),
+    W: color('brown'),
+    k: rgb('4a4458'),
+    r: color('red'),
+    m: main,
+    M: dark(main),
+    u: sub,
+    U: dark(sub),
+    l: color('green'),
+    L: color('moss'),
+    f: color('orange'),
+    y: rgb('ffdf5f'),
+    c: rgb('a8e6f5'),
+    o: color('ivory')
+  }
+  /** Gear has an outline of its own, so it stays readable in front of the body. */
+  const hold = ([x, y]: readonly [number, number], rows: readonly string[]) => {
+    const item = new Pixels(UNIT_WIDTH, UNIT_HEIGHT)
+    item.stamp(x + LEFT, y + TOP, rows, keys)
+    p.over(item.outline(outlineInk))
+  }
 
-/** The same canvas, drawn on with a shifted origin. */
-function offset(target: Pixels, dx: number, dy: number) {
-  const view = Object.create(target) as Pixels
-  view.set = (x, y, color, alpha) => target.set(x + dx, y + dy, color, alpha)
-  view.filled = (x, y) => target.filled(x + dx, y + dy)
-  view.clear = (x, y) => target.clear(x + dx, y + dy)
-  return view
+  manes[look.hair](pen, ink)
+  bodies[look.body](pen, ink)
+  head(pen, look.hair, ink)
+  hats[look.hat](pen, ink)
+  p.outline(outlineInk)
+  if (gear.near) hold(gear.near.at, gear.near.rows)
+  if (gear.rows.length) hold(gear.at, gear.rows)
+  if (look.gear !== 'fists') {
+    const sleeve = dark(look.body === 'bare' ? ink.skin : look.body === 'apron' ? sub : main)
+    if (gear.pole) {
+      pen(11, 13, 2, 1, sleeve)
+      pen(13, 13, 1, 1, ink.skin)
+    } else pen(11, 13, 1, 1, ink.skin)
+  }
+  return p
 }

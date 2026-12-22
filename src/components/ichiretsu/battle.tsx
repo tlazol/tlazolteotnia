@@ -533,7 +533,7 @@ export function BattleScreen({
             if (!id)
               return (
                 <li key={`empty-${i}`} className="hi-slot" data-slot>
-                  <span>{kanji(i + 1)}</span>
+                  <span>{i + 1}</span>
                 </li>
               )
             const member = getUnit(id)
@@ -567,7 +567,7 @@ export function BattleScreen({
                     move(id, i + step)
                   }}
                 >
-                  <span className="hi-card__number">{kanji(i + 1)}</span>
+                  <span className="hi-card__number">{i + 1}</span>
                   <Sprite id={id} />
                   <span className="hi-card__name" data-long={member.name.length > 4 || undefined}>
                     {member.name}

@@ -24,8 +24,8 @@ import { paintEnemy } from './enemy-art.ts'
 import type { BattleEvent, Element, Team } from './engine.ts'
 import { mix, Pixels, type Rgb, ramp, rgb } from './pixels.ts'
 import { statuses } from './statuses.ts'
-import { paintUnit } from './unit-art.ts'
-import { type Unit, units } from './units.ts'
+import { paintUnit, UNIT_PIXEL } from './unit-art.ts'
+import type { Unit } from './units.ts'
 
 /** Sprite pixels per tile. */
 const TEXELS = 16
@@ -98,13 +98,21 @@ class Actor {
   readonly group = new Group()
   readonly body: Mesh<PlaneGeometry, ShaderMaterial>
   readonly shadow: Mesh<PlaneGeometry, MeshBasicMaterial>
-  readonly height: number
+  private readonly fullHeight: number
+  private zoom = 1
   readonly phase = Math.random() * 6
   home = new Vector3()
-  constructor(p: Pixels, shadowTexture: DataTexture, camera: OrthographicCamera) {
-    this.height = p.height / TEXELS
-    const geometry = new PlaneGeometry(p.width / TEXELS, this.height)
-    geometry.translate(0, this.height / 2, 0)
+  constructor(
+    p: Pixels,
+    shadowTexture: DataTexture,
+    camera: OrthographicCamera,
+    /** How many of the stage's pixels one pixel of the picture covers. */
+    pixel = 1
+  ) {
+    const width = (p.width * pixel) / TEXELS
+    this.fullHeight = (p.height * pixel) / TEXELS
+    const geometry = new PlaneGeometry(width, this.fullHeight)
+    geometry.translate(0, this.fullHeight / 2, 0)
     this.body = new Mesh(
       geometry,
       new ShaderMaterial({
@@ -120,13 +128,24 @@ class Actor {
       })
     )
     this.body.quaternion.copy(camera.quaternion)
+    const shade = pixel === 1 ? 0.8 : 0.5
     this.shadow = new Mesh(
-      new PlaneGeometry((p.width / TEXELS) * 0.8, (p.width / TEXELS) * 0.8),
+      new PlaneGeometry(width * shade, width * shade),
       new MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false })
     )
     this.shadow.rotation.x = -Math.PI / 2
     this.shadow.position.y = 0.02
     this.group.add(this.shadow, this.body)
+  }
+  get height() {
+    return this.fullHeight * this.zoom
+  }
+  get size() {
+    return this.zoom
+  }
+  set size(value: number) {
+    this.zoom = value
+    this.group.scale.setScalar(value)
   }
   set flash(value: number) {
     this.body.material.uniforms.flash.value = value
@@ -223,6 +242,7 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
 
   // ---- Actors ----------------------------------------------------------------
   let line: Actor[] = []
+  let texelOnDevice = 1
   let ids: string[] = []
   let foe: Actor | null = null
   let foeArt = ''
@@ -233,6 +253,15 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
     const row = Math.floor(i / COLUMNS)
     const inRow = row === rows - 1 ? count - row * COLUMNS : COLUMNS
     return [((i % COLUMNS) - (inRow - 1) / 2) * 1.55, 1.2 + row * 1.55] as const
+  }
+
+  /**
+   * A crowd stands a little smaller, so that faces stay visible. One pixel of an ally is
+   * always a whole number of device pixels.
+   */
+  const allySize = () => {
+    const wanted = ids.length > 12 ? 1.5 : ids.length > 8 ? 1.75 : UNIT_PIXEL
+    return Math.ceil(wanted * texelOnDevice - 0.25) / texelOnDevice / UNIT_PIXEL
   }
 
   /** Keep whoever stays; the rest walk on or leave. */
@@ -249,14 +278,16 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
       const [x, z] = slotPosition(i, next.length)
       let actor = actors.get(unit.id)
       if (!actor) {
-        actor = new Actor(paintUnit(unit, units.indexOf(unit)), shadowTexture, camera)
+        actor = new Actor(paintUnit(unit), shadowTexture, camera, UNIT_PIXEL)
         actors.set(unit.id, actor)
         scene.add(actor.group)
         actor.place(x, z)
+        actor.size = allySize()
         actor.group.scale.setScalar(0.01)
         const grown = actor
-        tween(0.22, (t) => grown.group.scale.setScalar(Math.max(0.01, ease(t))), true)
+        tween(0.22, (t) => grown.group.scale.setScalar(grown.size * Math.max(0.01, ease(t))), true)
       } else {
+        actor.size = allySize()
         const from = actor.group.position.clone()
         actor.home.set(x, 0, z)
         const moving = actor
@@ -578,7 +609,9 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
     renderer.setSize(width, height, false)
     // Whole device pixels per sprite pixel keep the art crisp.
     const wanted = Math.min(width / 15.5, height / 12.4) / TEXELS
-    const texel = Math.max(1, Math.floor(wanted * ratio)) / ratio
+    texelOnDevice = Math.max(1, Math.floor(wanted * ratio))
+    const texel = texelOnDevice / ratio
+    for (const actor of line) actor.size = allySize()
     const perTile = texel * TEXELS
     camera.left = -width / 2 / perTile
     camera.right = width / 2 / perTile

@@ -1,8 +1,8 @@
 import { memo, useEffect, useRef } from 'react'
 import { paintEnemy } from '#/lib/ichiretsu/enemy-art'
 import type { Pixels } from '#/lib/ichiretsu/pixels'
-import { paintUnit, UNIT_SIZE } from '#/lib/ichiretsu/unit-art'
-import { getUnit, units } from '#/lib/ichiretsu/units'
+import { paintUnit, UNIT_HEIGHT, UNIT_WIDTH } from '#/lib/ichiretsu/unit-art'
+import { getUnit } from '#/lib/ichiretsu/units'
 
 const painted = new Map<string, Pixels>()
 
@@ -11,7 +11,7 @@ function pixelsOf(kind: 'unit' | 'foe', id: string) {
   let pixels = painted.get(key)
   if (!pixels) {
     const unit = kind === 'unit' ? getUnit(id) : null
-    pixels = unit ? paintUnit(unit, units.indexOf(unit)) : paintEnemy(id)
+    pixels = unit ? paintUnit(unit) : paintEnemy(id)
     painted.set(key, pixels)
   }
   return pixels
@@ -38,8 +38,8 @@ export const Sprite = memo(function Sprite({
     <canvas
       ref={ref}
       className={`hi-sprite is-${kind}`}
-      width={UNIT_SIZE + 2}
-      height={UNIT_SIZE + 4}
+      width={UNIT_WIDTH}
+      height={UNIT_HEIGHT}
       aria-hidden="true"
       tabIndex={-1}
     />

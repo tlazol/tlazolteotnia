@@ -224,8 +224,8 @@
   display: flex;
 }
 .hi-parade .hi-sprite {
-  width: 68px;
-  margin-right: 4px;
+  width: 78px;
+  margin-right: 2px;
   animation: hi-step 0.7s steps(2, jump-none) infinite;
 }
 .hi-parade .hi-sprite:nth-child(3n) {
@@ -648,20 +648,20 @@
   cursor: grab;
 }
 .hi-card .hi-sprite {
-  width: min(100%, 54px);
-  margin: 2px auto -1px;
+  width: 78px;
+  margin: -8px calc(50% - 39px) 0;
 }
 .hi-card__number {
   position: absolute;
   top: 6px;
   left: 7px;
   z-index: 1;
-  font: 800 13px / 1 var(--mincho);
+  font: 800 15px / 1 var(--mincho);
   text-shadow:
     0 0 2px var(--paper),
     0 0 2px var(--paper),
-    0 0 3px var(--paper);
-  writing-mode: vertical-rl;
+    0 0 3px var(--paper),
+    0 0 4px var(--paper);
 }
 .hi-card__name {
   display: block;
@@ -959,7 +959,7 @@
 }
 .hi .hi-row {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-columns: 52px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   padding: 6px 8px;
@@ -1067,7 +1067,7 @@
 }
 .hi-people li {
   display: grid;
-  grid-template-columns: 56px 1fr;
+  grid-template-columns: 78px 1fr;
   align-items: center;
   gap: 12px;
 }
@@ -1113,7 +1113,8 @@
     padding: 4px 2px 4px;
   }
   .hi-card .hi-sprite {
-    width: min(74%, 40px);
+    width: 52px;
+    margin: -4px calc(50% - 26px) 0;
   }
   .hi-card__name {
     font-size: 10px;
@@ -1124,7 +1125,7 @@
   .hi-card__number {
     top: 5px;
     left: 5px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .hi-foe-mark {
     right: -10px;

@@ -127,7 +127,7 @@ describe('ichiretsu cast', () => {
   })
 
   it('can paint everyone, each with a look of their own', () => {
-    const pictures = units.map((unit, i) => paintUnit(unit, i).data.join())
+    const pictures = units.map((unit) => paintUnit(unit).data.join())
     expect(new Set(pictures).size).toBe(100)
     for (const stage of stages)
       for (const form of stage.battle.forms) expect(enemyArts).toContain(form.art)
