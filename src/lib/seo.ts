@@ -1,9 +1,10 @@
 import type { MetaDescriptor } from '@tanstack/react-router'
 import type { MetaHTMLAttributes } from 'react'
 import type { BlogPost } from '#/lib/blog-post'
-import { getBlogPostModifiedDate } from '#/lib/post-dates'
+import { ichiretsuPath } from '#/lib/ichiretsu/page'
 import { type InfoPage, infoPageLabels, infoPagePaths } from '#/lib/info-pages'
 import { type Locale, localeRoutes, locales, otherLocale } from '#/lib/locale'
+import { getBlogPostModifiedDate } from '#/lib/post-dates'
 import {
   artStationUrl,
   authorName,
@@ -203,4 +204,22 @@ export function getInfoPageHead(page: InfoPage, locale: Locale) {
     title: `${infoPageLabels[page][locale]} | ${siteName}`,
     description: infoPageDescriptions[page][locale]
   })
+}
+
+export function getIchiretsuHead() {
+  const url = getAbsoluteUrl(ichiretsuPath)
+  const title = `百人一列 | ${siteName}`
+  const description =
+    '攻撃力2倍、脆弱、毒、時止め、死の宣告。RPGの強化と弱体をもつ100人を一列に並べ、順番だけで勝つ戦闘パズル。ブラウザで無料で遊べます。'
+  const head = getPageHead({
+    locale: 'ja',
+    urls: { ja: url, en: url },
+    title,
+    description,
+    hasTranslation: false
+  })
+  return {
+    ...head,
+    meta: [...head.meta, ...getImageMeta(getAbsoluteUrl('/images/og-ichiretsu.png'), title)]
+  }
 }

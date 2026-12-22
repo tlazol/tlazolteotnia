@@ -1,0 +1,706 @@
+import {
+  BOMB_DAMAGE,
+  BURN_DAMAGE,
+  FROG_DAMAGE,
+  HIT_CAP,
+  LEECH_DAMAGE,
+  opposites,
+  SHOCK_DAMAGE,
+  type StatusId,
+  statusCount,
+  statuses,
+  statusIds,
+  statusIndex
+} from './statuses.ts'
+
+// The battle is a pure function of the order the player chose. Nothing here is random
+// and nothing reads a clock, so the solver, the tests and the screen all see one battle.
+
+export type Element = 'fire' | 'ice' | 'bolt' | 'holy' | 'dark'
+/** What a body can be weak to or shrug off. */
+export type Nature = Element | 'physical'
+/** Whose side an effect lands on, seen from whoever acts. */
+export type Target = 'own' | 'foe'
+
+export type Scale = {
+  by: 'foeDebuffs' | 'ownBuffs' | 'lost' | 'turn' | 'left' | 'combo' | 'barrier'
+  add: number
+}
+export type Condition =
+  | { is: 'hpAtMost'; on: Target; percent: number }
+  | { is: 'hpFull'; on: Target }
+  | { is: 'has'; on: Target; any: StatusId[] }
+
+export type Op =
+  | {
+      do: 'hit'
+      power: number
+      times?: number
+      element?: Element
+      /** An elemental attack that also counts as physical. */
+      blade?: boolean
+      pierce?: boolean
+      sure?: boolean
+      scale?: Scale
+    }
+  | { do: 'give'; to: Target; status: StatusId; n: number }
+  | { do: 'heal'; n: number }
+  | { do: 'pay'; n: number }
+  | { do: 'cleanse' }
+  | { do: 'dispel' }
+  | { do: 'steal' }
+  | { do: 'pass' }
+  | { do: 'flip' }
+  | { do: 'swap' }
+  | { do: 'extend'; to: Target; n: number }
+  | { do: 'double'; to: Target; statuses: StatusId[]; most: number }
+  | { do: 'burst'; status: StatusId; power: number }
+  | { do: 'forward'; n: number }
+  | { do: 'delay'; n: number }
+  | { do: 'mimic' }
+  | { do: 'if'; when: Condition; then: Op[]; else: Op[] }
+
+export type Skill = { ops: Op[]; magic: boolean }
+export type EnemyAct = Skill & { name: string; wait: number }
+export type EnemyForm = {
+  name: string
+  art: string
+  hp: number
+  weak?: Nature[]
+  resist?: Nature[]
+  start?: Partial<Record<StatusId, number>>
+  acts: EnemyAct[]
+}
+export type Battle = {
+  hp: number
+  /** How many times the order is repeated. */
+  rounds: number
+  forms: EnemyForm[]
+  start?: Partial<Record<StatusId, number>>
+}
+
+export type Team = 0 | 1
+export const US: Team = 0
+export const FOE: Team = 1
+
+export type StatusAmounts = Partial<Record<StatusId, number>>
+export type Snapshot = {
+  hp: [number, number]
+  statuses: [StatusAmounts, StatusAmounts]
+  form: number
+  /** Turns until the enemy acts, and which of its acts comes next. */
+  wait: number
+  act: number
+}
+export type BattleEvent =
+  | { type: 'act'; team: Team; slot: number; name?: string; again?: boolean }
+  | { type: 'blocked'; team: Team; by: StatusId }
+  | {
+      type: 'hit'
+      team: Team
+      amount: number
+      hp: number
+      element?: Element
+      physical: boolean
+      terms: string[]
+      result: 'hit' | 'miss' | 'reflected'
+    }
+  | { type: 'hurt'; team: Team; amount: number; hp: number; by: StatusId | 'pay' }
+  | { type: 'heal'; team: Team; amount: number; hp: number }
+  | { type: 'status'; team: Team; status: StatusId; n: number }
+  | { type: 'resist'; team: Team; status: StatusId; by: StatusId }
+  | { type: 'note'; team: Team; text: string }
+  | { type: 'form'; form: number }
+export type TurnLog = { slot: number; events: BattleEvent[]; after: Snapshot }
+export type Result = {
+  won: boolean
+  /** Turns taken until the battle ended. */
+  turns: number
+  end: 'won' | 'fell' | 'timeout'
+  /** Share of the enemy's total HP that was removed, 0 to 1. */
+  progress: number
+  dealt: number
+  hp: number
+  log: TurnLog[]
+}
+
+const I = statusIndex
+const BUFFS: number[] = []
+const DEBUFFS: number[] = []
+const TURNS: number[] = []
+statusIds.forEach((id, i) => {
+  ;(statuses[id].kind === 'buff' ? BUFFS : DEBUFFS).push(i)
+  if (statuses[id].decay === 'turn') TURNS.push(i)
+})
+const isDebuff = statusIds.map((id) => statuses[id].kind === 'debuff')
+const flips = opposites.map(([a, b]) => [I[a], I[b]] as const)
+const BLOCKERS = [I.stun, I.freeze, I.sleep, I.paralyze, I.petrify]
+const FROG: Op[] = [{ do: 'hit', power: FROG_DAMAGE }]
+const MAX_AMOUNT = 9999
+const BLADES: readonly (readonly [number, Element])[] = [
+  [I.fireblade, 'fire'],
+  [I.iceblade, 'ice'],
+  [I.boltblade, 'bolt']
+]
+export const elementNames: Record<Element, string> = {
+  fire: '炎',
+  ice: '氷',
+  bolt: '雷',
+  holy: '聖',
+  dark: '闇'
+}
+
+export function simulate(
+  battle: Battle,
+  order: readonly Skill[],
+  withLog = false,
+  names?: readonly string[]
+): Result {
+  const hp = [battle.hp, battle.forms[0].hp]
+  let amounts = [new Int16Array(statusCount), new Int16Array(statusCount)]
+  // A status that just landed neither fires nor counts down until the next turn.
+  let fresh = [new Uint8Array(statusCount), new Uint8Array(statusCount)]
+  let form = 0
+  let actIndex = 0
+  let wait = battle.forms[0].acts[0]?.wait ?? 0
+  let turn = 0
+  let dealt = 0
+  let lastOps: Op[] | null = null
+  let over = false
+  let won = false
+  const total = order.length * battle.rounds
+  const log: TurnLog[] = []
+  let events: BattleEvent[] = []
+  const say = withLog ? (event: BattleEvent) => events.push(event) : null
+  const maxHp = (team: Team) => (team === US ? battle.hp : battle.forms[form].hp)
+
+  function set(team: Team, i: number, n: number) {
+    amounts[team][i] = Math.min(MAX_AMOUNT, Math.max(0, n))
+  }
+
+  function give(team: Team, i: number, n: number) {
+    const own = amounts[team]
+    if (isDebuff[i]) {
+      if (own[I.immunity]) {
+        own[I.immunity]--
+        say?.({ type: 'resist', team, status: statusIds[i], by: 'immunity' })
+        return
+      }
+    } else if (own[I.fear]) {
+      say?.({ type: 'resist', team, status: statusIds[i], by: 'fear' })
+      return
+    }
+    if (!own[i]) fresh[team][i] = 1
+    set(team, i, own[i] + n)
+    say?.({ type: 'status', team, status: statusIds[i], n: own[i] })
+  }
+
+  function enter(next: number) {
+    form = next
+    const spec = battle.forms[form]
+    hp[FOE] = spec.hp
+    amounts[FOE].fill(0)
+    fresh[FOE].fill(0)
+    for (const id in spec.start) amounts[FOE][I[id as StatusId]] = spec.start[id as StatusId] ?? 0
+    actIndex = 0
+    wait = spec.acts[0]?.wait ?? 0
+  }
+
+  // Every loss of HP ends here, so falling, enduring and changing form have one rule.
+  function lower(team: Team, amount: number) {
+    if (over) return 0
+    let taken = amount
+    if (taken >= hp[team]) {
+      if (amounts[team][I.endure]) {
+        amounts[team][I.endure]--
+        taken = hp[team] - 1
+        say?.({ type: 'note', team, text: '食いしばった！' })
+      } else taken = hp[team]
+    }
+    hp[team] -= taken
+    if (team === FOE) dealt += taken
+    return taken
+  }
+
+  function settle(team: Team) {
+    if (over || hp[team] > 0) return
+    if (team === FOE && form + 1 < battle.forms.length) {
+      enter(form + 1)
+      say?.({ type: 'form', form })
+      return
+    }
+    over = true
+    won = team === FOE
+  }
+
+  function hurt(team: Team, amount: number, by: StatusId) {
+    if (over || amount <= 0) return
+    const taken = lower(team, amounts[team][I.vulnerable] ? amount * 2 : amount)
+    say?.({ type: 'hurt', team, amount: taken, hp: hp[team], by })
+    const linked = amounts[team][I.link] > 0
+    settle(team)
+    if (linked) share(team, taken)
+  }
+
+  // What one side suffers, the other suffers too. The echo is not echoed again.
+  function share(team: Team, taken: number) {
+    if (!taken || over) return
+    const other = (1 - team) as Team
+    const amount = lower(other, taken)
+    say?.({ type: 'hurt', team: other, amount, hp: hp[other], by: 'link' })
+    settle(other)
+  }
+
+  function heal(team: Team, n: number) {
+    if (over || n <= 0) return
+    if (amounts[team][I.undead]) {
+      hurt(team, n, 'undead')
+      return
+    }
+    if (amounts[team][I.noheal]) {
+      say?.({ type: 'note', team, text: '回復できない' })
+      return
+    }
+    const amount = Math.min(n, maxHp(team) - hp[team])
+    hp[team] += amount
+    say?.({ type: 'heal', team, amount, hp: hp[team] })
+  }
+
+  function count(team: Team, list: number[]) {
+    let n = 0
+    for (const i of list) if (amounts[team][i]) n++
+    return n
+  }
+
+  function scaled(team: Team, scale: Scale) {
+    const other = (1 - team) as Team
+    switch (scale.by) {
+      case 'foeDebuffs':
+        return scale.add * count(other, DEBUFFS)
+      case 'ownBuffs':
+        return scale.add * count(team, BUFFS)
+      case 'lost':
+        return scale.add * Math.floor((maxHp(team) - hp[team]) / 10)
+      case 'turn':
+        return scale.add * turn
+      case 'left':
+        return scale.add * (total - turn)
+      case 'combo':
+        return scale.add * amounts[team][I.combo]
+      case 'barrier':
+        return scale.add * amounts[team][I.barrier]
+    }
+  }
+
+  function attack(team: Team, to: Team, op: Extract<Op, { do: 'hit' }>) {
+    const own = amounts[team]
+    let target = to
+    if (own[I.confuse]) {
+      own[I.confuse]--
+      target = (1 - target) as Team
+      say?.({ type: 'note', team, text: '混乱して自分に攻撃！' })
+    }
+    const physical = !op.element || !!op.blade
+    let element = op.element
+    if (!element) for (const [i, blade] of BLADES) if (own[i]) element = blade
+    const charge = own[I.charge] > 0
+    const crit = own[I.crit] > 0
+    const multi = own[I.multi] > 0
+    if (charge) own[I.charge]--
+    if (crit) own[I.crit]--
+    if (multi) own[I.multi]--
+    const pierce = !!op.pierce || crit || own[I.pierce] > 0
+    const sure = !!op.sure || own[I.truesight] > 0
+    const power = op.power + (op.scale ? scaled(team, op.scale) : 0)
+    const times = (op.times ?? 1) * (multi ? 2 : 1)
+
+    for (let shot = 0; shot < times && !over; shot++) {
+      const it = amounts[target]
+      const spec = battle.forms[form]
+      const terms: string[] = []
+      const miss = (text: string) =>
+        say?.({
+          type: 'hit',
+          team: target,
+          amount: 0,
+          hp: hp[target],
+          element,
+          physical,
+          terms: [text],
+          result: 'miss'
+        })
+      if (!sure) {
+        if (physical && own[I.blind]) {
+          miss('暗闇')
+          continue
+        }
+        if (it[I.evade]) {
+          it[I.evade]--
+          miss('回避')
+          continue
+        }
+      }
+      let damage = power + own[I.strength] + it[I.sunder]
+      if (say) {
+        terms.push(`威力${power}`)
+        if (own[I.strength]) terms.push(`＋力${own[I.strength]}`)
+        if (it[I.sunder]) terms.push(`＋鎧くだき${it[I.sunder]}`)
+      }
+      const times2 = (on: unknown, factor: number, label: string) => {
+        if (!on) return
+        damage *= factor
+        if (say) terms.push(`${factor < 1 ? `÷${Math.round(1 / factor)}` : `×${factor}`} ${label}`)
+      }
+      times2(physical && own[I.might], 2, '攻撃力アップ')
+      times2(element && own[I.arcana], 2, '魔力アップ')
+      times2(charge, 3, 'ためる')
+      times2(crit, 2, '会心')
+      times2(own[I.berserk], 2, '狂化')
+      times2(own[I.desperation] && hp[team] * 2 <= maxHp(team), 2, '背水')
+      times2(own[I.weak], 0.5, '脱力')
+      times2(physical && own[I.burn], 0.5, 'やけど')
+      times2(physical && own[I.mini], 0.25, '小人')
+      times2(it[I.vulnerable], 2, '脆弱')
+      times2(target !== team && it[I.berserk], 2, '相手の狂化')
+      times2(element && it[I.expose], 2, '弱点露出')
+      times2(element === 'bolt' && it[I.wet], 2, '水ぬれ')
+      times2(element === 'fire' && it[I.wet], 0.5, '水ぬれ')
+      times2(element === 'fire' && it[I.oil], 3, '油まみれ')
+      times2(element === 'holy' && it[I.undead], 2, 'ゾンビ')
+      times2(physical && it[I.mini], 2, '相手が小人')
+      times2(physical && it[I.freeze], 2, '凍結')
+      times2(it[I.sleep], 2, '眠り')
+      times2(it[I.petrify], 0.5, '石化')
+      if (target === FOE) {
+        if (element) {
+          times2(spec.weak?.includes(element), 2, `${elementNames[element]}が弱点`)
+          times2(spec.resist?.includes(element), 0.5, `${elementNames[element]}に強い`)
+        }
+        if (physical) {
+          times2(spec.weak?.includes('physical'), 2, '物理が弱点')
+          times2(spec.resist?.includes('physical'), 0.5, '物理に強い')
+        }
+      }
+      if (!pierce) {
+        times2(physical && it[I.guard], 0.5, '守備アップ')
+        times2(element && it[I.ward], 0.5, '結界')
+      }
+      damage = Math.max(1, Math.floor(damage))
+      if (it[I.cap] && damage > HIT_CAP) {
+        damage = HIT_CAP
+        if (say) terms.push(`金剛で${HIT_CAP}まで`)
+      }
+      if (element === 'fire' && it[I.oil]) it[I.oil]--
+      if (physical && it[I.freeze]) it[I.freeze]--
+      it[I.sleep] = 0
+
+      let victim = target
+      let result: 'hit' | 'reflected' = 'hit'
+      if (element && it[I.reflect]) {
+        it[I.reflect]--
+        victim = (1 - target) as Team
+        result = 'reflected'
+        if (say) terms.push('反射')
+      }
+      const hurtOnes = amounts[victim]
+      if (hurtOnes[I.barrier] && !pierce) {
+        const blocked = Math.min(damage, hurtOnes[I.barrier])
+        hurtOnes[I.barrier] -= blocked
+        damage -= blocked
+        if (say) terms.push(`－障壁${blocked}`)
+      }
+      const formBefore = form
+      const taken = lower(victim, damage)
+      say?.({
+        type: 'hit',
+        team: victim,
+        amount: taken,
+        hp: hp[victim],
+        element,
+        physical,
+        terms,
+        result
+      })
+      const linked = hurtOnes[I.link] > 0
+      settle(victim)
+      if (linked) share(victim, taken)
+      if (own[I.drain] && victim !== team) heal(team, Math.floor(taken / 2))
+      if (over) return
+      // The rest of the attack was aimed at a body that is gone.
+      if (form !== formBefore) return
+      if (victim !== target) continue
+      if (own[I.toxic]) give(target, I.poison, 2)
+      if (it[I.rage]) give(target, I.strength, 2)
+      if (it[I.bleed]) {
+        const n = it[I.bleed]--
+        hurt(target, n, 'bleed')
+        if (form !== formBefore) return
+      }
+      if (it[I.shock]) {
+        it[I.shock]--
+        hurt(target, SHOCK_DAMAGE, 'shock')
+        if (form !== formBefore) return
+      }
+      if (physical && it[I.thorns] && target !== team) hurt(team, it[I.thorns], 'thorns')
+    }
+  }
+
+  function holds(team: Team, when: Condition) {
+    const on = (when.on === 'own' ? team : 1 - team) as Team
+    switch (when.is) {
+      case 'hpAtMost':
+        return hp[on] * 100 <= maxHp(on) * when.percent
+      case 'hpFull':
+        return hp[on] >= maxHp(on)
+      case 'has':
+        return when.any.some((id) => amounts[on][I[id]] > 0)
+    }
+  }
+
+  function run(team: Team, ops: Op[]) {
+    for (const op of ops) {
+      if (over) return
+      const other = (1 - team) as Team
+      const own = amounts[team]
+      const theirs = amounts[other]
+      switch (op.do) {
+        case 'hit':
+          attack(team, other, op)
+          break
+        case 'give':
+          give(op.to === 'own' ? team : other, I[op.status], op.n)
+          break
+        case 'heal':
+          heal(team, op.n)
+          break
+        case 'pay': {
+          const taken = lower(team, Math.min(op.n, hp[team] - 1))
+          say?.({ type: 'hurt', team, amount: taken, hp: hp[team], by: 'pay' })
+          break
+        }
+        case 'cleanse':
+          for (const i of DEBUFFS) own[i] = 0
+          say?.({ type: 'note', team, text: '弱体が消えた' })
+          break
+        case 'dispel':
+          for (const i of BUFFS) theirs[i] = 0
+          say?.({ type: 'note', team: other, text: '強化が消えた' })
+          break
+        case 'steal':
+          for (const i of BUFFS) {
+            const n = theirs[i]
+            if (!n) continue
+            theirs[i] = 0
+            give(team, i, n)
+          }
+          break
+        case 'pass':
+          for (const i of DEBUFFS) {
+            const n = own[i]
+            if (!n) continue
+            own[i] = 0
+            give(other, i, n)
+          }
+          break
+        case 'flip': {
+          for (const [a, b] of flips) {
+            const n = theirs[a]
+            theirs[a] = theirs[b]
+            theirs[b] = n
+          }
+          say?.({ type: 'note', team: other, text: '状態がひっくり返った' })
+          break
+        }
+        case 'swap':
+          amounts = [amounts[1], amounts[0]]
+          fresh = [fresh[1], fresh[0]]
+          say?.({ type: 'note', team, text: '敵味方の状態が入れ替わった' })
+          break
+        case 'extend': {
+          const side = op.to === 'own' ? team : other
+          const wanted = op.to === 'foe'
+          for (const i of TURNS)
+            if (isDebuff[i] === wanted && amounts[side][i]) {
+              set(side, i, amounts[side][i] + op.n)
+              say?.({ type: 'status', team: side, status: statusIds[i], n: amounts[side][i] })
+            }
+          break
+        }
+        case 'double': {
+          const side = op.to === 'own' ? team : other
+          for (const id of op.statuses) {
+            const i = I[id]
+            if (!amounts[side][i]) continue
+            set(side, i, amounts[side][i] + Math.min(amounts[side][i], op.most))
+            say?.({ type: 'status', team: side, status: id, n: amounts[side][i] })
+          }
+          break
+        }
+        case 'burst': {
+          const n = theirs[I[op.status]]
+          theirs[I[op.status]] = 0
+          if (n) hurt(other, n * op.power, op.status)
+          else say?.({ type: 'note', team: other, text: '何も起きなかった' })
+          break
+        }
+        case 'forward':
+          say?.({ type: 'note', team: other, text: `時間が${op.n}手すすんだ` })
+          for (let i = 0; i < op.n && !over; i++) pass(other)
+          break
+        case 'delay':
+          if (other === FOE) wait += op.n
+          say?.({ type: 'note', team: other, text: `行動が${op.n}手おくれる` })
+          break
+        case 'mimic':
+          if (lastOps) run(team, lastOps)
+          else say?.({ type: 'note', team, text: 'まねる相手がいない' })
+          break
+        case 'if':
+          run(team, holds(team, op.when) ? op.then : op.else)
+          break
+      }
+    }
+  }
+
+  function act(team: Team, skill: Skill) {
+    const own = amounts[team]
+    for (const i of BLOCKERS)
+      if (own[i]) {
+        if (i === I.stun || i === I.freeze) own[i]--
+        say?.({ type: 'blocked', team, by: statusIds[i] })
+        return
+      }
+    const repeat = own[I.haste] ? 2 : 1
+    if (own[I.haste]) own[I.haste]--
+    for (let r = 0; r < repeat && !over; r++) {
+      if (r && say) say({ type: 'note', team, text: 'もう一度！' })
+      const mine = amounts[team]
+      let ops = skill.ops
+      if (mine[I.frog]) {
+        mine[I.frog]--
+        ops = FROG
+        say?.({ type: 'note', team, text: 'カエルの体当たり' })
+      } else if (skill.magic && mine[I.silence]) {
+        say?.({ type: 'blocked', team, by: 'silence' })
+        continue
+      }
+      let as = team
+      if (mine[I.charm]) {
+        mine[I.charm]--
+        as = (1 - team) as Team
+        say?.({ type: 'note', team, text: '魅了されて、あべこべに動いた' })
+      }
+      run(as, ops)
+      if (team === US) {
+        const played: Op[] = ops.length === 1 && ops[0].do === 'mimic' ? (lastOps ?? []) : ops
+        if (attacks(played)) set(team, I.combo, amounts[team][I.combo] + 1)
+        else amounts[team][I.combo] = 0
+      }
+    }
+    if (team === US && !(skill.ops.length === 1 && skill.ops[0].do === 'mimic')) lastOps = skill.ops
+  }
+
+  /** One turn of time for one side: what it carries fires, then counts down. */
+  function pass(team: Team) {
+    const own = amounts[team]
+    const isFresh = fresh[team]
+    const live = (i: number) => own[i] > 0 && !isFresh[i]
+    if (live(I.stop)) {
+      own[I.stop]--
+      return
+    }
+    const here = form
+    const gone = () => over || form !== here
+    if (live(I.poison)) {
+      hurt(team, own[I.poison], 'poison')
+      if (gone()) return
+      own[I.poison]--
+    }
+    if (live(I.venom)) {
+      hurt(team, own[I.venom], 'venom')
+      if (gone()) return
+      own[I.venom]++
+    }
+    if (live(I.burn)) hurt(team, BURN_DAMAGE, 'burn')
+    if (gone()) return
+    if (live(I.plague)) hurt(team, count(team, DEBUFFS) * 3, 'plague')
+    if (gone()) return
+    if (live(I.leech)) {
+      hurt(team, LEECH_DAMAGE, 'leech')
+      if (gone()) return
+      heal((1 - team) as Team, LEECH_DAMAGE)
+      if (gone()) return
+    }
+    if (live(I.regen)) heal(team, 4)
+    if (gone()) return
+    if (live(I.momentum)) give(team, I.strength, 1)
+    const bomb = live(I.bomb) && own[I.bomb] === 1
+    const doom = live(I.doom) && own[I.doom] === 1
+    // Fire before counting down, so a vulnerability on its last turn still counts.
+    if (bomb) hurt(team, BOMB_DAMAGE, 'bomb')
+    if (gone()) return
+    if (doom) {
+      own[I.doom] = 0
+      const taken = lower(team, team === US ? hp[US] : Math.floor(hp[team] / 2))
+      say?.({ type: 'hurt', team, amount: taken, hp: hp[team], by: 'doom' })
+      settle(team)
+      if (gone()) return
+    }
+    for (const i of TURNS) if (own[i] && !isFresh[i]) own[i]--
+    isFresh.fill(0)
+  }
+
+  function snapshot(): Snapshot {
+    const read = (team: Team) => {
+      const found: StatusAmounts = {}
+      for (let i = 0; i < statusCount; i++)
+        if (amounts[team][i]) found[statusIds[i]] = amounts[team][i]
+      return found
+    }
+    return { hp: [hp[0], hp[1]], statuses: [read(US), read(FOE)], form, wait, act: actIndex }
+  }
+
+  enter(0)
+  for (const id in battle.start) amounts[US][I[id as StatusId]] = battle.start[id as StatusId] ?? 0
+
+  while (turn < total && !over) {
+    const slot = turn % order.length
+    turn++
+    if (withLog) events = []
+    say?.({ type: 'act', team: US, slot, name: names?.[slot] })
+    act(US, order[slot])
+    if (!over && battle.forms[form].acts.length) {
+      if (!amounts[FOE][I.stop]) wait--
+      if (wait <= 0) {
+        const { acts } = battle.forms[form]
+        const chosen = acts[actIndex % acts.length]
+        actIndex = (actIndex + 1) % acts.length
+        wait = acts[actIndex].wait
+        say?.({ type: 'act', team: FOE, slot, name: chosen.name })
+        act(FOE, chosen)
+      }
+    }
+    if (!over) pass(FOE)
+    if (!over) pass(US)
+    if (withLog) log.push({ slot, events, after: snapshot() })
+  }
+
+  const whole = battle.forms.reduce((sum, item) => sum + item.hp, 0)
+  let left = hp[FOE]
+  for (let i = form + 1; i < battle.forms.length; i++) left += battle.forms[i].hp
+  return {
+    won,
+    turns: turn,
+    end: won ? 'won' : hp[US] <= 0 ? 'fell' : 'timeout',
+    progress: 1 - left / whole,
+    dealt,
+    hp: hp[US],
+    log
+  }
+}
+
+export function attacks(ops: Op[]): boolean {
+  return ops.some((op) =>
+    op.do === 'hit' ? true : op.do === 'if' ? attacks(op.then) || attacks(op.else) : false
+  )
+}
