@@ -751,7 +751,7 @@ function faces(resident: Resident, dx: number, dy: number) {
 
 export function createResidentGreetings(world: IslandWorld, residents: Resident[]) {
   const byResident = new Map<string, Greeting>()
-  const greeted = new Set<number>()
+  const greeted = new Map<number, Greeting>()
   const previous = residents.map(({ x, y }) => ({ x, y }))
   let untilScan = 0
   const canGreet = (r: Resident) => r.action === 'walk' || r.action === 'idle'
@@ -759,6 +759,37 @@ export function createResidentGreetings(world: IslandWorld, residents: Resident[
     Math.abs(residentFootHeight(world, a) - residentFootHeight(world, b)) < TILE_SIZE / 2
   const reach = (1.8 * TILE_SIZE) ** 2
   const apart = (2.5 * TILE_SIZE) ** 2
+  // Two tiles cover speaking distance, so only the eight adjacent cells
+  // and the resident's own cell can contain a partner. Pad the outer edge.
+  const stride = Math.ceil(world.columns / 2) + 2
+  const heads = new Int32Array(stride * (Math.ceil(world.rows / 2) + 2))
+  const next = new Int32Array(residents.length)
+  const offsets = [-stride - 1, -stride, -stride + 1, -1, 0, 1, stride - 1, stride, stride + 1]
+  const cell = (r: Resident) =>
+    (Math.floor(r.y / (2 * TILE_SIZE)) + 1) * stride + Math.floor(r.x / (2 * TILE_SIZE)) + 1
+
+  function findPartner(i: number, free: boolean[]) {
+    const first = residents[i]
+    const center = cell(first)
+    // Preserve catalog order even when two candidates occupy different cells.
+    let best = residents.length
+    for (const offset of offsets) {
+      for (let j = heads[center + offset]; j !== -1 && j < best; j = next[j]) {
+        if (j <= i || !free[j] || greeted.has(i * residents.length + j)) continue
+        const second = residents[j]
+        const dx = second.x - first.x
+        const dy = second.y - first.y
+        const distanceSq = dx * dx + dy * dy
+        if (distanceSq > reach) continue
+        const oldDx = previous[j].x - previous[i].x
+        const oldDy = previous[j].y - previous[i].y
+        const approaching = distanceSq < oldDx * oldDx + oldDy * oldDy - 0.01
+        if (!approaching && !(faces(first, dx, dy) && faces(second, -dx, -dy))) continue
+        if (sameLevel(first, second)) best = j
+      }
+    }
+    return best
+  }
 
   function step(dt: number, available: (resident: Resident) => boolean) {
     for (const [slug, greeting] of byResident) {
@@ -782,28 +813,29 @@ export function createResidentGreetings(world: IslandWorld, residents: Resident[
     untilScan -= dt
     if (untilScan > 0) return
     untilScan = 0.15
+    // Check remembered encounters separately: someone can move several
+    // cells in one scan, including while being dragged.
+    for (const [key, { first, second }] of greeted) {
+      if ((first.x - second.x) ** 2 + (first.y - second.y) ** 2 > apart) greeted.delete(key)
+    }
     const free = residents.map((r) => canGreet(r) && available(r) && !byResident.has(r.slug))
+    heads.fill(-1)
+    for (let i = residents.length - 1; i >= 0; i--) {
+      if (!free[i]) continue
+      const index = cell(residents[i])
+      next[i] = heads[index]
+      heads[index] = i
+    }
     for (let i = 0; i < residents.length; i++) {
       const first = residents[i]
-      for (let j = i + 1; j < residents.length; j++) {
+      const j = free[i] ? findPartner(i, free) : residents.length
+      if (j < residents.length) {
         const second = residents[j]
-        const dx = second.x - first.x
-        const dy = second.y - first.y
-        const distanceSq = dx * dx + dy * dy
-        const key = i * residents.length + j
-        // Passing the edge of speaking distance briefly is still the same encounter.
-        if (distanceSq > apart) greeted.delete(key)
-        if (distanceSq > reach || !free[i] || !free[j] || greeted.has(key)) continue
-        const oldDx = previous[j].x - previous[i].x
-        const oldDy = previous[j].y - previous[i].y
-        const approaching = distanceSq < oldDx * oldDx + oldDy * oldDy - 0.01
-        if (!approaching && !(faces(first, dx, dy) && faces(second, -dx, -dy))) continue
-        if (!sameLevel(first, second)) continue
         const greeting: Greeting = { first, second, elapsed: 0, speaker: first }
         byResident.set(first.slug, greeting)
         byResident.set(second.slug, greeting)
         free[i] = free[j] = false
-        greeted.add(key)
+        greeted.set(i * residents.length + j, greeting)
       }
       previous[i].x = first.x
       previous[i].y = first.y

@@ -1,5 +1,5 @@
 import type { Locale } from '#/lib/locale'
-import { wordmarkLayers } from './site-wordmark'
+import { wordmarkLayers } from '#/lib/site'
 
 // 文 → A in the wordmark's rounded monoline and tonal layers: the language you read now in
 // the wordmark white at the top left, the one the link leads to in its accent green.

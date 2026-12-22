@@ -68,6 +68,17 @@ async function renderRoute(url: string) {
 }
 
 describe('post modal routes', () => {
+  it.each([
+    ['/', '記事一覧', '/blog/sample'],
+    ['/en', 'Posts', '/en/blog/sample']
+  ])('offers a native article menu before hydration at %s', async (url, label, path) => {
+    const html = await renderRoute(url)
+    const menu = html.match(/<details\b[^>]*>([\s\S]*?)<\/details>/)?.[1] ?? ''
+    expect(menu.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/)?.[1]).toContain(label)
+    expect(menu).toContain(`href="${path}"`)
+    expect(menu).not.toMatch(/<(?:div|section|a)\b[^>]*\shidden\b/)
+  })
+
   it.each(['/', '/en'])(
     'keeps full font stylesheets out of the initial head at %s',
     async (url) => {

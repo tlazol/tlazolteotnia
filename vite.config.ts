@@ -25,7 +25,11 @@ export default defineConfig({
         rolldownOptions: {
           output: {
             codeSplitting: {
-              groups: [{ name: 'app', tags: ['$initial'] }]
+              groups: [
+                { name: 'app', tags: ['$initial'] },
+                // Both the island and direct posts need the modal and its controls.
+                { name: 'town-layout', test: '/src/components/town-layout.tsx' }
+              ]
             }
           }
         }

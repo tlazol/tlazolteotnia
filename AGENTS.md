@@ -36,6 +36,8 @@ npm run deploy:dry-run
 ## 日本語版と英語版の記事
 
 - 日本語版は `content/blog/ja/<slug>.md` に置き、`/blog/<slug>` で公開される。
+- 日本語版の新規公開時は `tests/blog-post.test.ts` の公開 URL 一覧に新しい slug を日付の新しい順で追加し、`npm run og -- <slug>` を実行する。OG 画像の生成後、`npm run residents` が未登録の住人の外見を `content/blog/residents.json` に追記する。記事と一緒にこのファイルもコミットする。
+- 住人は日英で同じ外見を使う。記事を非公開にしても、再公開時に元の姿を保つため登録は残す。開発サーバーでは未登録の住人を仮表示し、`npm run validate:content` と本番ビルドでは登録漏れや外見の重複を検出する。
 - 英語版は `content/blog/en/<slug>.md`（原文と同じ slug）に置き、`/en/blog/<slug>` で公開される。
 - 英語版では `tags` も英語に訳す。タグは frontmatter の値がそのまま表示されるので、日本語のまま残すと `validate:content` が落ちる。既存の英語版と同じ訳語（例: `AI エージェント` → `AI agents`）をそろえる。
 - 日本語版へのボタンは `ArticleContent` が自動で出すので、記事ごとの対応は要らない。本文に「Translated from the Japanese original」のような原文への案内は書かない（日英の対応は hreflang の alternate で検索エンジンに伝えている）。
@@ -48,6 +50,8 @@ npm run deploy:dry-run
 - 履歴は保存しない。保存するのは最新の島と現在のカウンタだけ。
 - ブラウザは `POST /api/island/session` で署名付きの匿名 Cookie を受け取ってから、`GET /api/island/ws`（WebSocket）に接続する。接続できないときは `GET /api/island` で最新の島を読み取り専用で取得する。
 - コード: `src/lib/island-*.ts`、`src/components/use-island.ts`。
+- 表示中は記事を開いても接続を保つ。タブが非表示のまま60秒経過すると接続を解放し、復帰後は再同期してから編集できる。ブラウザがタイマーを停止していた場合も、復帰時に経過時間を確認する。島を描画できないときは接続を止め、記事一覧を表示する。
+- SQLite の保存版 3 は次の編集確定時に 4 へ移行する。切り戻しには両方の保存版を扱える Worker を使う。詳しくは[共有の島の保存形式と復旧手順](docs/island-recovery.md)を参照。
 
 ### シークレット
 

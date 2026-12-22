@@ -44,12 +44,17 @@ export function TownLoading({
           <div className="island-loading__boat-frames" />
         </div>
         <p className="island-loading__label">
-          {label}
+          <span>{label}</span>
           <span className="island-loading__dots" aria-hidden="true">
             <i />
             <i />
             <i />
           </span>
+          <noscript>
+            {locale === 'ja'
+              ? '左上の「記事一覧」から記事を選べます'
+              : 'Open Posts at the top left to start reading.'}
+          </noscript>
         </p>
       </div>
     </div>

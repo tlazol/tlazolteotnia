@@ -40,7 +40,8 @@ function setup() {
     eyeZoom: () => 1,
     setEyeZoom: vi.fn(),
     editing: () => false,
-    panning: () => false,
+    setPanState: vi.fn(),
+    pickTile: (point) => ({ x: Math.floor(point.x / 10), y: Math.floor(point.y / 10) }),
     hover: vi.fn(),
     strokeStart: vi.fn(),
     strokeMove: vi.fn(),
@@ -128,6 +129,132 @@ describe('shared editing gestures', () => {
     type: 'pointerdown',
     target: surface as unknown as EventTarget,
     preventDefault: vi.fn()
+  })
+
+  const key = (key: string, options: KeyboardEventInit = {}) =>
+    ({ key, ...options, preventDefault: vi.fn() }) as unknown as KeyboardEvent
+
+  it('only applies a fresh Enter press while editing is available', () => {
+    const { input, bindings } = setup()
+    expect(input.canApplyKey(key('Enter'))).toBe(false)
+    bindings.editing = () => true
+    expect(input.canApplyKey(key(' '))).toBe(false)
+    expect(input.canApplyKey(key('Enter', { isComposing: true }))).toBe(false)
+    expect(input.canApplyKey(key('Enter', { ctrlKey: true }))).toBe(false)
+    expect(input.canApplyKey(key('Enter'))).toBe(true)
+    expect(input.canApplyKey(key('Enter', { repeat: true }))).toBe(false)
+    bindings.canStroke = () => false
+    expect(input.canApplyKey(key('Enter'))).toBe(false)
+  })
+
+  it('resets held Space on blur without deselecting the hand tool', () => {
+    const { input, bindings } = setup()
+    bindings.editing = () => true
+    input.spaceDown(key(' '), false)
+    expect(input.canApplyKey(key('Enter'))).toBe(false)
+    input.cancel()
+    expect(input.canApplyKey(key('Enter'))).toBe(true)
+    input.setPanTool(true)
+    input.spaceDown(key(' '), false)
+    input.cancel()
+    expect(input.canApplyKey(key('Enter'))).toBe(false)
+    expect(bindings.setPanState).toHaveBeenLastCalledWith({ panTool: true, panning: true })
+    input.setPanTool(false)
+    expect(input.canApplyKey(key('Enter'))).toBe(true)
+  })
+
+  it.each(['mouse', 'touch'])(
+    'keeps %s and keyboard edits off during a Space drag',
+    (pointerType) => {
+      const { input, bindings } = setup()
+      bindings.editing = () => true
+      const start = { ...down(1, 400), pointerType }
+      input.spaceDown(key(' '), false)
+      input.pointerDown(start)
+      input.spaceUp(key(' '))
+      input.pointerMove({ ...start, clientX: 500 })
+      expect(input.canApplyKey(key('Enter'))).toBe(false)
+      input.pointerUp({ ...start, type: 'pointerup' })
+      expect(input.canApplyKey(key('Enter'))).toBe(true)
+      expect(bindings.setView).toHaveBeenCalledTimes(1)
+      expect(bindings.strokeStart).not.toHaveBeenCalled()
+      expect(bindings.strokeEnd).not.toHaveBeenCalled()
+    }
+  )
+
+  it('preserves Space button activation unless a map drag consumes the key', () => {
+    const { input, bindings } = setup()
+    bindings.editing = () => true
+    const buttonDown = key(' ')
+    const buttonUp = key(' ')
+    input.spaceDown(buttonDown, true)
+    input.spaceUp(buttonUp)
+    expect(buttonDown.preventDefault).not.toHaveBeenCalled()
+    expect(buttonUp.preventDefault).not.toHaveBeenCalled()
+
+    const start = { ...down(1, 400), pointerType: 'mouse' }
+    input.spaceDown(key(' '), true)
+    input.pointerDown(start)
+    input.pointerMove({ ...start, clientX: 500 })
+    input.pointerUp({ ...start, type: 'pointerup' })
+    const dragUp = key(' ')
+    input.spaceUp(dragUp)
+    expect(dragUp.preventDefault).toHaveBeenCalledOnce()
+    expect(bindings.setView).toHaveBeenCalledOnce()
+    expect(bindings.strokeStart).not.toHaveBeenCalled()
+    expect(bindings.strokeEnd).not.toHaveBeenCalled()
+  })
+
+  it.each(['hand', 'Space'])('cancels the pending stroke on %s', (mode) => {
+    const { input, bindings } = setup()
+    bindings.editing = () => true
+    input.pointerDown(down(1, 400))
+    expect(input.canApplyKey(key('Enter'))).toBe(false)
+    if (mode === 'hand') input.setPanTool(true)
+    else input.spaceDown(key(' '), false)
+    input.pointerMove(down(1, 500))
+    input.pointerUp({ ...down(1, 500), type: 'pointerup' })
+    expect(bindings.strokeEnd).toHaveBeenCalledExactlyOnceWith(true)
+    expect(bindings.strokeMove).not.toHaveBeenCalled()
+    expect(bindings.setView).toHaveBeenCalledTimes(1)
+    expect(input.canApplyKey(key('Enter'))).toBe(false)
+  })
+
+  it('discards a stroke if the tool or material changes before release', () => {
+    const { input, bindings } = setup()
+    bindings.editing = () => true
+    input.pointerDown(down(1, 400))
+    expect(input.idle).toBe(false)
+    input.cancelStroke()
+    expect(input.idle).toBe(true)
+    input.pointerMove(down(1, 500))
+    input.pointerUp({ ...down(1, 500), type: 'pointerup' })
+    expect(bindings.strokeEnd).toHaveBeenCalledExactlyOnceWith(true)
+    expect(bindings.strokeMove).not.toHaveBeenCalled()
+    input.pointerDown(down(2, 600))
+    input.pointerUp({ ...down(2, 600), type: 'pointerup' })
+    expect(bindings.strokeEnd).toHaveBeenLastCalledWith(false)
+    input.spaceDown(key(' '), false)
+    input.cancelStroke()
+    expect(input.canApplyKey(key('Enter'))).toBe(false)
+  })
+
+  it('shares the displayed edit tile between arrow keys, pointer hover and Enter', () => {
+    const { input, bindings } = setup()
+    bindings.editing = () => true
+    const pointer = { ...down(1, 400), pointerType: 'mouse' }
+    const byArrow = { x: 18, y: 25 }
+    input.hover({ x: 180, y: 250 }, byArrow)
+    expect(input.cursorTile).toBe(byArrow)
+    input.pointerMove(pointer)
+    expect(input.canApplyKey(key('Enter'))).toBe(true)
+    expect(input.cursorTile).toEqual({ x: 40, y: 30 })
+    expect(bindings.hover).toHaveBeenLastCalledWith({ x: 400, y: 300 }, input.cursorTile)
+    input.pointerLeave(pointer)
+    expect(input.cursorTile).toBeNull()
+    input.pointerMove(pointer)
+    input.spaceDown(key(' '), false)
+    expect(input.cursorTile).toBeNull()
   })
 
   it('moves the camera instead of editing while edits are not allowed', () => {
@@ -245,7 +372,7 @@ describe('camera gestures', () => {
   it('pans with the hand tool while editing', () => {
     const { input, bindings, mapPointer } = setup()
     bindings.editing = () => true
-    bindings.panning = () => true
+    input.setPanTool(true)
     input.pointerDown(mapPointer(400))
     input.pointerMove(mapPointer(450))
     const [view] = vi.mocked(bindings.setView).mock.calls[0]

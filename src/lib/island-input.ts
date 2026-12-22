@@ -37,9 +37,9 @@ export type IslandInputBindings = {
   // Whether a new stroke may start now (connected, quota left, nothing pending).
   // When it may not, the primary button moves the camera instead.
   canStroke?: () => boolean
-  // Hand tool or held Space: the primary button pans even while editing.
-  panning: () => boolean
-  hover: (point: Point | null) => void
+  setPanState: (state: { panTool: boolean; panning: boolean }) => void
+  pickTile: (point: Point) => Point
+  hover: (point: Point | null, tile?: Point) => void
   strokeStart: (point: Point) => void
   strokeMove: (point: Point) => void
   strokeEnd: (cancel: boolean) => void
@@ -67,6 +67,16 @@ export function createIslandInput(bind: IslandInputBindings) {
   let gesture: Gesture = { kind: 'none' }
   let wheelDelta = 0
   let suppressClick = false
+  let panTool = false
+  let spaceHeld = false
+  let spaceUsed = false
+  const panning = () => panTool || spaceHeld
+  // Pointer and keyboard share the tile actually shown by the renderer.
+  let cursorTile: Point | null = null
+  function hover(point: Point | null, tile?: Point) {
+    cursorTile = point && (tile ?? bind.pickTile(point))
+    bind.hover(point, cursorTile ?? undefined)
+  }
 
   function local(event: { clientX: number; clientY: number }): Point {
     const rect = bind.surface()?.getBoundingClientRect()
@@ -104,7 +114,69 @@ export function createIslandInput(bind: IslandInputBindings) {
     gesture = { kind: 'none' }
   }
 
+  // Keyboard and pointer handlers must see the same mode even before React renders.
+  function setPan(tool: boolean, held: boolean) {
+    if (tool === panTool && held === spaceHeld) return
+    panTool = tool
+    spaceHeld = held
+    if (!held) spaceUsed = false
+    if (panning()) {
+      // Switching to the hand mid-stroke discards the preview. Keep the drag
+      // a camera gesture until release, even if Space comes up first.
+      if (gesture.kind === 'stroke') {
+        spaceUsed = held
+        const { id } = gesture
+        const point = pointers.get(id)
+        end(true)
+        if (point) gesture = cameraDrag(id, point, true)
+      }
+      hover(null)
+    }
+    bind.setPanState({ panTool, panning: panning() })
+  }
+
   return {
+    get idle() {
+      return gesture.kind === 'none'
+    },
+    get cursorTile() {
+      return cursorTile
+    },
+    hover,
+    cancelStroke() {
+      if (gesture.kind !== 'stroke') return
+      pointers.clear()
+      end(true)
+      hover(null)
+    },
+    setPanTool: (tool: boolean) => setPan(tool, spaceHeld),
+    // A toolbar button may still have focus when the next drag starts.
+    // Preserve native Space activation unless the key was used on the map.
+    spaceDown(event: KeyboardEvent, onControl: boolean) {
+      if (!onControl) event.preventDefault()
+      if (!event.repeat) setPan(panTool, true)
+    },
+    spaceUp(event: KeyboardEvent) {
+      if (spaceUsed) event.preventDefault()
+      setPan(panTool, false)
+    },
+    canApplyKey(event: KeyboardEvent) {
+      return (
+        event.key === 'Enter' &&
+        !event.repeat &&
+        !event.isComposing &&
+        !event.defaultPrevented &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        gesture.kind === 'none' &&
+        !panning() &&
+        bind.ready() &&
+        bind.editing() &&
+        (bind.canStroke?.() ?? true)
+      )
+    },
     pointerDown(event: PointerLike) {
       if (!bind.ready()) return
       const target = event.target as Element | null
@@ -130,14 +202,15 @@ export function createIslandInput(bind: IslandInputBindings) {
         // A second finger turns a just-started edit into a camera gesture.
         end(true)
         suppressClick = true
-        bind.hover(null)
+        hover(null)
         gesture = pinchState()
         bind.setDragging(true)
         return
       }
       if (pointers.size > 2) return
       const primary = event.button === 0
-      const pan = event.button === 1 || (primary && bind.panning())
+      const pan = event.button === 1 || (primary && panning())
+      if (primary && spaceHeld) spaceUsed = true
       if (primary && !pan && resident && !bind.editing() && bind.residentStart) {
         gesture = { kind: 'resident', start: point, moved: false, id: event.pointerId }
         bind.residentStart(
@@ -148,11 +221,12 @@ export function createIslandInput(bind: IslandInputBindings) {
       }
       if (primary && !pan && bind.editing() && (bind.canStroke?.() ?? true)) {
         gesture = { kind: 'stroke', id: event.pointerId }
+        cursorTile = null
         bind.strokeStart(point)
         return
       }
       event.preventDefault()
-      bind.hover(null)
+      hover(null)
       gesture = cameraDrag(event.pointerId, point, pan)
     },
     pointerMove(event: PointerLike) {
@@ -231,7 +305,7 @@ export function createIslandInput(bind: IslandInputBindings) {
         return
       }
       if (gesture.kind === 'none' && event.pointerType !== 'touch' && bind.editing())
-        bind.hover(bind.panning() ? null : point)
+        hover(panning() ? null : point)
     },
     pointerUp(event: PointerLike) {
       if (gesture.kind === 'eyeTap') {
@@ -256,7 +330,7 @@ export function createIslandInput(bind: IslandInputBindings) {
         else if (pointers.size === 1) {
           // Restart from the remaining finger without turning its release into a tap.
           const [[id, start]] = pointers
-          gesture = cameraDrag(id, start, bind.panning(), true)
+          gesture = cameraDrag(id, start, panning(), true)
         }
         return
       }
@@ -267,7 +341,7 @@ export function createIslandInput(bind: IslandInputBindings) {
         else if (event.button === 0 && event.type === 'pointerup') bind.tap(point)
       }
       end()
-      if (event.pointerType !== 'touch' && bind.editing()) bind.hover(point)
+      if (bind.editing() && !panning()) hover(event.pointerType === 'touch' ? null : point)
     },
     pointerCancel(event: PointerLike) {
       if (gesture.kind === 'eyeTap' || gesture.kind === 'look' || gesture.kind === 'eyePinch') {
@@ -278,9 +352,10 @@ export function createIslandInput(bind: IslandInputBindings) {
       // A cancelled touch (e.g. the browser took over) undoes the partial stroke.
       end(true)
       pointers.clear()
+      hover(null)
     },
     pointerLeave(event: PointerLike) {
-      if (event.pointerType !== 'touch' && gesture.kind === 'none') bind.hover(null)
+      if (event.pointerType !== 'touch' && gesture.kind === 'none') hover(null)
     },
     wheel(event: WheelEvent) {
       const target = event.target as Element | null
@@ -298,7 +373,7 @@ export function createIslandInput(bind: IslandInputBindings) {
       // Trackpad swipes arrive as pixel scrolls. Pinches report Ctrl+wheel.
       if (!event.ctrlKey && event.deltaMode === 0) {
         bind.setView(panView(bind.view(), bind.size(), -event.deltaX, -event.deltaY))
-        if (bind.editing() && !bind.panning()) bind.hover(local(event))
+        if (bind.editing() && !panning()) hover(local(event))
         return
       }
       wheelDelta += event.deltaY * scale
@@ -309,6 +384,7 @@ export function createIslandInput(bind: IslandInputBindings) {
       const view = bind.view()
       const zoom = stepZoom(view.zoom, direction)
       if (zoom !== view.zoom) bind.setView(zoomViewAt(view, bind.size(), zoom, local(event)))
+      if (bind.editing() && !panning()) hover(local(event))
     },
     // Safari also reports trackpad pinches as gesture events, without touch pointers.
     trackpadGesture(event: Event) {
@@ -331,8 +407,10 @@ export function createIslandInput(bind: IslandInputBindings) {
       return suppressed
     },
     cancel() {
+      if (cursorTile || gesture.kind === 'stroke') hover(null)
       pointers.clear()
       end(true)
+      setPan(panTool, false)
     }
   }
 }

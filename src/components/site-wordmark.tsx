@@ -1,3 +1,5 @@
+import { wordmarkLayers } from '#/lib/site'
+
 // The title wordmark: "Tlazolteotnia" drawn in the same rounded monoline as the TT mark,
 // over the same two tonal layers, with the t that starts "teotnia" in the accent green.
 // Source of truth for the exported files lives in docs/brand/.
@@ -17,11 +19,6 @@ const glyphs: Glyph[] = [
   { x: 734, d: 'M10 42 V98 M10 70 A28 28 0 0 1 66 70 V98' }, // n
   { x: 823, d: 'M10 42 V98 M10 13 L10 13.01' }, // i
   { x: 856, d: 'M66 70 A28 28 0 1 1 66 69.99 M66 42 V98' } // a
-]
-
-export const wordmarkLayers = [
-  { offset: 12, color: '#175632' },
-  { offset: 6, color: '#23a355' }
 ]
 
 export function SiteWordmark({ className }: { className?: string }) {

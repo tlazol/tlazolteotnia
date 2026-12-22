@@ -5,7 +5,8 @@ import {
   type EditOutcome,
   editBlock,
   estimateActor,
-  type WebSocketLike
+  type WebSocketLike,
+  watchIslandVisibility
 } from '../src/lib/island-connection.client'
 import type { ActorQuota } from '../src/lib/island-protocol'
 import { createIsland, encodeIsland } from '../src/lib/island-world'
@@ -25,6 +26,7 @@ class FakeSocket implements WebSocketLike {
     this.closedWith = code
   }
   deliver(message: Record<string, unknown>) {
+    this.readyState = 1
     this.onmessage?.({ data: JSON.stringify({ v: 1, ...message }) })
   }
   drop(code: number) {
@@ -56,7 +58,7 @@ const snapshot = (overrides: Record<string, unknown> = {}) => ({
 function setup(
   options: {
     session?: (init?: RequestInit) => Response | Promise<Response>
-    view?: () => Response
+    view?: (init?: RequestInit) => Response | Promise<Response>
   } = {}
 ) {
   const sockets: FakeSocket[] = []
@@ -75,7 +77,7 @@ function setup(
       },
       fetch: async (url, init) => {
         fetches.push(url)
-        if (url === '/view') return options.view?.() ?? new Response('', { status: 503 })
+        if (url === '/view') return options.view?.(init) ?? new Response('', { status: 503 })
         return options.session?.(init) ?? Response.json({ ok: true })
       },
       now: () => Date.now(),
@@ -253,6 +255,39 @@ describe('island connection', () => {
     expect(test.fetches.filter((url) => url === '/session')).toHaveLength(1)
   })
 
+  it.each([429, 503])(
+    'reveals the catalog during a 429 when the view returns %i',
+    async (status) => {
+      const test = setup({
+        session: () => new Response(null, { status: 429 }),
+        view: () => new Response(null, { status, headers: { 'Retry-After': '120' } })
+      })
+      await started(test)
+      expect(test.state()).toMatchObject({ phase: 'waiting', initialFailed: true, limited: true })
+      expect(test.islands).toEqual([])
+      await vi.advanceTimersByTimeAsync(status === 429 ? 119_999 : 59_999)
+      expect(test.fetches).toEqual(['/session', '/view'])
+    }
+  )
+
+  it('aborts a stalled read-only request and ignores it after a restart', async () => {
+    let finish!: (response: Response) => void
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve
+    })
+    const view = vi.fn((_init?: RequestInit) => pending)
+    const test = setup({ session: () => new Response(null, { status: 429 }), view })
+    await started(test)
+    expect(test.state().initialFailed).toBe(true)
+    test.connection.stop()
+    expect(view.mock.calls[0][0]?.signal?.aborted).toBe(true)
+    test.connection.start()
+    finish(Response.json({ v: 1, serverNow: Date.now(), revision: 1, island, global: global() }))
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(test.islands).toEqual([])
+    expect(test.fetches).toEqual(['/session', '/view'])
+  })
+
   it('backs off 1, 2, 4… seconds after drops and resets only after a minute of calm', async () => {
     const test = setup()
     const delays: number[] = []
@@ -338,6 +373,107 @@ describe('island connection', () => {
     expect(socket.sent.filter((m) => m.type === 'sync')).toHaveLength(1)
   })
 
+  it('recovers from a failed sync send instead of staying in syncing forever', async () => {
+    const test = setup()
+    const socket = await started(test)
+    socket.deliver(snapshot())
+    vi.spyOn(socket, 'send').mockImplementation(() => {
+      throw new Error('socket failed')
+    })
+    socket.deliver({ type: 'error', code: 'STORAGE_UNAVAILABLE' })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(test.state().phase).toBe('waiting')
+    await vi.advanceTimersByTimeAsync((test.state().retryAt ?? 0) - Date.now())
+    expect(test.sockets).toHaveLength(2)
+    test.last().deliver(snapshot())
+    expect(test.connection.editBlock()).toBeNull()
+  })
+
+  it('discards an edit on a closing socket without retrying it on the next one', async () => {
+    const test = setup()
+    const socket = await started(test)
+    socket.deliver(snapshot())
+    socket.readyState = 2
+    expect(test.connection.sendEdit({ tool: 'erase' }, [810])).toBe(false)
+    expect(test.state()).toMatchObject({ phase: 'waiting', pending: false })
+    expect(socket.sent).toEqual([])
+    await vi.advanceTimersByTimeAsync((test.state().retryAt ?? 0) - Date.now())
+    test.last().deliver(snapshot())
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(test.last().sent).toEqual([])
+    expect(test.connection.editBlock()).toBeNull()
+  })
+
+  it.each([1, 15_700])(
+    'keeps editing across midnight with usage at %i of 16,000 and room for a full stroke',
+    async (used) => {
+      vi.setSystemTime(DAY_END - 1_000)
+      const test = setup()
+      const socket = await started(test)
+      socket.deliver(snapshot({ global: { ...global(used), limit: 16_000 } }))
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(test.connection.editBlock()).toBeNull()
+      expect(test.connection.strokeLimit()).toBe(300)
+      expect(test.state().global).toEqual({
+        dayUtc: '2026-11-13',
+        used: 0,
+        limit: 16_000,
+        resetsAt: DAY_END + 864e5
+      })
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(socket.sent).toEqual([])
+      socket.deliver({
+        type: 'patch',
+        revision: 1,
+        edits: [],
+        global: { dayUtc: '2026-11-13', used: 2, limit: 16_000, resetsAt: DAY_END + 864e5 },
+        serverNow: Date.now()
+      })
+      expect(test.state().global?.used).toBe(2)
+    }
+  )
+
+  it('respects sync spacing when connecting just before midnight with 299 tiles left', async () => {
+    vi.setSystemTime(DAY_END - 1_000)
+    const test = setup()
+    const socket = await started(test)
+    socket.deliver(snapshot({ global: { ...global(15_701), limit: 16_000 } }))
+    expect(test.connection.strokeLimit()).toBe(299)
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(test.connection.editBlock()).toBe('syncing')
+    expect(socket.sent).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(socket.sent).toEqual([{ v: 1, type: 'sync' }])
+  })
+
+  it('rechecks admission at midnight even with room for a full stroke', async () => {
+    const test = setup()
+    const socket = await started(test)
+    socket.deliver(
+      snapshot({
+        global: { ...global(1), limit: 16_000 },
+        actor: actor({ admission: { allowed: false, code: 'NEW_ACTOR_LIMIT', retryAt: DAY_END } })
+      })
+    )
+    await vi.advanceTimersByTimeAsync(DAY_END - Date.now())
+    expect(socket.sent).toEqual([{ v: 1, type: 'sync' }])
+  })
+
+  it('restores the full stroke size at midnight even with a tile still left', async () => {
+    const test = setup()
+    const socket = await started(test)
+    socket.deliver(snapshot({ global: { ...global(15_999), limit: 16_000 } }))
+    expect(test.connection.strokeLimit()).toBe(1)
+    await vi.advanceTimersByTimeAsync(DAY_END - Date.now())
+    expect(socket.sent).toEqual([{ v: 1, type: 'sync' }])
+    socket.deliver(
+      snapshot({
+        global: { dayUtc: '2026-11-13', used: 0, limit: 16_000, resetsAt: DAY_END + 864e5 }
+      })
+    )
+    expect(test.connection.strokeLimit()).toBe(300)
+  })
+
   it('rechecks the daily limit once at midnight UTC', async () => {
     const test = setup()
     const socket = await started(test)
@@ -385,7 +521,7 @@ describe('island connection', () => {
   it('resumes editing when another tab of the same visitor is admitted', async () => {
     const test = setup()
     const socket = await started(test)
-    const blocked = { allowed: false, code: 'NEW_ACTOR_LIMIT', retryAt: DAY_END }
+    const blocked = { allowed: false, code: 'STORAGE_CAPACITY', retryAt: Date.now() + 60_000 }
     socket.deliver(snapshot({ actor: actor({ admission: blocked }) }))
     expect(editBlock(test.state(), Date.now())).toBe('busy')
     socket.deliver({
@@ -395,8 +531,8 @@ describe('island connection', () => {
       serverNow: Date.now()
     })
     expect(editBlock(test.state(), Date.now())).toBeNull()
-    // The pending recheck is dropped: nothing is sent at the old time.
-    await vi.advanceTimersByTimeAsync(DAY_END - Date.now() + 1_000)
+    // The admission recheck is dropped, independently of the midnight reset.
+    await vi.advanceTimersByTimeAsync(61_000)
     expect(socket.sent.filter((m) => m.type === 'sync')).toHaveLength(0)
   })
 
@@ -416,6 +552,205 @@ describe('island connection', () => {
     expect(socket.sent.filter((m) => m.type === 'sync')).toHaveLength(1)
     await vi.advanceTimersByTimeAsync(0)
     expect(socket.sent.filter((m) => m.type === 'sync')).toHaveLength(1)
+  })
+
+  it('keeps a short visit away, releases a long-hidden slot and resyncs before editing', async () => {
+    const test = setup()
+    const page = Object.assign(new EventTarget(), { hidden: true })
+    function hide(hidden: boolean) {
+      page.hidden = hidden
+      page.dispatchEvent(new Event('visibilitychange'))
+    }
+    const dispose = watchIslandVisibility(test.connection, page)
+    expect(test.fetches).toEqual([])
+    hide(false)
+    await vi.advanceTimersByTimeAsync(0)
+    const socket = test.last()
+    socket.deliver(snapshot())
+    hide(true)
+    await vi.advanceTimersByTimeAsync(59_999)
+    hide(false)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(socket.closedWith).toBeNull()
+    expect(test.sockets).toHaveLength(1)
+    hide(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(socket.closedWith).toBe(1000)
+    expect(test.connection.editBlock()).toBe('waiting')
+    expect(vi.getTimerCount()).toBe(0)
+    hide(false)
+    expect(test.sockets).toHaveLength(2)
+    expect(test.connection.sendEdit({ tool: 'erase' }, [810])).toBe(false)
+    test.last().deliver(snapshot({ revision: 5 }))
+    expect(test.state().revision).toBe(5)
+    expect(test.connection.editBlock()).toBeNull()
+    hide(true)
+    dispose()
+    expect(test.last().closedWith).toBe(1000)
+    hide(false)
+    expect(test.sockets).toHaveLength(2)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('resyncs when a frozen page returns before its overdue release timer runs', async () => {
+    const test = setup()
+    const page = Object.assign(new EventTarget(), { hidden: false })
+    const dispose = watchIslandVisibility(test.connection, page)
+    await vi.advanceTimersByTimeAsync(0)
+    const first = test.last()
+    first.deliver(snapshot({ revision: 1 }))
+    page.hidden = true
+    page.dispatchEvent(new Event('visibilitychange'))
+    vi.setSystemTime(Date.now() + 90_000)
+    page.hidden = false
+    page.dispatchEvent(new Event('visibilitychange'))
+    expect(first.closedWith).toBe(1000)
+    expect(test.fetches).toEqual(['/session'])
+    expect(test.sockets).toHaveLength(2)
+    expect(test.connection.sendEdit({ tool: 'erase' }, [810])).toBe(false)
+    test.last().deliver(snapshot({ revision: 5 }))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(test.connection.editBlock()).toBeNull()
+    expect(test.sockets).toHaveLength(2)
+    dispose()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it.each(['resume', 'edit'])(
+    'renews a session before %s even if the expiry timer is late',
+    async (action) => {
+      const test = setup()
+      const first = await started(test)
+      first.deliver(snapshot({ actor: actor({ expiresAt: Date.now() + 30_000 }) }))
+      vi.setSystemTime(Date.now() + 40_000)
+      if (action === 'resume') test.connection.resume()
+      expect(test.connection.sendEdit({ tool: 'erase' }, [810])).toBe(false)
+      test.connection.resume()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(first.closedWith).toBe(1000)
+      expect(first.sent).toEqual([])
+      expect(test.outcomes).toEqual([])
+      expect(test.fetches).toEqual(['/session', '/session'])
+      expect(test.sockets).toHaveLength(2)
+      expect(test.connection.editBlock()).toBe('connecting')
+      test.last().deliver(snapshot())
+      expect(test.connection.editBlock()).toBeNull()
+      test.connection.stop()
+      expect(vi.getTimerCount()).toBe(0)
+    }
+  )
+
+  it('schedules the full 30-day session without overflowing the browser timer', async () => {
+    const test = setup()
+    const first = await started(test)
+    const lifetime = 30 * 86_400_000
+    first.deliver(snapshot({ actor: actor({ expiresAt: Date.now() + lifetime }) }))
+    await vi.advanceTimersByTimeAsync(lifetime - 1)
+    expect(first.closedWith).toBeNull()
+    expect(first.sent).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(first.closedWith).toBe(1000)
+    expect(test.fetches).toEqual(['/session', '/session'])
+    expect(test.sockets).toHaveLength(2)
+    test.connection.stop()
+  })
+
+  it('honors a limiter across a restart and renews a cookie that expires while waiting', async () => {
+    const test = setup()
+    const first = await started(test)
+    first.deliver(snapshot({ actor: actor({ expiresAt: Date.now() + 65_000 }) }))
+    first.drop(4008)
+    const deadline = test.state().retryAt ?? 0
+    await vi.advanceTimersByTimeAsync(60_000)
+    test.connection.stop()
+    test.connection.start()
+    await vi.advanceTimersByTimeAsync(deadline - Date.now() - 1)
+    expect(test.fetches).toEqual(['/session'])
+    expect(test.sockets).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(test.fetches).toEqual(['/session', '/session'])
+    expect(test.sockets).toHaveLength(2)
+    test.connection.stop()
+  })
+
+  it.each([11, 22])(
+    'allows one read-only refresh on failed return and protects against stale revision %i',
+    async (revision) => {
+      const test = setup({
+        view: () =>
+          Response.json({ v: 1, serverNow: Date.now() + 100, revision, island, global: global() })
+      })
+      const first = await started(test)
+      first.deliver(snapshot({ revision: 12 }))
+      test.connection.stop()
+      await vi.advanceTimersByTimeAsync(60_000)
+      test.connection.start()
+      test.last().drop(1006)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(test.fetches).toEqual(['/session', '/view'])
+      expect(test.state().revision).toBe(Math.max(12, revision))
+      expect(test.state().serverOffset).toBe(revision > 12 ? 100 : 0)
+      expect(test.islands.at(-1)).toEqual(
+        revision > 12 ? { revision, source: 'view' } : { revision: 12, source: 'snapshot' }
+      )
+      expect(test.connection.sendEdit({ tool: 'erase' }, [810])).toBe(false)
+      await vi.advanceTimersByTimeAsync((test.state().retryAt ?? 0) - Date.now())
+      test.last().drop(1006)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(test.fetches).toEqual(['/session', '/view', '/session'])
+      test.connection.stop()
+    }
+  )
+
+  it('honors a read-only refresh 429 across repeated visibility changes', async () => {
+    const test = setup({
+      view: () => new Response(null, { status: 429, headers: { 'Retry-After': '120' } })
+    })
+    const first = await started(test)
+    first.deliver(snapshot({ revision: 12 }))
+    test.connection.stop()
+    test.connection.start()
+    test.last().drop(1006)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(test.state().limited).toBe(true)
+    test.connection.stop()
+    test.connection.start()
+    test.connection.resume()
+    await vi.advanceTimersByTimeAsync(119_999)
+    expect(test.fetches).toEqual(['/session', '/view'])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(test.fetches).toEqual(['/session', '/view', '/session'])
+    test.last().deliver(snapshot({ revision: 20 }))
+    expect(test.state().revision).toBe(20)
+    test.connection.stop()
+  })
+
+  it('ignores a stalled read-only body that arrives after a live snapshot', async () => {
+    const response = new Response()
+    let finish!: (value: unknown) => void
+    response.json = () =>
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    const view = vi.fn((_init?: RequestInit) => response)
+    const test = setup({ view })
+    const first = await started(test)
+    first.deliver(snapshot({ revision: 12 }))
+    test.connection.stop()
+    test.connection.start()
+    test.last().drop(1006)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(view.mock.calls[0][0]?.signal?.aborted).toBe(true)
+    await vi.advanceTimersByTimeAsync((test.state().retryAt ?? 0) - Date.now())
+    test.last().deliver(snapshot({ revision: 24 }))
+    finish({ v: 1, serverNow: Date.now(), revision: 22, island, global: global() })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(test.state()).toMatchObject({ phase: 'synced', revision: 24 })
+    expect(test.islands).toEqual([
+      { revision: 12, source: 'snapshot' },
+      { revision: 24, source: 'snapshot' }
+    ])
+    test.connection.stop()
   })
 
   it('stops every timer when unmounted', async () => {

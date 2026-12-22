@@ -41,6 +41,9 @@ export class IslandRoom extends BaseIslandRoom {
       await super.alarm()
       return Response.json({ ok: true })
     }
+    if (url.pathname === '/__test/scheduled') {
+      return Response.json(await this.ctx.storage.getAlarm())
+    }
     return super.fetch(request)
   }
 }
@@ -64,6 +67,7 @@ export default {
           return Response.json(copy)
         }
         case '/__test/sockets':
+        case '/__test/scheduled':
         case '/__test/alarm': {
           const stub = env.ISLAND_ROOM.get(env.ISLAND_ROOM.idFromName('public-island'))
           return stub.fetch(`https://island.internal${url.pathname}`)

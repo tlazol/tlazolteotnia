@@ -1,7 +1,7 @@
 import type { Ref } from 'react'
 import type { TownPostSummary } from '#/lib/blog-post'
 import type { Locale } from '#/lib/locale'
-import { PixelIcon } from './island-icons'
+import { CameraIcon } from './pixel-icon'
 import { TownPostLink } from './town-post-link'
 
 const bubbleText = {
@@ -37,7 +37,7 @@ export function TownBubble({
             title={text.firstPerson}
             onClick={onFirstPerson}
           >
-            <PixelIcon name="camera" size={24} />
+            <CameraIcon size={24} />
           </button>
           <button type="button" aria-label={text.close} onClick={onClose}>
             ×

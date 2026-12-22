@@ -25,7 +25,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "validate:content": "tsx scripts/validate-content.ts",
+    "residents": "tsx scripts/resident-designs.ts",
     "og": "tsx scripts/generate-og-images.tsx",
+    "postog": "npm run residents",
     "og:check": "tsx scripts/generate-og-images.tsx --check",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run validate:content && npm run og:check"
   },

@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ACTOR_MAX_TOKENS as FULL } from '../src/lib/island-policy'
 import { parseServerMessage } from '../src/lib/island-protocol'
-import { decodeIsland, SEA_LEVEL_CODE } from '../src/lib/island-world'
+import { createIsland, decodeIsland, encodeIsland, SEA_LEVEL_CODE } from '../src/lib/island-world'
 import { type Client, startIsland, tiles } from './runtime/island-harness'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -56,6 +56,7 @@ describe('shared island in workerd', () => {
 
   it('broadcasts height-only edits and restores a pit for a returning visitor', async () => {
     const writer = await connect()
+    expect(await island.sql('SELECT save_version FROM island_state')).toEqual([{ save_version: 4 }])
     const watcher = await connect()
     const indices = tiles(1)
     expect((await writer.edit(land(SAND), indices)).status).toBe('applied')
@@ -75,6 +76,127 @@ describe('shared island in workerd', () => {
     expect((await returning.edit({ tool: 'raise' }, indices)).status).toBe('applied')
     expect((await returning.next('patch')).edits[0].elevation).toBe(SEA_LEVEL_CODE)
   })
+
+  it.each([0, SEA_LEVEL_CODE + 1])(
+    'upgrades a v3 row with elevation code %i only on the first committed edit',
+    async (elevation) => {
+      await fetch(new URL('/api/island', island.url))
+      const [site, other] = tiles(2)
+      const world = createIsland()
+      world.ground[site] = SAND
+      world.elevation[site] = elevation
+      const legacy = encodeIsland(world)
+      if (!elevation) delete legacy.elevation
+      await island.sql(
+        'UPDATE island_state SET save_version = 3, island = ?, revision = 17',
+        JSON.stringify(legacy)
+      )
+      const before = await island.sql('SELECT * FROM island_state')
+      await island.evict('close')
+      await island.writes()
+
+      const view = await fetch(new URL('/api/island', island.url))
+      expect(await view.json()).toMatchObject({ v: 1, revision: 17, island: { version: 3 } })
+      const writer = await connect()
+      const snapshot = parseServerMessage(JSON.stringify(writer.messages[0]))
+      expect(snapshot).toMatchObject({
+        type: 'snapshot',
+        v: 1,
+        revision: 17,
+        island: { version: 3 }
+      })
+      expect(decodeIsland(writer.messages[0].island)?.elevation[site]).toBe(elevation)
+      expect((await writer.edit(land(SAND), [site])).status).toBe('noop')
+      expect(await island.sql('SELECT * FROM island_state')).toEqual(before)
+      expect(await island.writes()).toEqual([])
+
+      await island.control('/__test/fault?point=control')
+      expect(await writer.edit(land(GRASS), [other])).toMatchObject({ code: 'STORAGE_UNAVAILABLE' })
+      expect(await island.sql('SELECT * FROM island_state')).toEqual(before)
+      expect(await writer.edit(land(GRASS), [other])).toMatchObject({
+        status: 'applied',
+        revision: 18,
+        actor: { available: FULL - 1 },
+        global: { used: 1 }
+      })
+      expect(await island.writes()).toEqual([{ kind: 'edit', rows: 3 }])
+      const [upgraded] = await island.sql('SELECT * FROM island_state')
+      expect(upgraded).toMatchObject({ save_version: 4, revision: 18 })
+      expect(JSON.parse(upgraded.island)).toMatchObject({
+        version: 3,
+        elevation: expect.any(String)
+      })
+      expect(await writer.edit(land(SAND), [other])).toMatchObject({
+        status: 'applied',
+        revision: 19
+      })
+      expect(await island.writes()).toEqual([{ kind: 'edit', rows: 3 }])
+
+      await island.evict('close')
+      const returning = await connect()
+      const restored = decodeIsland(returning.messages[0].island)
+      expect(restored?.elevation[site]).toBe(elevation)
+      expect(restored?.ground[other]).toBe(SAND)
+      expect(await island.writes()).toEqual([])
+    }
+  )
+
+  it.each([4, 5])('preserves an unreadable v%i row without accepting edits', async (version) => {
+    await fetch(new URL('/api/island', island.url))
+    const save = encodeIsland(createIsland())
+    if (version === 4) delete save.elevation
+    await island.sql(
+      'UPDATE island_state SET save_version = ?, island = ?',
+      version,
+      JSON.stringify(save)
+    )
+    const before = await island.sql('SELECT * FROM island_state')
+    await island.evict('close')
+    await island.writes()
+
+    expect((await fetch(new URL('/api/island', island.url))).status).toBe(503)
+    const visitor = track(island.open(await island.newCookie()))
+    expect(await visitor.next('error')).toMatchObject({ code: 'STORAGE_UNAVAILABLE' })
+    expect((await visitor.closed).code).toBe(1011)
+    expect(await island.sql('SELECT * FROM island_state')).toEqual(before)
+    expect(await island.writes()).toEqual([])
+  })
+
+  it.each([
+    [5, 0],
+    [3, 0],
+    [4, 1]
+  ])(
+    'stops serving a stale island after an external change to v%i revision %i',
+    async (version, revision) => {
+      const writer = await connect()
+      const watcher = await connect()
+      await island.sql('UPDATE island_state SET save_version = ?, revision = ?', version, revision)
+      const before = await island.sql('SELECT * FROM island_state')
+      const control = await island.sql('SELECT * FROM island_control')
+      await island.writes()
+      expect(await writer.edit(land(GRASS), tiles(1))).toMatchObject({
+        code: 'STORAGE_UNAVAILABLE'
+      })
+      const view = await fetch(new URL('/api/island', island.url))
+      if (version === 5) {
+        expect(view.status).toBe(503)
+        const newcomer = track(island.open(await island.newCookie()))
+        expect(await newcomer.next('error')).toMatchObject({ code: 'STORAGE_UNAVAILABLE' })
+        await island.control('/__test/alarm')
+      } else {
+        expect(await view.json()).toMatchObject({ revision })
+        const newcomer = await connect()
+        expect(newcomer.messages[0].revision).toBe(revision)
+      }
+      expect(await island.sql('SELECT * FROM island_state')).toEqual(before)
+      expect(await island.sql('SELECT * FROM island_actor')).toEqual([])
+      expect(await island.sql('SELECT * FROM island_control')).toEqual(control)
+      expect(await island.writes()).toEqual([])
+      expect((await writer.closed).code).toBe(1011)
+      expect((await watcher.closed).code).toBe(1011)
+    }
+  )
 
   it('settles conflicts on one tile the same way for everyone', async () => {
     const a = await connect()
@@ -371,6 +493,33 @@ describe('shared island in workerd', () => {
       { kind: 'edit', rows: 3 }
     ])
   }, 20_000)
+
+  it('restores a missing cleanup alarm once on recovery, before a new visitor can edit', async () => {
+    const day = (Math.floor(Date.now() / DAY) + 1) * DAY
+    await island.control(`/__test/clock?at=${day}`)
+    expect(await island.control('/__test/scheduled')).toBeNull()
+    await island.sql(
+      'INSERT INTO island_actor (id, tokens, refill_base, revision, expires_at) VALUES (?, 3, 0, 4, 1)',
+      'e'.repeat(43)
+    )
+    await island.sql('UPDATE island_control SET actor_rows = 1, admin_rows = 10')
+    await island.sql('UPDATE island_state SET save_version = 5')
+    await island.evict('close')
+    await island.writes()
+    expect(await island.control('/__test/scheduled')).toBeNull()
+    expect(await island.writes()).toEqual([])
+
+    await island.sql('UPDATE island_state SET save_version = 4')
+    await island.evict('close')
+    expect(await island.control('/__test/scheduled')).toBe(day + DAY + 60_000)
+    expect(await island.writes()).toEqual([{ kind: 'cleanup', rows: 1 }])
+    await island.evict('close')
+    expect(await island.control('/__test/scheduled')).toBe(day + DAY + 60_000)
+    expect(await island.writes()).toEqual([])
+    expect(await island.sql('SELECT admin_rows FROM island_control')).toEqual([{ admin_rows: 12 }])
+    await island.control('/__test/alarm')
+    expect(await island.sql('SELECT * FROM island_actor')).toEqual([])
+  })
 
   it('cleans up expired visitors once a day within budget and keeps valid ones', async () => {
     const valid = await connect()

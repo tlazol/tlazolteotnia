@@ -81,15 +81,15 @@ export function ArticleTown({
     decor: 'tree',
     brush: 1
   })
-  const [panTool, setPanTool] = useState(false)
-  const [spaceHeld, setSpaceHeld] = useState(false)
+  const [{ panTool, panning }, setPanState] = useState({ panTool: false, panning: false })
   const [dragging, setDragging] = useState(false)
   const [activeSlug, setActiveSlug] = useState<string | null>(initialSlug)
   const [firstPerson, setFirstPerson] = useState(false)
   const returnToMap = useRef<HTMLButtonElement>(null)
   const [cursor, setCursor] = useState<CursorInfo>(null)
   const [coarse, setCoarse] = useState(false)
-  const menuToggle = useRef<HTMLButtonElement>(null)
+  const menuToggle = useRef<HTMLElement>(null)
+  const menuOpen = () => menuToggle.current?.closest('details')?.open
   const bubble = useRef<HTMLDivElement>(null)
   const bubbleBounds = useRef<BubbleBounds>({ top: 0, bottom: 0 })
   const bubbleSize = useRef<{
@@ -101,20 +101,17 @@ export function ArticleTown({
   const needsBubbleFraming = useRef(false)
   const tooltip = useRef<HTMLDivElement>(null)
   const buttons = useRef(new Map<string, ResidentButtonState>())
-  const keyboardTile = useRef<{ x: number; y: number } | null>(null)
   const latestPositions = useRef<ResidentScreen[]>([])
   const pendingBubbleFocus = useRef<string | null>(initialSlug)
 
   const latest = useRef({
     editorOpen,
     options,
-    panTool,
-    spaceHeld,
     activeSlug,
     openSlug,
     firstPerson
   })
-  latest.current = { editorOpen, options, panTool, spaceHeld, activeSlug, openSlug, firstPerson }
+  latest.current = { editorOpen, options, activeSlug, openSlug, firstPerson }
 
   const positionOverlay = useCallback((positions: ResidentScreen[], fromRenderer = false) => {
     latestPositions.current = positions
@@ -212,13 +209,18 @@ export function ArticleTown({
     if (activePost) void loadTextFonts()
   }, [activePost])
 
+  // A post opened from the loading screen may close before the first frame.
+  const pendingResident = useRef<string | null>(null)
   useEffect(() => {
-    if (!openSlug || !ready) return
+    if (openSlug) pendingResident.current = openSlug
+    const slug = pendingResident.current
+    if (!slug || !ready) return
+    pendingResident.current = null
     pendingBubbleFocus.current = null
     setFirstPerson(false)
     setEditorOpen(false)
-    setActiveSlug(openSlug)
-    setView(homeView(openSlug, view.current.zoom))
+    setActiveSlug(slug)
+    setView(homeView(slug, view.current.zoom))
   }, [openSlug, ready, setView, homeView, view])
 
   useEffect(() => {
@@ -252,10 +254,12 @@ export function ArticleTown({
       lookAround: (dx, dy) => sceneRef.current.renderer.current?.lookAround(dx, dy),
       eyeZoom: () => sceneRef.current.renderer.current?.eyeZoom ?? 1,
       setEyeZoom: (zoom) => sceneRef.current.renderer.current?.setEyeZoom(zoom),
-      editing: () => latest.current.editorOpen,
-      canStroke: () => !sceneRef.current.editBlocked(),
-      panning: () => latest.current.panTool || latest.current.spaceHeld,
-      hover: (point) => showCursor(sceneRef.current.preview(point, latest.current.options)),
+      editing: () => latest.current.editorOpen && !latest.current.openSlug,
+      canStroke: () => !menuOpen() && !sceneRef.current.editBlocked(),
+      setPanState,
+      pickTile: (point) => sceneRef.current.pickTile(point, latest.current.options.tool),
+      hover: (point, tile) =>
+        showCursor(sceneRef.current.preview(point, latest.current.options, tile)),
       strokeStart: (point) =>
         showCursor(sceneRef.current.edits.begin(point, latest.current.options)),
       strokeMove: (point) => showCursor(sceneRef.current.edits.move(point, latest.current.options)),
@@ -282,6 +286,18 @@ export function ArticleTown({
   )
   const sceneRef = useRef(scene)
   sceneRef.current = scene
+  const chooseOptions = useCallback(
+    (next: EditOptions) => {
+      // Never send the command from a previous tool with a new preview.
+      input.cancelStroke()
+      setOptions(next)
+    },
+    [input]
+  )
+  useEffect(() => {
+    const tile = input.cursorTile
+    if (tile) showCursor(sceneRef.current.preview(sceneRef.current.tileScreen(tile), options, tile))
+  }, [input, options, showCursor])
 
   useEffect(() => {
     input.cancel()
@@ -297,10 +313,15 @@ export function ArticleTown({
     for (const type of gestureEvents)
       element.addEventListener(type, input.trackpadGesture, { passive: false })
     window.addEventListener('blur', input.cancel)
+    function visibility() {
+      if (document.hidden) input.cancel()
+    }
+    document.addEventListener('visibilitychange', visibility)
     return () => {
       element.removeEventListener('wheel', input.wheel)
       for (const type of gestureEvents) element.removeEventListener(type, input.trackpadGesture)
       window.removeEventListener('blur', input.cancel)
+      document.removeEventListener('visibilitychange', visibility)
       input.cancel()
     }
   }, [ready, surface, input])
@@ -310,10 +331,10 @@ export function ArticleTown({
     // Show or hide the residents' hit areas right away, not on the next frame.
     positionOverlay(latestPositions.current)
     if (!editing) {
-      setCursor(null)
-      keyboardTile.current = null
+      input.cancel()
+      input.setPanTool(false)
     }
-  }, [editing, renderer, status, positionOverlay])
+  }, [editing, renderer, status, positionOverlay, input])
 
   useEffect(() => {
     renderer.current?.select(activeSlug)
@@ -364,8 +385,6 @@ export function ArticleTown({
   function toggleEditor(open: boolean) {
     input.cancel()
     setEditorOpen(open)
-    setPanTool(false)
-    setSpaceHeld(false)
     if (open) {
       if (underwater(view.current)) setView({ ...view.current, pitch: DEFAULT_PITCH })
       setEditorUsed(true)
@@ -374,15 +393,25 @@ export function ArticleTown({
   }
   function zoomBy(direction: 1 | -1) {
     const next = stepZoom(view.current.zoom, direction)
+    if (editing) input.hover(null)
     setView(zoomViewAt(view.current, size, next, { x: size.width / 2, y: size.height / 2 }))
   }
   function goHome() {
+    if (editing) input.hover(null)
     setView(homeView(newestSlug))
   }
 
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
-      if (openSlug || document.querySelector('dialog[open]') || isTyping(event.target)) return
+      if (
+        event.isComposing ||
+        event.defaultPrevented ||
+        menuOpen() ||
+        openSlug ||
+        document.querySelector('dialog[open]') ||
+        isTyping(event.target)
+      )
+        return
       const { editorOpen: currentEditorOpen } = latest.current
       if (event.key === 'Escape') {
         input.cancel()
@@ -396,15 +425,16 @@ export function ArticleTown({
       if (mod || event.altKey) return
       const tool = toolShortcuts[event.key]
       if (tool) {
-        setPanTool(false)
-        setOptions((current) => ({ ...current, tool }))
-      } else if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
-        event.preventDefault()
-        setSpaceHeld(true)
+        input.setPanTool(false)
+        if (tool !== latest.current.options.tool) chooseOptions({ ...latest.current.options, tool })
+      } else if (event.key === ' ') {
+        const onControl =
+          event.target instanceof Element && !!event.target.closest('button, summary')
+        input.spaceDown(event, onControl)
       }
     }
     function keyup(event: KeyboardEvent) {
-      if (event.key === ' ') setSpaceHeld(false)
+      if (event.key === ' ') input.spaceUp(event)
     }
     document.addEventListener('keydown', keydown)
     document.addEventListener('keyup', keyup)
@@ -416,7 +446,8 @@ export function ArticleTown({
 
   // Arrow keys move the map, or the edit cursor while editing; Enter applies the tool.
   function surfaceKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.target !== event.currentTarget || !ready || viewerSlug) return
+    if (event.target !== event.currentTarget || !ready || viewerSlug || !input.idle || menuOpen())
+      return
     const arrows: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
@@ -433,28 +464,28 @@ export function ArticleTown({
     } else if (event.key === 'Home' || event.key === '0') {
       event.preventDefault()
       goHome()
-    } else if (arrow && !editing) {
+    } else if (arrow && (!editing || panning)) {
       event.preventDefault()
       setView(panView(view.current, size, -arrow[0] * 64, -arrow[1] * 64))
     } else if (arrow && editing) {
       event.preventDefault()
-      const center =
-        keyboardTile.current ?? scene.pickTile({ x: size.width / 2, y: size.height / 2 })
+      const center = input.cursorTile
       const step = gridStep(view.current, ...arrow)
-      const next = keyboardTile.current
+      const next = center
         ? {
             x: Math.max(0, Math.min(ISLAND_COLUMNS - 1, center.x + step.x)),
             y: Math.max(0, Math.min(ISLAND_ROWS - 1, center.y + step.y))
           }
-        : center
-      keyboardTile.current = next
+        : scene.pickTile({ x: size.width / 2, y: size.height / 2 }, options.tool)
       updateKeyboardCursor(next)
-    } else if (editing && (event.key === 'Enter' || event.key === ' ')) {
+    } else if (input.canApplyKey(event.nativeEvent)) {
       event.preventDefault()
-      const tile = keyboardTile.current ?? scene.pickTile({ x: size.width / 2, y: size.height / 2 })
-      keyboardTile.current = tile
-      edits.applyAt(tile, options)
-      updateKeyboardCursor(tile)
+      // Without a visible cursor the first press selects the center.
+      const tile = input.cursorTile
+      if (tile) edits.applyAt(tile, options)
+      updateKeyboardCursor(
+        tile ?? scene.pickTile({ x: size.width / 2, y: size.height / 2 }, options.tool)
+      )
     }
   }
   function updateKeyboardCursor(tile: { x: number; y: number }) {
@@ -472,7 +503,7 @@ export function ArticleTown({
       setView({ ...v, x: px, y: py })
       screen = scene.tileScreen(tile)
     }
-    showCursor(scene.preview(screen, options, tile))
+    input.hover(screen, tile)
   }
 
   const blockedReason = cursor?.reason && !cursor.soft ? cursor.reason : null
@@ -516,18 +547,22 @@ export function ArticleTown({
       )}
       <div
         ref={surface}
-        className={`sticker-surface island-surface${ready ? ' is-ready' : ''}${dragging ? ' is-dragging' : ''}${panTool || spaceHeld ? ' is-pan-tool' : ''}`}
-        data-tool={editing ? options.tool : undefined}
+        className={`sticker-surface island-surface${ready ? ' is-ready' : ''}${dragging ? ' is-dragging' : ''}${panning ? ' is-pan-tool' : ''}`}
+        data-tool={editing && !panning ? options.tool : undefined}
         data-first-person={viewerSlug || undefined}
         tabIndex={ready && !viewerSlug ? 0 : -1}
         role="application"
-        aria-roledescription={viewerSlug ? text.residentView : text.map}
+        aria-roledescription={ready ? (viewerSlug ? text.residentView : text.map) : undefined}
         aria-label={
-          viewerSlug && activePost
-            ? text.residentViewHint(activePost.title)
-            : editing
-              ? text.editingHint(options.tool === 'land')
-              : text.mapHint
+          !ready
+            ? text.island
+            : viewerSlug && activePost
+              ? text.residentViewHint(activePost.title)
+              : panning
+                ? text.panHint
+                : editing
+                  ? text.editingHint(options.tool === 'land')
+                  : text.mapHint
         }
         onKeyDown={surfaceKeyDown}
         onPointerDown={input.pointerDown}
@@ -545,12 +580,8 @@ export function ArticleTown({
           if (ready && (editing || !(event.target as Element).closest('a, [data-island-ui]')))
             event.preventDefault()
         }}
-        onBlur={() => {
-          if (keyboardTile.current) {
-            keyboardTile.current = null
-            renderer.current?.setCursor(null)
-            setCursor(null)
-          }
+        onBlur={(event) => {
+          if (editing && event.target === event.currentTarget) input.cancel()
         }}
       >
         <canvas
@@ -590,7 +621,7 @@ export function ArticleTown({
           </div>
         )}
       </div>
-      {!viewerSlug && (
+      {!viewerSlug && !failed && (
         <div className={`island-drawer${editing ? ' is-open' : ''}`}>
           <div className="island-editor-toggle">
             <button
@@ -612,9 +643,9 @@ export function ArticleTown({
               locale={locale}
               open={editing}
               options={options}
-              onOptions={setOptions}
+              onOptions={chooseOptions}
               panTool={panTool}
-              onPanTool={setPanTool}
+              onPanTool={input.setPanTool}
               shared={scene.shared}
               now={now}
             />

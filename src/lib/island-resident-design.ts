@@ -82,72 +82,9 @@ export type ResidentDesign = {
   backpack?: boolean
 }
 
-// Hand-picked looks for the newest regulars.
-type Silhouette = Pick<ResidentDesign, 'hair' | 'accessory' | 'outfit'>
-const designOverrides = new Map(
-  Object.entries({
-    'ai-agents-without-ssot': {
-      hair: 'braid',
-      accessory: 'beret',
-      outfit: 'apron',
-      hairColor: '#6a4535',
-      top: '#3fa79a',
-      bottom: '#f4f0e6',
-      accent: '#e3b867',
-      backpack: true
-    },
-    'anti-poem-skill': {
-      hair: 'bob',
-      accessory: 'beret',
-      outfit: 'coat',
-      hairColor: '#3a2c3c',
-      top: '#f4f0e6',
-      bottom: '#4a4458',
-      accent: '#e0574f'
-    },
-    'gpt-sol-luna-coding-workflow': {
-      hair: 'long',
-      accessory: 'headphones',
-      outfit: 'coat',
-      hairColor: '#e8e6f0',
-      top: '#f08a3c',
-      bottom: '#4a5a9c',
-      accent: '#7fbfe6'
-    },
-    'understanding-harnesses-again': {
-      hair: 'ponytail',
-      accessory: 'helmet',
-      outfit: 'riding',
-      hairColor: '#a5653f',
-      top: '#2f6e5a',
-      bottom: '#f4f0e6',
-      accent: '#e3b867'
-    },
-    'skills-inventory': {
-      hair: 'buns',
-      accessory: 'visor',
-      outfit: 'apron',
-      hairColor: '#4a5a9c',
-      top: '#f2c84b',
-      bottom: '#f4f0e6',
-      accent: '#e0574f'
-    },
-    'give-the-ai-precise-instructions': {
-      hair: 'short',
-      accessory: 'strawHat',
-      outfit: 'pants',
-      hairColor: '#3a2c3c',
-      top: '#3fa79a',
-      bottom: '#9b6a46',
-      accent: '#f08a3c',
-      backpack: true
-    }
-  } satisfies Record<string, Silhouette & Partial<ResidentDesign>>)
-)
+export const silhouetteCount = hairStyles.length * accessories.length * outfits.length
 
-const silhouetteCount = hairStyles.length * accessories.length * outfits.length
-
-function silhouetteCode(silhouette: Silhouette) {
+export function silhouetteCode(silhouette: ResidentDesign) {
   return (
     hairStyles.indexOf(silhouette.hair) +
     hairStyles.length *
@@ -156,43 +93,21 @@ function silhouetteCode(silhouette: Silhouette) {
   )
 }
 
-function defaultSilhouette(slug: string) {
+export function defaultSilhouette(slug: string) {
   return hashSlug(slug) % silhouetteCount
-}
-
-// Older originals get first choice. Translations reuse that assignment regardless of
-// publication date. Only collisions need an extra field in the town's post list.
-export function getResidentSilhouetteOverrides(posts: { slug: string; date: string }[]) {
-  const taken = new Set<number>()
-  for (const override of designOverrides.values()) taken.add(silhouetteCode(override))
-  const adjusted = new Map<string, number>()
-  const oldestFirst = [...posts].sort(
-    (a, b) => a.date.localeCompare(b.date) || a.slug.localeCompare(b.slug)
-  )
-  for (const { slug } of oldestFirst) {
-    // After exhausting the palette, later residents keep their default look.
-    if (taken.size === silhouetteCount) break
-    if (designOverrides.has(slug)) continue
-    const initial = defaultSilhouette(slug)
-    let code = initial
-    // The stride is coprime to the 1,280 silhouettes and visits each one.
-    while (taken.has(code)) code = (code + 397) % silhouetteCount
-    taken.add(code)
-    if (code !== initial) adjusted.set(slug, code)
-  }
-  return adjusted
 }
 
 export type ResidentAppearance = {
   slug: string
-  residentSilhouette?: number
+  /** Sent only when the saved design differs from the slug's default. */
+  residentDesign?: ResidentDesign
 }
 
-export function getResidentDesign({
-  slug,
-  residentSilhouette
-}: ResidentAppearance): ResidentDesign {
-  const code = residentSilhouette ?? defaultSilhouette(slug)
+export function getResidentDesign({ slug, residentDesign }: ResidentAppearance): ResidentDesign {
+  return residentDesign ?? designFor(slug, defaultSilhouette(slug))
+}
+
+export function designFor(slug: string, code: number): ResidentDesign {
   const pick = <T>(key: string, list: readonly T[]) =>
     list[hashSlug(`${key}:${slug}`) % list.length]
   const top = pick('top', clothColors)
@@ -206,7 +121,32 @@ export function getResidentDesign({
     top,
     bottom,
     accent: pick('accent', clothColors),
-    skin: pick('skin', skinTones),
-    ...designOverrides.get(slug)
+    skin: pick('skin', skinTones)
   }
+}
+
+const designFields: ReadonlySet<string> = new Set([
+  'hair',
+  'accessory',
+  'outfit',
+  'hairColor',
+  'top',
+  'bottom',
+  'accent',
+  'skin',
+  'backpack'
+] satisfies (keyof ResidentDesign)[])
+
+export function validDesign(design: ResidentDesign) {
+  return (
+    design &&
+    Object.keys(design).every((key) => designFields.has(key)) &&
+    hairStyles.includes(design.hair) &&
+    accessories.includes(design.accessory) &&
+    outfits.includes(design.outfit) &&
+    [design.hairColor, design.top, design.bottom, design.accent, design.skin].every(
+      (color) => typeof color === 'string' && /^#[0-9a-f]{6}$/.test(color)
+    ) &&
+    (design.backpack === undefined || typeof design.backpack === 'boolean')
+  )
 }

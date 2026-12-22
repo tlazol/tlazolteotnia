@@ -13,12 +13,44 @@
 }
 .site-wordmark {
   display: flex;
+  width: fit-content;
   align-items: center;
+  gap: 12px;
   min-height: 48px;
   padding: 0 17px;
   border: 0;
   background: transparent;
   cursor: pointer;
+}
+.site-wordmark::-webkit-details-marker {
+  display: none;
+}
+.site-wordmark__posts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 3px 0 #2b223666;
+  font: 700 12px/1.3 var(--font-ui);
+  white-space: nowrap;
+}
+.site-wordmark__posts::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.site-header details[open] .site-wordmark__posts::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.site-wordmark:is(:hover, :focus-visible) .site-wordmark__posts {
+  background: var(--pick);
 }
 .site-wordmark__logo {
   flex: none;
@@ -59,6 +91,9 @@
   grid-template-columns: 1fr 1fr;
   gap: 16px;
   margin-top: 22px;
+}
+.site-menu nav a:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 .sticker-page {
   min-height: 100svh;
@@ -107,9 +142,10 @@
   }
   .site-wordmark {
     padding-inline: 0;
+    gap: 8px;
   }
   .site-wordmark__logo {
-    width: 192px;
+    width: min(192px, 100vw - 180px);
   }
 }
 
@@ -287,6 +323,7 @@
 .town-list__status {
   font-size: 12px;
   line-height: 1.7;
+  text-wrap: balance;
   color: #dfd4ee;
 }
 .town-list__posts > a {
@@ -347,9 +384,6 @@
 .island-canvas {
   image-rendering: pixelated;
 }
-.island-page.is-loading :is(.site-header, .island-top-actions) {
-  visibility: hidden;
-}
 .island-loading {
   --px: 4px;
   position: absolute;
@@ -364,6 +398,9 @@
 .island-loading.is-leaving {
   opacity: 0;
   pointer-events: none;
+}
+.island-page:has(> .post-modal[open]) .island-loading * {
+  animation-play-state: paused;
 }
 /* The sea is one repeating tile; each layer slides by exactly one tile, in whole
    art pixels, so the loop has no seam and stays on the compositor. */
@@ -420,6 +457,11 @@
 .island-loading__dots {
   display: flex;
   gap: 3px;
+}
+@media (scripting: none) {
+  .island-loading__label > span {
+    display: none;
+  }
 }
 .island-loading__dots i {
   width: 3px;

@@ -2,7 +2,7 @@ import { type ReactNode, useLayoutEffect, useRef } from 'react'
 import { type Locale, localeRoutes } from '#/lib/locale'
 import { getPostAccent } from '#/lib/post-accent'
 import { shouldOpenPostModal } from '#/lib/post-modal'
-import { PixelIcon } from './island-icons'
+import { CameraIcon } from './pixel-icon'
 
 const modalText = {
   ja: { backdrop: '記事を閉じて街に戻る', close: '記事を閉じる' },
@@ -93,7 +93,7 @@ export function PostModal({
         tabIndex={-1}
       >
         <div className="post-modal__toolbar">
-          <PixelIcon name="camera" size={22} />
+          <CameraIcon size={22} />
           <span className="post-modal__title">{title}</span>
           <a
             href={localeRoutes[locale].home}

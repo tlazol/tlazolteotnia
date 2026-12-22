@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { BlogPostValidationError } from '../src/lib/blog-post'
 import { formatContentValidationIssue, validateContent } from '../src/lib/content-validation'
 import { markdownFilenames, readPosts } from './read-posts'
+import { readResidentDesigns } from './resident-designs'
 
 const projectDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const contentDirectory = path.join(projectDirectory, 'content/blog')
@@ -40,6 +41,7 @@ export async function validateProjectContent() {
     throw new Error(issues.map(formatContentValidationIssue).join('\n'))
   }
 
+  await readResidentDesigns(projectDirectory, posts, 'check')
   return { posts, translations }
 }
 

@@ -1,6 +1,11 @@
 import { getBlogPostPath, type Locale } from '#/lib/locale'
 
 export const siteName = 'Tlazolteotnia'
+// The language switcher shares these strokes without needing the full logo.
+export const wordmarkLayers = [
+  { offset: 12, color: '#175632' },
+  { offset: 6, color: '#23a355' }
+]
 export const siteOrigin = 'https://0rga.org'
 export const authorName = '0rga'
 export const authorAccount = '0rga'

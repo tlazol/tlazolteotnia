@@ -7,14 +7,17 @@ import {
   bucketReadyAt,
   INITIAL_SNAPSHOT_TIMEOUT_MS,
   initialBucket,
+  MAX_EDIT_TILES,
   type MessageBucket,
+  nextUtcDayStart,
   PENALTY_RETRY_MS,
   penaltyDelay,
   RESPONSE_TIMEOUT_MS,
   reconnectDelay,
   STABLE_CONNECTION_MS,
   SYNC_INTERVAL_MS,
-  takeFromBucket
+  takeFromBucket,
+  utcDay
 } from './island-policy'
 import {
   type ActorQuota,
@@ -74,7 +77,7 @@ type Attempt = {
   snapshotTimer: unknown
   stableTimer: unknown
 }
-type SessionAttempt = { controller: AbortController; timer: unknown }
+type FetchAttempt = { controller: AbortController; timer: unknown }
 
 export function createIslandConnection(deps: ConnectionDeps, events: ConnectionEvents) {
   const state: ConnectionState = {
@@ -90,11 +93,14 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
     storageError: false
   }
   let attempt: Attempt | null = null
-  let sessionAttempt: SessionAttempt | null = null
+  let sessionAttempt: FetchAttempt | null = null
   let stopped = true
-  let everSynced = false
   let haveIsland = false
+  let refreshView = false
   let needSession = true
+  // The monotonic clock can pause during device sleep. Keep a wall-clock
+  // deadline too, using the lifetime reported by the server.
+  let sessionDeadline = Infinity
   let failures = 0
   // The shared waiting deadline: only ever pushed later, never shortened.
   let blockedUntil = 0
@@ -113,7 +119,7 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
   } | null = null
   let recheckTimer: unknown = null
   let recheckTarget: number | null = null
-  let viewInFlight = false
+  let viewAttempt: FetchAttempt | null = null
 
   const emit = () => events.state({ ...state })
   const clear = (timer: unknown) => {
@@ -127,7 +133,26 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
 
   // ---- Connecting ---------------------------------------------------------------
 
+  function sessionExpired() {
+    return (
+      state.actor !== null &&
+      (deps.now() + state.serverOffset >= state.actor.expiresAt || Date.now() >= sessionDeadline)
+    )
+  }
+
+  function renewExpiredSession() {
+    if (!attempt?.synced || !sessionExpired()) return false
+    abandon(attempt)
+    needSession = true
+    setPhase('waiting')
+    retry()
+    return true
+  }
+
   function wait(delay: number, limited: boolean) {
+    // A rate limit also ends the initial wait for the island. The catalog
+    // remains usable while the read-only request and the retry run.
+    if (!haveIsland) state.initialFailed = true
     blockedUntil = Math.max(blockedUntil, deps.now() + delay)
     state.retryAt = blockedUntil
     state.limited = state.limited || limited
@@ -135,7 +160,7 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
     clear(retryTimer)
     retryTimer = deps.setTimeout(retry, Math.max(0, blockedUntil - deps.now()))
     emit()
-    if (!haveIsland) void loadView()
+    if (!haveIsland || refreshView) void loadView()
   }
 
   function retry() {
@@ -154,8 +179,10 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
     state.retryAt = null
     state.limited = false
     setPhase('connecting')
-    if (needSession) {
-      const current: SessionAttempt = { controller: new AbortController(), timer: null }
+    // The cookie may have expired during a Retry-After or reconnect delay.
+    if (needSession || sessionExpired()) {
+      needSession = true
+      const current: FetchAttempt = { controller: new AbortController(), timer: null }
       sessionAttempt = current
       // Session acquisition can stall before a WebSocket (and its snapshot
       // deadline) exists. Invalidate it before aborting so late replies are ignored.
@@ -211,7 +238,6 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
 
   function failBeforeSnapshot() {
     needSession = true
-    if (!everSynced && !haveIsland) state.initialFailed = true
     wait(penaltyDelay(deps.random()), false)
   }
 
@@ -263,6 +289,9 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
     syncInFlight = false
     clear(syncDeferTimer)
     syncDeferTimer = null
+    clear(recheckTimer)
+    recheckTimer = null
+    recheckTarget = null
     if (edit) {
       clear(edit.timer)
       edit = null
@@ -285,11 +314,26 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
     wait(reconnectDelay(failures++, deps.random()), false)
   }
 
+  function abandonView() {
+    const current = viewAttempt
+    if (!current) return
+    viewAttempt = null
+    clear(current.timer)
+    current.controller.abort()
+  }
+
   async function loadView() {
-    if (viewInFlight || haveIsland || stopped) return
-    viewInFlight = true
+    if (viewAttempt || stopped) return
+    refreshView = false
+    const current: FetchAttempt = { controller: new AbortController(), timer: null }
+    viewAttempt = current
+    current.timer = deps.setTimeout(abandonView, RESPONSE_TIMEOUT_MS)
     try {
-      const response = await deps.fetch(deps.urls.view, { credentials: 'same-origin' })
+      const response = await deps.fetch(deps.urls.view, {
+        credentials: 'same-origin',
+        signal: current.controller.signal
+      })
+      if (current !== viewAttempt) return
       if (response.status === 429) {
         const header = Number(response.headers.get('Retry-After'))
         blockedUntil = Math.max(
@@ -302,16 +346,20 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
       if (!response.ok) return
       const view = parseIslandView(await response.json())
       const world = view && decodeIsland(view.island)
-      if (!view || !world || stopped || haveIsland) return
+      if (!view || !world || current !== viewAttempt || view.revision < state.revision) return
       haveIsland = true
       // Shown for reading only: editing waits for a live snapshot.
-      state.global = view.global
+      state.revision = view.revision
+      state.serverOffset = view.serverNow - deps.now()
+      state.actor = null
+      if (isNewerGlobal(state.global, view.global)) state.global = view.global
       emit()
       events.island(world, view.revision, 'view')
     } catch {
       // Reading is optional; the reconnect continues on its own schedule.
     } finally {
-      viewInFlight = false
+      clear(current.timer)
+      if (viewAttempt === current) viewAttempt = null
     }
   }
 
@@ -337,12 +385,14 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
         clear(syncTimer)
         syncTimer = null
         syncInFlight = false
-        everSynced = true
+        abandonView()
         haveIsland = true
+        refreshView = false
         state.initialFailed = false
         state.storageError = false
         state.revision = message.revision
         state.actor = message.actor
+        sessionDeadline = Date.now() + (message.actor.expiresAt - message.serverNow)
         actorSeenAt = message.serverNow
         state.global = message.global
         state.phase = 'synced'
@@ -443,17 +493,23 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
     const next = takeFromBucket(bucket, deps.now())
     if (!next) return false
     try {
-      current.socket.send(text)
+      // A closing WebSocket can silently discard a send before onclose fires.
+      if (current.socket.readyState === 1) {
+        current.socket.send(text)
+        bucket = next
+        return true
+      }
     } catch {
-      return false
+      // Treat transport errors like a lost connection, never replay an edit.
     }
-    bucket = next
-    return true
+    abandon(current)
+    closed(current, 1006)
+    return false
   }
 
   function requestSync() {
     const current = attempt
-    if (!current?.synced || syncInFlight) return
+    if (!current?.synced || syncInFlight || renewExpiredSession()) return
     if (state.phase === 'synced') setPhase('syncing')
     clear(syncDeferTimer)
     syncDeferTimer = null
@@ -477,7 +533,7 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
   }
 
   function sendQueuedEdit() {
-    if (!edit || edit.sent) return
+    if (!edit || edit.sent || renewExpiredSession()) return
     const current = edit
     const text = JSON.stringify({
       v: PROTOCOL_VERSION,
@@ -489,6 +545,7 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
       indices: current.indices
     })
     if (!trySend(text)) {
+      if (edit !== current) return
       current.timer = deps.setTimeout(
         sendQueuedEdit,
         Math.max(50, bucketReadyAt(bucket, deps.now()) - deps.now())
@@ -507,11 +564,20 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
     }, RESPONSE_TIMEOUT_MS)
   }
 
-  // ---- Rechecks for the daily limit and admission ------------------------------------
+  // ---- Rechecks for the session, daily limit and admission ---------------------------
+
+  function armRecheck(target: number) {
+    const delay = target - (deps.now() + state.serverOffset)
+    // A 30-day session can outlast the browser's signed 32-bit timer range.
+    recheckTimer = deps.setTimeout(fireRecheck, Math.min(2_147_483_647, Math.max(0, delay)))
+  }
 
   function scheduleRecheck() {
+    if (!attempt?.synced) return
     const targets: number[] = []
-    if (state.global && state.global.used >= state.global.limit) targets.push(state.global.resetsAt)
+    if (state.actor) targets.push(state.actor.expiresAt)
+    // Update the displayed island allowance when the UTC day rolls over.
+    if (state.global && state.global.used > 0) targets.push(state.global.resetsAt)
     if (state.actor && !state.actor.admission.allowed) targets.push(state.actor.admission.retryAt)
     const target = targets.length ? Math.min(...targets) : null
     if (target === recheckTarget) return
@@ -519,19 +585,34 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
     recheckTimer = null
     recheckTarget = target
     if (target === null) return
-    const delay = target - (deps.now() + state.serverOffset)
-    recheckTimer = deps.setTimeout(fireRecheck, Math.max(0, delay))
+    armRecheck(target)
   }
 
   function fireRecheck() {
     recheckTimer = null
-    if (recheckTarget === null) return
-    if (deps.now() + state.serverOffset < recheckTarget) {
-      recheckTimer = deps.setTimeout(fireRecheck, recheckTarget - (deps.now() + state.serverOffset))
+    if (recheckTarget === null || renewExpiredSession()) return
+    const now = deps.now() + state.serverOffset
+    if (now < recheckTarget) {
+      armRecheck(recheckTarget)
+      return
+    }
+    recheckTarget = null
+    // When yesterday's allowance still fits a full stroke, just reset the
+    // counter. The next patch carries the authoritative total for today.
+    const { global, actor } = state
+    if (
+      global &&
+      global.resetsAt <= now &&
+      global.limit - global.used >= MAX_EDIT_TILES &&
+      actor &&
+      (actor.admission.allowed || actor.admission.retryAt > now)
+    ) {
+      state.global = { ...global, dayUtc: utcDay(now), used: 0, resetsAt: nextUtcDayStart(now) }
+      scheduleRecheck()
+      emit()
       return
     }
     // One sync covers every recheck due now; its snapshot decides what is next.
-    recheckTarget = null
     requestSync()
   }
 
@@ -540,19 +621,23 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
     start() {
       if (!stopped) return
       stopped = false
+      // Keep the last map visible, but allow one fresh read if the first
+      // live connection after a long absence fails.
+      refreshView = haveIsland
       retry()
     },
     stop() {
+      if (stopped) return
       stopped = true
       abandonSession()
+      abandonView()
       clear(retryTimer)
-      clear(recheckTimer)
       retryTimer = null
-      recheckTimer = null
-      recheckTarget = null
       if (attempt) abandon(attempt)
+      setPhase('waiting')
     },
-    editBlock: () => editBlock(state, deps.now()),
+    editBlock: () =>
+      attempt?.synced && sessionExpired() ? 'connecting' : editBlock(state, deps.now()),
     strokeLimit: () => strokeLimit(state, deps.now()),
     // Server time estimated from the latest message and the monotonic clock.
     serverNow: () => deps.now() + state.serverOffset,
@@ -561,15 +646,17 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
       return bucketReadyAt(bucket, deps.now()) <= deps.now()
     },
     sendEdit(command: IslandCommand, indices: number[]) {
-      if (edit || !attempt?.synced || editBlock(state, deps.now())) return false
+      if (edit || !attempt?.synced || renewExpiredSession() || editBlock(state, deps.now()))
+        return false
       edit = { requestId: deps.requestId(), command, indices, timer: null, sent: false }
       state.pending = true
       emit()
       sendQueuedEdit()
-      return true
+      return edit !== null
     },
     // After the page comes back from the background, run an overdue recheck once.
     resume() {
+      if (stopped || renewExpiredSession()) return
       if (recheckTarget !== null && deps.now() + state.serverOffset >= recheckTarget) {
         clear(recheckTimer)
         fireRecheck()
@@ -583,6 +670,42 @@ export function createIslandConnection(deps: ConnectionDeps, events: ConnectionE
 }
 
 export type IslandConnection = ReturnType<typeof createIslandConnection>
+
+const HIDDEN_RELEASE_MS = 60_000
+
+// Keep the socket across short tab switches and article dialogs. A long-hidden
+// tab releases its slot and needs a new snapshot before editing again.
+export function watchIslandVisibility(
+  connection: Pick<IslandConnection, 'start' | 'stop' | 'resume'>,
+  page: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>
+) {
+  let release: ReturnType<typeof setTimeout> | undefined
+  let releaseAt: number | null = null
+  function releaseSlot() {
+    releaseAt = null
+    connection.stop()
+  }
+  function visibility() {
+    clearTimeout(release)
+    if (page.hidden) {
+      releaseAt = Date.now() + HIDDEN_RELEASE_MS
+      release = setTimeout(releaseSlot, HIDDEN_RELEASE_MS)
+    } else {
+      // A frozen tab can become visible before its overdue timer runs.
+      if (releaseAt !== null && Date.now() >= releaseAt) releaseSlot()
+      releaseAt = null
+      connection.start()
+      connection.resume()
+    }
+  }
+  page.addEventListener('visibilitychange', visibility)
+  visibility()
+  return () => {
+    page.removeEventListener('visibilitychange', visibility)
+    clearTimeout(release)
+    connection.stop()
+  }
+}
 
 // Wires the connection to the real browser.
 export function createBrowserIslandConnection(events: ConnectionEvents) {

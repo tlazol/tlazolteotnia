@@ -17,7 +17,9 @@ declare module 'virtual:island-thumbnails' {
 
 declare module 'virtual:published-posts' {
   import type { BlogPost } from '#/lib/blog-post'
+  import type { ResidentDesign } from '#/lib/island-resident-design'
   import type { Locale } from '#/lib/locale'
+  export const residentOverrides: ReadonlyMap<string, ResidentDesign>
   const posts: Record<Locale, BlogPost[]>
   export default posts
 }

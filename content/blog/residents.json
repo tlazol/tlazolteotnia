@@ -1,0 +1,564 @@
+{
+  "actions-builder-transactions-migration": {
+    "hair": "bob",
+    "accessory": "headphones",
+    "outfit": "apron",
+    "hairColor": "#86cdb0",
+    "top": "#f2c84b",
+    "bottom": "#e0574f",
+    "accent": "#9b6a46",
+    "skin": "#a8714f"
+  },
+  "ai-agents-without-ssot": {
+    "hair": "braid",
+    "accessory": "beret",
+    "outfit": "apron",
+    "hairColor": "#6a4535",
+    "top": "#3fa79a",
+    "bottom": "#f4f0e6",
+    "accent": "#e3b867",
+    "skin": "#d39a72",
+    "backpack": true
+  },
+  "anti-poem-skill": {
+    "hair": "bob",
+    "accessory": "beret",
+    "outfit": "coat",
+    "hairColor": "#3a2c3c",
+    "top": "#f4f0e6",
+    "bottom": "#4a4458",
+    "accent": "#e0574f",
+    "skin": "#d39a72"
+  },
+  "better-output-structure": {
+    "hair": "braid",
+    "accessory": "witchHat",
+    "outfit": "kimono",
+    "hairColor": "#4a5a9c",
+    "top": "#f2c84b",
+    "bottom": "#e0574f",
+    "accent": "#4b8fd6",
+    "skin": "#eebd98"
+  },
+  "better-output-ten-tips": {
+    "hair": "long",
+    "accessory": "ribbon",
+    "outfit": "overalls",
+    "hairColor": "#a5653f",
+    "top": "#4b8fd6",
+    "bottom": "#9a6bd6",
+    "accent": "#e0574f",
+    "skin": "#a8714f"
+  },
+  "claude-code-from-my-phone": {
+    "hair": "spiky",
+    "accessory": "sprout",
+    "outfit": "skirt",
+    "hairColor": "#f2a6bd",
+    "top": "#9a6bd6",
+    "bottom": "#4b8fd6",
+    "accent": "#e070a8",
+    "skin": "#eebd98"
+  },
+  "css-centering-five-ways": {
+    "hair": "short",
+    "accessory": "hood",
+    "outfit": "dress",
+    "hairColor": "#7fbfe6",
+    "top": "#f4f0e6",
+    "bottom": "#7ac55a",
+    "accent": "#5b62c9",
+    "skin": "#ffe3d1"
+  },
+  "css-currentcolor": {
+    "hair": "braid",
+    "accessory": "visor",
+    "outfit": "pants",
+    "hairColor": "#4a5a9c",
+    "top": "#3fa79a",
+    "bottom": "#f2c84b",
+    "accent": "#f08a3c",
+    "skin": "#fbd7bd"
+  },
+  "cypress-form-whoops-no-test": {
+    "hair": "twintails",
+    "accessory": "strawHat",
+    "outfit": "dress",
+    "hairColor": "#4a5a9c",
+    "top": "#5b62c9",
+    "bottom": "#e0574f",
+    "accent": "#f08a3c",
+    "skin": "#a8714f"
+  },
+  "designing-a-data-platform-with-codex": {
+    "hair": "braid",
+    "accessory": "goggles",
+    "outfit": "skirt",
+    "hairColor": "#e3b867",
+    "top": "#3fa79a",
+    "bottom": "#4a4458",
+    "accent": "#f08a3c",
+    "skin": "#d39a72"
+  },
+  "dialogflow-actions-builder-migration": {
+    "hair": "short",
+    "accessory": "helmet",
+    "outfit": "overalls",
+    "hairColor": "#7fbfe6",
+    "top": "#9b6a46",
+    "bottom": "#4b8fd6",
+    "accent": "#5b62c9",
+    "skin": "#ffe3d1"
+  },
+  "dialogflow-actions-builder-simulator-version": {
+    "hair": "twintails",
+    "accessory": "ribbon",
+    "outfit": "kimono",
+    "hairColor": "#e3b867",
+    "top": "#3fa79a",
+    "bottom": "#f2c84b",
+    "accent": "#4b8fd6",
+    "skin": "#fbd7bd"
+  },
+  "firebase-contentful-markdown-blog": {
+    "hair": "long",
+    "accessory": "ribbon",
+    "outfit": "dress",
+    "hairColor": "#a5653f",
+    "top": "#7ac55a",
+    "bottom": "#f4f0e6",
+    "accent": "#e070a8",
+    "skin": "#eebd98"
+  },
+  "firebase-multiple-project-initialize": {
+    "hair": "ponytail",
+    "accessory": "hood",
+    "outfit": "riding",
+    "hairColor": "#f1dfae",
+    "top": "#9b6a46",
+    "bottom": "#f4f0e6",
+    "accent": "#f2c84b",
+    "skin": "#ffe3d1"
+  },
+  "firestore-like-button-data-structure": {
+    "hair": "ponytail",
+    "accessory": "sprout",
+    "outfit": "coat",
+    "hairColor": "#7fbfe6",
+    "top": "#7ac55a",
+    "bottom": "#f08a3c",
+    "accent": "#4a4458",
+    "skin": "#eebd98"
+  },
+  "frontend-engineer-or-javascript-engineer": {
+    "hair": "braid",
+    "accessory": "witchHat",
+    "outfit": "dress",
+    "hairColor": "#a58be0",
+    "top": "#e0574f",
+    "bottom": "#5b62c9",
+    "accent": "#4b8fd6",
+    "skin": "#fbd7bd"
+  },
+  "give-the-ai-precise-instructions": {
+    "hair": "short",
+    "accessory": "strawHat",
+    "outfit": "pants",
+    "hairColor": "#3a2c3c",
+    "top": "#3fa79a",
+    "bottom": "#9b6a46",
+    "accent": "#f08a3c",
+    "skin": "#a8714f",
+    "backpack": true
+  },
+  "glassmorphism-lessons": {
+    "hair": "spiky",
+    "accessory": "strawHat",
+    "outfit": "kimono",
+    "hairColor": "#a5653f",
+    "top": "#9b6a46",
+    "bottom": "#4b8fd6",
+    "accent": "#e0574f",
+    "skin": "#eebd98"
+  },
+  "glassmorphism-site-lessons": {
+    "hair": "long",
+    "accessory": "catEars",
+    "outfit": "kimono",
+    "hairColor": "#e8e6f0",
+    "top": "#4b8fd6",
+    "bottom": "#7ac55a",
+    "accent": "#3fa79a",
+    "skin": "#d39a72"
+  },
+  "google-assistant-actions-lessons": {
+    "hair": "bob",
+    "accessory": "ribbon",
+    "outfit": "hoodie",
+    "hairColor": "#86cdb0",
+    "top": "#4a4458",
+    "bottom": "#e0574f",
+    "accent": "#7ac55a",
+    "skin": "#ffe3d1"
+  },
+  "google-assistant-vui-design": {
+    "hair": "twintails",
+    "accessory": "catEars",
+    "outfit": "apron",
+    "hairColor": "#a58be0",
+    "top": "#f2c84b",
+    "bottom": "#e0574f",
+    "accent": "#f4f0e6",
+    "skin": "#a8714f"
+  },
+  "google-tag-manager-overview": {
+    "hair": "twintails",
+    "accessory": "ribbon",
+    "outfit": "apron",
+    "hairColor": "#e3b867",
+    "top": "#4a4458",
+    "bottom": "#3fa79a",
+    "accent": "#4b8fd6",
+    "skin": "#ffe3d1"
+  },
+  "gpt-english-email-tips": {
+    "hair": "braid",
+    "accessory": "flower",
+    "outfit": "riding",
+    "hairColor": "#e3b867",
+    "top": "#e0574f",
+    "bottom": "#5b62c9",
+    "accent": "#f08a3c",
+    "skin": "#eebd98"
+  },
+  "gpt-sol-luna-coding-workflow": {
+    "hair": "long",
+    "accessory": "headphones",
+    "outfit": "coat",
+    "hairColor": "#e8e6f0",
+    "top": "#f08a3c",
+    "bottom": "#4a5a9c",
+    "accent": "#7fbfe6",
+    "skin": "#fbd7bd"
+  },
+  "gpt4-tetris-prompt": {
+    "hair": "buns",
+    "accessory": "helmet",
+    "outfit": "dress",
+    "hairColor": "#6a4535",
+    "top": "#4a4458",
+    "bottom": "#e070a8",
+    "accent": "#7ac55a",
+    "skin": "#fbd7bd"
+  },
+  "how-to-reset-colima": {
+    "hair": "bob",
+    "accessory": "crown",
+    "outfit": "sailor",
+    "hairColor": "#6a4535",
+    "top": "#e0574f",
+    "bottom": "#4a4458",
+    "accent": "#9b6a46",
+    "skin": "#ffe3d1"
+  },
+  "jev-and-gpt-customer-support": {
+    "hair": "braid",
+    "accessory": "beanie",
+    "outfit": "pants",
+    "hairColor": "#a58be0",
+    "top": "#e070a8",
+    "bottom": "#f2c84b",
+    "accent": "#f08a3c",
+    "skin": "#eebd98"
+  },
+  "lambdatest-e2e-platform": {
+    "hair": "braid",
+    "accessory": "flower",
+    "outfit": "apron",
+    "hairColor": "#4a5a9c",
+    "top": "#5b62c9",
+    "bottom": "#e0574f",
+    "accent": "#f4f0e6",
+    "skin": "#eebd98"
+  },
+  "langchain-typescript-chatgpt-search": {
+    "hair": "twintails",
+    "accessory": "ribbon",
+    "outfit": "sailor",
+    "hairColor": "#e3b867",
+    "top": "#f2c84b",
+    "bottom": "#e070a8",
+    "accent": "#4b8fd6",
+    "skin": "#a8714f"
+  },
+  "localization-writing-structure": {
+    "hair": "buns",
+    "accessory": "catEars",
+    "outfit": "apron",
+    "hairColor": "#d8645a",
+    "top": "#f2c84b",
+    "bottom": "#3fa79a",
+    "accent": "#9a6bd6",
+    "skin": "#ffe3d1"
+  },
+  "max-width-parent-layout": {
+    "hair": "short",
+    "accessory": "beanie",
+    "outfit": "skirt",
+    "hairColor": "#3a2c3c",
+    "top": "#4b8fd6",
+    "bottom": "#7ac55a",
+    "accent": "#4a4458",
+    "skin": "#d39a72"
+  },
+  "migration-to-cloudflare": {
+    "hair": "bob",
+    "accessory": "helmet",
+    "outfit": "overalls",
+    "hairColor": "#6a4535",
+    "top": "#3fa79a",
+    "bottom": "#f2c84b",
+    "accent": "#7ac55a",
+    "skin": "#ffe3d1"
+  },
+  "multiple-pwa-service-workers-domain": {
+    "hair": "braid",
+    "accessory": "beanie",
+    "outfit": "hoodie",
+    "hairColor": "#4a5a9c",
+    "top": "#5b62c9",
+    "bottom": "#e0574f",
+    "accent": "#f4f0e6",
+    "skin": "#d39a72"
+  },
+  "nightmarejs-phantomjs-puppeteer-performance": {
+    "hair": "long",
+    "accessory": "sprout",
+    "outfit": "coat",
+    "hairColor": "#e8e6f0",
+    "top": "#9a6bd6",
+    "bottom": "#4b8fd6",
+    "accent": "#e070a8",
+    "skin": "#d39a72"
+  },
+  "online-english-conversation": {
+    "hair": "bob",
+    "accessory": "goggles",
+    "outfit": "pants",
+    "hairColor": "#86cdb0",
+    "top": "#3fa79a",
+    "bottom": "#5b62c9",
+    "accent": "#9a6bd6",
+    "skin": "#a8714f"
+  },
+  "people-who-use-enter-to-send-need-to-think-about-people-who-use-it-to-convert": {
+    "hair": "short",
+    "accessory": "hood",
+    "outfit": "kimono",
+    "hairColor": "#f1dfae",
+    "top": "#f4f0e6",
+    "bottom": "#9b6a46",
+    "accent": "#5b62c9",
+    "skin": "#ffe3d1"
+  },
+  "perspective-drawing-introduction": {
+    "hair": "buns",
+    "accessory": "beanie",
+    "outfit": "dress",
+    "hairColor": "#d8645a",
+    "top": "#4a4458",
+    "bottom": "#e0574f",
+    "accent": "#9b6a46",
+    "skin": "#a8714f"
+  },
+  "react-router-renewal": {
+    "hair": "braid",
+    "accessory": "witchHat",
+    "outfit": "overalls",
+    "hairColor": "#4a5a9c",
+    "top": "#e070a8",
+    "bottom": "#f2c84b",
+    "accent": "#4b8fd6",
+    "skin": "#a8714f"
+  },
+  "react-router-to-tanstack-start": {
+    "hair": "braid",
+    "accessory": "catEars",
+    "outfit": "apron",
+    "hairColor": "#a58be0",
+    "top": "#3fa79a",
+    "bottom": "#5b62c9",
+    "accent": "#f08a3c",
+    "skin": "#a8714f"
+  },
+  "reducing-smartphone-screen-time": {
+    "hair": "braid",
+    "accessory": "goggles",
+    "outfit": "hoodie",
+    "hairColor": "#e3b867",
+    "top": "#4a4458",
+    "bottom": "#e0574f",
+    "accent": "#f4f0e6",
+    "skin": "#fbd7bd"
+  },
+  "resume-writing-notes": {
+    "hair": "twintails",
+    "accessory": "beanie",
+    "outfit": "dress",
+    "hairColor": "#4a5a9c",
+    "top": "#e070a8",
+    "bottom": "#5b62c9",
+    "accent": "#4b8fd6",
+    "skin": "#ffe3d1"
+  },
+  "retired-programmer": {
+    "hair": "bob",
+    "accessory": "hood",
+    "outfit": "kimono",
+    "hairColor": "#d8645a",
+    "top": "#5b62c9",
+    "bottom": "#e0574f",
+    "accent": "#7ac55a",
+    "skin": "#d39a72"
+  },
+  "rpg-attack-logic": {
+    "hair": "ponytail",
+    "accessory": "witchHat",
+    "outfit": "coat",
+    "hairColor": "#7fbfe6",
+    "top": "#9b6a46",
+    "bottom": "#f4f0e6",
+    "accent": "#4a4458",
+    "skin": "#a8714f"
+  },
+  "skills-inventory": {
+    "hair": "buns",
+    "accessory": "visor",
+    "outfit": "apron",
+    "hairColor": "#4a5a9c",
+    "top": "#f2c84b",
+    "bottom": "#f4f0e6",
+    "accent": "#e0574f",
+    "skin": "#a8714f"
+  },
+  "ssml-speakable-characters": {
+    "hair": "short",
+    "accessory": "visor",
+    "outfit": "sailor",
+    "hairColor": "#7fbfe6",
+    "top": "#f4f0e6",
+    "bottom": "#9b6a46",
+    "accent": "#f2c84b",
+    "skin": "#a8714f"
+  },
+  "still-dont-know-best-way-to-count-documents-in-documentdb": {
+    "hair": "braid",
+    "accessory": "beret",
+    "outfit": "overalls",
+    "hairColor": "#e3b867",
+    "top": "#4a4458",
+    "bottom": "#e070a8",
+    "accent": "#4b8fd6",
+    "skin": "#fbd7bd"
+  },
+  "svelte-express-ssr": {
+    "hair": "long",
+    "accessory": "helmet",
+    "outfit": "coat",
+    "hairColor": "#f2a6bd",
+    "top": "#f4f0e6",
+    "bottom": "#9a6bd6",
+    "accent": "#3fa79a",
+    "skin": "#fbd7bd"
+  },
+  "svelte-multiple-script-tags": {
+    "hair": "braid",
+    "accessory": "catEars",
+    "outfit": "kimono",
+    "hairColor": "#a58be0",
+    "top": "#5b62c9",
+    "bottom": "#3fa79a",
+    "accent": "#4b8fd6",
+    "skin": "#d39a72"
+  },
+  "sveltekit-third-party-script-chatgpt": {
+    "hair": "braid",
+    "accessory": "hood",
+    "outfit": "apron",
+    "hairColor": "#a58be0",
+    "top": "#e0574f",
+    "bottom": "#f2c84b",
+    "accent": "#4b8fd6",
+    "skin": "#d39a72"
+  },
+  "sveltekit-third-party-script": {
+    "hair": "buns",
+    "accessory": "strawHat",
+    "outfit": "sailor",
+    "hairColor": "#86cdb0",
+    "top": "#f2c84b",
+    "bottom": "#3fa79a",
+    "accent": "#9b6a46",
+    "skin": "#eebd98"
+  },
+  "sveltekit-vercel-renewal": {
+    "hair": "braid",
+    "accessory": "helmet",
+    "outfit": "sailor",
+    "hairColor": "#a58be0",
+    "top": "#e070a8",
+    "bottom": "#f2c84b",
+    "accent": "#f08a3c",
+    "skin": "#eebd98"
+  },
+  "tired-of-ai-questions": {
+    "hair": "long",
+    "accessory": "none",
+    "outfit": "kimono",
+    "hairColor": "#a5653f",
+    "top": "#9b6a46",
+    "bottom": "#f4f0e6",
+    "accent": "#e0574f",
+    "skin": "#a8714f"
+  },
+  "understanding-harnesses-again": {
+    "hair": "ponytail",
+    "accessory": "helmet",
+    "outfit": "riding",
+    "hairColor": "#a5653f",
+    "top": "#2f6e5a",
+    "bottom": "#f4f0e6",
+    "accent": "#e3b867",
+    "skin": "#ffe3d1"
+  },
+  "vue-lightsout-game": {
+    "hair": "spiky",
+    "accessory": "goggles",
+    "outfit": "pants",
+    "hairColor": "#a5653f",
+    "top": "#f4f0e6",
+    "bottom": "#9a6bd6",
+    "accent": "#3fa79a",
+    "skin": "#ffe3d1"
+  },
+  "vui-idle-hack-and-slash-rpg": {
+    "hair": "ponytail",
+    "accessory": "visor",
+    "outfit": "hoodie",
+    "hairColor": "#f1dfae",
+    "top": "#f4f0e6",
+    "bottom": "#9b6a46",
+    "accent": "#4a4458",
+    "skin": "#fbd7bd"
+  },
+  "why-not-just-try-yourself": {
+    "hair": "ponytail",
+    "accessory": "flower",
+    "outfit": "sailor",
+    "hairColor": "#f1dfae",
+    "top": "#4b8fd6",
+    "bottom": "#7ac55a",
+    "accent": "#5b62c9",
+    "skin": "#eebd98"
+  }
+}

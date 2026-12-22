@@ -53,12 +53,16 @@ import {
   decodeIsland,
   encodeIsland,
   GRASS,
-  ISLAND_SAVE_VERSION,
   type IslandSave,
   type IslandWorld
 } from './island-world'
 
 const SCHEMA_VERSION = 1
+// SQLite's save_version gates which Workers may rewrite the whole island.
+// Older Workers accept only 3 and some of them discard elevation on save.
+// The JSON inside the row stays compatible with existing browsers.
+const LEGACY_STORAGE_VERSION = 3
+const STORAGE_VERSION = 4
 const ALARM_DELAY_MS = 60_000
 
 type Attachment = {
@@ -98,6 +102,7 @@ export class IslandRoom extends DurableObject<Env> {
   private readonly limits: RoomLimits
   private world: IslandWorld | null = null
   private save: IslandSave | null = null
+  private storageVersion = STORAGE_VERSION
   private revision = 0
   private control: ControlCounters = {
     day: '',
@@ -117,6 +122,18 @@ export class IslandRoom extends DurableObject<Env> {
     void ctx.blockConcurrencyWhile(async () => {
       this.load()
       this.alarmAt = await ctx.storage.getAlarm()
+      // A Worker unable to read this save may have consumed the last alarm.
+      // At capacity no new visitor could trigger the usual scheduling path.
+      if (!this.broken && this.alarmAt === null && this.control.actorRows > 0) {
+        const now = this.now()
+        const counters = countersFor(this.control, now)
+        if (counters.adminRows + 2 <= this.limits.adminBudget) {
+          this.control = { ...counters, adminRows: counters.adminRows + 2 }
+          this.recordWrite('cleanup', this.writeControl(this.control))
+          this.alarmAt = nextUtcDayStart(now) + ALARM_DELAY_MS
+          await ctx.storage.setAlarm(this.alarmAt)
+        }
+      }
     })
   }
 
@@ -164,13 +181,16 @@ export class IslandRoom extends DurableObject<Env> {
         this.fail('island state is missing')
         return
       }
-      if (state.save_version !== ISLAND_SAVE_VERSION) {
+      if (state.save_version !== LEGACY_STORAGE_VERSION && state.save_version !== STORAGE_VERSION) {
         this.fail(`unknown island save version ${state.save_version}`)
         return
       }
       let world: IslandWorld | null = null
       try {
-        world = decodeIsland(JSON.parse(state.island))
+        const save = JSON.parse(state.island)
+        // Only legacy rows can predate the elevation layer.
+        if (state.save_version === LEGACY_STORAGE_VERSION || typeof save?.elevation === 'string')
+          world = decodeIsland(save)
       } catch {
         world = null
       }
@@ -180,6 +200,7 @@ export class IslandRoom extends DurableObject<Env> {
       }
       this.world = world
       this.save = encodeIsland(world)
+      this.storageVersion = state.save_version
       this.revision = state.revision
     } catch (error) {
       this.fail('island storage is unavailable', error)
@@ -201,7 +222,7 @@ export class IslandRoom extends DurableObject<Env> {
       for (const statement of statements) rows += this.run(statement)
       rows += this.run(
         'INSERT INTO island_state (id, save_version, island, revision) VALUES (1, ?, ?, 0)',
-        ISLAND_SAVE_VERSION,
+        STORAGE_VERSION,
         JSON.stringify(save)
       )
       // The control row records the setup cost, itself included, as upkeep.
@@ -238,6 +259,12 @@ export class IslandRoom extends DurableObject<Env> {
     this.world = null
     this.save = null
     console.error(`Island storage stopped: ${reason}`, error ?? '')
+    this.disconnectVisitors()
+  }
+
+  private disconnectVisitors() {
+    // Even sockets that survived hibernation must stop editing the old view.
+    for (const socket of this.ctx.getWebSockets()) this.close(socket, 1011, 'reload island')
   }
 
   private readActor(id: string): { row: ActorRow | null; stored: boolean } {
@@ -544,12 +571,17 @@ export class IslandRoom extends DurableObject<Env> {
 
     let rows = 0
     try {
-      this.ctx.storage.transactionSync(() => {
+      const committed = this.ctx.storage.transactionSync(() => {
+        // Upgrade legacy rows only as part of a real edit, at no extra row cost.
         rows += this.run(
-          'UPDATE island_state SET island = ?, revision = ? WHERE id = 1',
+          'UPDATE island_state SET save_version = ?, island = ?, revision = ? WHERE id = 1 AND save_version = ? AND revision = ?',
+          STORAGE_VERSION,
           JSON.stringify(save),
-          revision
+          revision,
+          this.storageVersion,
+          this.revision
         )
+        if (rows === 0) return false
         this.fault('island')
         rows += this.run(
           'INSERT INTO island_actor (id, tokens, refill_base, revision, expires_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET tokens = excluded.tokens, refill_base = excluded.refill_base, revision = excluded.revision, expires_at = excluded.expires_at',
@@ -562,7 +594,16 @@ export class IslandRoom extends DurableObject<Env> {
         this.fault('actor')
         rows += this.writeControl(nextCounters)
         this.fault('control')
+        return true
       })
+      if (!committed) {
+        this.sendError(ws, 'STORAGE_UNAVAILABLE', { requestId: request.requestId })
+        // The cached island no longer matches storage. Resume from a fresh
+        // snapshot only if the new row is readable, otherwise load stops us.
+        this.load()
+        if (!this.broken) this.disconnectVisitors()
+        return
+      }
     } catch (error) {
       console.error('Island commit failed', error)
       this.sendError(ws, 'STORAGE_UNAVAILABLE', { requestId: request.requestId })
@@ -573,6 +614,7 @@ export class IslandRoom extends DurableObject<Env> {
     // Stored: only now does the island in memory move on.
     this.world = next
     this.save = save
+    this.storageVersion = STORAGE_VERSION
     this.revision = revision
     this.control = nextCounters
     if (scheduleAlarm) {

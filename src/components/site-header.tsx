@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { memo, type RefObject, useEffect, useRef, useState } from 'react'
+import { memo, type RefObject, useEffect, useRef } from 'react'
 import type { TownPostSummary } from '#/lib/blog-post'
 import { loadMenuFonts } from '#/lib/fonts'
 import { infoPageLabels, infoPagePaths, infoPages } from '#/lib/info-pages'
@@ -37,85 +37,86 @@ export function SiteHeader({
   posts: TownPostSummary[]
   locale: Locale
   revealMenu: boolean
-  toggleRef: RefObject<HTMLButtonElement | null>
+  toggleRef: RefObject<HTMLElement | null>
 }) {
-  const [open, setOpen] = useState(false)
-  const header = useRef<HTMLElement>(null)
+  const menu = useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
-    if (revealMenu) setOpen(true)
+    if (revealMenu && menu.current) menu.current.open = true
   }, [revealMenu])
 
   useEffect(() => {
-    if (!open) return
-    void loadMenuFonts(menuLabels(locale), posts)
+    const element = menu.current
+    if (!element) return
+    // The reader may already have expanded the native menu before hydration.
+    const loadFonts = () => {
+      if (element.open) void loadMenuFonts(menuLabels(locale), posts)
+    }
+    loadFonts()
     function dismiss(event: PointerEvent) {
+      if (!element?.open) return
       if (event.target instanceof Element && event.target.closest('dialog')) return
-      if (event.target instanceof Node && !header.current?.contains(event.target)) setOpen(false)
+      if (event.target instanceof Node && !element.contains(event.target)) element.open = false
     }
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
-        setOpen(false)
+      if (event.key === 'Escape' && element?.open && !document.querySelector('dialog[open]')) {
+        event.preventDefault()
+        element.open = false
         toggleRef.current?.focus()
       }
     }
+    element.addEventListener('toggle', loadFonts)
     document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('keydown', handleEscape)
+    document.addEventListener('keydown', handleEscape, true)
     return () => {
+      element.removeEventListener('toggle', loadFonts)
       document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('keydown', handleEscape)
+      document.removeEventListener('keydown', handleEscape, true)
     }
-  }, [open, toggleRef, locale, posts])
+  }, [toggleRef, locale, posts])
 
   return (
-    <header className="site-header" ref={header}>
-      <button
-        ref={toggleRef}
-        type="button"
-        className="site-wordmark"
-        aria-label={
-          locale === 'en'
-            ? `${open ? 'Close' : 'Open'} the ${siteName} menu`
-            : `${siteName} のメニューを${open ? '閉じる' : '開く'}`
-        }
-        aria-expanded={open}
-        aria-controls="site-menu"
-        onClick={() => setOpen((current) => !current)}
-      >
-        <SiteWordmark className="site-wordmark__logo" />
-      </button>
-      <div className="site-menu" id="site-menu" hidden={!open}>
-        <div className="site-menu__profile">
-          <strong>{authorName}</strong>
-          <span>{profile}</span>
-        </div>
-        <nav
-          aria-label={locale === 'en' ? 'Site menu' : 'サイトメニュー'}
-          onClick={(event) => {
-            if (event.target instanceof Element && event.target.closest('a')) setOpen(false)
-          }}
-        >
-          <Link to={localeRoutes[locale].home} activeOptions={{ exact: true }}>
-            Town
-          </Link>
-          {menuLinks.map(([href, label]) => (
-            <a key={href} href={href}>
-              {label}
-            </a>
-          ))}
-          {infoPages.map((page) => (
-            <Link key={page} to={infoPagePaths[page][locale]}>
-              {infoPageLabels[page][locale]}
+    <header className="site-header">
+      <details ref={menu}>
+        <summary ref={toggleRef} className="site-wordmark">
+          <SiteWordmark className="site-wordmark__logo" />
+          <span className="sr-only">{siteName} </span>
+          <span className="site-wordmark__posts">{listText[locale].heading}</span>
+        </summary>
+        <div className="site-menu" id="site-menu">
+          <div className="site-menu__profile">
+            <strong>{authorName}</strong>
+            <span>{profile}</span>
+          </div>
+          <nav
+            aria-label={locale === 'en' ? 'Site menu' : 'サイトメニュー'}
+            onClick={(event) => {
+              if (menu.current && event.target instanceof Element && event.target.closest('a'))
+                menu.current.open = false
+            }}
+          >
+            <Link to={localeRoutes[locale].home} activeOptions={{ exact: true }}>
+              Town
             </Link>
-          ))}
-        </nav>
-        <MemoArticleList
-          locale={locale}
-          posts={posts}
-          newestSlug={posts[0]?.slug}
-          failed={revealMenu}
-        />
-      </div>
+            {menuLinks.map(([href, label]) => (
+              <a key={href} href={href}>
+                {label}
+              </a>
+            ))}
+            {infoPages.map((page) => (
+              <Link key={page} to={infoPagePaths[page][locale]}>
+                {infoPageLabels[page][locale]}
+              </Link>
+            ))}
+          </nav>
+          <MemoArticleList
+            locale={locale}
+            posts={posts}
+            newestSlug={posts[0]?.slug}
+            failed={revealMenu}
+          />
+        </div>
+      </details>
     </header>
   )
 }

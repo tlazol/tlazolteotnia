@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { assignResidentDesigns } from '../scripts/resident-designs'
 import {
   createShoreField,
   POOL_MASK,
@@ -30,10 +31,7 @@ import {
   tilesAlong
 } from '../src/lib/island-edit'
 import { tileHeight } from '../src/lib/island-relief'
-import {
-  getResidentDesign,
-  getResidentSilhouetteOverrides
-} from '../src/lib/island-resident-design'
+import { getResidentDesign } from '../src/lib/island-resident-design'
 import {
   canResidentEnter,
   createResidentGreetings,
@@ -564,18 +562,8 @@ describe('island residents', () => {
     date: `2020-01-${String((i % 28) + 1).padStart(2, '0')}`
   }))
 
-  function designsFor(posts: Array<{ slug: string; date: string }>) {
-    const silhouettes = getResidentSilhouetteOverrides(posts)
-    return new Map(
-      posts.map(({ slug }) => [
-        slug,
-        getResidentDesign({ slug, residentSilhouette: silhouettes.get(slug) })
-      ])
-    )
-  }
-
   it('preserves the original appearances when two slugs claim the same silhouette', () => {
-    const designs = designsFor([
+    const designs = assignResidentDesigns([
       { slug: 'resident-9', date: '2026-01-01' },
       { slug: 'resident-100', date: '2026-01-02' }
     ])
@@ -596,23 +584,32 @@ describe('island residents', () => {
       slug: `crowd-${i}`,
       date: '2026-01-01'
     }))
-    const designs = designsFor(posts)
+    const designs = assignResidentDesigns(posts)
     expect(designs.size).toBe(posts.length)
+    expect(new Set([...designs.values()].map((d) => JSON.stringify(d))).size).toBe(posts.length)
     expect(
       new Set([...designs.values()].map((d) => `${d.hair}/${d.accessory}/${d.outfit}`)).size
     ).toBeGreaterThan(1200)
   })
 
   it('never gives two residents the same silhouette, and keeps older looks stable', () => {
-    const designs = designsFor(posts)
+    const designs = assignResidentDesigns(posts)
     const signatures = [...designs.values()].map((d) => `${d.hair}/${d.accessory}/${d.outfit}`)
     expect(new Set(signatures).size).toBe(posts.length)
-    const withNewPost = designsFor([...posts, { slug: 'brand-new', date: '2030-01-01' }])
+    const withNewPost = assignResidentDesigns(
+      [...posts, { slug: 'brand-new', date: '2030-01-01' }],
+      designs
+    )
     for (const post of posts) expect(withNewPost.get(post.slug)).toEqual(designs.get(post.slug))
   })
 
   it('anchors speech at the painted crown as the resident walks and swims', () => {
-    const design = getResidentDesign({ slug: 'ai-agents-without-ssot' })
+    const design = {
+      ...getResidentDesign({ slug: 'test' }),
+      hair: 'braid',
+      accessory: 'beret',
+      outfit: 'apron'
+    } as const
     const walking = residentHeadHeights(paintResidentSheet(design))
     const swimming = residentHeadHeights(paintResidentSheet(design, true))
     for (const [row, poses] of walking.entries()) {
@@ -625,7 +622,7 @@ describe('island residents', () => {
     'draws distinct facing rows in every animation frame (swimming: %s)',
     (swimming) => {
       const { width, height } = RESIDENT_FRAME
-      for (const design of designsFor(posts).values()) {
+      for (const design of assignResidentDesigns(posts).values()) {
         const sheet = paintResidentSheet(design, swimming)
         expect(sheet.height).toBe(height * 5)
         for (let frame = 0; frame < 3; frame++) {
@@ -709,6 +706,34 @@ describe('island residents', () => {
     step(0.2, available)
     expect(byResident.size).toBe(2)
     expect(byResident.get(friend.slug)?.first).toBe(neighbor)
+  })
+
+  it('chooses partners in catalog order across cell boundaries and resets after a distant move', () => {
+    const world = createIsland(9, 9)
+    world.ground.fill(SAND)
+    const residents = createResidents(
+      ['speaker', 'first', 'second'],
+      [
+        { x: 1, y: 1 },
+        { x: 2, y: 2 },
+        { x: 1, y: 0 }
+      ],
+      () => 0.1
+    )
+    const [speaker, first, second] = residents
+    const { byResident, step } = createResidentGreetings(world, residents)
+    // Both candidates approach at once. The second is in the speaker's cell.
+    first.x -= 1
+    second.y += 1
+    step(0.2, () => true)
+    expect(byResident.get(speaker.slug)?.second).toBe(first)
+    const available = (resident: typeof speaker) => resident !== second
+    first.x += 5 * TILE_SIZE
+    step(0.2, available)
+    expect(byResident.size).toBe(0)
+    first.x -= 5 * TILE_SIZE
+    step(0.2, available)
+    expect(byResident.get(speaker.slug)?.second).toBe(first)
   })
 
   it('lets neighbors walk alongside or away from each other without stopping', () => {

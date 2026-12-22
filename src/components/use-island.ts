@@ -1,5 +1,5 @@
 import { createClientOnlyFn } from '@tanstack/react-start'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { TownPostSummary } from '#/lib/blog-post'
 import {
   clampView,
@@ -60,11 +60,15 @@ export function useIsland({
   onPositions: (positions: ResidentScreen[], view: IslandView) => void
   onOutcome?: (outcome: EditOutcome) => void
 }) {
-  const [status, setStatus] = useState<IslandStatus>('loading')
+  const [rendererStatus, setRendererStatus] = useState<IslandStatus>('loading')
   const [size, setSize] = useState<SceneSize>({ width: 0, height: 0 })
   const [shared, setShared] = useState<ConnectionState | null>(null)
   // Bumped when an island first arrives (live or read-only), to start drawing.
   const [islandKey, setIslandKey] = useState(0)
+  const unavailable = rendererStatus === 'failed'
+  // Network failure is recoverable. Keep retrying while the reader uses
+  // the list, but release the socket if the scene itself cannot run.
+  const status = shared?.initialFailed && !islandKey ? 'failed' : rendererStatus
   const surface = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<IslandRenderer | null>(null)
@@ -83,16 +87,22 @@ export function useIsland({
   // The tile an edit just finished on: its "nothing to do here" is not news.
   const settledTile = useRef<{ x: number; y: number } | null>(null)
   const asBackdrop = useRef(backdrop)
-  useEffect(() => {
+  const deferredBuild = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
     asBackdrop.current = backdrop
     renderer.current?.setBackdrop(backdrop)
+    if (!backdrop) {
+      const resume = deferredBuild.current
+      deferredBuild.current = null
+      resume?.()
+    }
   }, [backdrop])
   const initialTarget = useRef(initialSlug)
   const latestPosts = useRef(posts)
   latestPosts.current = posts
   // Rebuild only when the set of posts really changes, not on every loader refresh.
   const postsKey = useMemo(
-    () => posts.map((post) => `${post.slug}@${post.residentSilhouette ?? ''}`).join('|'),
+    () => JSON.stringify(posts.map(({ slug, residentDesign }) => [slug, residentDesign])),
     [posts]
   )
 
@@ -156,20 +166,19 @@ export function useIsland({
     renderer.current?.updateTiles(changed)
   }, [])
 
-  // The shared island: one connection for the page's lifetime, kept across
-  // post modals and resident rebuilds.
+  // Share the connection across post modals and resident rebuilds.
   useEffect(() => {
+    if (unavailable) return
     let cancelled = false
-    let live: IslandConnection | null = null
-    const visibility = () => {
-      if (document.visibilityState === 'visible') live?.resume()
-    }
+    let disconnect: (() => void) | undefined
     // Fetch the renderer while the island itself is still on its way.
-    void loadRenderer().catch(() => {})
+    void loadRenderer().catch(() => {
+      if (!cancelled) setRendererStatus('failed')
+    })
     async function connect() {
       const module = await loadConnection()
       if (cancelled) return
-      live = module.createBrowserIslandConnection({
+      const live = module.createBrowserIslandConnection({
         island: (world) => {
           if (!island.current) {
             island.current = createIslandPreview(world)
@@ -219,7 +228,7 @@ export function useIsland({
       })
       connection.current = live
       setShared(live.state())
-      live.start()
+      disconnect = module.watchIslandVisibility(live, document)
       // Development only: lets browser checks compare what each visitor holds.
       if (import.meta.env.DEV) {
         const world = (target: IslandWorld | undefined) =>
@@ -229,53 +238,50 @@ export function useIsland({
         ;(window as unknown as Record<string, unknown>).__islandDebug = {
           confirmed: () => world(island.current?.confirmed),
           drawn: () => world(island.current?.drawn),
-          state: () => live?.state()
+          state: () => live.state()
         }
       }
-      document.addEventListener('visibilitychange', visibility)
     }
     void connect().catch((error) => {
       if (cancelled) return
-      live?.stop()
-      connection.current = null
       console.error('Island connection unavailable', error)
-      setStatus('failed')
+      setRendererStatus('failed')
     })
     return () => {
       cancelled = true
-      document.removeEventListener('visibilitychange', visibility)
-      live?.stop()
+      disconnect?.()
       connection.current = null
     }
-  }, [redraw])
-
-  // Nothing could be loaded in time: let the page fall back to the article list.
-  useEffect(() => {
-    if (shared?.initialFailed && !island.current) setStatus('failed')
-  }, [shared?.initialFailed])
+  }, [redraw, unavailable])
 
   useEffect(() => {
-    const world = island.current?.drawn
-    if (!world) return
+    if (!islandKey || unavailable) return
     let cancelled = false
-    setStatus('loading')
-    const currentPosts = latestPosts.current
-    const slugs = currentPosts.map((post) => post.slug)
-    residents.current = createResidents(slugs, layoutResidentHomes(slugs.length))
-    settleResidents(world, residents.current)
-    if (hadSize.current && !restoredView.current) setView(homeView(initialTarget.current))
+    setRendererStatus('loading')
     function fail() {
       if (cancelled) return
+      cancelled = true
       renderer.current?.dispose()
       renderer.current = null
-      setStatus('failed')
+      setRendererStatus('failed')
     }
-    void loadRenderer()
-      // Building the scene holds the main thread for a while, so let the page
-      // paint what it already has before starting.
-      .then((module) => afterNextPaint().then(() => module))
-      .then((module) => {
-        if (cancelled || !canvas.current) return
+    async function build() {
+      try {
+        const module = await loadRenderer()
+        await afterNextPaint()
+        const world = island.current?.drawn
+        if (cancelled || !canvas.current || !world) return
+        // A reader can open a post while the module or the first paint is
+        // pending. Keep applying patches, then build from the latest tiles.
+        if (asBackdrop.current) {
+          deferredBuild.current = build
+          return
+        }
+        const currentPosts = latestPosts.current
+        const slugs = currentPosts.map((post) => post.slug)
+        residents.current = createResidents(slugs, layoutResidentHomes(slugs.length))
+        settleResidents(world, residents.current)
+        if (hadSize.current && !restoredView.current) setView(homeView(initialTarget.current))
         renderer.current = module.createIslandRenderer(canvas.current, {
           world,
           residents: residents.current,
@@ -287,24 +293,25 @@ export function useIsland({
           },
           onFailure: fail
         })
-        renderer.current.setBackdrop(asBackdrop.current)
         renderer.current.setView(view.current, sizeRef.current)
         // Reveal the scene once its decoration meshes are available.
-        return renderer.current.ready.then(() => {
-          if (!cancelled) setStatus('ready')
-        })
-      })
-      .catch((error) => {
+        await renderer.current.ready
+        if (!cancelled) setRendererStatus('ready')
+      } catch (error) {
         if (cancelled) return
         console.error('Island renderer unavailable', error)
         fail()
-      })
+      }
+    }
+    if (asBackdrop.current) deferredBuild.current = build
+    else void build()
     return () => {
       cancelled = true
+      deferredBuild.current = null
       renderer.current?.dispose()
       renderer.current = null
     }
-  }, [postsKey, islandKey, setView, homeView])
+  }, [postsKey, islandKey, setView, homeView, unavailable])
 
   const editBlocked = useCallback(() => {
     const live = connection.current

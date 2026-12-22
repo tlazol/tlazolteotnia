@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import sharp from 'sharp'
 import type { Plugin } from 'vite'
 import { sortBlogPostsNewestFirst, toPublicBlogPost } from '../src/lib/blog-post.ts'
@@ -13,13 +14,10 @@ import {
   paintShimmer,
   SEA_TILE
 } from '../src/lib/island-loading.ts'
-import {
-  getResidentDesign,
-  getResidentSilhouetteOverrides,
-  type ResidentDesign
-} from '../src/lib/island-resident-design.ts'
+import { getResidentDesign, type ResidentDesign } from '../src/lib/island-resident-design.ts'
 import { type Locale, locales } from '../src/lib/locale.ts'
 import { readPosts } from './read-posts.ts'
+import { readResidentDesigns, registryPath, type ResidentDesignCache } from './resident-designs.ts'
 
 const fallbackRower: ResidentDesign = {
   hair: 'short',
@@ -33,7 +31,7 @@ const fallbackRower: ResidentDesign = {
 }
 
 // YAML and unpublished sources stay in the build process. The catalog and the
-// loading boat must agree on both ordering and the Japanese silhouette assignment.
+// loading boat must agree on both ordering and the Japanese resident assignment.
 async function readEditions(root: string) {
   async function read(locale: Locale) {
     const records = await readPosts(locale, root)
@@ -49,19 +47,21 @@ export function publishedContent(): Plugin {
   const artId = 'virtual:loading-art'
   const fontsId = 'virtual:title-fonts'
   const ids = [postsId, artId, fontsId]
+  const designCache: ResidentDesignCache = {}
   return {
     name: 'published-content',
+    sharedDuringBuild: true,
     resolveId(id) {
       if (ids.includes(id)) return `\0${id}`
     },
     // A new post can change both the newest rower and the title glyphs.
     hotUpdate({ file, modules }) {
       const path = relative(this.environment.config.root, file).replaceAll('\\', '/')
-      if (!/^content\/blog\/(ja|en)\/[^/]+\.md$/.test(path)) return
+      if (path !== registryPath && !/^content\/blog\/(ja|en)\/[^/]+\.md$/.test(path)) return
       const result = [...modules]
-      for (const id of ids) {
+      for (const id of path === registryPath ? [postsId, artId] : ids) {
         const mod = this.environment.moduleGraph.getModuleById(`\0${id}`)
-        if (mod) result.push(mod)
+        if (mod && !result.includes(mod)) result.push(mod)
       }
       return result
     },
@@ -69,10 +69,6 @@ export function publishedContent(): Plugin {
       if (!ids.some((name) => id === `\0${name}`)) return
       const { root, command } = this.environment.config
       const editions = await readEditions(root)
-      if (id === `\0${postsId}`) {
-        if (this.environment.name === 'client') this.error('Article bodies are server-only')
-        return `export default ${JSON.stringify(editions)}`
-      }
       // Content-addressed URLs are identical in the server and client builds.
       const assetUrl = (bytes: Buffer, name: string, mime: string) => {
         if (command === 'serve') return `data:${mime};base64,${bytes.toString('base64')}`
@@ -107,6 +103,23 @@ export function publishedContent(): Plugin {
         )
         return `export default ${JSON.stringify(Object.fromEntries(fonts))}`
       }
+      this.addWatchFile(join(root, registryPath))
+      const designs = await readResidentDesigns(
+        root,
+        editions.ja,
+        command === 'build' ? 'check' : 'preview',
+        designCache
+      )
+      if (id === `\0${postsId}`) {
+        if (this.environment.name === 'client') this.error('Article bodies are server-only')
+        // Keep the registry in the build process. Only published, non-default
+        // designs need to travel with the town's catalog.
+        const overrides = editions.ja
+          .filter(({ slug }) => !isDeepStrictEqual(designs.get(slug), getResidentDesign({ slug })))
+          .map(({ slug }) => [slug, designs.get(slug)])
+        return `export const residentOverrides = new Map(${JSON.stringify(overrides)})
+          export default ${JSON.stringify(editions)}`
+      }
       const image = async ({ data, width, height }: PixelBuffer) => {
         const bytes = await sharp(data, { raw: { width, height, channels: 4 } })
           .png({ compressionLevel: 9 })
@@ -115,13 +128,10 @@ export function publishedContent(): Plugin {
       }
       const sea = await image(paintSea())
       const shimmer = await image(paintShimmer())
-      const silhouettes = getResidentSilhouetteOverrides(editions.ja)
       const styles = await Promise.all(
         locales.map(async (locale) => {
           const slug = editions[locale][0]?.slug
-          const rower = slug
-            ? getResidentDesign({ slug, residentSilhouette: silhouettes.get(slug) })
-            : fallbackRower
+          const rower = (slug && designs.get(slug)) || fallbackRower
           return [
             locale,
             {

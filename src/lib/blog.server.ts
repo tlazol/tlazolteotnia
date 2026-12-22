@@ -1,16 +1,13 @@
-import editions from 'virtual:published-posts'
+import editions, { residentOverrides } from 'virtual:published-posts'
 import type { BlogPost, TownPostSummary } from '#/lib/blog-post'
-import { getResidentSilhouetteOverrides } from '#/lib/island-resident-design'
 import { getRelatedPosts } from '#/lib/related-posts'
 import { type Locale, otherLocale } from '#/lib/locale'
-
-const silhouettes = getResidentSilhouetteOverrides(editions.ja)
 
 function indexEdition(posts: BlogPost[]) {
   const summaries = posts.map(({ slug, title, date, description }): TownPostSummary => {
     const summary = { slug, title, date, description }
-    const residentSilhouette = silhouettes.get(slug)
-    return residentSilhouette === undefined ? summary : { ...summary, residentSilhouette }
+    const residentDesign = residentOverrides.get(slug)
+    return residentDesign === undefined ? summary : { ...summary, residentDesign }
   })
   return {
     posts,
