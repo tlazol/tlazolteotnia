@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { skillText } from '#/lib/ichiretsu/describe'
-import { enemyArts, paintEnemy } from '#/lib/ichiretsu/enemy-art'
+import { enemyArts, enemyUrl } from '#/lib/ichiretsu/enemy-art'
 import { type Battle, type Op, type Skill, simulate } from '#/lib/ichiretsu/engine'
 import { decodeLine, encodeLine } from '#/lib/ichiretsu/save'
 import { chapters, stages } from '#/lib/ichiretsu/stages'
@@ -127,11 +127,11 @@ describe('ichiretsu cast', () => {
   })
 
   it('can paint everyone, each with a look of their own', () => {
-    const pictures = units.map((unit, i) => paintUnit(unit, i).data.join())
+    const pictures = units.map((unit) => paintUnit(unit).data.join())
     expect(new Set(pictures).size).toBe(100)
     for (const stage of stages)
       for (const form of stage.battle.forms) expect(enemyArts).toContain(form.art)
-    for (const art of enemyArts) expect(paintEnemy(art).data.some((v) => v > 0)).toBe(true)
+    expect(new Set(enemyArts.map(enemyUrl)).size).toBe(enemyArts.length)
   })
 
   it('marks every status with its own character', () => {

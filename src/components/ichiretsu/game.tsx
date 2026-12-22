@@ -6,7 +6,7 @@ import { units } from '#/lib/ichiretsu/units'
 import { BattleScreen } from './battle'
 import { Codex } from './codex'
 import { kanji } from './parts'
-import { Sprite } from './sprite'
+import { FoeSprite, Sprite } from './sprite'
 
 type View = { at: 'lobby' } | { at: 'codex' } | { at: 'stage'; stage: Stage; order: string[] }
 
@@ -136,10 +136,7 @@ function Lobby({ save }: { save: Save }) {
                     data-cleared={!!save.best[stage.id] || undefined}
                   >
                     <span className="hi-stage__art">
-                      <Sprite
-                        kind="foe"
-                        id={stage.battle.forms[stage.battle.forms.length - 1].art}
-                      />
+                      <FoeSprite art={stage.battle.forms[stage.battle.forms.length - 1].art} />
                     </span>
                     <span className="hi-stage__id">{stage.id}</span>
                     <b>{stage.name}</b>

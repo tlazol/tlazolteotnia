@@ -118,6 +118,12 @@ export class Pixels {
     return this
   }
 
+  /** Lay another picture of the same size on top. */
+  over(top: Pixels) {
+    for (let i = 0; i < top.data.length; i += 4)
+      if (top.data[i + 3]) this.data.set(top.data.subarray(i, i + 4), i)
+  }
+
   /** Paint a picture given as text. A space leaves the pixel alone. */
   stamp(x: number, y: number, rows: readonly string[], colors: Record<string, Rgb>) {
     rows.forEach((row, j) => {

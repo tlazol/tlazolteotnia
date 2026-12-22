@@ -143,7 +143,8 @@ export function BattleScreen({
         const scene = createBattleScene(canvasRef.current, overlayRef.current, speed.current)
         sceneRef.current = scene
         scene.setTheme(chapterIndex)
-        scene.setFoe(stage.battle.forms[0].art)
+        void scene.setFoe(stage.battle.forms[0].art)
+        scene.preload(stage.battle.forms.map((form) => form.art))
         scene.setLine(order.map(getUnit))
       })
       // Without WebGL the cards, numbers and records still work.
@@ -173,7 +174,7 @@ export function BattleScreen({
     setSheet(false)
     setHud(opening(stage))
     setTurn(0)
-    sceneRef.current?.setFoe(stage.battle.forms[0].art)
+    void sceneRef.current?.setFoe(stage.battle.forms[0].art)
     sceneRef.current?.reset()
   }
 
@@ -203,7 +204,7 @@ export function BattleScreen({
     setLast({ order, result })
     setHud(opening(stage))
     const scene = sceneRef.current
-    scene?.setFoe(stage.battle.forms[0].art)
+    void scene?.setFoe(stage.battle.forms[0].art)
     scene?.reset()
     const artOf = (form: number) => stage.battle.forms[form].art
     for (const [i, item] of result.log.entries()) {
@@ -237,7 +238,7 @@ export function BattleScreen({
       if (better) update({ best: { ...save.best, [stage.id]: result.turns } })
     }
     const scene = sceneRef.current
-    scene?.setFoe(stage.battle.forms[final.after.form].art)
+    void scene?.setFoe(stage.battle.forms[final.after.form].art)
     await scene?.finish(result.won)
     if (token.current !== mine) return
     setPhase('done')
@@ -533,7 +534,7 @@ export function BattleScreen({
             if (!id)
               return (
                 <li key={`empty-${i}`} className="hi-slot" data-slot>
-                  <span>{kanji(i + 1)}</span>
+                  <span>{i + 1}</span>
                 </li>
               )
             const member = getUnit(id)
@@ -567,7 +568,7 @@ export function BattleScreen({
                     move(id, i + step)
                   }}
                 >
-                  <span className="hi-card__number">{kanji(i + 1)}</span>
+                  <span className="hi-card__number">{i + 1}</span>
                   <Sprite id={id} />
                   <span className="hi-card__name" data-long={member.name.length > 4 || undefined}>
                     {member.name}
