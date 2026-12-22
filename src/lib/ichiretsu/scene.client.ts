@@ -17,10 +17,11 @@ import {
   Scene,
   ShaderMaterial,
   SRGBColorSpace,
+  Texture,
   Vector3,
   WebGLRenderer
 } from 'three'
-import { paintEnemy } from './enemy-art.ts'
+import { enemyUrl } from './enemy-art.ts'
 import type { BattleEvent, Element, Team } from './engine.ts'
 import { mix, Pixels, type Rgb, ramp, rgb } from './pixels.ts'
 import { statuses } from './statuses.ts'
@@ -29,6 +30,11 @@ import type { Unit } from './units.ts'
 
 /** Sprite pixels per tile. */
 const TEXELS = 16
+/** Stage pixels one pixel of an enemy covers, before rounding to whole device pixels. */
+const FOE_PIXEL = 0.56
+/** How far above the middle of the ground the view is centered, in tiles. */
+const VIEW_LIFT = 1.5
+const MAX_LIFT = 3
 const COLUMNS = 5
 
 export type Speed = { value: number }
@@ -92,6 +98,23 @@ function textureOf(p: Pixels) {
   return texture
 }
 
+/** A baked picture. The browser keeps the file; each actor owns its texture. */
+async function pictureOf(art: string) {
+  const image = new Image()
+  image.src = enemyUrl(art)
+  await image.decode()
+  return image
+}
+function textureOfImage(image: HTMLImageElement) {
+  const texture = new Texture(image)
+  texture.colorSpace = SRGBColorSpace
+  texture.magFilter = NearestFilter
+  texture.minFilter = NearestFilter
+  texture.generateMipmaps = false
+  texture.needsUpdate = true
+  return texture
+}
+
 const ease = (t: number) => 1 - (1 - t) ** 3
 
 class Actor {
@@ -103,14 +126,16 @@ class Actor {
   readonly phase = Math.random() * 6
   home = new Vector3()
   constructor(
-    p: Pixels,
+    picture: Texture<{ width: number; height: number }>,
     shadowTexture: DataTexture,
     camera: OrthographicCamera,
     /** How many of the stage's pixels one pixel of the picture covers. */
-    pixel = 1
+    pixel: number,
+    /** The shadow's width, as a share of the picture's. */
+    shade: number
   ) {
-    const width = (p.width * pixel) / TEXELS
-    this.fullHeight = (p.height * pixel) / TEXELS
+    const width = (picture.image.width * pixel) / TEXELS
+    this.fullHeight = (picture.image.height * pixel) / TEXELS
     const geometry = new PlaneGeometry(width, this.fullHeight)
     geometry.translate(0, this.fullHeight / 2, 0)
     this.body = new Mesh(
@@ -119,7 +144,7 @@ class Actor {
         vertexShader,
         fragmentShader,
         uniforms: {
-          map: { value: textureOf(p) },
+          map: { value: picture },
           tint: { value: [1, 1, 1] },
           flash: { value: 0 },
           dim: { value: 0 },
@@ -128,7 +153,6 @@ class Actor {
       })
     )
     this.body.quaternion.copy(camera.quaternion)
-    const shade = pixel === 1 ? 0.8 : 0.5
     this.shadow = new Mesh(
       new PlaneGeometry(width * shade, width * shade),
       new MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false })
@@ -245,7 +269,15 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
   let texelOnDevice = 1
   let ids: string[] = []
   let foe: Actor | null = null
+  const target = new Vector3(0, 0, -0.6)
+  const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
+  let halfHeight = 1
+  let lift = VIEW_LIFT
+  let wantedLift = VIEW_LIFT
   let foeArt = ''
+  /** Settles once the enemy asked for last is on stage. */
+  let arrival: Promise<void> = Promise.resolve()
+  const pictures = new Map<string, Promise<HTMLImageElement>>()
   const actors = new Map<string, Actor>()
 
   const slotPosition = (i: number, count: number) => {
@@ -278,7 +310,7 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
       const [x, z] = slotPosition(i, next.length)
       let actor = actors.get(unit.id)
       if (!actor) {
-        actor = new Actor(paintUnit(unit), shadowTexture, camera, UNIT_PIXEL)
+        actor = new Actor(textureOf(paintUnit(unit)), shadowTexture, camera, UNIT_PIXEL, 0.5)
         actors.set(unit.id, actor)
         scene.add(actor.group)
         actor.place(x, z)
@@ -305,17 +337,60 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
     })
   }
 
+  /**
+   * Whole device pixels per pixel, as many as fit under the top edge. A tall enemy also moves
+   * the view up, as far as the line at the front stays in sight.
+   */
+  function frameFoe() {
+    let lift = VIEW_LIFT
+    if (foe) {
+      const feet = foe.home.clone().sub(target).dot(up)
+      let pixels = Math.max(1, Math.round(FOE_PIXEL * texelOnDevice))
+      const top = () => {
+        if (foe) foe.size = pixels / texelOnDevice
+        return feet + (foe?.height ?? 0) + 0.4
+      }
+      while (top() > halfHeight + MAX_LIFT && pixels > 1) pixels--
+      lift = Math.min(MAX_LIFT, Math.max(VIEW_LIFT, top() - halfHeight))
+    }
+    wantedLift = lift
+  }
+
+  function loadFoe(art: string) {
+    let picture = pictures.get(art)
+    if (!picture) {
+      picture = pictureOf(art)
+      pictures.set(art, picture)
+      // A dropped connection may be back by the next battle.
+      picture.catch(() => pictures.delete(art))
+    }
+    return picture
+  }
+
   function setFoe(art: string) {
-    if (art === foeArt && foe) {
-      foe.melt = 0
-      foe.dim = 0
-      return
+    if (art === foeArt) {
+      if (foe) {
+        foe.melt = 0
+        foe.dim = 0
+      }
+      return arrival
     }
     foe?.dispose()
-    foe = new Actor(paintEnemy(art), shadowTexture, camera)
-    foe.place(0, -4.4)
+    foe = null
     foeArt = art
-    scene.add(foe.group)
+    arrival = loadFoe(art).then(
+      (image) => {
+        if (disposed || foeArt !== art) return
+        foe = new Actor(textureOfImage(image), shadowTexture, camera, 1, 0.8)
+        foe.place(0, -4.4)
+        frameFoe()
+        scene.add(foe.group)
+      },
+      () => {
+        if (foeArt === art) foeArt = ''
+      }
+    )
+    return arrival
   }
 
   function reset() {
@@ -416,6 +491,7 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
 
   /** Play one thing that happened. Resolves when the next one may start. */
   async function show(event: BattleEvent, art: (form: number) => string): Promise<void> {
+    await arrival
     if (disposed) return
     switch (event.type) {
       case 'act': {
@@ -522,8 +598,8 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
             old.melt = t
           })
         }
-        setFoe(art(event.form))
-        const next = foe
+        await setFoe(art(event.form))
+        const next = foe as Actor | null
         if (!next) return
         await tween(0.35, (t) => {
           next.group.position.y = (1 - ease(t)) * 7
@@ -560,6 +636,7 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
   }
 
   async function finish(won: boolean) {
+    await arrival
     if (won && foe) {
       const fallen = foe
       burst(middle(fallen), 'holy', 120, 2.4)
@@ -597,8 +674,12 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
   }
 
   // ---- The frame -------------------------------------------------------------
-  const target = new Vector3(0, 0, -0.6)
   const offset = new Vector3(40, 34, 40)
+  function look() {
+    camera.top = halfHeight + lift
+    camera.bottom = lift - halfHeight
+    camera.updateProjectionMatrix()
+  }
   function resize() {
     const box = canvas.getBoundingClientRect()
     if (!box.width || !box.height) return
@@ -613,11 +694,12 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
     const texel = texelOnDevice / ratio
     for (const actor of line) actor.size = allySize()
     const perTile = texel * TEXELS
+    halfHeight = height / 2 / perTile
+    frameFoe()
+    lift = wantedLift
     camera.left = -width / 2 / perTile
     camera.right = width / 2 / perTile
-    camera.top = height / 2 / perTile + 1.5
-    camera.bottom = -height / 2 / perTile + 1.5
-    camera.updateProjectionMatrix()
+    look()
     dustMaterial.size = Math.max(2, Math.round(texel * 1.6)) * ratio
   }
   const observer = new ResizeObserver(resize)
@@ -658,6 +740,11 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
         actor.body.scale.y = 1 + (Math.sin(now / 260 + actor.phase) > 0.2 ? 0 : -1 / 36)
       if (foe) foe.body.scale.y = 1 + Math.sin(now / 520) * 0.018
     }
+    if (lift !== wantedLift) {
+      const near = Math.abs(wantedLift - lift) < 0.02
+      lift = near ? wantedLift : lift + (wantedLift - lift) * Math.min(1, dt * 6)
+      look()
+    }
     shake = Math.max(0, shake - dt * 1.3)
     camera.position.copy(offset).add(target)
     if (shake) {
@@ -677,6 +764,10 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
   return {
     setTheme,
     setLine,
+    /** Fetch the later forms before they are needed. */
+    preload: (arts: string[]) => {
+      for (const art of arts) loadFoe(art).catch(() => {})
+    },
     setFoe,
     reset,
     show,

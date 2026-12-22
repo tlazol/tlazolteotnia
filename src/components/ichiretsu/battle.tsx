@@ -143,7 +143,8 @@ export function BattleScreen({
         const scene = createBattleScene(canvasRef.current, overlayRef.current, speed.current)
         sceneRef.current = scene
         scene.setTheme(chapterIndex)
-        scene.setFoe(stage.battle.forms[0].art)
+        void scene.setFoe(stage.battle.forms[0].art)
+        scene.preload(stage.battle.forms.map((form) => form.art))
         scene.setLine(order.map(getUnit))
       })
       // Without WebGL the cards, numbers and records still work.
@@ -173,7 +174,7 @@ export function BattleScreen({
     setSheet(false)
     setHud(opening(stage))
     setTurn(0)
-    sceneRef.current?.setFoe(stage.battle.forms[0].art)
+    void sceneRef.current?.setFoe(stage.battle.forms[0].art)
     sceneRef.current?.reset()
   }
 
@@ -203,7 +204,7 @@ export function BattleScreen({
     setLast({ order, result })
     setHud(opening(stage))
     const scene = sceneRef.current
-    scene?.setFoe(stage.battle.forms[0].art)
+    void scene?.setFoe(stage.battle.forms[0].art)
     scene?.reset()
     const artOf = (form: number) => stage.battle.forms[form].art
     for (const [i, item] of result.log.entries()) {
@@ -237,7 +238,7 @@ export function BattleScreen({
       if (better) update({ best: { ...save.best, [stage.id]: result.turns } })
     }
     const scene = sceneRef.current
-    scene?.setFoe(stage.battle.forms[final.after.form].art)
+    void scene?.setFoe(stage.battle.forms[final.after.form].art)
     await scene?.finish(result.won)
     if (token.current !== mine) return
     setPhase('done')

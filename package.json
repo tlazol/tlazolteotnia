@@ -27,6 +27,7 @@
     "validate:content": "tsx scripts/validate-content.ts",
     "residents": "tsx scripts/resident-designs.ts",
     "ichiretsu": "tsx scripts/ichiretsu-balance.ts",
+    "ichiretsu:foes": "tsx scripts/ichiretsu-foes/bake.ts",
     "og": "tsx scripts/generate-og-images.tsx",
     "postog": "npm run residents",
     "og:check": "tsx scripts/generate-og-images.tsx --check",
