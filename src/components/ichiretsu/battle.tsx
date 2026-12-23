@@ -192,6 +192,7 @@ export function BattleScreen({
 
   function change(next: string[]) {
     backToPlan()
+    if (unit && !next.includes(unit.id)) setPanel(null)
     setOrder(next)
     update({ orders: { ...save.orders, [stage.id]: next } })
   }
@@ -351,8 +352,37 @@ export function BattleScreen({
   const best = save.best[stage.id]
   const nextSpeed = save.speed === 4 ? 1 : save.speed * 2
 
+  function closeUnit() {
+    lineRef.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus()
+    setPanel(null)
+  }
+
+  // A non-modal dialog leaves focus on the cards so arrow keys still work.
+  useEffect(() => {
+    if (!unit || status) return
+    function dismissUnit(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      closeUnit()
+    }
+    document.addEventListener('keydown', dismissUnit)
+    return () => document.removeEventListener('keydown', dismissUnit)
+  }, [unit, status])
+
   return (
-    <main className="hi-battle" data-chapter={stage.chapter + 1} data-phase={phase}>
+    <main
+      className="hi-battle"
+      data-chapter={stage.chapter + 1}
+      data-phase={phase}
+      onClick={(event) => {
+        if (
+          unit &&
+          event.target instanceof Element &&
+          !event.target.closest('dialog, button, .hi-lineup')
+        )
+          closeUnit()
+      }}
+    >
       <header className="hi-bar">
         <button type="button" className="hi-tool" onClick={leave}>
           ‹ 面を選ぶ
@@ -405,9 +435,9 @@ export function BattleScreen({
               戦闘結果
             </button>
           </>
-        ) : (
-          <p>{order.length ? stage.lead : '「編成」か空き枠の「＋」で味方を追加してください。'}</p>
-        )}
+        ) : !order.length ? (
+          <p>「編成」か空き枠の「＋」で味方を追加してください。</p>
+        ) : null}
       </div>
 
       <canvas className="hi-stage" ref={canvasRef} aria-hidden="true" tabIndex={-1} />
@@ -601,6 +631,8 @@ export function BattleScreen({
                   }
                   style={{ '--role': roles[member.role].color } as React.CSSProperties}
                   aria-haspopup="dialog"
+                  aria-expanded={unit?.id === id}
+                  aria-controls={unit?.id === id ? 'hi-unit-panel' : undefined}
                   aria-label={`${at}手目 ${member.name}。${skillText(member.ops)}${dealt ? `。敵に合計${dealt}ダメージ` : ''}`}
                   disabled={phase === 'play'}
                   onPointerDown={startDrag}
@@ -608,7 +640,8 @@ export function BattleScreen({
                   onPointerUp={(event) => dragCard(event, i)}
                   onLostPointerCapture={() => setDrag(null)}
                   onClick={(event) => {
-                    if (!press.current.moved || event.detail === 0) setPanel({ unit: id })
+                    if (!press.current.moved || event.detail === 0)
+                      setPanel(unit?.id === id ? null : { unit: id })
                   }}
                   onKeyDown={(event) => {
                     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
@@ -681,53 +714,39 @@ export function BattleScreen({
         </Window>
       )}
       {unit && (
-        <Window title="技の詳細" close={close}>
-          <UnitDetail unit={unit}>
-            {phase === 'done' &&
-              last &&
-              last.result.log.map(
-                (item, i) =>
-                  item.slot === slot && (
-                    <button
-                      type="button"
-                      key={i}
-                      className="hi-tool"
-                      onClick={() => setPanel({ record: i })}
-                    >
-                      {i + 1}手目の記録
-                    </button>
-                  )
-              )}
-          </UnitDetail>
-          <div className="hi-edits">
+        <div className="hi-inspector">
+          <dialog open id="hi-unit-panel" className="hi-window hi-unit-panel" aria-label="技の詳細">
             <button
               type="button"
-              className="hi-tool"
-              disabled={slot === 0}
-              onClick={() => stepBy(slot, -1)}
+              className="hi-tool hi-unit-panel__close"
+              onClick={closeUnit}
+              aria-label="閉じる"
             >
-              ‹ 前へ
+              ✕
             </button>
-            <span aria-live="polite">
-              <b>{slot + 1}</b>番目 / {order.length}人
-            </span>
-            <button
-              type="button"
-              className="hi-tool"
-              disabled={slot === order.length - 1}
-              onClick={() => stepBy(slot, 1)}
-            >
-              後ろへ ›
-            </button>
+            <UnitDetail key={unit.id} unit={unit}>
+              {phase === 'done' &&
+                last &&
+                last.result.log.map(
+                  (item, i) =>
+                    item.slot === slot && (
+                      <button
+                        type="button"
+                        key={i}
+                        className="hi-tool"
+                        onClick={() => setPanel({ record: i })}
+                      >
+                        {i + 1}手目の記録
+                      </button>
+                    )
+                )}
+            </UnitDetail>
             {picking && (
-              <div className="hi-edits__party">
+              <div className="hi-edits">
                 <button
                   type="button"
                   className="hi-tool"
-                  onClick={() => {
-                    change(order.filter((id) => id !== unit.id))
-                    close()
-                  }}
+                  onClick={() => change(order.filter((id) => id !== unit.id))}
                 >
                   外す
                 </button>
@@ -740,8 +759,8 @@ export function BattleScreen({
                 </button>
               </div>
             )}
-          </div>
-        </Window>
+          </dialog>
+        </div>
       )}
       {detail && 'record' in detail && last && (
         <RecordBook

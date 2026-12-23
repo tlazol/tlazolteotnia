@@ -65,8 +65,10 @@
 /* Crop the sides on narrow screens and the floor on very wide battlefields. */
 .hi-stages, .hi-battle {
   container-type: size;
-  overflow: hidden;
 }
+.hi-stages { overflow: hidden }
+/* Focusing a card must not pan the lineup into the off-screen scenery. */
+.hi-battle { overflow: clip }
 .hi-stages:not([data-chapter="1"])::before, .hi-battle:not([data-chapter="1"])::before {
   inset: 20% auto auto 50%;
   translate: -50% -20%;
@@ -248,6 +250,7 @@
   line-height: 1.4;
   text-wrap: balance;
 }
+.hi-caption:empty { height: 0 }
 .hi-caption b { color: var(--gold-pale) }
 .hi-caption p b { margin-right: 0.7em }
 .hi-stage {
@@ -660,11 +663,12 @@
   white-space: nowrap;
 }
 .hi-card__name[data-long] { font-size: min(18cqw, 13px) }
+.hi-line .hi-card[aria-expanded="true"],
 .hi-line .hi-card[data-state="acting"] {
-  translate: 0 -4px;
-  box-shadow: 0 0 0 3px var(--gold), 0 0 15px #ffbb4488;
   background: #fff4c4;
+  box-shadow: 0 0 0 3px var(--gold), 0 0 15px #ffbb4488;
 }
+.hi-line .hi-card[data-state="acting"] { translate: 0 -4px }
 .hi-line .hi-card[data-state="dragging"] { cursor: grabbing; opacity: 0.35 }
 .hi-line [data-drop="swap"] .hi-card {
   background: #d0fff1;
@@ -762,17 +766,10 @@
 .hi-fight:focus-visible::before { background: #5c1823; inset: 5px 6px }
 .hi-edits {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
   gap: 8px;
   border-top: 1px solid var(--line);
-  padding-top: 12px;
-  font-size: 13px;
+  padding-top: 10px;
 }
-.hi-edits span { text-align: center; min-width: 7em }
-.hi-edits b { color: var(--gold-pale); font-size: 17px }
-.hi-edits__party { display: flex; gap: 8px; flex: 2 1 130px }
 .hi-edits .hi-tool { flex: 1; min-width: 5em; padding: 0 6px; min-height: 38px }
 .hi-detail__art.is-foe { background: #6c2234; text-align: center }
 .hi-detail__art.is-foe .hi-foe { height: 68px; object-fit: contain }
@@ -1241,4 +1238,54 @@
   .hi-result__actions .hi-button { flex: 1 }
   .hi-detail__skill { margin: 6px 0 }
   .hi-detail__art { width: 64px }
+}
+
+/* Keep the entire line available for dragging, even with four rows of cards. */
+.hi-inspector {
+  grid-area: field;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  container: inspector / size;
+}
+.hi-window.hi-unit-panel {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  width: min(100% - 24px, 390px);
+  max-height: calc(100% - 16px);
+  padding: 14px;
+  gap: 10px;
+}
+.hi-unit-panel .hi-unit-panel__close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 1;
+  min-width: 36px;
+}
+.hi-unit-panel .hi-detail__head { padding-right: 38px; gap: 10px }
+.hi-unit-panel .hi-detail__art { width: 64px; flex: none; padding: 3px }
+.hi-unit-panel .hi-detail__head h3 { font-size: 20px }
+.hi-unit-panel .hi-detail__skill { margin: 8px 0 0; font-size: 15px }
+.hi-unit-panel .hi-detail__skill:not(:last-child) { margin-bottom: 8px }
+@media (min-width: 1080px) and (min-height: 621px) {
+  .hi-window.hi-unit-panel { width: clamp(324px, 26vw, 390px); margin-left: var(--inset) }
+}
+@media (max-height: 680px) {
+  .hi-inspector { grid-area: 1 / 1 / lineup-start / -1 }
+}
+@container inspector (height < 310px) {
+  .hi-window.hi-unit-panel { padding: 8px 10px; gap: 6px }
+  .hi-unit-panel .hi-detail__art { width: 46px }
+  .hi-unit-panel .hi-detail__head h3 { font-size: 16px }
+  .hi-unit-panel .hi-detail__skill { font-size: 14px; margin-top: 5px; line-height: 1.35 }
+  .hi-unit-panel .hi-edits { padding-top: 5px; gap: 5px }
+  .hi-unit-panel .hi-tool { min-height: 30px }
+}
+@container inspector (height < 310px) and (width >= 560px) {
+  .hi-window.hi-unit-panel { width: min(100% - 24px, 740px) }
+  .hi-unit-panel .hi-detail { padding-right: 42px }
+  .hi-unit-panel .hi-detail__head { padding: 0 }
 }
