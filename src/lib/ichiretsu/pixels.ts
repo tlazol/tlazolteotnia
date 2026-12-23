@@ -1,5 +1,4 @@
-// A small pixel-art kit: every ally and enemy is painted from these at load time,
-// so a hundred characters cost no image downloads.
+// A small pixel-art kit for the allies and status icons. Enemies use baked sprites.
 
 export type Rgb = readonly [number, number, number]
 export type Ramp = readonly [Rgb, Rgb, Rgb, Rgb]

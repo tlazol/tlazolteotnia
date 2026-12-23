@@ -4,13 +4,16 @@ import {
   FROG_DAMAGE,
   HIT_CAP,
   LEECH_DAMAGE,
+  MINE_DAMAGE,
   opposites,
   SHOCK_DAMAGE,
+  SPRING_HEAL,
   type StatusId,
   statusCount,
   statuses,
   statusIds,
-  statusIndex
+  statusIndex,
+  TRAP_DAMAGE
 } from './statuses.ts'
 
 // The battle is a pure function of the order the player chose. Nothing here is random
@@ -139,11 +142,10 @@ export type Result = {
 const I = statusIndex
 const BUFFS: number[] = []
 const DEBUFFS: number[] = []
-const TURNS: number[] = []
 statusIds.forEach((id, i) => {
   ;(statuses[id].kind === 'buff' ? BUFFS : DEBUFFS).push(i)
-  if (statuses[id].decay === 'turn') TURNS.push(i)
 })
+const timed = statusIds.map((id) => statuses[id].decay === 'turn')
 const isDebuff = statusIds.map((id) => statuses[id].kind === 'debuff')
 const flips = opposites.map(([a, b]) => [I[a], I[b]] as const)
 const BLOCKERS = [I.stun, I.freeze, I.sleep, I.paralyze, I.petrify]
@@ -152,8 +154,24 @@ const MAX_AMOUNT = 9999
 const BLADES: readonly (readonly [number, Element])[] = [
   [I.fireblade, 'fire'],
   [I.iceblade, 'ice'],
-  [I.boltblade, 'bolt']
+  [I.boltblade, 'bolt'],
+  [I.holyblade, 'holy'],
+  [I.darkblade, 'dark']
 ]
+const elementalPower: Record<Element, StatusId> = {
+  fire: 'ember',
+  ice: 'sleet',
+  bolt: 'spark',
+  holy: 'radiance',
+  dark: 'abyss'
+}
+const elementalWeakness: Record<Element, StatusId> = {
+  fire: 'oil',
+  ice: 'frostbite',
+  bolt: 'conductor',
+  holy: 'judgment',
+  dark: 'eclipse'
+}
 export const elementNames: Record<Element, string> = {
   fire: '炎',
   ice: '氷',
@@ -185,6 +203,9 @@ function resolveBattle(
 ): Result {
   const hp = [battle.hp, battle.forms[0].hp]
   let amounts = [new Int16Array(statusCount), new Int16Array(statusCount)]
+  // Only a few timers are running at once. Keep the end-of-turn scan independent
+  // of the size of the glossary, even over millions of solver runs.
+  let timers: number[][] = [[], []]
   // A status that just landed neither fires nor counts down until the next turn.
   let fresh = [new Uint8Array(statusCount), new Uint8Array(statusCount)]
   let form = 0
@@ -216,14 +237,26 @@ function resolveBattle(
     return n
   }
 
+  function start(team: Team, initial?: StatusAmounts) {
+    timers[team].length = 0
+    for (const id in initial) {
+      const i = I[id as StatusId]
+      amounts[team][i] = initial[id as StatusId] ?? 0
+      if (timed[i]) timers[team].push(i)
+    }
+  }
+
   function set(team: Team, i: number, n: number) {
     const value = Math.min(MAX_AMOUNT, Math.max(0, n))
+    // A cleared timer may have been started again before the end of this turn.
+    if (timed[i] && value && !amounts[team][i] && !timers[team].includes(i)) timers[team].push(i)
     if (action && i !== I.combo && value > amounts[team][i])
       action.given[team][statusIds[i]] = value
     amounts[team][i] = value
   }
 
   function give(team: Team, i: number, n: number) {
+    if (over) return
     const own = amounts[team]
     if (isDebuff[i]) {
       if (active(team, I.immunity)) {
@@ -238,6 +271,7 @@ function resolveBattle(
     if (!own[i]) fresh[team][i] = 1
     set(team, i, own[i] + n)
     say?.({ type: 'status', team, status: statusIds[i], n: own[i] })
+    if (!isDebuff[i] && active(team, I.curse)) hurt(team, 6, 'curse')
   }
 
   function enter(next: number) {
@@ -247,7 +281,7 @@ function resolveBattle(
     hp[FOE] = spec.hp
     amounts[FOE].fill(0)
     fresh[FOE].fill(0)
-    for (const id in spec.start) amounts[FOE][I[id as StatusId]] = spec.start[id as StatusId] ?? 0
+    start(FOE, spec.start)
     actIndex = 0
     wait = spec.acts[0]?.wait ?? 0
   }
@@ -283,7 +317,10 @@ function resolveBattle(
 
   function hurt(team: Team, amount: number, by: StatusId) {
     if (over || amount <= 0) return
-    const taken = lower(team, active(team, I.vulnerable) ? amount * 2 : amount)
+    if (active(team, I.vulnerable)) amount *= 2
+    if (active(team, I.peril)) amount *= 2
+    if (active(team, I.shelter)) amount = Math.floor(amount / 2)
+    const taken = lower(team, amount)
     say?.({ type: 'hurt', team, amount: taken, hp: hp[team], by })
     const linked = active(team, I.link) > 0
     settle(team)
@@ -301,6 +338,8 @@ function resolveBattle(
 
   function heal(team: Team, n: number) {
     if (over || n <= 0) return
+    if (active(team, I.grace)) n *= 2
+    if (active(team, I.thirst)) n = Math.floor(n / 2)
     if (active(team, I.undead)) {
       hurt(team, n, 'undead')
       return
@@ -312,6 +351,10 @@ function resolveBattle(
     const amount = Math.min(n, maxHp(team) - hp[team])
     hp[team] += amount
     say?.({ type: 'heal', team, amount, hp: hp[team] })
+    if (amount && active(team, I.debt)) {
+      amounts[team][I.debt] = 0
+      say?.({ type: 'note', team, text: '血の契約を解除' })
+    }
   }
 
   function count(team: Team, list: number[]) {
@@ -346,6 +389,11 @@ function resolveBattle(
 
   function attack(team: Team, to: Team, op: Extract<Op, { do: 'hit' }>) {
     const own = amounts[team]
+    const formBefore = form
+    if (active(team, I.backfire)) {
+      hurt(team, 8, 'backfire')
+      if (over || form !== formBefore) return
+    }
     let target = to
     if (active(team, I.confuse)) {
       own[I.confuse]--
@@ -367,15 +415,26 @@ function resolveBattle(
     const charge = active(team, I.charge) > 0
     const crit = active(team, I.crit) > 0
     const multi = active(team, I.multi) > 0
+    const echo = active(team, I.echo) > 0
     if (charge) own[I.charge]--
     if (crit) own[I.crit]--
     if (multi) own[I.multi]--
+    if (echo) own[I.echo]--
     const pierce = !!op.pierce || crit || active(team, I.pierce) > 0
     const sure = !!op.sure || active(team, I.truesight) > 0
     const power = op.power + (op.scale ? scaled(team, op.scale) : 0)
-    const times = (op.times ?? 1) * (multi ? 2 : 1)
+    const times = (op.times ?? 1) * (multi ? 2 : 1) + (echo ? 1 : 0)
+    const powerUp = element && elementalPower[element]
+    const weakness = element && elementalWeakness[element]
+    const blocked =
+      physical && active(team, I.disarm)
+        ? 'disarm'
+        : element && active(team, I.seal)
+          ? 'seal'
+          : undefined
+    if (blocked) own[I[blocked]]--
 
-    for (let shot = 0; shot < times && !over; shot++) {
+    for (let shot = 0; shot < times && !over && form === formBefore; shot++) {
       const it = amounts[target]
       const spec = battle.forms[form]
       const terms: string[] = []
@@ -390,6 +449,10 @@ function resolveBattle(
           terms: [text],
           result: 'miss'
         })
+      if (blocked) {
+        miss(statuses[blocked].name)
+        continue
+      }
       if (!sure) {
         if (physical && active(team, I.blind)) {
           miss('暗闇')
@@ -401,11 +464,38 @@ function resolveBattle(
           continue
         }
       }
+      const defended =
+        physical && active(target, I.parry)
+          ? 'parry'
+          : element && active(target, I.veil)
+            ? 'veil'
+            : undefined
+      if (defended) {
+        it[I[defended]]--
+        miss(statuses[defended].name)
+        continue
+      }
       let damage = power + active(team, I.strength) + active(target, I.sunder)
       if (say) {
         terms.push(`威力${power}`)
         if (own[I.strength]) terms.push(`力＋${own[I.strength]}`)
         if (it[I.sunder]) terms.push(`鎧くだき＋${it[I.sunder]}`)
+      }
+      const add = (id: StatusId, n: number) => {
+        damage += n
+        if (say) terms.push(`${statuses[id].name}${n < 0 ? '－' : '＋'}${Math.abs(n)}`)
+      }
+      if (powerUp && active(team, I[powerUp])) add(powerUp, own[I[powerUp]])
+      if (hp[target] === maxHp(target) && active(team, I.opening)) add('opening', 12)
+      if (times === 1 && active(team, I.precision)) add('precision', 10)
+      if (times > 1 && active(team, I.barrage)) add('barrage', 2)
+      if (own[I.combo] && active(team, I.cadence)) add('cadence', 3 * active(team, I.combo))
+      if (active(team, I.ambition)) add('ambition', 2 * count(team, BUFFS))
+      if (active(team, I.vendetta)) add('vendetta', 4 * count(team, DEBUFFS))
+      if (active(team, I.attrition)) add('attrition', -own[I.attrition])
+      if (active(target, I.mark)) {
+        it[I.mark]--
+        add('mark', 10)
       }
       const times2 = (on: unknown, factor: number, label: string) => {
         if (!on) return
@@ -417,8 +507,11 @@ function resolveBattle(
       times2(charge, 3, 'ためる')
       times2(crit, 2, '会心')
       times2(active(team, I.berserk), 2, '狂化')
+      times2(hp[team] === maxHp(team) && active(team, I.vigor), 2, '万全')
+      times2(hp[target] * 2 <= maxHp(target) && active(team, I.hunt), 2, '追い打ち')
       times2(hp[team] * 2 <= maxHp(team) && active(team, I.desperation), 2, '背水')
       times2(active(team, I.weak), 0.5, '脱力')
+      times2(element && active(team, I.haze), 0.5, 'かすみ')
       times2(physical && active(team, I.burn), 0.5, 'やけど')
       times2(physical && active(team, I.mini), 0.25, '小人')
       times2(active(target, I.vulnerable), 2, '脆弱')
@@ -426,7 +519,14 @@ function resolveBattle(
       times2(element && active(target, I.expose), 2, '弱点露出')
       times2(element === 'bolt' && active(target, I.wet), 2, '水ぬれ')
       times2(element === 'fire' && active(target, I.wet), 0.5, '水ぬれ')
-      times2(element === 'fire' && active(target, I.oil), 3, '油まみれ')
+      if (weakness && active(target, I[weakness])) {
+        times2(true, 3, statuses[weakness].name)
+        it[I[weakness]]--
+      }
+      if (physical && active(target, I.brittle)) {
+        times2(true, 2, 'ひび割れ')
+        it[I.brittle]--
+      }
       times2(element === 'holy' && active(target, I.undead), 2, 'ゾンビ')
       times2(physical && active(target, I.mini), 2, '相手の小人')
       times2(physical && active(target, I.freeze), 2, '凍結')
@@ -451,7 +551,6 @@ function resolveBattle(
         damage = HIT_CAP
         if (say) terms.push(`金剛で${HIT_CAP}まで`)
       }
-      if (element === 'fire' && it[I.oil]) it[I.oil]--
       if (physical && it[I.freeze]) it[I.freeze]--
       it[I.sleep] = 0
 
@@ -464,13 +563,17 @@ function resolveBattle(
         if (say) terms.push('反射')
       }
       const hurtOnes = amounts[victim]
+      if (active(victim, I.armor)) {
+        const reduced = Math.min(damage, hurtOnes[I.armor])
+        damage -= reduced
+        if (say) terms.push(`装甲－${reduced}`)
+      }
       if (!pierce && active(victim, I.barrier)) {
         const blocked = Math.min(damage, hurtOnes[I.barrier])
         hurtOnes[I.barrier] -= blocked
         damage -= blocked
         if (say) terms.push(`障壁－${blocked}`)
       }
-      const formBefore = form
       const taken = lower(victim, damage)
       say?.({
         type: 'hit',
@@ -485,13 +588,28 @@ function resolveBattle(
       const linked = active(victim, I.link) > 0
       settle(victim)
       if (linked) share(victim, taken)
-      if (victim !== team && active(team, I.drain)) heal(team, Math.floor(taken / 2))
-      if (over) return
+      // A finishing blow still rewards the attacker. If link, undead or curse
+      // defeats an attacking enemy, its successor gets none of those rewards.
+      if (victim !== team) {
+        if (team === FOE && form !== formBefore) return
+        if (active(team, I.drain)) heal(team, Math.floor(taken / 2))
+        if (team === FOE && form !== formBefore) return
+        if (active(team, I.mending)) heal(team, 3)
+        if (team === FOE && form !== formBefore) return
+        if (active(team, I.bolster)) give(team, I.barrier, 3)
+        if (team === FOE && form !== formBefore) return
+        if (active(team, I.fervor)) give(team, I.strength, 1)
+      }
       // The rest of the attack was aimed at a body that is gone.
-      if (form !== formBefore) return
+      if (form !== formBefore || over) return
       if (victim !== target) continue
       if (active(team, I.toxic)) give(target, I.poison, 2)
+      if (active(team, I.shred)) give(target, I.sunder, 1)
+      if (active(target, I.fracture)) give(target, I.sunder, 2)
+      if (element === 'fire' && active(target, I.kindling)) give(target, I.burn, 2)
+      if (element === 'ice' && active(target, I.shatter)) give(target, I.sunder, 5)
       if (active(target, I.rage)) give(target, I.strength, 2)
+      if (form !== formBefore || over) return
       if (active(target, I.bleed)) {
         const n = it[I.bleed]--
         hurt(target, n, 'bleed')
@@ -502,8 +620,23 @@ function resolveBattle(
         hurt(target, SHOCK_DAMAGE, 'shock')
         if (form !== formBefore) return
       }
+      // Hits can set up the next shot, but never consume their own new charges.
+      if (active(team, I.serration)) give(target, I.bleed, 2)
+      if (element === 'bolt' && active(target, I.static)) give(target, I.shock, 1)
+      if (physical && active(target, I.mine)) {
+        it[I.mine]--
+        hurt(target, MINE_DAMAGE, 'mine')
+        if (form !== formBefore || over) return
+      }
+      if (element && active(target, I.trap)) {
+        it[I.trap]--
+        hurt(target, TRAP_DAMAGE, 'trap')
+        if (form !== formBefore || over) return
+      }
       if (physical && target !== team && active(target, I.thorns))
         hurt(team, it[I.thorns], 'thorns')
+      if (target !== team && form === formBefore && !over && active(target, I.counter))
+        hurt(team, it[I.counter], 'counter')
     }
   }
 
@@ -520,8 +653,9 @@ function resolveBattle(
   }
 
   function run(team: Team, ops: Op[]) {
+    const actorForm = form
     for (const op of ops) {
-      if (over) return
+      if (over || (team === FOE && actorForm !== form)) return
       const other = (1 - team) as Team
       const own = amounts[team]
       const theirs = amounts[other]
@@ -554,6 +688,7 @@ function resolveBattle(
             if (!n) continue
             theirs[i] = 0
             give(team, i, n)
+            if (over || actorForm !== form) return
           }
           break
         case 'pass':
@@ -567,10 +702,9 @@ function resolveBattle(
         case 'flip': {
           for (const [a, b] of flips) {
             const n = theirs[a]
-            theirs[a] = theirs[b]
-            theirs[b] = n
-            if (action && theirs[a]) action.given[other][statusIds[a]] = theirs[a]
-            if (action && theirs[b]) action.given[other][statusIds[b]] = theirs[b]
+            if (!n && !theirs[b]) continue
+            set(other, a, theirs[b])
+            set(other, b, n)
           }
           say?.({ type: 'note', team: other, text: '対になるバフとデバフを入れ替え' })
           break
@@ -584,13 +718,14 @@ function resolveBattle(
             }
           }
           amounts = [amounts[1], amounts[0]]
+          timers = [timers[1], timers[0]]
           fresh = [fresh[1], fresh[0]]
           say?.({ type: 'note', team, text: '敵と味方のバフ・デバフを入れ替え' })
           break
         case 'extend': {
           const side = op.to === 'own' ? team : other
           const wanted = op.to === 'foe'
-          for (const i of TURNS)
+          for (const i of timers[side])
             if (isDebuff[i] === wanted && amounts[side][i]) {
               set(side, i, amounts[side][i] + op.n)
               say?.({ type: 'status', team: side, status: statusIds[i], n: amounts[side][i] })
@@ -635,6 +770,7 @@ function resolveBattle(
 
   function act(team: Team, skill: Skill) {
     const own = amounts[team]
+    const actorForm = form
     for (const i of BLOCKERS)
       if (own[i]) {
         if (action) recordUse(team, i)
@@ -645,6 +781,7 @@ function resolveBattle(
     const repeat = active(team, I.haste) ? 2 : 1
     if (own[I.haste]) own[I.haste]--
     for (let r = 0; r < repeat && !over; r++) {
+      if (team === FOE && actorForm !== form) return
       if (r && say) say({ type: 'note', team, text: '加速で再行動' })
       const mine = amounts[team]
       let ops = skill.ops
@@ -655,6 +792,10 @@ function resolveBattle(
       } else if (skill.magic && active(team, I.silence)) {
         say?.({ type: 'blocked', team, by: 'silence' })
         continue
+      }
+      if (active(team, I.insomnia)) {
+        hurt(team, 8, 'insomnia')
+        if (over || (team === FOE && actorForm !== form)) return
       }
       let as = team
       if (active(team, I.charm)) {
@@ -687,7 +828,15 @@ function resolveBattle(
     }
     const here = form
     const gone = () => over || form !== here
+    if (live(I.antidote) && (own[I.poison] || own[I.venom])) {
+      own[I.poison] = own[I.venom] = 0
+      say?.({ type: 'note', team, text: '解毒で毒と猛毒を解除' })
+    }
     if (live(I.poison)) {
+      if (live(I.infection)) {
+        set(team, I.poison, own[I.poison] + Math.min(10, own[I.poison]))
+        say?.({ type: 'status', team, status: 'poison', n: own[I.poison] })
+      }
       hurt(team, own[I.poison], 'poison')
       if (gone()) return
       own[I.poison]--
@@ -701,6 +850,12 @@ function resolveBattle(
     if (gone()) return
     if (live(I.plague)) hurt(team, count(team, DEBUFFS) * 3, 'plague')
     if (gone()) return
+    if (live(I.blight)) hurt(team, count(team, BUFFS) * 4, 'blight')
+    if (gone()) return
+    if (live(I.chill)) hurt(team, own[I.chill] * 3, 'chill')
+    if (gone()) return
+    if (live(I.debt)) hurt(team, own[I.debt], 'debt')
+    if (gone()) return
     if (live(I.leech)) {
       hurt(team, LEECH_DAMAGE, 'leech')
       if (gone()) return
@@ -710,6 +865,23 @@ function resolveBattle(
     if (live(I.regen)) heal(team, 4)
     if (gone()) return
     if (live(I.momentum)) give(team, I.strength, 1)
+    if (gone()) return
+    if (live(I.rampart)) give(team, I.barrier, 5)
+    if (gone()) return
+    if (live(I.mire) && own[I.strength]) {
+      set(team, I.strength, own[I.strength] - 2)
+      say?.({ type: 'status', team, status: 'strength', n: own[I.strength] })
+    }
+    if (live(I.rust) && own[I.barrier]) {
+      set(team, I.barrier, own[I.barrier] - 5)
+      say?.({ type: 'status', team, status: 'barrier', n: own[I.barrier] })
+    }
+    if (live(I.rot)) give(team, I.sunder, 2)
+    if (live(I.focus) && own[I.focus] === 1) give(team, I.charge, 1)
+    if (gone()) return
+    if (live(I.spring) && own[I.spring] === 1) heal(team, SPRING_HEAL)
+    if (gone()) return
+    if (live(I.countdown) && own[I.countdown] === 1) give(team, I.stun, 1)
     const bomb = live(I.bomb) && own[I.bomb] === 1
     const doom = live(I.doom) && own[I.doom] === 1
     // Fire before counting down, so a vulnerability on its last turn still counts.
@@ -722,7 +894,13 @@ function resolveBattle(
       settle(team)
       if (gone()) return
     }
-    for (const i of TURNS) if (own[i] && !isFresh[i]) own[i]--
+    const running = timers[team]
+    let kept = 0
+    for (const i of running) {
+      if (own[i] && !isFresh[i]) own[i]--
+      if (own[i]) running[kept++] = i
+    }
+    running.length = kept
     isFresh.fill(0)
   }
 
@@ -738,7 +916,7 @@ function resolveBattle(
   }
 
   enter(0)
-  for (const id in battle.start) amounts[US][I[id as StatusId]] = battle.start[id as StatusId] ?? 0
+  start(US, battle.start)
 
   while (turn < total && !over) {
     const slot = turn % order.length

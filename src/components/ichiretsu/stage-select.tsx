@@ -22,6 +22,13 @@ export function StageSelect({
   const { cleared, upNext, canPlay } = stageProgress(save.best)
 
   useEffect(() => {
+    const grid = list.current
+    if (!grid) return
+    grid.scrollTop = 0
+    grid.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' })
+  }, [chapter])
+
+  useEffect(() => {
     function navigate(event: KeyboardEvent) {
       if (!event.key.startsWith('Arrow') || event.altKey || event.ctrlKey || event.metaKey) return
       if (!tabs.current || !list.current) return

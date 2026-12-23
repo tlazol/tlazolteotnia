@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { skillText } from '#/lib/ichiretsu/describe'
 import { enemyArts, enemyUrl } from '#/lib/ichiretsu/enemy-art'
@@ -121,23 +122,46 @@ describe('ichiretsu rules', () => {
 })
 
 describe('ichiretsu cast', () => {
-  it('has one hundred different people with different skills', () => {
-    expect(units).toHaveLength(100)
-    expect(new Set(units.map((unit) => unit.id)).size).toBe(100)
-    expect(new Set(units.map((unit) => unit.name)).size).toBe(100)
-    expect(new Set(units.map((unit) => skillText(unit.ops))).size).toBe(100)
+  it('has 200 different jobs with different skills', () => {
+    expect(units).toHaveLength(200)
+    expect(new Set(units.map((unit) => unit.id)).size).toBe(units.length)
+    expect(new Set(units.map((unit) => unit.name)).size).toBe(units.length)
+    expect(new Set(units.map((unit) => skillText(unit.ops))).size).toBe(units.length)
   })
 
   it('paints each ally with a look of their own', () => {
     const pictures = units.map((unit) => paintUnit(unit).data.join())
-    expect(new Set(pictures).size).toBe(100)
+    expect(new Set(pictures).size).toBe(units.length)
   })
 
   it('gives every enemy, including each transformation, a distinct sprite', () => {
     const forms = stages.flatMap((stage) => stage.battle.forms)
     const art = forms.map((form) => form.art)
+    expect(new Set(forms.map((form) => form.name)).size).toBe(forms.length)
+    const sprites = art.map((id) => readFileSync(`src/lib/ichiretsu/foes/${id}.png`, 'base64'))
+    expect(new Set(sprites).size).toBe(forms.length)
     expect(art.sort()).toEqual([...enemyArts].sort())
     expect(new Set(art.map(enemyUrl)).size).toBe(forms.length)
+  })
+
+  it('offers 62 buffs and 58 debuffs, all obtainable in battle', () => {
+    expect(statusIds.filter((id) => statuses[id].kind === 'buff')).toHaveLength(62)
+    expect(statusIds.filter((id) => statuses[id].kind === 'debuff')).toHaveLength(58)
+    const granted = new Set<string>()
+    for (const unit of units) {
+      const { log } = simulate(dummy(), [unit], true)
+      for (const side of log[0].after.statuses) {
+        for (const id of Object.keys(side)) granted.add(id)
+      }
+    }
+    for (const { battle } of stages) {
+      for (const form of battle.forms) {
+        for (const id of Object.keys(form.start ?? {})) granted.add(id)
+        for (const op of form.acts.flatMap((act) => act.ops))
+          if (op.do === 'give') granted.add(op.status)
+      }
+    }
+    expect(statusIds.filter((id) => !granted.has(id))).toEqual([])
   })
 
   it('gives every status a distinct icon and name', () => {
@@ -149,16 +173,37 @@ describe('ichiretsu cast', () => {
 })
 
 describe('ichiretsu stages', () => {
-  it('ends with twenty out of a hundred', () => {
+  it('introduces all jobs before the final stage and offers all 200 there', () => {
+    expect(stages).toHaveLength(50)
+    expect(new Set(stages.slice(0, -1).flatMap((stage) => stage.pool))).toEqual(
+      new Set(units.map((unit) => unit.id))
+    )
     expect(stages.at(-1)).toMatchObject({ pick: 20, chapter: chapters.length - 1 })
-    expect(stages.at(-1)?.pool).toHaveLength(100)
+    expect(stages.at(-1)?.pool).toEqual(units.map((unit) => unit.id))
     expect(new Set(stages.map((stage) => stage.id)).size).toBe(stages.length)
+  })
+
+  it('can clear the final boss with the opening party, as the hint promises', () => {
+    const last = stages[stages.length - 1]
+    const order = [
+      'coach falconer monk juggler',
+      'thief priest swordsman',
+      'librarian firebreather oilman pyromancer',
+      'judge sage locksmith hero',
+      'gravitist fortuneteller mentor twins berserker'
+    ]
+      .join(' ')
+      .split(' ')
+    expect(new Set(order)).toEqual(new Set(last.first))
+    expect(simulate(last.battle, order.map(getUnit)).won).toBe(true)
   })
 
   it.each(stages.map((stage) => [stage.id, stage] as const))('%s can be won', (id, stage) => {
     expect(new Set(stage.pool).size).toBe(stage.pool.length)
     for (const member of stage.pool) getUnit(member)
     expect(stage.first).toHaveLength(stage.pick)
+    expect(new Set(stage.first).size).toBe(stage.pick)
+    expect(stage.first.every((member) => stage.pool.includes(member))).toBe(true)
     expect(simulate(stage.battle, stage.first.map(getUnit)).won).toBe(false)
 
     const order = (solutions as Record<string, string[]>)[id]
@@ -269,7 +314,17 @@ describe('ichiretsu lineup', () => {
 
 describe('ichiretsu links', () => {
   it('carries a line in the address and back', () => {
-    const order = stages[26].first
+    const order = units.slice(-20).map((unit) => unit.id)
+    for (const stage of stages) {
+      expect(decodeLine(encodeLine(stage.id, stage.first))).toEqual({
+        stage: stage.id,
+        order: stage.first
+      })
+    }
+    expect(decodeLine('#5-1.00012r')).toEqual({
+      stage: '5-1',
+      order: ['warrior', 'swordsman', 'changeling']
+    })
     expect(decodeLine(`#${encodeLine('5-1', order)}`)).toEqual({ stage: '5-1', order })
     expect(decodeLine('#2-3')).toEqual({ stage: '2-3', order: [] })
     expect(decodeLine('#zz')).toBeNull()

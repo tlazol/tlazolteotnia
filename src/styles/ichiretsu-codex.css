@@ -81,12 +81,15 @@
 .hi-codex__book fieldset {
   grid-auto-flow: row;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-rows: minmax(70px, 1fr);
+  overflow-y: auto;
+  scrollbar-color: var(--line) transparent;
   gap: clamp(4px, 0.8vmin, 10px);
   min-height: 0;
 }
 .hi-codex__book .hi-marks {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(58px, 1fr);
 }
 .hi-marks:not(:has(label:nth-of-type(7))) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -109,7 +112,7 @@
   box-shadow: inset 0 0 0 2px var(--gold);
 }
 .hi-codex__name {
-  font-size: clamp(10px, 17cqw, 15px);
+  font-size: min(16cqw, 15px);
   white-space: nowrap;
 }
 .hi-portraits label {
@@ -252,9 +255,6 @@
   }
   .hi-codex__book .hi-portraits {
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    grid-auto-rows: minmax(44px, 1fr);
-    overflow: auto;
-    scrollbar-color: var(--line) transparent;
   }
   .hi-codex__detail {
     flex-direction: column;

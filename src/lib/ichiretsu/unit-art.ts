@@ -905,6 +905,14 @@ const gears = {
     ]
   },
   hammer: pole(shaft([' sssssss', 'hhssssdd', 'hhssssdd', ' sssdddd'], 3, 10), [11, 2]),
+  pickaxe: pole(
+    shaft(['    W', '  hhshss', ' hssWddds', ' d  w   ds', '    w    d'], 4, 9),
+    [10, 1]
+  ),
+  flute: {
+    at: [11, 9],
+    rows: ['gg', ' ghg', '  gWgg', '    ghWg', '      ghWg', '        gG']
+  },
   wrench: {
     at: [11, 5],
     rows: [

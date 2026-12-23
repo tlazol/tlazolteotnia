@@ -1,7 +1,7 @@
 import type { Condition, Element, Op, Scale, Skill, Target } from './engine.ts'
 import { type StatusId, statusKindNames } from './statuses.ts'
 
-// One hundred allies. Each has exactly one skill, and it never changes between stages,
+// Each ally has exactly one skill, and it never changes between stages,
 // so whatever a player learns about someone stays true all the way to the last boss.
 
 export const roles = {
@@ -351,6 +351,331 @@ cast('trick', 'gravitist', '重力使い', 'bob halo orb coat indigo abyss lilac
 ])
 cast('trick', 'changeling', '取り替え子', 'bob ears mirror tunic cream teal pink 0', [
   { do: 'swap' }
+])
+
+// ---- The second hundred: weapon techniques ---------------------------------------
+add('blade', 'vanguard', '先陣武者', 'short crest spear armor ink green steel 3', [
+  when({ is: 'hpFull', on: 'own' }, [hit(21)], [hit(7)])
+])
+add('blade', 'ronin', '浪人', 'long straw katana kimono iron night sand 2', [
+  when({ is: 'hpAtMost', on: 'own', percent: 25 }, [hit(32)], [hit(9)])
+])
+add('blade', 'pikeman', '長槍兵', 'short fullhelm spear armor brown orange steel 2', [
+  pay(5),
+  hit(7, { times: 2, pierce: true })
+])
+add('blade', 'brawler', '拳闘士', 'spiky none fists bare coral blue red 4', [
+  hit(4, { times: 4 }),
+  gain('sunder', 2)
+])
+add('blade', 'acrobat', '軽業師', 'buns jester twin tunic mint purple orange 1', [
+  hit(3, { times: 3, scale: per('combo', 1) })
+])
+add('blade', 'musketeer', '鉄砲足軽', 'short straw gun armor ink red iron 2', [
+  hit(16, { sure: true }),
+  gain('blind', 1)
+])
+add('blade', 'falconknight', '鷹騎士', 'braid plume falcon armor cream royal steel 1', [
+  hit(5, { times: 2, sure: true }),
+  gain('evade', 1)
+])
+add('blade', 'reaver', '追いはぎ', 'bald mask axe cloak ink moss wine 2', [
+  when(foeHas('bleed', 'poison'), [hit(25)], [hit(8)])
+])
+add('blade', 'harpooner', '銛打ち', 'ponytail bandana spear bare sky teal ivory 4', [
+  when(foeHas('wet'), [hit(24)], [hit(10)])
+])
+add('blade', 'cavalry', '騎兵', 'short helmGold lance armor blond blue ivory 2', [
+  hit(8, { scale: per('left', 1) })
+])
+add('blade', 'bodyguard', '用心棒', 'long band club kimono brown wine sand 3', [
+  hit(10),
+  gain('barrier', 7)
+])
+add('blade', 'matador', '闘牛士', 'buns none rapier cloak ink red yellow 2', [
+  when({ is: 'has', on: 'own', any: ['evade', 'parry'] }, [hit(20)], [hit(8)])
+])
+add('blade', 'shogun', '大名', 'short eboshi katana kimono snow purple yellow 1', [
+  hit(10),
+  gain('might', 1)
+])
+add('blade', 'raider', '山賊', 'spiky fur cutlass bare brown moss orange 3', [
+  hit(5, { times: 2 }),
+  inflict('bleed', 4)
+])
+add('blade', 'woodsman', '薪割り', 'ponytail cloth axe tunic chestnut blue tan 2', [
+  when(foeHas('sunder'), [hit(24)], [hit(9)])
+])
+add('blade', 'marauder', '破戒僧', 'bald band spear robe ink wine night 2', [
+  { do: 'dispel' },
+  hit(9, { pierce: true })
+])
+add('blade', 'bandmaster', '楽隊長', 'bob plume drum coat blond blue yellow 3', [
+  hit(9),
+  hit(4, { scale: per('combo', 3) })
+])
+add('blade', 'trickshot', '曲射手', 'twintails cowboy bow tunic chestnut wine orange 2', [
+  hit(2, { times: 5, sure: true })
+])
+add('blade', 'blackknight', '黒騎士', 'long devil greatsword armor snow abyss iron 0', [
+  pay(8),
+  hit(15, { element: 'dark', blade: true })
+])
+add('blade', 'valkyrie', '戦乙女', 'long wings lance armor blond blue ivory 1', [
+  hit(6, { element: 'holy', blade: true, times: 2 })
+])
+
+// ---- Elemental attacks ----------------------------------------------------------
+add('spell', 'firebreather', '火吹き師', 'bald turban torch bare ink red yellow 4', [
+  spell(4, 'fire', { times: 3 })
+])
+cast('spell', 'blizzard', '雪女', 'long none fan kimono sky ivory sky 0', [
+  spell(3, 'ice', { times: 4 })
+])
+cast('spell', 'thunderbird', '雷鳥使い', 'spiky wings falcon coat blond night yellow 3', [
+  spell(5, 'bolt', { times: 3 })
+])
+cast('spell', 'seraph', '熾天使', 'braid wings bell robe snow ivory yellow 0', [
+  spell(4, 'holy', { times: 3 })
+])
+cast('spell', 'batkeeper', '蝙蝠使い', 'twintails fangs whip dress lilac night purple 0', [
+  spell(3, 'dark', { times: 4 })
+])
+cast('spell', 'salamander', '火竜使い', 'buns dragon orb robe orange red yellow 2', [
+  when(foeHas('burn'), [spell(22, 'fire')], [spell(9, 'fire')])
+])
+add('spell', 'skater', '氷上剣士', 'ponytail tiara rapier dress cream royal sky 0', [
+  hit(13, { element: 'ice', blade: true }),
+  inflict('wet', 2)
+])
+add('spell', 'tempest', '雷剣士', 'spiky circlet twin armor ink yellow blue 1', [
+  hit(5, { element: 'bolt', blade: true, times: 2 }),
+  inflict('shock', 1)
+])
+cast('spell', 'sunpriest', '日輪の巫女', 'long halo talisman kimono ink red ivory 1', [
+  { do: 'cleanse' },
+  spell(9, 'holy')
+])
+cast('spell', 'oracle', '託宣者', 'short veil book robe lilac night rose 3', [
+  spell(7, 'dark', { scale: per('foeDebuffs', 3) })
+])
+cast('spell', 'comet', '隕石術師', 'spiky wizard orb cloak orange wine orange 2', [
+  spell(6, 'fire', { scale: per('turn', 1) })
+])
+cast('spell', 'lamplighter', '点灯夫', 'short cap lantern coat chestnut royal yellow 2', [
+  spell(8, 'holy', { scale: per('combo', 4) })
+])
+cast('spell', 'polaris', '星詠み', 'bob circlet wand cloak indigo blue sky 0', [
+  spell(9, 'ice', { pierce: true }),
+  gain('evade', 1)
+])
+cast('spell', 'eel', '電気鰻使い', 'short net snake tunic ink teal yellow 3', [
+  spell(10, 'bolt'),
+  inflict('wet', 3)
+])
+
+// ---- Enchantments ---------------------------------------------------------------
+cast('spell', 'chaplain', '従軍司祭', 'short mitre sword robe brown blue ivory 2', [
+  heal(6),
+  gain('holyblade', 4)
+])
+cast('spell', 'shade', '影法師', 'long mask katana kimono lilac night purple 0', [
+  spell(5, 'dark'),
+  gain('darkblade', 4)
+])
+add('spell', 'firekeeper', '火守り', 'braid hood torch cloak brown wine orange 3', [
+  spell(5, 'fire'),
+  gain('ember', 5)
+])
+add('spell', 'icecarver', '氷彫師', 'bob fur hammer apron snow blue sky 1', [
+  spell(5, 'ice'),
+  gain('sleet', 5)
+])
+add('spell', 'galvanist', '発電技師', 'buns goggles wrench apron indigo yellow orange 4', [
+  spell(5, 'bolt'),
+  gain('spark', 5)
+])
+cast('spell', 'lightkeeper', '灯台守', 'short beard lantern coat snow red yellow 3', [
+  spell(5, 'holy'),
+  gain('radiance', 5)
+])
+cast('spell', 'stargazer', '星見師', 'braid wizard book robe mint night sky 1', [
+  spell(5, 'dark'),
+  gain('abyss', 5)
+])
+
+// ---- Setting up attacks ---------------------------------------------------------
+add('boost', 'captain', '隊長', 'short helmGold flag armor brown blue yellow 2', [gain('vigor', 3)])
+add('boost', 'ranger', '追跡者', 'long hunting bow cloak ink green sand 3', [gain('hunt', 3)])
+add('boost', 'maestro', '指揮者', 'spiky glasses wand coat snow night ivory 2', [
+  gain('cadence', 4)
+])
+add('boost', 'monarch', '女王', 'long crown staff dress blond wine yellow 3', [gain('ambition', 4)])
+add('boost', 'outlaw', '無法者', 'short cowboy dagger cloak red night orange 2', [
+  gain('vendetta', 4)
+])
+add('boost', 'herald', '先触れ', 'ponytail feather flag tunic cream orange teal 1', [
+  gain('opening', 3)
+])
+add('boost', 'sniper', '狙撃手', 'short goggles gun cloak ink moss tan 2', [gain('precision', 3)])
+add('boost', 'piper', '笛吹き', 'braid beret flute tunic chestnut rose yellow 1', [
+  gain('barrage', 4)
+])
+cast('boost', 'echoist', '山彦使い', 'twintails ears bell kimono mint green yellow 0', [
+  gain('echo', 1)
+])
+add('boost', 'miner', '鉱夫', 'short helm pickaxe bare chestnut orange iron 4', [gain('shred', 3)])
+add('boost', 'fletcher', '矢師', 'buns pin bow apron red moss sand 2', [gain('serration', 3)])
+add('boost', 'mason', '石工', 'bald cloth hammer tunic ink iron sky 2', [gain('bolster', 3)])
+add('boost', 'coach', '拳法師範', 'long beard fists kimono snow red night 2', [gain('fervor', 3)])
+add('boost', 'yogi', '行者', 'bald topknot cane robe ink orange red 4', [gain('focus', 2)])
+
+// ---- Defences and recovery ------------------------------------------------------
+add('guard', 'smith', '鍛冶屋', 'short band hammer apron ink wine iron 3', [gain('armor', 5)])
+add('guard', 'fencer', '剣術家', 'ponytail mask rapier coat blond blue steel 1', [
+  hit(10),
+  gain('parry', 1)
+])
+cast('guard', 'weaver', '機織り', 'braid flower needle kimono ink rose sky 1', [
+  gain('veil', 1),
+  gain('barrier', 6)
+])
+cast('guard', 'hermit', '隠者', 'short beard staff cloak iron moss sand 3', [
+  gain('shelter', 5),
+  heal(8)
+])
+add('guard', 'sentinel', '衛兵', 'short crest tower armor chestnut teal steel 2', [
+  gain('counter', 6),
+  gain('armor', 2)
+])
+cast('guard', 'nun', '修道女', 'long veil goblet robe snow night ivory 0', [
+  gain('grace', 4),
+  heal(5)
+])
+add('guard', 'herbalist', '薬草師', 'buns sprout flask tunic blond green mint 2', [
+  gain('mending', 4)
+])
+add('guard', 'architect', '築城師', 'short mandarin tower robe iron purple sand 1', [
+  gain('rampart', 5)
+])
+add('guard', 'brewer', '醸造家', 'ponytail cloth jar apron orange green wine 3', [
+  gain('spring', 2)
+])
+add('guard', 'medic', '衛生兵', 'bob helm flask coat brown ivory red 2', [
+  gain('antidote', 4),
+  heal(12)
+])
+
+// ---- Weak spots and traps -------------------------------------------------------
+cast('trick', 'snowmaker', '雪降らし', 'short fur wand coat sky teal snow 1', [
+  inflict('frostbite', 1)
+])
+cast('trick', 'astronomer', '天文学者', 'long glasses pendulum robe iron royal yellow 1', [
+  inflict('eclipse', 1)
+])
+add('trick', 'judge', '裁判官', 'bob none hammer robe snow night purple 3', [
+  inflict('judgment', 1)
+])
+add('trick', 'tinker', '鋳掛け屋', 'ponytail goggles cauldron apron blue orange yellow 2', [
+  inflict('conductor', 1)
+])
+add('trick', 'potter', '陶芸家', 'short band jar apron iron green blue 2', [inflict('brittle', 1)])
+add('trick', 'stonecutter', '石切り', 'spiky bandana pickaxe tunic chestnut teal iron 3', [
+  inflict('fracture', 3)
+])
+add('trick', 'scout', '斥候', 'short hunting dagger tunic mint teal orange 1', [
+  hit(6),
+  inflict('mark', 1)
+])
+add('venom', 'sapper', '工兵', 'short helm bomb coat brown moss iron 2', [inflict('mine', 1)])
+add('venom', 'trapper', '罠師', 'long hunting key cloak blond tan orange 2', [inflict('trap', 1)])
+add('venom', 'woodcutter', '木こり', 'short beard axe tunic brown red moss 2', [
+  hit(8),
+  inflict('kindling', 4)
+])
+add('venom', 'glazier', 'ガラス職人', 'twintails goggles mirror apron coral purple sky 0', [
+  inflict('shatter', 4)
+])
+cast('venom', 'magnetist', '磁力使い', 'spiky cap orb coat red blue red 2', [inflict('static', 4)])
+
+// ---- Hindering the enemy --------------------------------------------------------
+add('trick', 'bailiff', '執行官', 'short hood flail armor iron purple iron 3', [
+  hit(7),
+  inflict('attrition', 7)
+])
+cast('trick', 'mistweaver', '霧使い', 'long tiara fan dress lilac sky ivory 2', [
+  inflict('haze', 4),
+  inflict('wet', 4)
+])
+add('venom', 'rebel', '反逆者', 'spiky mask flag coat red wine ink 2', [inflict('backfire', 4)])
+add('trick', 'bandit', '野盗', 'short bandana whip cloak brown orange night 3', [
+  hit(8),
+  inflict('disarm', 1)
+])
+cast('trick', 'scribe', '書記官', 'short beret book robe chestnut blue sand 1', [
+  inflict('seal', 1),
+  inflict('expose', 1)
+])
+add('trick', 'alchemist', '錬金術師', 'long glasses flask coat blond wine lime 1', [
+  inflict('rust', 4),
+  inflict('sunder', 2)
+])
+add('venom', 'mycologist', '菌類学者', 'bob straw book apron coral orange ivory 2', [
+  inflict('rot', 5)
+])
+add('venom', 'ratcatcher', '鼠捕り', 'spiky ears flute tunic iron wine sand 2', [
+  inflict('infection', 3)
+])
+cast('venom', 'inquisitor', '審問官', 'long mitre scythe robe snow wine night 0', [
+  inflict('blight', 4)
+])
+cast('venom', 'yeti', '雪男', 'spiky fur club bare snow sky ivory 3', [inflict('chill', 4)])
+add('venom', 'lender', '金貸し', 'bald glasses book coat iron teal yellow 2', [inflict('debt', 8)])
+cast('venom', 'hexer', '呪術師', 'long skull doll cloak ink purple wine 3', [inflict('curse', 5)])
+add('venom', 'coroner', '検視官', 'braid beak needle coat snow royal ivory 1', [
+  inflict('peril', 3)
+])
+add('venom', 'nightwatch', '夜警', 'short fullhelm lantern armor ink night steel 2', [
+  inflict('insomnia', 5),
+  inflict('blind', 2)
+])
+add('venom', 'desertguide', '砂漠案内人', 'long turban flask cloak blond sand lime 4', [
+  inflict('thirst', 5),
+  inflict('poison', 4)
+])
+cast('venom', 'bogwitch', '沼の魔女', 'braid hood snake dress lilac moss purple 0', [
+  inflict('mire', 5),
+  inflict('venom', 2)
+])
+add('trick', 'bellringer', '鐘つき', 'bald none bell robe ink indigo sand 2', [
+  inflict('countdown', 2)
+])
+
+// ---- Other ways to use a status -------------------------------------------------
+add('venom', 'butcher', '肉屋', 'short chef axe apron ink red ivory 3', [
+  { do: 'burst', status: 'venom', power: 5 }
+])
+add('guard', 'tailor', '仕立て屋', 'bob beret needle dress lilac indigo pink 1', [
+  { do: 'double', to: 'own', statuses: ['barrier', 'armor'], most: 10 }
+])
+add('venom', 'distiller', '蒸留師', 'short goggles flask apron blond tan lime 2', [
+  inflict('poison', 4),
+  { do: 'forward', n: 1 }
+])
+add('guard', 'surgeon', '外科医', 'buns mask needle coat brown ivory teal 2', [
+  when(
+    { is: 'hpAtMost', on: 'own', percent: 50 },
+    [heal(15), { do: 'cleanse' }],
+    [gain('barrier', 10)]
+  )
+])
+add('boost', 'courier', '飛脚', 'short band talisman tunic ink blue ivory 2', [
+  { do: 'delay', n: 1 },
+  extend('own', 1)
+])
+add('trick', 'smuggler', '密輸商', 'long tricorn key coat chestnut night yellow 3', [
+  { do: 'steal' },
+  { do: 'pass' }
 ])
 
 export const units: readonly Unit[] = list

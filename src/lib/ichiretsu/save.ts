@@ -49,7 +49,7 @@ export function encodeLine(stage: string, order: readonly string[]) {
 }
 
 export function decodeLine(hash: string): { stage: string; order: string[] } | null {
-  const match = /^#?(\d-\d)(?:\.([0-9a-z]*))?$/.exec(hash)
+  const match = /^#?(\d-\d{1,2})(?:\.([0-9a-z]*))?$/.exec(hash)
   if (!match) return null
   const order: string[] = []
   for (const code of match[2]?.match(/../g) ?? []) {

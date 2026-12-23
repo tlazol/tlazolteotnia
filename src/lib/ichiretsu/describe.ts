@@ -35,7 +35,9 @@ function scaleText(scale: Scale, { own, foe }: Voice, multiple: boolean) {
 export function remainingText(team: Team, id: StatusId, n: number) {
   const status = statuses[id]
   if (status.decay !== 'turn') return amountText(id, n)
-  return team === US && status.kind === 'buff' ? `残り${n}人分` : `残り${n}ターン`
+  return team === US && status.kind === 'buff' && status.family !== '仕掛け'
+    ? `残り${n}人分`
+    : `残り${n}ターン`
 }
 
 function stackText(ids: StatusId[]) {
@@ -49,7 +51,7 @@ function grantText(recipient: string, id: StatusId, n: number) {
   const status = statuses[id]
   if (status.decay === 'stack') return `${recipient}の${stackText([id])}を${n}上げる`
   if (id === 'bomb') return `${n}ターン後に爆発する爆弾を${recipient}に仕掛ける`
-  if (recipient === '味方' && status.kind === 'buff') {
+  if (recipient === '味方' && status.kind === 'buff' && status.family !== '仕掛け') {
     if (id === 'charge' && n === 1) return `${status.text}になる`
     if (status.decay === 'turn') {
       const next = `次の${n}人`
@@ -238,10 +240,13 @@ export function eventText(event: BattleEvent, formNames: string[]): string {
       return `${sides[event.team]}は${statuses[event.by].name}で行動できない`
     case 'hit': {
       const target = sides[event.team]
-      if (event.result === 'miss')
-        return event.terms[0] === '回避'
-          ? `${target}が攻撃を回避`
-          : `暗闇で${target}への攻撃が外れた`
+      if (event.result === 'miss') {
+        const [why] = event.terms
+        if (why === '回避') return `${target}が攻撃を回避`
+        if (why === statuses.parry.name || why === statuses.veil.name)
+          return `${target}が${why}で攻撃を防いだ`
+        return `${why}で${target}への攻撃が外れた`
+      }
       const damage = `${target}に${event.amount}ダメージ`
       if (event.terms.length === 1 && event.terms[0] === `威力${event.amount}`) return damage
       return `${damage}（${event.terms.join('、')}）`

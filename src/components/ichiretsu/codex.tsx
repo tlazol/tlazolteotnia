@@ -62,7 +62,7 @@ const rules = [
   ],
   [
     'ダメージ',
-    '威力に「力」と「鎧くだき」を足してから倍率をかけ、小数点以下を切り捨てる。最後に障壁で防いだ分を引く。'
+    '「力」や「鎧くだき」などで威力を増減してから倍率をかけ、小数点以下を切り捨てて最低1とする。最後に装甲、障壁の順でダメージを減らす。'
   ],
   [
     '連続攻撃',
@@ -139,7 +139,7 @@ function Index({ groups }: { groups: typeof byFamily | typeof byRole }) {
         ))}
       </fieldset>
       <div className="hi-codex__book">
-        <fieldset className={groups === byRole ? 'hi-portraits' : 'hi-marks'}>
+        <fieldset key={name} className={groups === byRole ? 'hi-portraits' : 'hi-marks'}>
           <legend>{name}</legend>
           {entries.map((item, i) => (
             <Choice key={item.name} group="entry" checked={i === slot} choose={() => setSlot(i)}>
