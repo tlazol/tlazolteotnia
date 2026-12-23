@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { skillText } from '#/lib/ichiretsu/describe'
 import { enemyArts, enemyUrl } from '#/lib/ichiretsu/enemy-art'
 import { type Battle, type Op, type Skill, simulate } from '#/lib/ichiretsu/engine'
-import { dropTarget, reorder } from '#/lib/ichiretsu/lineup'
+import { dropTarget, foeTurns, reorder } from '#/lib/ichiretsu/lineup'
 import { decodeLine, encodeLine } from '#/lib/ichiretsu/save'
 import { chapters, stages } from '#/lib/ichiretsu/stages'
 import { statuses, statusIds } from '#/lib/ichiretsu/statuses'
@@ -164,6 +164,43 @@ describe('ichiretsu stages', () => {
     const result = simulate(stage.battle, order.map(getUnit))
     expect(result.won).toBe(true)
     expect(result.turns).toBe(stage.best)
+  })
+})
+
+describe('ichiretsu enemy turns', () => {
+  const swing = { ...skill(hit(5)), name: '棒', wait: 2 }
+  const follow = { ...skill(hit(10)), name: '棒', wait: 1 }
+  const battle = dummy(100, { acts: [swing, follow] })
+
+  it('cycles through attack intervals across rounds without adding turns to the line', () => {
+    expect(foeTurns(dummy(), 6).size).toBe(0)
+    const turns = foeTurns({ ...battle, rounds: 2 }, 6)
+    expect([...turns.keys()]).toEqual([2, 3, 5, 6])
+    expect(turns.get(3)?.act).toBe(follow)
+    expect(turns.get(5)?.act).toBe(swing)
+  })
+
+  it('carries delays forward and advances the schedule even when an attack is blocked', () => {
+    const delay = skill({ do: 'delay', n: 1 }, inflict('stun', 1))
+    const { log } = simulate(battle, [delay, idle, idle, idle], true)
+    expect([...foeTurns(battle, 4, log.slice(0, 1)).keys()]).toEqual([3, 4])
+    const turns = foeTurns(battle, 4, log.slice(0, 3))
+    expect(turns.get(3)).toMatchObject({ act: swing, blocked: 'stun' })
+    expect(turns.get(4)?.act).toBe(follow)
+    expect(foeTurns(battle, 4, log).get(4)?.act).toBe(follow)
+  })
+
+  it('uses the form present at the action, even when poison or an ally changes it that turn', () => {
+    const fight = dummy(1, { acts: [follow], start: { poison: 1 } })
+    fight.forms.push(
+      { name: '次', art: 'imp', hp: 1, acts: [swing] },
+      { name: '最後', art: 'ogre', hp: 50, acts: [follow] }
+    )
+    const { log } = simulate(fight, [idle, skill(hit(1))], true)
+    expect(foeTurns(fight, 3, log.slice(0, 1)).get(3)?.form).toBe(fight.forms[1])
+    const turns = foeTurns(fight, 2, log)
+    expect(turns.get(1)?.form).toBe(fight.forms[0])
+    expect(turns.get(2)?.form).toBe(fight.forms[2])
   })
 })
 

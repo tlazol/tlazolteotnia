@@ -1,6 +1,6 @@
 import { createClientOnlyFn } from '@tanstack/react-start'
 import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { skillText } from '#/lib/ichiretsu/describe'
+import { enemyActText, skillText } from '#/lib/ichiretsu/describe'
 import {
   type BattleEvent,
   type Result,
@@ -8,12 +8,18 @@ import {
   simulate,
   type TurnLog
 } from '#/lib/ichiretsu/engine'
-import { type DropTarget, dropTarget, reorder } from '#/lib/ichiretsu/lineup'
+import {
+  type DropTarget,
+  dropTarget,
+  type FoeTurn,
+  foeTurns,
+  reorder
+} from '#/lib/ichiretsu/lineup'
 import { encodeLine, type Save } from '#/lib/ichiretsu/save'
 import type { BattleScene } from '#/lib/ichiretsu/scene.client'
 import { playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
-import type { StatusId } from '#/lib/ichiretsu/statuses'
+import { type StatusId, statuses } from '#/lib/ichiretsu/statuses'
 import { getUnit, roles } from '#/lib/ichiretsu/units'
 import { Icon } from './icon'
 import { Glossary, HealthBar, StatusChips, UnitDetail } from './parts'
@@ -63,24 +69,11 @@ function applyEvent(hud: Snapshot, event: BattleEvent, stage: Stage): Snapshot {
   return hud
 }
 
-/** Turns on which the first body plans to act, if nothing interferes. */
-function plannedActs(stage: Stage, turns: number) {
-  const { acts } = stage.battle.forms[0]
-  const found = new Map<number, string>()
-  if (!acts.length) return found
-  let at = 0
-  for (let i = 0; at < turns; i++) {
-    const act = acts[i % acts.length]
-    at += act.wait
-    if (at <= turns) found.set(at, act.name)
-  }
-  return found
+function foeSkill({ act, blocked }: FoeTurn) {
+  if (blocked) return `${statuses[blocked].name}で行動できない`
+  return `${act.magic ? '魔法　' : ''}${enemyActText(act.ops)}`
 }
 
-const foeActIn = (turn: TurnLog) => {
-  const event = turn.events.find((item) => item.type === 'act' && item.team === 1)
-  return event?.type === 'act' ? event.name : undefined
-}
 const damageIn = (turn: TurnLog) =>
   turn.events.reduce(
     (sum, event) =>
@@ -109,10 +102,13 @@ export function BattleScreen({
   const [phase, setPhase] = useState<Phase>('plan')
   const [hud, setHud] = useState(() => opening(stage))
   const [turn, setTurn] = useState(0)
+  const [round, setRound] = useState(0)
+  const [foeActing, setFoeActing] = useState(false)
   const [last, setLast] = useState<Run | null>(null)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [record, setRecord] = useState(false)
-  const [selected, setSelected] = useState<string | null>(null)
+  // Allies follow their id when moved. An enemy card belongs to a turn.
+  const [selected, setSelected] = useState<string | number | null>(null)
   const [status, setStatus] = useState<StatusId | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [shareUrl, setShareUrl] = useState('')
@@ -121,6 +117,7 @@ export function BattleScreen({
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
+  const foeRef = useRef<HTMLDivElement>(null)
   const lineRef = useRef<HTMLOListElement>(null)
   const press = useRef({ x: 0, y: 0, moved: false })
   const orderRef = useRef(order)
@@ -140,8 +137,13 @@ export function BattleScreen({
     let gone = false
     void loadScene()
       .then(({ createBattleScene }) => {
-        if (gone || !canvasRef.current || !overlayRef.current) return
-        const scene = createBattleScene(canvasRef.current, overlayRef.current, speed.current)
+        if (gone || !canvasRef.current || !overlayRef.current || !foeRef.current) return
+        const scene = createBattleScene(
+          canvasRef.current,
+          overlayRef.current,
+          foeRef.current,
+          speed.current
+        )
         sceneRef.current = scene
         scene.setTheme(chapterIndex)
         void scene.setFoe(stage.battle.forms[0].art)
@@ -183,6 +185,7 @@ export function BattleScreen({
 
   function change(next: string[]) {
     backToPlan()
+    if (typeof selected === 'number') setSelected(null)
     setOrder(next)
     update({ orders: { ...save.orders, [stage.id]: next } })
   }
@@ -213,10 +216,13 @@ export function BattleScreen({
     for (const [i, item] of result.log.entries()) {
       if (token.current !== mine) return
       setTurn(i + 1)
+      setRound(Math.floor(i / order.length))
+      setFoeActing(false)
       if (item.slot === 0 && i) scene?.newRound()
       for (const event of item.events) {
         if (token.current !== mine) return
         if (sound.current) playEvent(event)
+        if (event.type === 'act' && event.team === 1) setFoeActing(true)
         setHud((before) => applyEvent(before, event, stage))
         if (scene) await scene.show(event, artOf)
         else await new Promise((resolve) => setTimeout(resolve, 120 / speed.current.value))
@@ -233,6 +239,7 @@ export function BattleScreen({
     const final = result.log[result.log.length - 1]
     setHud(final.after)
     setTurn(result.turns)
+    setRound(Math.floor((result.turns - 1) / run.order.length))
     if (sound.current) playEnd(result.won)
     if (result.won) {
       const best = save.best[stage.id]
@@ -262,7 +269,7 @@ export function BattleScreen({
     if (index >= 0 && index < order.length) change(reorder(order, from, { index, kind: 'swap' }))
   }
 
-  function select(id: string) {
+  function select(id: string | number) {
     setSelected((before) => (before === id ? null : id))
   }
 
@@ -307,17 +314,20 @@ export function BattleScreen({
   }
 
   // ---- What the cards show ----------------------------------------------------------
-  const total = order.length * stage.battle.rounds
-  const planned = useMemo(() => plannedActs(stage, total), [stage, total])
-  const foeActs = useMemo(() => {
-    if (!last || phase !== 'done') return null
-    const found = new Map<number, string>()
-    last.result.log.forEach((item, i) => {
-      const name = foeActIn(item)
-      if (name) found.set(i + 1, name)
-    })
-    return found
-  }, [last, phase])
+  const total = phase === 'done' ? turn : order.length * stage.battle.rounds
+  // Reveal changes to the schedule as the battle plays, without giving away its outcome.
+  const played = phase === 'play' && !foeActing ? turn - 1 : turn
+  const moves = useMemo(
+    () => foeTurns(stage.battle, total, last?.result.log.slice(0, played)),
+    [stage, total, last, played]
+  )
+  const cards: (number | { at: number; move: FoeTurn })[] = []
+  for (let i = 0; i < stage.pick; i++) {
+    cards.push(i)
+    const at = round * order.length + i + 1
+    const move = moves.get(at)
+    if (move && i < order.length) cards.push({ at, move })
+  }
   const damage = useMemo(() => {
     const sums = new Map<string, number>()
     if (last && phase === 'done')
@@ -326,17 +336,16 @@ export function BattleScreen({
     return sums
   }, [last, phase])
 
-  const columns = (max: number) => {
-    const slots = picking ? stage.pick : order.length
-    const rows = Math.ceil(slots / max)
-    return Math.ceil(slots / rows)
-  }
-  const unit = selected && order.includes(selected) ? getUnit(selected) : null
+  // A new form can add another attack. Keep the field visible even with 20 allies.
+  const narrowRows = Math.min(4, Math.ceil(cards.length / (cards.length > 18 ? 7 : 6)))
+  const wideRows = Math.ceil(cards.length / 10)
+  const unit = typeof selected === 'string' && order.includes(selected) ? getUnit(selected) : null
   const slot = unit ? order.indexOf(unit.id) : -1
   const acting = phase === 'play' && turn ? getUnit(order[(turn - 1) % order.length]) : null
+  const foeAt = phase === 'play' && foeActing ? turn : typeof selected === 'number' ? selected : 0
+  const foeMove = moves.get(foeAt)
   const close = () => setPanel(null)
   const next = stages[stages.findIndex((item) => item.id === stage.id) + 1]
-  const nextAct = current.acts[hud.act]
   const whole = stage.battle.forms.reduce((sum, form) => sum + form.hp, 0)
   const best = save.best[stage.id]
   const nextSpeed = save.speed === 4 ? 1 : save.speed * 2
@@ -346,7 +355,7 @@ export function BattleScreen({
       className="hi-battle"
       data-chapter={stage.chapter + 1}
       data-phase={phase}
-      data-crowd={stage.pick > 12 || undefined}
+      data-crowd={stage.pick > 8 || undefined}
     >
       <header className="hi-bar">
         <button type="button" className="hi-tool" onClick={leave}>
@@ -393,36 +402,28 @@ export function BattleScreen({
           </div>
         )}
         <div className="hi-field__pops" ref={overlayRef} aria-hidden="true" />
-        <div className="hi-plate is-foe">
+        <div className="hi-foe-hud" ref={foeRef}>
+          <StatusChips amounts={hud.statuses[1]} onPick={setStatus} />
           <button type="button" className="hi-plate__name" onClick={() => setPanel('foe')}>
             {current.name} ›
+            {stage.battle.forms.length > 1 ? (
+              <span
+                className="hi-forms"
+                role="img"
+                aria-label={`全${stage.battle.forms.length}形態のうち第${hud.form + 1}形態`}
+              >
+                {stage.battle.forms.map((form, i) => (
+                  <i
+                    key={form.name}
+                    data-state={i < hud.form ? 'gone' : i === hud.form ? 'now' : ''}
+                  />
+                ))}
+              </span>
+            ) : null}
           </button>
-          {stage.battle.forms.length > 1 ? (
-            <span
-              className="hi-forms"
-              role="img"
-              aria-label={`全${stage.battle.forms.length}形態のうち第${hud.form + 1}形態`}
-            >
-              {stage.battle.forms.map((form, i) => (
-                <i
-                  key={form.name}
-                  data-state={i < hud.form ? 'gone' : i === hud.form ? 'now' : ''}
-                />
-              ))}
-            </span>
-          ) : null}
           <HealthBar value={hud.hp[1]} max={current.hp} label="敵のHP" />
-          <StatusChips amounts={hud.statuses[1]} onPick={setStatus} />
-          {phase !== 'done' && nextAct && hud.hp[1] > 0 ? (
-            <p className="hi-next">
-              <span>
-                あと<b>{hud.wait}</b>手
-              </span>{' '}
-              <span>{nextAct.name}</span>
-            </p>
-          ) : null}
         </div>
-        <div className="hi-plate is-party">
+        <div className="hi-plate">
           <span className="hi-plate__name">味方</span>
           <HealthBar value={hud.hp[0]} max={stage.battle.hp} label="味方のHP" />
           <StatusChips amounts={hud.statuses[0]} onPick={setStatus} />
@@ -434,8 +435,9 @@ export function BattleScreen({
         aria-label="編成と戦闘"
         style={
           {
-            '--wide': columns(10),
-            '--narrow': columns(stage.pick > 12 ? 7 : stage.pick > 8 ? 6 : 5)
+            '--wide': Math.ceil(cards.length / wideRows),
+            '--narrow': Math.ceil(cards.length / narrowRows),
+            '--narrow-rows': narrowRows
           } as React.CSSProperties
         }
       >
@@ -445,8 +447,25 @@ export function BattleScreen({
             {picking && (
               <span>
                 {order.length}/{stage.pick}人
-                {stage.battle.rounds > 1 && `・${stage.battle.rounds}周`}
               </span>
+            )}
+            {stage.battle.rounds > 1 && (
+              <div className="hi-rounds">
+                {Array.from({ length: stage.battle.rounds }, (_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={phase === 'play'}
+                    aria-pressed={round === i}
+                    onClick={() => {
+                      setRound(i)
+                      setSelected(null)
+                    }}
+                  >
+                    {i + 1}周目
+                  </button>
+                ))}
+              </div>
             )}
             {phase === 'play' ? (
               <b>{turn}手目</b>
@@ -485,7 +504,38 @@ export function BattleScreen({
             )}
           </div>
           <ol ref={lineRef} className="hi-line" aria-label="行動する順番">
-            {Array.from({ length: Math.max(order.length, picking ? stage.pick : 0) }, (_, i) => {
+            {cards.map((card) => {
+              if (typeof card !== 'number') {
+                const { at, move } = card
+                const label = `${at}手目、${move.form.name}「${move.act.name}」。${foeSkill(move)}`
+                return (
+                  <li key={at}>
+                    <button
+                      type="button"
+                      className="hi-card is-foe"
+                      data-state={foeAt === at ? 'acting' : undefined}
+                      data-blocked={move.blocked}
+                      aria-label={`敵の${phase === 'done' ? '行動' : '行動予定'}　${label}`}
+                      aria-pressed={phase === 'plan' ? selected === at : undefined}
+                      title={label}
+                      disabled={phase === 'play'}
+                      onClick={() => (phase === 'done' ? setPanel({ record: at - 1 }) : select(at))}
+                    >
+                      <span className="hi-card__number">
+                        敵<span> {at}手目</span>
+                      </span>
+                      <FoeSprite art={move.form.art} />
+                      <span
+                        className="hi-card__name"
+                        data-long={move.act.name.length > 4 ? move.act.name.length : undefined}
+                      >
+                        {move.act.name}
+                      </span>
+                    </button>
+                  </li>
+                )
+              }
+              const i = card
               const id = order[i]
               if (!id)
                 return (
@@ -501,13 +551,7 @@ export function BattleScreen({
                   </li>
                 )
               const member = getUnit(id)
-              const rounds = Array.from(
-                { length: stage.battle.rounds },
-                (_, r) => i + 1 + r * order.length
-              )
-              const marks = rounds
-                .map((at) => (foeActs ?? planned).get(at))
-                .filter((name): name is string => !!name)
+              const at = round * order.length + i + 1
               const dealt = damage.get(id)
               return (
                 <li
@@ -521,11 +565,11 @@ export function BattleScreen({
                     data-state={[
                       selected === id ? 'selected' : '',
                       drag?.id === id ? 'dragging' : '',
-                      phase === 'play' && (turn - 1) % order.length === i ? 'acting' : ''
+                      acting?.id === id && !foeActing ? 'acting' : ''
                     ].join(' ')}
                     style={{ '--role': roles[member.role].color } as React.CSSProperties}
                     aria-pressed={selected === id}
-                    aria-label={`${i + 1}番目 ${member.name}。${skillText(member.ops)}${dealt ? `。敵に合計${dealt}ダメージ` : ''}`}
+                    aria-label={`${at}手目 ${member.name}。${skillText(member.ops)}${dealt ? `。敵に合計${dealt}ダメージ` : ''}`}
                     disabled={phase === 'play'}
                     onPointerDown={startDrag}
                     onPointerMove={(event) => dragCard(event, i)}
@@ -542,22 +586,13 @@ export function BattleScreen({
                       stepBy(i, step)
                     }}
                   >
-                    <span className="hi-card__number">{i + 1}</span>
+                    <span className="hi-card__number">{at}</span>
                     <Sprite id={id} />
                     <span className="hi-card__name" data-long={member.name.length > 4 || undefined}>
                       {member.name}
                     </span>
                     {dealt ? <span className="hi-card__dealt">{dealt}</span> : null}
                   </button>
-                  {marks.length ? (
-                    <span
-                      className="hi-foe-mark"
-                      data-sure={foeActs ? true : undefined}
-                      title={`${foeActs ? '敵の行動' : '敵の行動予定'}　${marks.join('、')}`}
-                    >
-                      敵
-                    </span>
-                  ) : null}
                 </li>
               )
             })}
@@ -565,7 +600,14 @@ export function BattleScreen({
         </div>
         <div className="hi-command">
           <div className="hi-message" aria-live="polite">
-            {acting ? (
+            {foeMove ? (
+              <>
+                <b>
+                  {foeAt}手目　{foeMove.form.name}「{foeMove.act.name}」
+                </b>
+                <p>{foeSkill(foeMove)}</p>
+              </>
+            ) : acting ? (
               <>
                 <b>{acting.name}</b>
                 <p>{skillText(acting.ops)}</p>
@@ -704,7 +746,7 @@ export function BattleScreen({
           pool={panel === 'bench' ? stage.pool : undefined}
           order={order}
           limit={stage.pick}
-          selected={selected}
+          selected={unit?.id ?? null}
           change={(next, id) => {
             change(next)
             setSelected(id)

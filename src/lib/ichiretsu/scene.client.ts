@@ -199,7 +199,12 @@ class Actor {
 
 export type BattleScene = ReturnType<typeof createBattleScene>
 
-export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElement, speed: Speed) {
+export function createBattleScene(
+  canvas: HTMLCanvasElement,
+  overlay: HTMLElement,
+  foeHud: HTMLElement,
+  speed: Speed
+) {
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true })
   const scene = new Scene()
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
@@ -271,6 +276,7 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
   let foe: Actor | null = null
   const target = new Vector3(0, 0, -0.6)
   const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
+  const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
   let halfHeight = 1
   let lift = VIEW_LIFT
   let wantedLift = VIEW_LIFT
@@ -385,6 +391,7 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
         foe = new Actor(textureOfImage(image), shadowTexture, camera, 1, 0.8)
         foe.place(0, -4.4)
         frameFoe()
+        placeHud()
         scene.add(foe.group)
       },
       () => {
@@ -676,10 +683,21 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
 
   // ---- The frame -------------------------------------------------------------
   const offset = new Vector3(40, 34, 40)
+  // Anchor the gauge to the resting sprite, independent of attacks and camera shake.
+  function placeHud() {
+    if (!foe) return
+    const home = foe.home.clone().sub(target)
+    const scale = height / (2 * halfHeight)
+    const top = home.dot(up) + foe.height + 0.3
+    foeHud.style.setProperty('--foe-x', `${width / 2 + home.dot(right) * scale}px`)
+    foeHud.style.bottom = `${Math.min(height, height / 2 + (top - lift) * scale)}px`
+  }
+
   function look() {
     camera.top = halfHeight + lift
     camera.bottom = lift - halfHeight
     camera.updateProjectionMatrix()
+    placeHud()
   }
   function resize() {
     const box = canvas.getBoundingClientRect()

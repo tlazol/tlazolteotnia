@@ -83,7 +83,7 @@ export const stages: Stage[] = [
     id: '1-3',
     chapter: 0,
     name: '敵の番',
-    lead: '「敵」の印がある味方の行動後に、小鬼が攻撃する。',
+    lead: '2人目と4人目の後に小鬼が攻撃する。赤いカードを選ぶと技の効果がわかる。',
     hint: '小鬼の攻撃までに障壁を張る。攻撃力アップが続く3手の間に2人とも攻撃する。',
     pool: 'warrior lancer priest shieldbearer',
     battle: { hp: 24, rounds: 1, forms: [foe('小鬼', 'imp', 45, [act('こん棒', 2, [hit(26)])])] }

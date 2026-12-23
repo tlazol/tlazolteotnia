@@ -1,3 +1,42 @@
+import { type Battle, type EnemyAct, type EnemyForm, FOE, type TurnLog } from './engine.ts'
+import type { StatusId } from './statuses.ts'
+
+export type FoeTurn = { form: EnemyForm; act: EnemyAct; blocked?: StatusId }
+
+/** Actual enemy turns so far, then the current form's schedule if nothing interferes. */
+export function foeTurns(battle: Battle, total: number, played: readonly TurnLog[] = []) {
+  const turns = new Map<number, FoeTurn>()
+  let form = battle.forms[0]
+  let index = 0
+  for (const [i, turn] of played.entries()) {
+    let move: FoeTurn | undefined
+    for (const event of turn.events) {
+      // A form can change before the enemy acts or after it, e.g. from poison.
+      if (event.type === 'form' && !move) {
+        form = battle.forms[event.form]
+        index = 0
+      } else if (event.type === 'act' && event.team === FOE) {
+        move = { form, act: form.acts[index] }
+      } else if (event.type === 'blocked' && event.team === FOE && move) {
+        move.blocked = event.by
+      }
+    }
+    if (move) turns.set(i + 1, move)
+    form = battle.forms[turn.after.form]
+    index = turn.after.act
+  }
+
+  if (!form.acts.length) return turns
+  let wait = played.at(-1)?.after.wait ?? form.acts[0].wait
+  for (let at = played.length + 1; at <= total; at++) {
+    if (--wait > 0) continue
+    turns.set(at, { form, act: form.acts[index] })
+    index = (index + 1) % form.acts.length
+    wait = form.acts[index].wait
+  }
+  return turns
+}
+
 type Slot = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>
 export type DropTarget = { index: number; kind: 'before' | 'swap' | 'after' }
 
