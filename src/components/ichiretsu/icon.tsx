@@ -1,5 +1,11 @@
 // Small, grid-aligned marks for the game commands.
 const marks = {
+  lock: (
+    <>
+      <path fill="currentColor" d="M4 7V3h1V2h1V1h4v1h1v1h1v4h-2V4H9V3H7v1H6v3zM2 7h12v8H2z" />
+      <path fill="#132944" d="M7 9h2v4H7z" />
+    </>
+  ),
   sword: (
     <>
       <path fill="#e1fbff" d="M11 1h4v4l-8 8-4-4z" />

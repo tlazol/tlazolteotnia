@@ -19,7 +19,7 @@ import {
   reorder
 } from '#/lib/ichiretsu/lineup'
 import { lineupEffects, type Mark, position } from '#/lib/ichiretsu/lineup-effects'
-import { encodeLine, type Save } from '#/lib/ichiretsu/save'
+import { encodeLine, type Save, stageProgress } from '#/lib/ichiretsu/save'
 import type { BattleScene } from '#/lib/ichiretsu/scene.client'
 import { playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
@@ -369,7 +369,9 @@ export function BattleScreen({
   const acting = phase === 'play' && turn ? getUnit(order[(turn - 1) % order.length]) : null
   const foeMove = acting && foeActing ? moves.get(turn) : null
   const close = () => setPanel(null)
-  const next = stages[stages.findIndex((item) => item.id === stage.id) + 1]
+  const following = stages[stages.indexOf(stage) + 1]
+  const next =
+    last?.result.won && following && stageProgress(save.best).canPlay(following) ? following : null
   const whole = stage.battle.forms.reduce((sum, form) => sum + form.hp, 0)
   const best = save.best[stage.id]
   const nextSpeed = save.speed === 4 ? 1 : save.speed * 2
@@ -884,12 +886,8 @@ export function BattleScreen({
             </div>
           )}
           <div className="hi-result__actions">
-            <button
-              type="button"
-              className="hi-button"
-              onClick={last.result.won && next ? () => go(next) : close}
-            >
-              {last.result.won && next ? '次の面へ' : '並べ替える'}
+            <button type="button" className="hi-button" onClick={next ? () => go(next) : close}>
+              {next ? '次の面へ' : '並べ替える'}
             </button>
             <button
               type="button"
@@ -908,7 +906,7 @@ export function BattleScreen({
       )}
       {shareUrl && (
         <Window title="編成のリンク" close={() => setShareUrl('')}>
-          <p>リンクを開くと、この面の編成と行動順を再現できます。</p>
+          <p>この面を解放した人は、リンクから編成と行動順を再現できます。</p>
           <input
             type="text"
             className="hi-share"

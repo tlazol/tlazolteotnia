@@ -145,12 +145,36 @@
   font-size: clamp(11px, 3vw, 14px);
   font-weight: 700;
 }
-.hi-encounter:is(:hover, :focus-visible) {
+.hi .hi-encounter.is-locked {
+  background: linear-gradient(#0b1b35a8, #0b1b35ec);
+  border-color: #6084a966;
+  color: var(--soft);
+}
+.hi-encounter.is-locked .hi-encounter__art {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.hi-encounter.is-locked b span {
+  color: inherit;
+}
+.hi-encounter.is-locked small {
+  text-align: center;
+  word-break: keep-all;
+}
+.hi-encounter.is-locked .hi-icon {
+  vertical-align: -0.2em;
+  margin-right: 0.25em;
+}
+.hi .hi-encounter[aria-current="step"] {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.hi a.hi-encounter:is(:hover, :focus-visible) {
   background: linear-gradient(#ffc65a14, #453c51 68%, var(--deep));
   border-color: var(--gold);
   box-shadow: inset 0 0 0 1px var(--gold);
 }
-.hi-encounter:is(:hover, :focus-visible) .hi-foe {
+a.hi-encounter:is(:hover, :focus-visible) .hi-foe {
   transform: translateY(-3px);
 }
 
@@ -169,6 +193,9 @@
   }
   .hi-encounter b {
     font-size: clamp(11px, 2.1vw, 21px);
+  }
+  .hi-encounter.is-locked small {
+    font-size: clamp(11px, 1.95vw, 14px);
   }
 }
 .hi-encounters[data-size="1"] {

@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ichiretsuTitle } from '#/lib/ichiretsu/page'
-import { decodeLine, emptySave, readSave, type Save, writeSave } from '#/lib/ichiretsu/save'
+import {
+  decodeLine,
+  emptySave,
+  readSave,
+  type Save,
+  stageProgress,
+  writeSave
+} from '#/lib/ichiretsu/save'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import { units } from '#/lib/ichiretsu/units'
 import { BattleScreen } from './battle'
@@ -11,32 +18,43 @@ import { StageSelect } from './stage-select'
 
 type View =
   | { at: 'lobby' }
-  | { at: 'stages'; chapter: number }
+  | { at: 'stages'; chapter: number; locked?: string }
   | { at: 'codex' }
   | { at: 'stage'; stage: Stage; order: string[] }
 
 export function IchiretsuGame() {
   const [view, setView] = useState<View>({ at: 'lobby' })
   const [save, setSave] = useState<Save>(emptySave)
+  const latestSave = useEffectEvent(() => save)
 
   // The address keeps the stage, so the back button and shared links work.
   useEffect(() => {
     const stored = readSave()
     setSave(stored)
-    let chapter = stages.find((stage) => !stored.best[stage.id])?.chapter ?? 0
-    const follow = () => {
+    let chapter = stageProgress(stored.best).upNext?.chapter ?? 0
+    const follow = (current: Save) => {
       if (location.hash === '#stages') return setView({ at: 'stages', chapter })
       if (location.hash === '#codex') return setView({ at: 'codex' })
       const link = decodeLine(location.hash)
       const stage = link && stages.find((item) => item.id === link.stage)
       if (!stage) return setView({ at: 'lobby' })
+      const { upNext, canPlay } = stageProgress(current.best)
+      if (!canPlay(stage)) {
+        chapter = upNext?.chapter ?? 0
+        return setView({ at: 'stages', chapter, locked: stage.id })
+      }
       chapter = stage.chapter
-      setView({ at: 'stage', stage, order: startingOrder(stage, link.order, readSave().orders) })
+      setView({ at: 'stage', stage, order: startingOrder(stage, link.order, current.orders) })
     }
-    follow()
-    addEventListener('hashchange', follow)
-    return () => removeEventListener('hashchange', follow)
+    follow(stored)
+    const onHashChange = () => follow(latestSave())
+    addEventListener('hashchange', onHashChange)
+    return () => removeEventListener('hashchange', onHashChange)
   }, [])
+
+  useEffect(() => {
+    if (view.at === 'stages' && view.locked) history.replaceState(history.state, '', '#stages')
+  }, [view])
 
   function update(change: Partial<Save>) {
     setSave((before) => {
@@ -76,7 +94,13 @@ export function IchiretsuGame() {
           go={(stage) => open(stage.id)}
         />
       ) : view.at === 'stages' ? (
-        <StageSelect save={save} initialChapter={view.chapter} close={() => open('')} />
+        <StageSelect
+          key={view.locked}
+          save={save}
+          initialChapter={view.chapter}
+          locked={view.locked}
+          close={() => open('')}
+        />
       ) : view.at === 'codex' ? (
         <Codex close={() => open('')} />
       ) : (
@@ -98,8 +122,7 @@ function startingOrder(stage: Stage, shared: string[], saved: Save['orders']) {
 }
 
 function Lobby({ save }: { save: Save }) {
-  const cleared = stages.filter((stage) => save.best[stage.id]).length
-  const upNext = stages.find((stage) => !save.best[stage.id])
+  const { cleared, upNext } = stageProgress(save.best)
   const menu = useRef<HTMLElement>(null)
 
   useEffect(() => {

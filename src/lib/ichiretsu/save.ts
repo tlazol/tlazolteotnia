@@ -1,3 +1,4 @@
+import { type Stage, stages } from './stages.ts'
 import { units } from './units.ts'
 
 // Progress lives in this browser only.
@@ -10,6 +11,14 @@ export type Save = {
 }
 const KEY = 'ichiretsu'
 export const emptySave: Save = { best: {}, orders: {}, speed: 1, sound: false }
+
+export function stageProgress(best: Save['best']) {
+  const cleared = stages.filter((stage) => best[stage.id]).length
+  const upNext = stages.find((stage) => !best[stage.id])
+  // Older saves may have gaps. A later win allows replays but cannot unlock another stage.
+  const canPlay = (stage: Stage) => stage === upNext || !!best[stage.id]
+  return { cleared, upNext, canPlay }
+}
 
 export function readSave(): Save {
   try {

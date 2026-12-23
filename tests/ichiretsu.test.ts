@@ -3,7 +3,7 @@ import { skillText } from '#/lib/ichiretsu/describe'
 import { enemyArts, enemyUrl } from '#/lib/ichiretsu/enemy-art'
 import { type Battle, type Op, type Skill, simulate } from '#/lib/ichiretsu/engine'
 import { dropTarget, foeTurns, reorder } from '#/lib/ichiretsu/lineup'
-import { decodeLine, encodeLine } from '#/lib/ichiretsu/save'
+import { decodeLine, encodeLine, stageProgress } from '#/lib/ichiretsu/save'
 import { chapters, stages } from '#/lib/ichiretsu/stages'
 import { statuses, statusIds } from '#/lib/ichiretsu/statuses'
 import { paintUnit } from '#/lib/ichiretsu/unit-art'
@@ -164,6 +164,25 @@ describe('ichiretsu stages', () => {
     const result = simulate(stage.battle, order.map(getUnit))
     expect(result.won).toBe(true)
     expect(result.turns).toBe(stage.best)
+  })
+})
+
+describe('ichiretsu progress', () => {
+  it('unlocks one stage at a time across chapters and keeps every clear replayable', () => {
+    for (let count = 0; count <= stages.length; count++) {
+      const best = Object.fromEntries(stages.slice(0, count).map((stage) => [stage.id, stage.best]))
+      const { cleared, upNext, canPlay } = stageProgress(best)
+      expect(cleared).toBe(count)
+      expect(upNext).toBe(stages.at(count))
+      expect(stages.filter(canPlay)).toEqual(stages.slice(0, count + 1))
+    }
+  })
+
+  it('keeps out-of-order clears replayable without unlocking the stages after them', () => {
+    const { cleared, upNext, canPlay } = stageProgress({ '1-1': 3, '1-4': 5 })
+    expect(cleared).toBe(2)
+    expect(upNext?.id).toBe('1-2')
+    expect(stages.filter(canPlay).map((stage) => stage.id)).toEqual(['1-1', '1-2', '1-4'])
   })
 })
 

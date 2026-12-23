@@ -1,22 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Save } from '#/lib/ichiretsu/save'
-import { chapters, stages } from '#/lib/ichiretsu/stages'
+import { type Save, stageProgress } from '#/lib/ichiretsu/save'
+import { chapters, type Stage, stages } from '#/lib/ichiretsu/stages'
+import { Icon } from './icon'
 import { FoeSprite } from './sprite'
 
 export function StageSelect({
   save,
   initialChapter,
+  locked,
   close
 }: {
   save: Save
   initialChapter: number
+  locked?: string
   close: () => void
 }) {
   const [chapter, setChapter] = useState(initialChapter)
   const tabs = useRef<HTMLFieldSetElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const encounters = stages.filter((stage) => stage.chapter === chapter)
-  const cleared = stages.filter((stage) => save.best[stage.id]).length
+  const { cleared, upNext, canPlay } = stageProgress(save.best)
 
   useEffect(() => {
     function navigate(event: KeyboardEvent) {
@@ -33,7 +36,7 @@ export function StageSelect({
           const next = (chapter + step + chapters.length) % chapters.length
           setChapter(next)
           buttons[next].focus()
-        } else if (event.key === 'ArrowDown') links[0].focus()
+        } else if (event.key === 'ArrowDown') links[0]?.focus()
         else buttons[chapter].focus()
         return
       }
@@ -74,7 +77,9 @@ export function StageSelect({
         ))}
       </fieldset>
       <p className="hi-stages__intro" aria-live="polite">
-        {chapters[chapter].text}
+        {locked && upNext && chapter === initialChapter
+          ? `${locked} は未解放です。まずは ${upNext.id} をクリアしよう。`
+          : chapters[chapter].text}
       </p>
       <ul
         ref={list}
@@ -84,29 +89,54 @@ export function StageSelect({
       >
         {encounters.map((stage) => (
           <li key={stage.id}>
-            <a className="hi-encounter" href={`#${stage.id}`}>
-              <span className="hi-encounter__art">
-                <FoeSprite art={stage.battle.forms[stage.battle.forms.length - 1].art} />
-              </span>
-              <b>
-                <span>{stage.id}</span> {stage.name}
-              </b>{' '}
-              <small>
-                {stage.pool.length > stage.pick
-                  ? `${stage.pool.length}人から${stage.pick}人まで`
-                  : `${stage.pick}人`}
-                {stage.battle.rounds > 1 && `・${stage.battle.rounds}周`}
-              </small>
-              {save.best[stage.id] ? (
-                <span className="hi-encounter__record">
-                  <span>自己ベスト </span>
-                  {save.best[stage.id]}ターン
-                </span>
-              ) : null}
-            </a>
+            <Encounter stage={stage} best={save.best[stage.id]} playable={canPlay(stage)} />
           </li>
         ))}
       </ul>
     </main>
+  )
+}
+
+function Encounter({ stage, best, playable }: { stage: Stage; best?: number; playable: boolean }) {
+  const title = (
+    <>
+      <span className="hi-encounter__art">
+        <FoeSprite art={stage.battle.forms[stage.battle.forms.length - 1].art} />
+      </span>
+      <b>
+        <span>{stage.id}</span> {stage.name}
+      </b>
+    </>
+  )
+  if (!playable) {
+    const previous = stages[stages.indexOf(stage) - 1]
+    return (
+      <span className="hi-encounter is-locked">
+        {title}
+        <small>
+          <Icon name="lock" />
+          {previous.id}まで
+          <wbr />
+          クリアで解放
+        </small>
+      </span>
+    )
+  }
+  return (
+    <a className="hi-encounter" href={`#${stage.id}`} aria-current={best ? undefined : 'step'}>
+      {title}
+      <small>
+        {stage.pool.length > stage.pick
+          ? `${stage.pool.length}人から${stage.pick}人まで`
+          : `${stage.pick}人`}
+        {stage.battle.rounds > 1 && `・${stage.battle.rounds}周`}
+      </small>
+      {best ? (
+        <span className="hi-encounter__record">
+          <span>自己ベスト </span>
+          {best}ターン
+        </span>
+      ) : null}
+    </a>
   )
 }
