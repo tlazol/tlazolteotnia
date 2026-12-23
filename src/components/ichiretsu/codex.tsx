@@ -3,13 +3,16 @@ import { skillText } from '#/lib/ichiretsu/describe'
 import { stages } from '#/lib/ichiretsu/stages'
 import { type StatusFamily, statuses, statusIds, statusKindNames } from '#/lib/ichiretsu/statuses'
 import { type Role, roles, units } from '#/lib/ichiretsu/units'
+import { StatusIcon } from './icon'
 import { FoeSprite, Sprite } from './sprite'
 
 const families: StatusFamily[] = ['攻撃', '守り', '属性', '継続', '行動', '仕掛け']
 const meaning = { turn: '残りターン数', use: '残り回数', stack: '強さ' }
 const byFamily = families.map((family) => ({
   name: family,
-  entries: statusIds.map((id) => statuses[id]).filter((status) => status.family === family)
+  entries: statusIds
+    .filter((id) => statuses[id].family === family)
+    .map((statusId) => ({ statusId, ...statuses[statusId] }))
 }))
 const byRole = (Object.keys(roles) as Role[]).map((role) => ({
   name: roles[role].name,
@@ -22,7 +25,15 @@ const rules = [
   ['編成', '味方を選ぶと技を確認できる。第3章からは「編成」で味方を交代できる。'],
   [
     'バフ・デバフ',
-    '黄色の印は有利な効果（バフ）、紫の印は不利な効果（デバフ）。味方のバフ・デバフは全員で共有する。'
+    <>
+      <StatusIcon id="might" />
+      上が丸い緑の枠はバフ（有利な効果）。
+      <br />
+      <StatusIcon id="vulnerable" />
+      下が丸い紫の枠はデバフ（不利な効果）。
+      <br />
+      味方のバフ・デバフは全員で共有する。
+    </>
   ],
   [
     '敵の行動',
@@ -61,7 +72,7 @@ const rules = [
     '敵の形態変化',
     '敵のバフ・デバフは次の形態に引き継がれず、連続攻撃の残りも当たらない。味方のバフ・デバフは残る。'
   ]
-]
+] as const
 
 function Rules() {
   const first = stages[0]
@@ -132,13 +143,7 @@ function Index({ groups }: { groups: typeof byFamily | typeof byRole }) {
           <legend>{name}</legend>
           {entries.map((item, i) => (
             <Choice key={item.name} group="entry" checked={i === slot} choose={() => setSlot(i)}>
-              {'id' in item ? (
-                <Sprite id={item.id} />
-              ) : (
-                <span className={`hi-chip is-${item.kind}`} aria-hidden="true">
-                  <span>{item.mark}</span>
-                </span>
-              )}
+              {'id' in item ? <Sprite id={item.id} /> : <StatusIcon id={item.statusId} />}
               <span className="hi-codex__name">{item.name}</span>
             </Choice>
           ))}
@@ -155,9 +160,7 @@ function Index({ groups }: { groups: typeof byFamily | typeof byRole }) {
             </>
           ) : (
             <>
-              <span className={`hi-chip is-${selected.kind}`} aria-hidden="true">
-                <span>{selected.mark}</span>
-              </span>
+              <StatusIcon id={selected.statusId} />
               <div>
                 <h2>{selected.name}</h2>
                 <small>

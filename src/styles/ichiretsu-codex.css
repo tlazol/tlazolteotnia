@@ -129,27 +129,21 @@
     font-size: min(18cqw, 11px);
   }
 }
-@container ((width < 104px) and (height < 60px)) or (height < 26px) {
-  .hi-codex .hi-marks .hi-chip {
-    display: none;
+@container (height < 43px) {
+  .hi-marks .hi-status-icon {
+    --badge: min(19cqw, 82cqh, 22px);
   }
 }
-@container (height >= 60px) {
-  .hi-marks .hi-chip {
+@container (height >= 43px) {
+  .hi-marks .hi-status-icon {
+    --badge: min(40cqh, 64px);
     position: absolute;
-    bottom: 53%;
+    bottom: 49%;
   }
   .hi-marks .hi-codex__name {
     position: absolute;
-    top: 55%;
-    font-size: clamp(12px, 14cqw, 18px);
-  }
-  .hi-codex .hi-marks .hi-chip,
-  .hi-codex .hi-marks .hi-chip > span {
-    width: clamp(21px, 36cqh, 64px);
-    height: auto;
-    aspect-ratio: 1;
-    font-size: clamp(14px, 22cqh, 40px);
+    top: calc(51% + min(7cqh, 9px));
+    font-size: min(32cqh, 14cqw, 18px);
   }
 }
 .hi-codex__detail,
@@ -186,12 +180,9 @@
 .hi-codex__detail p {
   margin-top: 0.3em;
 }
-.hi-codex .hi-codex__detail .hi-chip,
-.hi-codex__detail .hi-chip > span {
-  width: clamp(48px, 8dvh, 88px);
-  height: auto;
-  aspect-ratio: 1;
-  font-size: clamp(30px, 5dvh, 55px);
+.hi-codex__detail .hi-status-icon {
+  --badge: clamp(48px, 8dvh, 88px);
+  border-width: 2px;
 }
 .hi-rules {
   flex: 1;
@@ -239,6 +230,11 @@
 .hi-rules dt {
   color: var(--gold-pale);
   font-weight: 700;
+}
+.hi-rules .hi-status-icon {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.25em;
 }
 @media (max-width: 580px) {
   .hi-rules dl > div {

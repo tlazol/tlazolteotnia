@@ -24,6 +24,7 @@ import {
 import { enemyUrl } from './enemy-art.ts'
 import type { BattleEvent, Element, Team } from './engine.ts'
 import { mix, Pixels, type Rgb, ramp, rgb } from './pixels.ts'
+import { drawStatus } from './status-art.ts'
 import { statuses } from './statuses.ts'
 import { paintUnit, UNIT_PIXEL } from './unit-art.ts'
 import type { Unit } from './units.ts'
@@ -57,7 +58,7 @@ const particleColors: Record<Element | 'physical' | 'heal' | 'buff' | 'debuff', 
   holy: ['ffffff', 'fff0a8', 'ffd24a'],
   dark: ['c07aff', '6a3aa8', '2a1a48'],
   heal: ['c8ffb0', '7ed957', 'ffffff'],
-  buff: ['ffe89a', 'ffc93c', 'ffffff'],
+  buff: ['9effdb', '47eab4', 'ffffff'],
   debuff: ['d08aff', '8a4ac0', '4a2a6a']
 }
 
@@ -488,13 +489,14 @@ export function createBattleScene(
   let width = 1
   let height = 1
   let canvasHeight = 1
-  function pop(actor: Actor, text: string, className: string, lift = 0.65) {
+  function pop(actor: Actor, content: string | HTMLCanvasElement, className: string, lift = 0.65) {
     spot.copy(actor.group.position)
     spot.y += actor.height * lift
     spot.project(camera)
     const label = document.createElement('span')
     label.className = `hi-pop ${className}`
-    label.textContent = text
+    if (typeof content === 'string') label.textContent = content
+    else label.appendChild(content)
     label.style.left = `${((spot.x + 1) / 2) * width + (Math.random() - 0.5) * 26}px`
     label.style.top = `${((1 - spot.y) / 2) * canvasHeight + (Math.random() - 0.5) * 14}px`
     label.addEventListener('animationend', () => label.remove())
@@ -590,9 +592,13 @@ export function createBattleScene(
       case 'status': {
         const target = actorOf(event.team)
         if (!target) return
-        const { kind, mark } = statuses[event.status]
+        const { kind } = statuses[event.status]
         burst(middle(target), kind, 14, 1, true)
-        pop(target, mark, `is-mark is-${kind}`, 0.9)
+        const icon = document.createElement('canvas')
+        icon.className = 'hi-status-icon'
+        icon.dataset.kind = kind
+        drawStatus(icon, event.status)
+        pop(target, icon, 'is-mark', 0.9)
         return wait(0.16)
       }
       case 'resist': {

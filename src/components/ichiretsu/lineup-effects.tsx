@@ -2,6 +2,7 @@ import { remainingText } from '#/lib/ichiretsu/describe'
 import { FOE, type Team } from '#/lib/ichiretsu/engine'
 import { type CardEffects, type Mark, onlyOnUse } from '#/lib/ichiretsu/lineup-effects'
 import { statuses } from '#/lib/ichiretsu/statuses'
+import { StatusIcon } from './icon'
 
 const side = (team: Team) => (team === FOE ? '敵' : '味方')
 const label = ({ team, id }: Mark) => `${side(team)}の${statuses[id].name}`
@@ -46,9 +47,7 @@ export function EffectStrip({
       {showGrant && grants.length > 0 && (
         <span className="hi-grant" aria-hidden="true">
           {grants.slice(0, 2).map(({ id, team }) => (
-            <span key={team + id} data-kind={statuses[id].kind}>
-              {statuses[id].mark}
-            </span>
+            <StatusIcon key={team + id} id={id} />
           ))}
         </span>
       )}
@@ -62,11 +61,7 @@ export function EffectStrip({
         {linked && index === start ? (
           <span className="hi-effects__arrow">➜</span>
         ) : (
-          marks.map((mark) => (
-            <span className="hi-effect" key={mark.id}>
-              <b data-kind={statuses[mark.id].kind}>{statuses[mark.id].mark}</b>
-            </span>
-          ))
+          marks.map(({ id }) => <StatusIcon key={id} id={id} />)
         )}
       </span>
     </>
@@ -90,7 +85,7 @@ export function EffectIcons({
       aria-haspopup="dialog"
       onClick={() => onPick(mark)}
     >
-      <b data-kind={statuses[mark.id].kind}>{statuses[mark.id].mark}</b>
+      <StatusIcon id={mark.id} />
     </button>
   ))
 }

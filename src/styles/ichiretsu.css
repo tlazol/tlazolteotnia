@@ -14,7 +14,6 @@
   --soft: #c3d9ee;
   --ink: #14203b;
   --danger: #ff7162;
-  --violet: #8054bf;
   --gilt: linear-gradient(#fffbd9, #ffcf65 45%, #b66526 60%, #ffdc7a);
   --blue-face: linear-gradient(#285581, #143863 50%, #102a50 51%, #1a3e68);
   --gold-face: linear-gradient(#ffefaa, #ffd76b 50%, #ffbf45 51%, #ffcf66);
@@ -404,27 +403,14 @@
   margin-top: 3px;
 }
 .hi .hi-chip {
+  --badge: 24px;
   display: inline-flex;
   align-items: center;
-  height: 24px;
   overflow: hidden;
   border-radius: 3px;
   background: var(--deep);
   font-size: 13px;
   line-height: 1;
-}
-.hi-chip > span {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 100%;
-  background: var(--gold);
-  color: var(--ink);
-  font-weight: 700;
-}
-.hi-chip.is-debuff > span {
-  background: var(--violet);
-  color: #fff;
 }
 .hi-chip > b {
   min-width: 18px;
@@ -491,19 +477,7 @@
   font-size: 13px;
 }
 .hi-pop.is-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 4px;
-  background: var(--gold);
-  color: var(--ink);
-  font: 800 21px / 1 var(--display);
-  -webkit-text-stroke: 0;
-}
-.hi-pop.is-mark.is-debuff {
-  background: var(--violet);
-  color: #fff;
+  --badge: 34px;
 }
 @keyframes hi-rise {
   0% {
@@ -855,8 +829,7 @@
   .hi-forms { gap: 3px; margin-left: 6px }
   .hi-forms i { height: 6px; width: 6px }
   .hi-chips { gap: 3px }
-  .hi-field .hi-chip { height: 21px; font-size: 12px }
-  .hi-field .hi-chip > span { width: 18px }
+  .hi-field .hi-chip { --badge: 21px; font-size: 12px }
   .hi-field .hi-chip > b { padding: 0 3px }
   .hi-hp__number { font-size: 11px }
   .hi-hp__number b { font-size: 14px }
@@ -987,18 +960,12 @@
   font-size: 13px;
 }
 .hi-status-name {
+  --badge: 20px;
   display: flex;
   align-items: center;
   gap: 7px;
   font-size: 13px;
   font-weight: 700;
-}
-.hi-status-name .hi-chip {
-  height: 20px;
-}
-.hi-status-name .hi-chip > span {
-  width: 20px;
-  font-size: 12px;
 }
 .hi-glossary dd {
   padding-left: 27px;
@@ -1036,7 +1003,6 @@
   anchor-name: --hi-picked;
   color: var(--gold);
 }
-.hi-initial .hi-chip { height: 22px }
 .hi-initial-tip {
   width: max-content;
   max-width: min(22em, 84vw);

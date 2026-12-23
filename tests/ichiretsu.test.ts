@@ -5,6 +5,7 @@ import { type Battle, type Op, type Skill, simulate } from '#/lib/ichiretsu/engi
 import { dropTarget, foeTurns, reorder } from '#/lib/ichiretsu/lineup'
 import { decodeLine, encodeLine, stageProgress } from '#/lib/ichiretsu/save'
 import { chapters, stages } from '#/lib/ichiretsu/stages'
+import { paintStatus } from '#/lib/ichiretsu/status-art'
 import { statuses, statusIds } from '#/lib/ichiretsu/statuses'
 import { paintUnit } from '#/lib/ichiretsu/unit-art'
 import { gain, getUnit, heal, hit, inflict, units } from '#/lib/ichiretsu/units'
@@ -139,8 +140,10 @@ describe('ichiretsu cast', () => {
     expect(new Set(art.map(enemyUrl)).size).toBe(forms.length)
   })
 
-  it('marks every status with its own character', () => {
-    expect(new Set(statusIds.map((id) => statuses[id].mark)).size).toBe(statusIds.length)
+  it('gives every status a distinct icon and name', () => {
+    const icons = statusIds.map((id) => paintStatus(id).data)
+    expect(icons.every((icon) => icon.some(Boolean))).toBe(true)
+    expect(new Set(icons.map((icon) => icon.join())).size).toBe(statusIds.length)
     expect(new Set(statusIds.map((id) => statuses[id].name)).size).toBe(statusIds.length)
   })
 })

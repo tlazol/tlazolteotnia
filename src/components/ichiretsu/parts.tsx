@@ -9,6 +9,7 @@ import {
 } from '#/lib/ichiretsu/engine'
 import { amountText, type StatusId, statuses, statusIds } from '#/lib/ichiretsu/statuses'
 import { roles, type Unit } from '#/lib/ichiretsu/units'
+import { StatusIcon } from './icon'
 import { FoeSprite, Sprite } from './sprite'
 
 export function StatusChips({
@@ -27,12 +28,12 @@ export function StatusChips({
         <li key={id}>
           <button
             type="button"
-            className={`hi-chip is-${statuses[id].kind}`}
+            className="hi-chip"
             onClick={() => onPick(id)}
             aria-label={`${statuses[id].name} ${remainingText(team, id, amounts[id] ?? 0)}`}
             title={`${statuses[id].name}　${statuses[id].text}`}
           >
-            <span>{statuses[id].mark}</span>
+            <StatusIcon id={id} />
             <b>{amounts[id]}</b>
           </button>
         </li>
@@ -59,9 +60,7 @@ function StatusName({ id }: { id: StatusId }) {
   const status = statuses[id]
   return (
     <span className="hi-status-name">
-      <span className={`hi-chip is-${status.kind}`} aria-hidden="true">
-        <span>{status.mark}</span>
-      </span>
+      <StatusIcon id={id} />
       {status.name}
     </span>
   )
@@ -151,9 +150,7 @@ export function FormInfo({ form }: { form: EnemyForm }) {
           {start.map((id) => (
             <Fragment key={id}>
               <button type="button" popoverTarget={`${prefix}-${id}`}>
-                <span className={`hi-chip is-${statuses[id].kind}`} aria-hidden="true">
-                  <span>{statuses[id].mark}</span>
-                </span>
+                <StatusIcon id={id} />
                 {statuses[id].name} {amountText(id, form.start?.[id] ?? 0)}
               </button>
               <span className="hi-initial-tip" id={`${prefix}-${id}`} popover="auto">

@@ -1,3 +1,21 @@
+import { memo } from 'react'
+import { drawStatus } from '#/lib/ichiretsu/status-art'
+import { type StatusId, statuses } from '#/lib/ichiretsu/statuses'
+
+export const StatusIcon = memo(function StatusIcon({ id }: { id: StatusId }) {
+  return (
+    <canvas
+      className="hi-status-icon"
+      data-kind={statuses[id].kind}
+      aria-hidden="true"
+      tabIndex={-1}
+      ref={(canvas) => {
+        if (canvas) drawStatus(canvas, id)
+      }}
+    />
+  )
+})
+
 // Small, grid-aligned marks for the game commands.
 const marks = {
   lock: (
