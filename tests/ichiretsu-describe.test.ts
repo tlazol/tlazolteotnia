@@ -65,6 +65,12 @@ describe('ichiretsu descriptions', () => {
   })
 
   it('uses the current amount for active effects and no fixed amount for indirect references', () => {
+    expect(skillGlossary(getUnit('reaper').ops, US)[0].text).toBe(
+      '残りターン数が0になると、敵は残りHPの半分を失う'
+    )
+    expect(statusText({ id: 'doom', team: US, n: 5 })).toBe(
+      '残りターン数が0になると、味方はHPをすべて失う'
+    )
     expect(statusText({ id: 'sunder', team: FOE, n: 9 })).toBe(
       '敵が受けるダメージが攻撃1発ごとに9上がる'
     )

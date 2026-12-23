@@ -270,6 +270,8 @@ export function statusText({ id, team, n }: StatusValue) {
       return `${who}が受ける追加ダメージは${n}から攻撃1発ごとに1ずつ減る`
     case 'debt':
       return `${who}は毎ターン${n}ダメージを受ける。HPが回復すると解除`
+    case 'doom':
+      return `残りターン数が0になると、${team === US ? '味方はHPをすべて' : '敵は残りHPの半分を'}失う`
     default:
       return statuses[id].text
   }
