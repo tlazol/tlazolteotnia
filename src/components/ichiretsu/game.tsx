@@ -132,15 +132,17 @@ function Lobby({ save }: { save: Save }) {
         <h1>
           百人一列<span aria-hidden="true">百人一列</span>
         </h1>
-        <p>順番だけで勝つ戦闘パズル</p>
+        <p>味方の行動順を決める戦闘パズル</p>
       </div>
       <nav className="hi-menu" ref={menu} aria-label="メインメニュー">
         <a href={`#${upNext?.id ?? stages[0].id}`}>
           <Icon name="sword" />
           {upNext && cleared ? (
             <>
-              つづきから <small>{upNext.id}</small>
+              続きから <small>{upNext.id}</small>
             </>
+          ) : cleared ? (
+            '最初の面へ'
           ) : (
             'はじめる'
           )}
@@ -151,7 +153,7 @@ function Lobby({ save }: { save: Save }) {
         </a>
         <a href="#codex">
           <Icon name="book" />
-          図鑑ときまり
+          遊び方と図鑑
         </a>
       </nav>
       <div className="hi-parade" aria-hidden="true">
@@ -166,7 +168,7 @@ function Lobby({ save }: { save: Save }) {
         </div>
       </div>
       <p className="hi-progress">
-        全{stages.length}面　{cleared}面突破
+        クリア {cleared} / {stages.length} 面
       </p>
     </main>
   )

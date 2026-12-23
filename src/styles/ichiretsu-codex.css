@@ -1,7 +1,7 @@
 .hi-codex {
   --gap: clamp(5px, 1.6dvh, 16px);
   display: grid;
-  grid-template: "bar" auto "book" minmax(0, 1fr);
+  grid-template: "bar" auto "book" minmax(0, 1fr) / minmax(0, 1fr);
   height: 100%;
   position: relative;
 }
@@ -50,7 +50,7 @@
 }
 .hi-codex__tabs label {
   height: clamp(34px, 6dvh, 52px);
-  font: 800 clamp(15px, 2.5dvh, 21px) / 1.2 var(--mincho);
+  font: 800 clamp(15px, min(4.6vw, 2.5dvh), 21px) / 1.2 var(--mincho);
   background: linear-gradient(#2c3b68, var(--panel));
   border: 1px solid var(--line);
   box-shadow: inset 0 -3px #101732, 0 2px var(--deep);
@@ -74,7 +74,7 @@
 .hi-codex__book {
   flex: 1;
   display: grid;
-  grid-template-rows: 1fr clamp(115px, 20dvh, 220px);
+  grid-template-rows: minmax(0, 1fr) clamp(132px, 20dvh, 200px);
   gap: var(--gap);
   min-height: 0;
 }
@@ -109,7 +109,7 @@
   box-shadow: inset 0 0 0 2px var(--gold);
 }
 .hi-codex__name {
-  font-size: clamp(11px, 17cqw, 15px);
+  font-size: clamp(10px, 17cqw, 15px);
   white-space: nowrap;
 }
 .hi-portraits label {
@@ -121,16 +121,12 @@
 .hi-marks .hi-codex__name {
   font-size: clamp(11px, 11cqw, 16px);
 }
-@container (height < 64px) or (width < 60px) {
-  .hi-portraits .hi-codex__name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+@container (height < 64px) {
   .hi-portraits .hi-sprite {
-    width: min(92cqw, 100cqh);
+    width: min(90cqw, calc(110cqh - 20px));
+  }
+  .hi-portraits .hi-codex__name {
+    font-size: min(18cqw, 11px);
   }
 }
 @container ((width < 104px) and (height < 60px)) or (height < 26px) {
@@ -158,14 +154,16 @@
 }
 .hi-codex__detail,
 .hi-rules {
+  overflow: auto;
+  scrollbar-color: var(--line) transparent;
   background: linear-gradient(120deg, #263868f7, #12132ef7);
   border: 1px solid var(--gold);
   box-shadow: inset 0 0 0 3px var(--deep), inset 0 0 0 4px var(--line);
 }
 .hi-codex__detail {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   gap: clamp(8px, 2vmin, 20px);
   padding: clamp(12px, 2vmin, 24px);
   font-size: clamp(13px, 3.6vw, 17px);
@@ -200,8 +198,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: clamp(12px, 3vmin, 38px);
+  justify-content: safe center;
+  padding: clamp(14px, 2.5vmin, 28px);
   min-height: 0;
   gap: var(--gap);
 }
@@ -210,8 +208,7 @@
   justify-content: center;
   align-items: end;
   width: 100%;
-  min-height: 0;
-  max-height: min(22dvh, 190px);
+  flex: 0 0 clamp(60px, 12dvh, 132px);
   background: radial-gradient(ellipse at 50% 100%, var(--lift), transparent 70%);
   border-bottom: 2px solid var(--line);
 }
@@ -227,33 +224,30 @@
   object-fit: contain;
   image-rendering: pixelated;
 }
-.hi-rules ol {
+.hi-rules dl {
   display: grid;
-  flex-shrink: 0;
-  max-height: calc(100% - var(--gap));
-  padding-bottom: 2px;
-  gap: clamp(5px, 1.1dvh, 16px);
-  counter-reset: rule;
-  font-size: clamp(12px, min(4vw, 2.25dvh), 18px);
-  max-width: 48em;
-  line-height: 1.4;
-  overflow: auto;
+  width: min(100%, 52em);
+  gap: clamp(9px, 1.25dvh, 18px);
+  font-size: clamp(14px, min(4vw, 1.9dvh), 17px);
+  line-height: 1.55;
 }
-.hi-rules li {
-  display: flex;
-  align-items: start;
-  gap: 0.65em;
-  text-wrap: pretty;
+.hi-rules dl > div {
+  display: grid;
+  grid-template-columns: 6em 1fr;
+  gap: 0.7em;
 }
-.hi-rules li::before {
-  content: counter(rule);
-  counter-increment: rule;
-  flex: none;
-  width: 1.5em;
-  text-align: center;
-  background: var(--lift);
+.hi-rules dt {
   color: var(--gold-pale);
-  font-weight: bold;
+  font-weight: 700;
+}
+@media (max-width: 580px) {
+  .hi-rules dl > div {
+    grid-template-columns: 1fr;
+    gap: 0.12em;
+  }
+  .hi-rules__scene {
+    flex-basis: min(11dvh, 90px);
+  }
 }
 @media (min-aspect-ratio: 6/5) {
   .hi-codex__book {
@@ -261,6 +255,9 @@
   }
   .hi-codex__book .hi-portraits {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: minmax(44px, 1fr);
+    overflow: auto;
+    scrollbar-color: var(--line) transparent;
   }
   .hi-codex__detail {
     flex-direction: column;
@@ -274,29 +271,15 @@
     width: min(30dvh, 90%, 270px);
   }
 }
-@media (max-height: 545px) and (min-width: 510px) {
+@media (max-height: 580px) {
   .hi-rules__scene {
     display: none;
   }
-  .hi-rules ol {
-    grid-template-columns: 1fr 1fr;
-    gap: 0.45em 1.2em;
-    max-width: 62em;
-    font-size: clamp(12px, min(3.6dvh, 2.4vw), 16px);
-    line-height: 1.35;
-  }
-}
-@media (max-height: 316px) {
   .hi-codex__detail .hi-sprite {
-    width: 17dvh;
+    width: 19dvh;
   }
   .hi-codex__detail {
-    gap: 2px;
-    line-height: 1.25;
-  }
-  .hi-rules ol {
-    gap: 0.3em 1em;
-    line-height: 1.2;
-    max-height: 100%;
+    gap: 4px;
+    line-height: 1.3;
   }
 }

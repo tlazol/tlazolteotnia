@@ -214,7 +214,7 @@ export function simulate(
       if (amounts[team][I.endure]) {
         amounts[team][I.endure]--
         taken = hp[team] - 1
-        say?.({ type: 'note', team, text: '食いしばった！' })
+        say?.({ type: 'note', team, text: '食いしばりでHP1' })
       } else taken = hp[team]
     }
     hp[team] -= taken
@@ -258,7 +258,7 @@ export function simulate(
       return
     }
     if (amounts[team][I.noheal]) {
-      say?.({ type: 'note', team, text: '回復できない' })
+      say?.({ type: 'note', team, text: '禁癒で回復不可' })
       return
     }
     const amount = Math.min(n, maxHp(team) - hp[team])
@@ -298,7 +298,7 @@ export function simulate(
     if (own[I.confuse]) {
       own[I.confuse]--
       target = (1 - target) as Team
-      say?.({ type: 'note', team, text: '混乱して自分に攻撃！' })
+      say?.({ type: 'note', team, text: '混乱で自分を攻撃' })
     }
     const physical = !op.element || !!op.blade
     let element = op.element
@@ -343,13 +343,13 @@ export function simulate(
       let damage = power + own[I.strength] + it[I.sunder]
       if (say) {
         terms.push(`威力${power}`)
-        if (own[I.strength]) terms.push(`＋力${own[I.strength]}`)
-        if (it[I.sunder]) terms.push(`＋鎧くだき${it[I.sunder]}`)
+        if (own[I.strength]) terms.push(`力＋${own[I.strength]}`)
+        if (it[I.sunder]) terms.push(`鎧くだき＋${it[I.sunder]}`)
       }
       const times2 = (on: unknown, factor: number, label: string) => {
         if (!on) return
         damage *= factor
-        if (say) terms.push(`${factor < 1 ? `÷${Math.round(1 / factor)}` : `×${factor}`} ${label}`)
+        if (say) terms.push(`${label}${factor < 1 ? `÷${Math.round(1 / factor)}` : `×${factor}`}`)
       }
       times2(physical && own[I.might], 2, '攻撃力アップ')
       times2(element && own[I.arcana], 2, '魔力アップ')
@@ -367,18 +367,18 @@ export function simulate(
       times2(element === 'fire' && it[I.wet], 0.5, '水ぬれ')
       times2(element === 'fire' && it[I.oil], 3, '油まみれ')
       times2(element === 'holy' && it[I.undead], 2, 'ゾンビ')
-      times2(physical && it[I.mini], 2, '相手が小人')
+      times2(physical && it[I.mini], 2, '相手の小人')
       times2(physical && it[I.freeze], 2, '凍結')
       times2(it[I.sleep], 2, '眠り')
       times2(it[I.petrify], 0.5, '石化')
       if (target === FOE) {
         if (element) {
-          times2(spec.weak?.includes(element), 2, `${elementNames[element]}が弱点`)
-          times2(spec.resist?.includes(element), 0.5, `${elementNames[element]}に強い`)
+          times2(spec.weak?.includes(element), 2, `${elementNames[element]}弱点`)
+          times2(spec.resist?.includes(element), 0.5, `${elementNames[element]}耐性`)
         }
         if (physical) {
-          times2(spec.weak?.includes('physical'), 2, '物理が弱点')
-          times2(spec.resist?.includes('physical'), 0.5, '物理に強い')
+          times2(spec.weak?.includes('physical'), 2, '物理弱点')
+          times2(spec.resist?.includes('physical'), 0.5, '物理耐性')
         }
       }
       if (!pierce) {
@@ -407,7 +407,7 @@ export function simulate(
         const blocked = Math.min(damage, hurtOnes[I.barrier])
         hurtOnes[I.barrier] -= blocked
         damage -= blocked
-        if (say) terms.push(`－障壁${blocked}`)
+        if (say) terms.push(`障壁－${blocked}`)
       }
       const formBefore = form
       const taken = lower(victim, damage)
@@ -480,11 +480,11 @@ export function simulate(
         }
         case 'cleanse':
           for (const i of DEBUFFS) own[i] = 0
-          say?.({ type: 'note', team, text: '弱体が消えた' })
+          say?.({ type: 'note', team, text: '弱体をすべて解除' })
           break
         case 'dispel':
           for (const i of BUFFS) theirs[i] = 0
-          say?.({ type: 'note', team: other, text: '強化が消えた' })
+          say?.({ type: 'note', team: other, text: '強化をすべて解除' })
           break
         case 'steal':
           for (const i of BUFFS) {
@@ -508,13 +508,13 @@ export function simulate(
             theirs[a] = theirs[b]
             theirs[b] = n
           }
-          say?.({ type: 'note', team: other, text: '状態がひっくり返った' })
+          say?.({ type: 'note', team: other, text: '強化と弱体を反転' })
           break
         }
         case 'swap':
           amounts = [amounts[1], amounts[0]]
           fresh = [fresh[1], fresh[0]]
-          say?.({ type: 'note', team, text: '敵味方の状態が入れ替わった' })
+          say?.({ type: 'note', team, text: '敵と味方の状態を交換' })
           break
         case 'extend': {
           const side = op.to === 'own' ? team : other
@@ -540,20 +540,20 @@ export function simulate(
           const n = theirs[I[op.status]]
           theirs[I[op.status]] = 0
           if (n) hurt(other, n * op.power, op.status)
-          else say?.({ type: 'note', team: other, text: '何も起きなかった' })
+          else say?.({ type: 'note', team: other, text: `${statuses[op.status].name}なし` })
           break
         }
         case 'forward':
-          say?.({ type: 'note', team: other, text: `時間が${op.n}手すすんだ` })
+          say?.({ type: 'note', team: other, text: `状態を${op.n}手進めた` })
           for (let i = 0; i < op.n && !over; i++) pass(other)
           break
         case 'delay':
           if (other === FOE) wait += op.n
-          say?.({ type: 'note', team: other, text: `行動が${op.n}手おくれる` })
+          say?.({ type: 'note', team: other, text: `次の行動が${op.n}手遅れる` })
           break
         case 'mimic':
           if (lastOps) run(team, lastOps)
-          else say?.({ type: 'note', team, text: 'まねる相手がいない' })
+          else say?.({ type: 'note', team, text: 'まねる技がない' })
           break
         case 'if':
           run(team, holds(team, op.when) ? op.then : op.else)
@@ -573,7 +573,7 @@ export function simulate(
     const repeat = own[I.haste] ? 2 : 1
     if (own[I.haste]) own[I.haste]--
     for (let r = 0; r < repeat && !over; r++) {
-      if (r && say) say({ type: 'note', team, text: 'もう一度！' })
+      if (r && say) say({ type: 'note', team, text: '加速で再行動' })
       const mine = amounts[team]
       let ops = skill.ops
       if (mine[I.frog]) {
@@ -588,7 +588,7 @@ export function simulate(
       if (mine[I.charm]) {
         mine[I.charm]--
         as = (1 - team) as Team
-        say?.({ type: 'note', team, text: '魅了されて、あべこべに動いた' })
+        say?.({ type: 'note', team, text: '魅了で相手の技として発動' })
       }
       run(as, ops)
       if (team === US) {

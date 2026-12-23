@@ -25,7 +25,7 @@ const loadScene = createClientOnlyFn(() => import('#/lib/ichiretsu/scene.client'
 type Run = { order: string[]; result: Result }
 type Phase = 'plan' | 'play' | 'done'
 type Drag = { id: string; x: number; y: number; target: DropTarget | null }
-type Panel = 'roster' | 'bench' | 'foe' | 'hint' | 'unit' | 'record' | 'result'
+type Panel = 'roster' | 'bench' | 'foe' | 'hint' | 'unit' | { record: number } | 'result'
 
 function opening(stage: Stage): Snapshot {
   const [form] = stage.battle.forms
@@ -134,7 +134,6 @@ export function BattleScreen({
   const picking = stage.pool.length > stage.pick
   const chapterIndex = stage.chapter
   const current = stage.battle.forms[hud.form]
-  const sameAsLast = !!last && last.order.join() === order.join()
 
   // ---- The stage in 3D ---------------------------------------------------------
   useEffect(() => {
@@ -300,7 +299,7 @@ export function BattleScreen({
     try {
       await navigator.clipboard.writeText(url)
       setPanel(null)
-      setToast('この列のリンクをコピーした')
+      setToast('編成のリンクをコピーしました')
     } catch {
       setPanel(null)
       setShareUrl(url)
@@ -311,17 +310,17 @@ export function BattleScreen({
   const total = order.length * stage.battle.rounds
   const planned = useMemo(() => plannedActs(stage, total), [stage, total])
   const foeActs = useMemo(() => {
-    if (!last || !sameAsLast) return null
+    if (!last || phase !== 'done') return null
     const found = new Map<number, string>()
     last.result.log.forEach((item, i) => {
       const name = foeActIn(item)
       if (name) found.set(i + 1, name)
     })
     return found
-  }, [last, sameAsLast])
+  }, [last, phase])
   const damage = useMemo(() => {
     const sums = new Map<string, number>()
-    if (last && phase !== 'play')
+    if (last && phase === 'done')
       for (const item of last.result.log)
         sums.set(last.order[item.slot], (sums.get(last.order[item.slot]) ?? 0) + damageIn(item))
     return sums
@@ -336,15 +335,17 @@ export function BattleScreen({
   const slot = unit ? order.indexOf(unit.id) : -1
   const acting = phase === 'play' && turn ? getUnit(order[(turn - 1) % order.length]) : null
   const close = () => setPanel(null)
-  const next = stages[stages.indexOf(stage) + 1]
-  const nextAct = current.acts[hud.act % Math.max(1, current.acts.length)]
+  const next = stages[stages.findIndex((item) => item.id === stage.id) + 1]
+  const nextAct = current.acts[hud.act]
   const whole = stage.battle.forms.reduce((sum, form) => sum + form.hp, 0)
+  const best = save.best[stage.id]
+  const nextSpeed = save.speed === 4 ? 1 : save.speed * 2
 
   return (
     <main className="hi-battle" data-phase={phase} data-crowd={stage.pick > 12 || undefined}>
       <header className="hi-bar">
         <button type="button" className="hi-tool" onClick={leave}>
-          ‹ 面選択
+          ‹ 面を選ぶ
         </button>
         <h1>
           <small>{stage.id}</small> {stage.name}
@@ -353,8 +354,8 @@ export function BattleScreen({
           <button
             type="button"
             className="hi-tool"
-            aria-label={`戦闘速度 ${save.speed}倍。押して変更`}
-            onClick={() => update({ speed: save.speed === 4 ? 1 : save.speed * 2 })}
+            aria-label={`戦闘速度 ${save.speed}倍。次は${nextSpeed}倍`}
+            onClick={() => update({ speed: nextSpeed })}
           >
             <Icon name="speed" />
             {save.speed}倍
@@ -392,7 +393,11 @@ export function BattleScreen({
             {current.name} ›
           </button>
           {stage.battle.forms.length > 1 ? (
-            <span className="hi-forms" role="img" aria-label={`${hud.form + 1}つ目の姿`}>
+            <span
+              className="hi-forms"
+              role="img"
+              aria-label={`全${stage.battle.forms.length}形態のうち第${hud.form + 1}形態`}
+            >
               {stage.battle.forms.map((form, i) => (
                 <i
                   key={form.name}
@@ -403,9 +408,12 @@ export function BattleScreen({
           ) : null}
           <HealthBar value={hud.hp[1]} max={current.hp} label="敵のHP" />
           <StatusChips amounts={hud.statuses[1]} onPick={setStatus} />
-          {nextAct && hud.hp[1] > 0 ? (
+          {phase !== 'done' && nextAct && hud.hp[1] > 0 ? (
             <p className="hi-next">
-              あと<b>{hud.wait}</b>手で「{nextAct.name}」
+              <span>
+                あと<b>{hud.wait}</b>手
+              </span>{' '}
+              <span>{nextAct.name}</span>
             </p>
           ) : null}
         </div>
@@ -416,15 +424,25 @@ export function BattleScreen({
         </div>
       </div>
 
-      <section className="hi-deck" aria-label="編成と戦闘">
+      <section
+        className="hi-deck"
+        aria-label="編成と戦闘"
+        style={
+          {
+            '--wide': columns(10),
+            '--narrow': columns(stage.pick > 12 ? 7 : stage.pick > 8 ? 6 : 5)
+          } as React.CSSProperties
+        }
+      >
         <div className="hi-lineup">
           <div className="hi-linebar">
             <h2>行動順</h2>
-            <span>
-              {order.length}
-              {picking ? `/${stage.pick}` : ''}人
-              {stage.battle.rounds > 1 ? `・${stage.battle.rounds}周` : ''}
-            </span>
+            {picking && (
+              <span>
+                {order.length}/{stage.pick}人
+                {stage.battle.rounds > 1 && `・${stage.battle.rounds}周`}
+              </span>
+            )}
             {phase === 'play' ? (
               <b>{turn}手目</b>
             ) : (
@@ -433,13 +451,13 @@ export function BattleScreen({
                   type="button"
                   className="hi-tool"
                   disabled={order.join() === stage.first.join()}
-                  aria-label="はじめの列に戻す"
+                  aria-label="初期配置に戻す"
                   onClick={() => {
                     change(stage.first)
                     setSelected(null)
                   }}
                 >
-                  ↺ 戻す
+                  初期配置
                 </button>
                 <button
                   type="button"
@@ -455,23 +473,13 @@ export function BattleScreen({
                     className="hi-tool hi-reserves"
                     onClick={() => setPanel('bench')}
                   >
-                    控え
+                    編成
                   </button>
                 )}
               </>
             )}
           </div>
-          <ol
-            ref={lineRef}
-            className="hi-line"
-            aria-label="行動する順番"
-            style={
-              {
-                '--wide': columns(10),
-                '--narrow': columns(stage.pick > 12 ? 7 : stage.pick > 8 ? 6 : 5)
-              } as React.CSSProperties
-            }
-          >
+          <ol ref={lineRef} className="hi-line" aria-label="行動する順番">
             {Array.from({ length: Math.max(order.length, picking ? stage.pick : 0) }, (_, i) => {
               const id = order[i]
               if (!id)
@@ -480,7 +488,7 @@ export function BattleScreen({
                     <button
                       type="button"
                       disabled={phase === 'play'}
-                      aria-label="控えから追加"
+                      aria-label="味方を追加"
                       onClick={() => setPanel('bench')}
                     >
                       ＋
@@ -512,7 +520,7 @@ export function BattleScreen({
                     ].join(' ')}
                     style={{ '--role': roles[member.role].color } as React.CSSProperties}
                     aria-pressed={selected === id}
-                    aria-label={`${i + 1}番目 ${member.name}。${skillText(member.ops)}`}
+                    aria-label={`${i + 1}番目 ${member.name}。${skillText(member.ops)}${dealt ? `。敵に合計${dealt}ダメージ` : ''}`}
                     disabled={phase === 'play'}
                     onPointerDown={startDrag}
                     onPointerMove={(event) => dragCard(event, i)}
@@ -534,17 +542,13 @@ export function BattleScreen({
                     <span className="hi-card__name" data-long={member.name.length > 4 || undefined}>
                       {member.name}
                     </span>
-                    {dealt ? (
-                      <span className="hi-card__dealt" data-stale={!sameAsLast || undefined}>
-                        {dealt}
-                      </span>
-                    ) : null}
+                    {dealt ? <span className="hi-card__dealt">{dealt}</span> : null}
                   </button>
                   {marks.length ? (
                     <span
                       className="hi-foe-mark"
                       data-sure={foeActs ? true : undefined}
-                      title={`${foeActs ? '' : '予定：'}${marks.join('、')}`}
+                      title={`${foeActs ? '敵の行動' : '敵の行動予定'}　${marks.join('、')}`}
                     >
                       敵
                     </span>
@@ -558,9 +562,7 @@ export function BattleScreen({
           <div className="hi-message" aria-live="polite">
             {acting ? (
               <>
-                <b>
-                  {turn}手目　{acting.name}
-                </b>
+                <b>{acting.name}</b>
                 <p>{skillText(acting.ops)}</p>
               </>
             ) : unit ? (
@@ -598,34 +600,45 @@ export function BattleScreen({
                     </button>
                   )}
                   <button type="button" className="hi-tool" onClick={() => setPanel('unit')}>
-                    詳細
+                    技の詳細
                   </button>
                 </div>
               </>
             ) : phase === 'done' && last ? (
               <>
-                <b>
-                  {last.result.won ? '勝利' : '敗北'}　{last.result.turns}手
-                </b>
+                <p>
+                  <b>
+                    {last.result.won ? '勝利' : '敗北'}　{last.result.turns}手
+                  </b>
+                  {last.result.dealt > 0 && (
+                    <span className="hi-note hi-damage-key">
+                      敵へのダメージ{stage.battle.rounds > 1 && '（全周合計）'}
+                    </span>
+                  )}
+                </p>
                 <div className="hi-edits">
-                  <button type="button" className="hi-tool" onClick={() => setPanel('record')}>
-                    手順を見る
+                  <button type="button" className="hi-tool" onClick={() => setPanel({ record: 0 })}>
+                    戦闘記録
                   </button>
                   <button type="button" className="hi-tool" onClick={() => setPanel('result')}>
-                    結果に戻る
+                    戦闘結果
                   </button>
                 </div>
               </>
             ) : (
               <>
-                <p>{stage.lead}</p>
-                {stage.id === '1-1' && <p className="hi-note">タップで技を確認。</p>}
+                <p>
+                  {order.length ? stage.lead : '「編成」か空き枠の「＋」で味方を追加してください。'}
+                </p>
+                {stage.id === '1-1' && (
+                  <p className="hi-note">味方を選んで技を確認。ドラッグで並べ替え。</p>
+                )}
               </>
             )}
           </div>
           <div className="hi-actions">
             <button type="button" className="hi-button is-quiet" onClick={() => setPanel('foe')}>
-              敵情報
+              敵の情報
             </button>
             <button type="button" className="hi-button is-quiet" onClick={() => setPanel('hint')}>
               <Icon name="bulb" />
@@ -633,7 +646,7 @@ export function BattleScreen({
             </button>
             {phase === 'play' ? (
               <button type="button" className="hi-button" onClick={skip}>
-                スキップ
+                結果へ
               </button>
             ) : (
               <button type="button" className="hi-button" onClick={fight} disabled={!order.length}>
@@ -654,20 +667,30 @@ export function BattleScreen({
       {panel === 'unit' && unit && (
         <Window title="技の詳細" close={close}>
           <UnitDetail unit={unit}>
-            {phase === 'done' && last && slot < last.result.log.length && (
-              <button type="button" className="hi-tool" onClick={() => setPanel('record')}>
-                {slot + 1}手目の記録
-              </button>
-            )}
+            {phase === 'done' &&
+              last &&
+              last.result.log.map(
+                (item, i) =>
+                  item.slot === slot && (
+                    <button
+                      type="button"
+                      key={i}
+                      className="hi-tool"
+                      onClick={() => setPanel({ record: i })}
+                    >
+                      {i + 1}手目の記録
+                    </button>
+                  )
+              )}
           </UnitDetail>
         </Window>
       )}
-      {panel === 'record' && last && (
+      {panel && typeof panel === 'object' && last && (
         <RecordBook
           log={last.result.log}
           order={last.order}
           battle={stage.battle}
-          initial={Math.max(0, slot)}
+          initial={panel.record}
           close={close}
         />
       )}
@@ -685,60 +708,72 @@ export function BattleScreen({
         />
       )}
       {status && (
-        <Window title="状態" close={() => setStatus(null)}>
+        <Window title="状態の効果" close={() => setStatus(null)}>
           <Glossary ids={[status]} />
         </Window>
       )}
       {panel === 'result' && last && (
         <Window title={last.result.won ? '勝利' : '敗北'} close={close}>
-          <div className="hi-result" data-won={last.result.won}>
-            <strong aria-hidden="true">{last.result.won ? '勝' : '負'}</strong>
-            {last.result.won ? (
-              <p>
-                <b>{last.result.turns}手</b>で倒した。
-                {record ? '自己ベスト更新。' : ''}
-                {last.result.turns <= stage.best
-                  ? last.result.turns < stage.best
-                    ? `作者の${stage.best}手を超えた！`
-                    : '作者の記録とならんだ。'
-                  : `作者の記録は${stage.best}手。`}
-              </p>
-            ) : (
+          {last.result.won ? (
+            <dl className="hi-result">
+              <div>
+                <dt>今回</dt>
+                <dd>{last.result.turns}手</dd>
+              </div>
+              <div>
+                <dt>{record ? '自己ベスト更新' : '自己ベスト'}</dt>
+                <dd>{best}手</dd>
+              </div>
+              <div>
+                <dt>作者の記録</dt>
+                <dd>{stage.best}手</dd>
+              </div>
+            </dl>
+          ) : (
+            <div className="hi-defeat">
               <p>
                 {last.result.end === 'fell'
-                  ? `${last.result.turns}手目で力尽きた。`
-                  : '全員が動き終えた。'}
-                <br />
-                敵の残りHP <b>{Math.round(whole * (1 - last.result.progress))}</b>／{whole}
+                  ? `${last.result.turns}手目に味方のHPが0になった。`
+                  : `${last.result.turns}手で味方の行動が終了。`}
               </p>
-            )}
-          </div>
+              <p>
+                敵の残りHP{stage.battle.forms.length > 1 && '（全形態）'}{' '}
+                <span>
+                  <b>{Math.round(whole * (1 - last.result.progress))}</b> / {whole}
+                </span>
+              </p>
+            </div>
+          )}
           <div className="hi-result__actions">
             <button
               type="button"
               className="hi-button"
               onClick={last.result.won && next ? () => go(next) : close}
             >
-              {last.result.won && next ? '次の面へ' : '列を見直す'}
+              {last.result.won && next ? '次の面へ' : '並べ替える'}
             </button>
-            <button type="button" className="hi-button is-quiet" onClick={() => setPanel('record')}>
-              手順を見る
+            <button
+              type="button"
+              className="hi-button is-quiet"
+              onClick={() => setPanel({ record: 0 })}
+            >
+              戦闘記録
             </button>
             {last.result.won && (
               <button type="button" className="hi-button is-quiet" onClick={share}>
-                列を共有
+                リンクをコピー
               </button>
             )}
           </div>
         </Window>
       )}
       {shareUrl && (
-        <Window title="列を共有" close={() => setShareUrl('')}>
-          <p>このリンクをコピーすると、同じ列で遊べます。</p>
+        <Window title="編成のリンク" close={() => setShareUrl('')}>
+          <p>リンクを開くと、この面と並び順を再現できます。</p>
           <input
             type="text"
             className="hi-share"
-            aria-label="この列のリンク"
+            aria-label="編成のリンク"
             readOnly
             value={shareUrl}
             onFocus={(event) => event.currentTarget.select()}

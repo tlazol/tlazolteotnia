@@ -6,7 +6,7 @@ import type { StatusId } from './statuses.ts'
 
 export const roles = {
   blade: { name: '武器', color: '#ff7a59' },
-  spell: { name: '魔法', color: '#8f7bff' },
+  spell: { name: '属性', color: '#8f7bff' },
   venom: { name: '仕込み', color: '#7ed957' },
   boost: { name: '強化', color: '#ffc93c' },
   guard: { name: '守り', color: '#4cc3ff' },

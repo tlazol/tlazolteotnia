@@ -3,7 +3,6 @@ import { skillText } from '#/lib/ichiretsu/describe'
 import { stages } from '#/lib/ichiretsu/stages'
 import { type StatusFamily, statuses, statusIds } from '#/lib/ichiretsu/statuses'
 import { type Role, roles, units } from '#/lib/ichiretsu/units'
-import { RoleTag } from './parts'
 import { FoeSprite, Sprite } from './sprite'
 
 const families: StatusFamily[] = ['攻撃', '守り', '属性', '継続', '行動', '仕掛け']
@@ -18,30 +17,50 @@ const byRole = (Object.keys(roles) as Role[]).map((role) => ({
 }))
 
 const rules = [
-  '1手ごとに「味方が動く → 敵の番なら敵が動く → 毒などがはたらき、手数が1へる」と進む。',
-  '状態の数字は3種類だけ。残り手数、残り回数、強さ。同じ状態を重ねると数字を足す。',
-  'かけたばかりの状態は、その手では減らず、はたらきもしない。',
-  'ダメージは「威力＋力＋鎧くだき」に倍率を順にかけ、最後に障壁を引く。端数は切り捨て。',
-  '「次の攻撃」にかかる強化は、技1つぶんの全発数に効く。回避や障壁は1発ごとに減る。',
-  '敵が次の姿になると、敵の状態は消え、攻撃の残りの発も届かない。味方の状態は残る。',
-  '運の要素はない。同じ列なら、結果はいつも同じ。'
+  ['勝利条件', '味方のHPが0になる前に、指定の周回数以内で敵をすべて倒す。'],
+  ['編成', '味方を選ぶと技を確認できる。第3章からは「編成」で味方を交代できる。'],
+  [
+    '並べ替え',
+    '味方をドラッグして重ねると位置が入れ替わる。2人の間に移すには、その隙間に置く。左右の矢印キーでも移動できる。'
+  ],
+  ['戦闘開始', '「戦う」で先頭から1人ずつ行動する。同じ並びなら結果は毎回同じ。'],
+  [
+    '1手の流れ',
+    '味方が1人行動し、敵の番なら敵も行動する。最後に毒などが発動し、状態の残り手数が減る。'
+  ],
+  [
+    '状態の数字',
+    '残り手数、残り回数、強さのいずれか。同じ状態を重ねると数字が増える。毒のダメージや手数の減少は、かけた次の手から始まる。'
+  ],
+  [
+    'ダメージ',
+    '威力に「力」と「鎧くだき」を足してから倍率をかけ、小数点以下を切り捨てる。最後に障壁で防いだ分を引く。'
+  ],
+  [
+    '連続攻撃',
+    '「物理 5×3発」は威力5の物理攻撃が3発。「次の攻撃」の強化は3発すべてに効き、回避は1発ごとに減る。'
+  ],
+  ['敵の変身', '敵の状態は次の姿に引き継がれず、連続攻撃の残りも当たらない。味方の状態は残る。']
 ]
 
 function Rules() {
   const first = stages[0]
   return (
-    <section className="hi-rules" aria-label="きまり">
+    <section className="hi-rules" aria-label="遊び方">
       <div className="hi-rules__scene" aria-hidden="true">
         {first.first.map((id) => (
           <Sprite key={id} id={id} />
         ))}
         <FoeSprite art={first.battle.forms[0].art} />
       </div>
-      <ol>
-        {rules.map((rule) => (
-          <li key={rule}>{rule}</li>
+      <dl>
+        {rules.map(([topic, text]) => (
+          <div key={topic}>
+            <dt>{topic}</dt>
+            <dd>{text}</dd>
+          </div>
         ))}
-      </ol>
+      </dl>
     </section>
   )
 }
@@ -110,7 +129,7 @@ function Index({ groups }: { groups: typeof byFamily | typeof byRole }) {
               <Sprite id={selected.id} />
               <div>
                 <h2>{selected.name}</h2>
-                <RoleTag unit={selected} />
+                {selected.magic && <small>魔法（沈黙で無効）</small>}
                 <p>{skillText(selected.ops)}</p>
               </div>
             </>
@@ -122,7 +141,7 @@ function Index({ groups }: { groups: typeof byFamily | typeof byRole }) {
               <div>
                 <h2>{selected.name}</h2>
                 <small>
-                  {selected.kind === 'buff' ? '強化' : '弱体'}・数字は{meaning[selected.decay]}
+                  {selected.kind === 'buff' ? '強化' : '弱体'}　数字は{meaning[selected.decay]}
                 </small>
                 <p>{selected.text}</p>
               </div>
@@ -135,9 +154,9 @@ function Index({ groups }: { groups: typeof byFamily | typeof byRole }) {
 }
 
 const tabs = {
-  rules: 'きまり',
-  statuses: `状態 ${statusIds.length}`,
-  units: `味方 ${units.length}`
+  rules: '遊び方',
+  statuses: '状態の効果',
+  units: '味方の技'
 }
 
 export function Codex({ close }: { close: () => void }) {
@@ -146,13 +165,13 @@ export function Codex({ close }: { close: () => void }) {
     <main className="hi-codex">
       <header className="hi-bar">
         <button type="button" className="hi-tool" onClick={close}>
-          ‹ 戻る
+          ‹ タイトル
         </button>
-        <h1>図鑑ときまり</h1>
+        <h1>遊び方と図鑑</h1>
       </header>
       <div className="hi-codex__body">
         <fieldset className="hi-codex__tabs">
-          <legend>図鑑の中身</legend>
+          <legend>表示内容</legend>
           {(Object.keys(tabs) as (keyof typeof tabs)[]).map((key) => (
             <Choice key={key} group="codex" checked={tab === key} choose={() => setTab(key)}>
               {tabs[key]}

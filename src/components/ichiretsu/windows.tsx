@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { eventText, skillText } from '#/lib/ichiretsu/describe'
+import { skillText, turnLines } from '#/lib/ichiretsu/describe'
 import type { Battle, TurnLog } from '#/lib/ichiretsu/engine'
 import { getUnit, type Role, roles } from '#/lib/ichiretsu/units'
 import { FormInfo, UnitDetail } from './parts'
@@ -55,7 +55,17 @@ export function Window({
   )
 }
 
-function Pager({ at, count, change }: { at: number; count: number; change: (at: number) => void }) {
+function Pager({
+  at,
+  count,
+  change,
+  unit
+}: {
+  at: number
+  count: number
+  change: (at: number) => void
+  unit: '手' | '形態'
+}) {
   if (count <= 1) return null
   return (
     <div className="hi-pager">
@@ -63,7 +73,7 @@ function Pager({ at, count, change }: { at: number; count: number; change: (at: 
         ‹ 前へ
       </button>
       <span aria-live="polite">
-        {at + 1} / {count}
+        {unit === '手' ? `${at + 1}手目 / 全${count}手` : `第${at + 1}形態 / 全${count}形態`}
       </span>
       <button type="button" className="hi-tool" onClick={() => change((at + 1) % count)}>
         次へ ›
@@ -84,8 +94,8 @@ export function FoeInfo({
   const [index, setIndex] = useState(initial)
   const form = battle.forms[index]
   return (
-    <Window title="敵の姿と行動" close={close}>
-      <Pager at={index} count={battle.forms.length} change={setIndex} />
+    <Window title="敵の情報" close={close}>
+      <Pager unit="形態" at={index} count={battle.forms.length} change={setIndex} />
       <section className="hi-info" key={form.name}>
         <FormInfo form={form} />
       </section>
@@ -111,23 +121,26 @@ export function RecordBook({
   const id = order[item.slot]
   const names = battle.forms.map((form) => form.name)
   return (
-    <Window title="戦闘の記録" close={close}>
-      <Pager at={index} count={log.length} change={setIndex} />
+    <Window title="戦闘記録" close={close}>
+      <Pager unit="手" at={index} count={log.length} change={setIndex} />
       <section className="hi-info" key={index}>
         <h3>
           <Sprite id={id} />
-          {index + 1}手目　{getUnit(id).name}
+          {getUnit(id).name}
         </h3>
         <ul>
-          {item.events
-            .map((event) => eventText(event, names))
-            .filter(Boolean)
-            .map((text, i) => (
-              <li key={i}>{text}</li>
-            ))}
+          {turnLines(item.events, names).map(({ text, count }, i) => (
+            <li key={i}>
+              {text}
+              {count > 1 && <b> × {count}回</b>}
+            </li>
+          ))}
         </ul>
-        <p className="hi-note">
-          味方のHP {item.after.hp[0]}　{names[item.after.form]}のHP {item.after.hp[1]}
+        <p className="hi-note hi-record-hp">
+          <span>味方 HP {item.after.hp[0]}</span>
+          <span>
+            {names[item.after.form]} HP {item.after.hp[1]}
+          </span>
         </p>
       </section>
     </Window>
@@ -151,27 +164,14 @@ export function Roster({
 }) {
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('all')
-  const [page, setPage] = useState(0)
   const [detail, setDetail] = useState<string | null>(null)
-  const [size, setSize] = useState(4)
   const [slot, setSlot] = useState(Math.max(0, order.indexOf(selected ?? '')))
   const list = useRef<HTMLUListElement>(null)
-  useEffect(() => {
-    if (!list.current) return
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect
-      setSize(Math.max(1, Math.floor(height / 68)) * (width >= 680 ? 2 : 1))
-    })
-    observer.observe(list.current)
-    return () => observer.disconnect()
-  }, [])
   const ids = (pool ?? order).filter((id) => {
     const unit = getUnit(id)
     if (role !== 'all' && role !== unit.role) return false
     return !query || unit.name.includes(query) || skillText(unit.ops).includes(query)
   })
-  const count = Math.ceil(ids.length / size)
-  const at = Math.max(0, Math.min(count - 1, page))
   const full = order.length === limit
   function toggle(id: string) {
     if (order.includes(id)) {
@@ -190,7 +190,7 @@ export function Roster({
     }
   }
   return (
-    <Window title={pool ? '控えと交代' : '味方の技'} close={close} wide>
+    <Window title={pool ? '編成' : '技一覧'} close={close} wide={!!pool || order.length > 5}>
       {pool && (
         <div className="hi-pool">
           <label>
@@ -199,7 +199,7 @@ export function Roster({
               value={role}
               onChange={(event) => {
                 setRole(event.target.value)
-                setPage(0)
+                list.current?.scrollTo(0, 0)
               }}
             >
               <option value="all">全員</option>
@@ -213,16 +213,16 @@ export function Roster({
           <input
             type="search"
             value={query}
-            placeholder="名前や状態でさがす"
-            aria-label="控えを名前や状態でさがす"
+            placeholder="名前や技で検索"
+            aria-label="味方を名前や技で検索"
             onChange={(event) => {
               setQuery(event.target.value)
-              setPage(0)
+              list.current?.scrollTo(0, 0)
             }}
           />
           {full ? (
             <label>
-              交代する人
+              交代する味方
               <select value={slot} onChange={(event) => setSlot(Number(event.target.value))}>
                 {order.map((id, i) => (
                   <option key={id} value={i}>
@@ -233,15 +233,16 @@ export function Roster({
             </label>
           ) : (
             <span role="status">
-              {order.length} / {limit}人　末尾に追加
+              {order.length} / {limit}人　列の最後に追加
             </span>
           )}
         </div>
       )}
       <ul className="hi-roster" ref={list}>
-        {ids.slice(at * size, (at + 1) * size).map((id, i) => {
+        {ids.map((id) => {
           const unit = getUnit(id)
-          const inLine = order.includes(id)
+          const position = order.indexOf(id)
+          const inLine = position >= 0
           const action = inLine ? '外す' : full ? '交代' : '追加'
           return (
             <li key={id} style={{ '--role': roles[unit.role].color } as React.CSSProperties}>
@@ -249,7 +250,7 @@ export function Roster({
                 <Sprite id={id} />
                 <span>
                   <b>
-                    {pool ? null : `${at * size + i + 1}. `}
+                    {inLine && `${position + 1}. `}
                     {unit.name}
                   </b>
                   {skillText(unit.ops)}
@@ -261,10 +262,10 @@ export function Roster({
                   className={inLine ? 'hi-tool' : 'hi-button'}
                   aria-label={
                     inLine
-                      ? `${unit.name}を列からはずす`
+                      ? `${unit.name}を列から外す`
                       : full
                         ? `${getUnit(order[slot]).name}と${unit.name}を交代`
-                        : `${unit.name}を列に入れる`
+                        : `${unit.name}を列に追加`
                   }
                   onClick={() => toggle(id)}
                 >
@@ -274,9 +275,10 @@ export function Roster({
             </li>
           )
         })}
-        {!ids.length && <li>条件に合う人がいない</li>}
+        {!ids.length && (
+          <li className="hi-empty">該当する味方がいません。検索語や役割を変えてください。</li>
+        )}
       </ul>
-      <Pager at={at} count={count} change={setPage} />
       {detail && (
         <Window title="技の詳細" close={() => setDetail(null)}>
           <UnitDetail unit={getUnit(detail)} />

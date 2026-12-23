@@ -16,9 +16,6 @@ export function kanji(n: number) {
   return `${tens > 1 ? digits[tens] : ''}${tens ? '十' : ''}${digits[n % 10]}`
 }
 
-// Enemies carry some statuses for the whole battle; those start from 99.
-const endless = (id: StatusId, n = 0) => statuses[id].decay === 'turn' && n > 50
-
 export function StatusChips({
   amounts,
   onPick
@@ -36,10 +33,10 @@ export function StatusChips({
             className={`hi-chip is-${statuses[id].kind}`}
             onClick={() => onPick(id)}
             aria-label={`${statuses[id].name} ${amountText(id, amounts[id] ?? 0)}`}
-            title={`${statuses[id].name}：${statuses[id].text}`}
+            title={`${statuses[id].name}　${statuses[id].text}`}
           >
             <span>{statuses[id].mark}</span>
-            <b>{endless(id, amounts[id]) ? '∞' : amounts[id]}</b>
+            <b>{amounts[id]}</b>
           </button>
         </li>
       ))}
@@ -54,7 +51,7 @@ export function HealthBar({ value, max, label }: { value: number; max: number; l
         <i style={{ width: `${(100 * value) / max}%` }} />
         <em style={{ width: `${(100 * value) / max}%` }} />
       </div>
-      <span className="hi-hp__number">
+      <span className="hi-hp__number" aria-hidden="true">
         <b>{value}</b>/{max}
       </span>
     </div>
@@ -80,11 +77,11 @@ export function Glossary({ ids }: { ids: readonly StatusId[] }) {
   )
 }
 
-export function RoleTag({ unit }: { unit: Unit }) {
+function RoleTag({ unit }: { unit: Unit }) {
   return (
     <span className="hi-role" style={{ '--role': roles[unit.role].color } as React.CSSProperties}>
       {roles[unit.role].name}
-      {unit.magic ? '・魔法' : ''}
+      {unit.magic && '　魔法（沈黙で無効）'}
     </span>
   )
 }
@@ -97,7 +94,7 @@ export function UnitDetail({ unit, children }: { unit: Unit; children?: ReactNod
           <Sprite id={unit.id} />
         </div>
         <div>
-          <h2>{unit.name}</h2>
+          <h3>{unit.name}</h3>
           <RoleTag unit={unit} />
         </div>
       </div>
@@ -121,41 +118,41 @@ export function FormInfo({ form }: { form: EnemyForm }) {
         </h3>
         {form.weak || form.resist ? (
           <p>
-            {form.weak ? `弱点 ${form.weak.map(natureName).join('・')}　` : ''}
-            {form.resist ? `耐性 ${form.resist.map(natureName).join('・')}` : ''}
+            {form.weak ? `弱点 ${form.weak.map(natureName).join('・')}（2倍）　` : ''}
+            {form.resist ? `耐性 ${form.resist.map(natureName).join('・')}（半減）` : ''}
           </p>
         ) : null}
         {start.length ? (
-          <p>
-            はじめから{' '}
-            {start
-              .map((id) => {
-                const n = form.start?.[id] ?? 0
-                return n >= 99
-                  ? `${statuses[id].name}（ずっと）`
-                  : `${statuses[id].name} ${amountText(id, n)}`
-              })
-              .join('、')}
+          <p className="hi-initial">
+            <b>初期状態</b>
+            {start.map((id) => (
+              <span key={id}>
+                {statuses[id].name} {amountText(id, form.start?.[id] ?? 0)}
+              </span>
+            ))}
           </p>
         ) : null}
         {form.acts.length ? (
           <ol>
             {form.acts.map((act, i) => (
               <li key={i}>
-                <b>{act.wait}手後</b>
+                <b>
+                  {act.wait}手{form.acts.length === 1 ? 'ごと' : '後'}
+                </b>
                 <span>
-                  {act.name}
-                  {act.magic ? '（魔法）' : ''}：{enemyActText(act.ops)}
+                  <strong>
+                    {act.name}
+                    {act.magic && '（魔法）'}
+                  </strong>
+                  {enemyActText(act.ops)}
                 </span>
               </li>
             ))}
           </ol>
         ) : (
-          <p>行動しない</p>
+          <p>敵の行動なし</p>
         )}
-        {form.acts.length > 1 && (
-          <p className="hi-note">上から順に行動し、最後まで来たら最初に戻る。</p>
-        )}
+        {form.acts.length > 1 && <p className="hi-note">上から順に繰り返す。手数は行動の間隔。</p>}
       </div>
       <Glossary ids={[...new Set([...start, ...form.acts.flatMap((act) => mentioned(act.ops))])]} />
     </>

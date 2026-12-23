@@ -2,7 +2,7 @@ import { chapters, stages } from './stages.ts'
 
 // The display face is only used for titles, so ask for just those characters.
 const titles = [
-  '百人一列図鑑ときまり味方状態面を選ぶ第章勝利敗北控え交代技の詳細敵姿行動戦闘記録ヒント共有',
+  '百人一列遊び方と図鑑味方の技状態効果面を選ぶ第章勝利敗北編成一覧詳細敵情報戦闘記録ヒントリンク',
   '一二三四五六七八九十0123456789-',
   ...chapters.map((chapter) => chapter.name),
   ...stages.map((stage) => stage.name)

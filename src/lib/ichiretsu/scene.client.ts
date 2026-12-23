@@ -514,7 +514,7 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
         if (!target) return
         const by = event.result === 'reflected' ? target : actorOf((1 - event.team) as Team)
         if (event.result === 'miss') {
-          pop(target, event.terms[0] === '暗闇' ? 'はずれ' : 'よけた', 'is-word')
+          pop(target, event.terms[0] === '暗闇' ? 'ミス' : '回避', 'is-word')
           const x = target.group.position.x
           return tween(0.16, (t) => {
             target.group.position.x = x + Math.sin(t * Math.PI) * 0.9
@@ -578,12 +578,12 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
       }
       case 'resist': {
         const target = actorOf(event.team)
-        if (target) pop(target, `${statuses[event.by].name}でふせいだ`, 'is-word')
+        if (target) pop(target, `${statuses[event.by].name}で無効`, 'is-word')
         return wait(0.2)
       }
       case 'blocked': {
         const target = actorOf(event.team)
-        if (target) pop(target, `${statuses[event.by].name}で動けない`, 'is-word')
+        if (target) pop(target, `${statuses[event.by].name}で行動不可`, 'is-word')
         return wait(0.3)
       }
       case 'note': {

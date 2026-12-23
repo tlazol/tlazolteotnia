@@ -210,7 +210,7 @@ export function getIchiretsuHead() {
   const url = getAbsoluteUrl(ichiretsuPath)
   const title = `百人一列 | ${siteName}`
   const description =
-    '攻撃力2倍、脆弱、毒、時止め、死の宣告。RPGの強化と弱体をもつ100人を一列に並べ、順番だけで勝つ戦闘パズル。ブラウザで無料で遊べます。'
+    '味方の行動順を決めて敵を倒す、全27面の戦闘パズル。味方は先頭から1人ずつ技を使います。最終面では100人から最大20人を選びます。ブラウザで無料で遊べます。'
   const head = getPageHead({
     locale: 'ja',
     urls: { ja: url, en: url },

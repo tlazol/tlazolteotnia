@@ -129,7 +129,7 @@
   display: flex;
   gap: 0.4em;
   align-items: baseline;
-  font: 800 clamp(13px, 3.9vw, 20px) / 1.45 var(--mincho);
+  font: 800 clamp(13px, 3.8vw, 20px) / 1.45 var(--mincho);
   white-space: nowrap;
 }
 .hi-encounter b span {
@@ -138,13 +138,13 @@
 }
 .hi-encounter small {
   color: var(--soft);
-  font-size: clamp(11px, 3vw, 14px);
+  font-size: clamp(11px, 3.25vw, 14px);
 }
 .hi-encounter__record {
   position: absolute;
   right: 4px;
   top: 4px;
-  padding: 1px 6px;
+  padding: 1px 5px;
   background: #13363d;
   border: 1px solid #63e1c3;
   color: #92ffe4;
@@ -183,7 +183,7 @@
   max-height: 540px;
 }
 .hi-encounters[data-size="1"] b {
-  font-size: clamp(22px, 4dvh, 32px);
+  font-size: clamp(20px, min(8vw, 4dvh), 32px);
 }
 @media (max-height: 540px) {
   .hi-stages {
@@ -222,6 +222,18 @@
     gap: 5px;
   }
   .hi-encounter b {
-    font-size: clamp(11px, 2.2vw, 14px);
+    font-size: clamp(11px, 2.1vw, 14px);
   }
+}
+
+@media (max-height: 620px), (max-width: 420px) {
+  .hi-encounter__record { font-size: 11px; right: 2px; top: 2px }
+  .hi-encounter__record span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .hi-encounter__record::before { content: "✓ " }
 }

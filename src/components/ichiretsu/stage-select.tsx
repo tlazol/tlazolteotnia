@@ -51,12 +51,12 @@ export function StageSelect({
     <main className="hi-stages">
       <header className="hi-bar">
         <button type="button" className="hi-tool" onClick={close}>
-          ‹ 戻る
+          ‹ タイトル
         </button>
         <h1>面を選ぶ</h1>
         <div className="hi-bar__tools">
           <p className="hi-stages__score">
-            突破 <b>{cleared}</b> / {stages.length}
+            クリア <b>{cleared}</b> / {stages.length} 面
           </p>
         </div>
       </header>
@@ -93,12 +93,15 @@ export function StageSelect({
                 <span>{stage.id}</span> {stage.name}
               </b>{' '}
               <small>
-                {stage.pool.length > stage.pick ? `${stage.pool.length}人から` : ''}
-                {stage.pick}人{stage.battle.rounds > 1 ? `・${stage.battle.rounds}周` : ''}
+                {stage.pool.length > stage.pick
+                  ? `${stage.pool.length}人から${stage.pick}人まで`
+                  : `${stage.pick}人`}
+                {stage.battle.rounds > 1 && `・${stage.battle.rounds}周`}
               </small>
               {save.best[stage.id] ? (
                 <span className="hi-encounter__record">
-                  <span aria-hidden="true">✓</span> {save.best[stage.id]}手
+                  <span>自己ベスト </span>
+                  {save.best[stage.id]}手
                 </span>
               ) : null}
             </a>
