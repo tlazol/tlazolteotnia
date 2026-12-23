@@ -345,13 +345,14 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
     let lift = VIEW_LIFT
     if (foe) {
       const feet = foe.home.clone().sub(target).dot(up)
-      let pixels = Math.max(1, Math.round(FOE_PIXEL * texelOnDevice))
-      const top = () => {
-        if (foe) foe.size = pixels / texelOnDevice
-        return feet + (foe?.height ?? 0) + 0.4
-      }
-      while (top() > halfHeight + MAX_LIFT && pixels > 1) pixels--
-      lift = Math.min(MAX_LIFT, Math.max(VIEW_LIFT, top() - halfHeight))
+      // Reserve enough room below the camera for the front row of a full party.
+      // If a single device pixel per texel would crop the boss, scale it down.
+      const limit = Math.min(MAX_LIFT, halfHeight - 3.65)
+      const available = halfHeight + limit - feet - 0.4
+      const fit = (available * texelOnDevice) / (foe.height / foe.size)
+      const wanted = Math.max(1, Math.round(FOE_PIXEL * texelOnDevice))
+      foe.size = Math.min(wanted, fit >= 1 ? Math.floor(fit) : fit) / texelOnDevice
+      lift = Math.max(VIEW_LIFT, feet + foe.height + 0.4 - halfHeight)
     }
     wantedLift = lift
   }
@@ -690,7 +691,7 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
     renderer.setSize(width, height, false)
     // Whole device pixels per sprite pixel keep the art crisp.
     const wanted = Math.min(width / 15.5, height / 12.4) / TEXELS
-    texelOnDevice = Math.max(1, Math.floor(wanted * ratio))
+    texelOnDevice = Math.floor(wanted * ratio) || wanted * ratio
     const texel = texelOnDevice / ratio
     for (const actor of line) actor.size = allySize()
     const perTile = texel * TEXELS

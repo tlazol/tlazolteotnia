@@ -1,6 +1,6 @@
 import { createClientOnlyFn } from '@tanstack/react-start'
 import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { eventText, mentioned, skillText } from '#/lib/ichiretsu/describe'
+import { skillText } from '#/lib/ichiretsu/describe'
 import {
   type BattleEvent,
   type Result,
@@ -13,15 +13,18 @@ import type { BattleScene } from '#/lib/ichiretsu/scene.client'
 import { playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import type { StatusId } from '#/lib/ichiretsu/statuses'
-import { getUnit, type Role, roles } from '#/lib/ichiretsu/units'
-import { FoeInfo, Glossary, HealthBar, kanji, StatusChips, UnitDetail } from './parts'
-import { Sprite } from './sprite'
+import { getUnit, roles } from '#/lib/ichiretsu/units'
+import { Icon } from './icon'
+import { Glossary, HealthBar, StatusChips, UnitDetail } from './parts'
+import { FoeSprite, Sprite } from './sprite'
+import { FoeInfo, RecordBook, Roster, Window } from './windows'
 
 const loadScene = createClientOnlyFn(() => import('#/lib/ichiretsu/scene.client'))
 
 type Run = { order: string[]; result: Result }
 type Phase = 'plan' | 'play' | 'done'
-type Drag = { id: string; from: 'line' | 'bench'; x: number; y: number; moved: boolean }
+type Drag = { id: string; x: number; y: number }
+type Panel = 'roster' | 'bench' | 'foe' | 'hint' | 'unit' | 'record' | 'result'
 
 function opening(stage: Stage): Snapshot {
   const [form] = stage.battle.forms
@@ -106,21 +109,19 @@ export function BattleScreen({
   const [hud, setHud] = useState(() => opening(stage))
   const [turn, setTurn] = useState(0)
   const [last, setLast] = useState<Run | null>(null)
-  const [sheet, setSheet] = useState(false)
+  const [panel, setPanel] = useState<Panel | null>(null)
   const [record, setRecord] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [status, setStatus] = useState<StatusId | null>(null)
-  const [hint, setHint] = useState(false)
-  const [tab, setTab] = useState<'bench' | 'foe'>('bench')
   const [drag, setDrag] = useState<Drag | null>(null)
+  const [shareUrl, setShareUrl] = useState('')
   const [toast, setToast] = useState('')
-  const [role, setRole] = useState<Role | 'all'>('all')
-  const [query, setQuery] = useState('')
+  const [fallback, setFallback] = useState(false)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
   const lineRef = useRef<HTMLOListElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
+  const orderRef = useRef(order)
   const sceneRef = useRef<BattleScene | null>(null)
   const speed = useRef({ value: save.speed })
   const token = useRef(0)
@@ -130,7 +131,6 @@ export function BattleScreen({
 
   const picking = stage.pool.length > stage.pick
   const chapterIndex = stage.chapter
-  const formNames = useMemo(() => stage.battle.forms.map((form) => form.name), [stage])
   const current = stage.battle.forms[hud.form]
   const sameAsLast = !!last && last.order.join() === order.join()
 
@@ -145,10 +145,12 @@ export function BattleScreen({
         scene.setTheme(chapterIndex)
         void scene.setFoe(stage.battle.forms[0].art)
         scene.preload(stage.battle.forms.map((form) => form.art))
-        scene.setLine(order.map(getUnit))
+        scene.setLine(orderRef.current.map(getUnit))
       })
       // Without WebGL the cards, numbers and records still work.
-      .catch(() => {})
+      .catch(() => {
+        if (!gone) setFallback(true)
+      })
     return () => {
       gone = true
       token.current++
@@ -158,6 +160,7 @@ export function BattleScreen({
   }, [])
 
   useEffect(() => {
+    orderRef.current = order
     sceneRef.current?.setLine(order.map(getUnit))
   }, [order])
 
@@ -171,7 +174,6 @@ export function BattleScreen({
     if (phase === 'plan') return
     token.current++
     setPhase('plan')
-    setSheet(false)
     setHud(opening(stage))
     setTurn(0)
     void sceneRef.current?.setFoe(stage.battle.forms[0].art)
@@ -198,7 +200,7 @@ export function BattleScreen({
     )
     const mine = ++token.current
     setPhase('play')
-    setSheet(false)
+    setPanel(null)
     setSelected(null)
     setStatus(null)
     setLast({ order, result })
@@ -241,8 +243,9 @@ export function BattleScreen({
     void scene?.setFoe(stage.battle.forms[final.after.form].art)
     await scene?.finish(result.won)
     if (token.current !== mine) return
+    setStatus(null)
     setPhase('done')
-    setSheet(true)
+    setPanel('result')
   }
 
   function skip() {
@@ -259,35 +262,12 @@ export function BattleScreen({
     if (rest.join() !== order.join()) change(rest)
   }
 
-  function enlist(id: string) {
-    if (order.length < stage.pick) {
-      change([...order, id])
-      setSelected(id)
-      return
-    }
-    if (selected && order.includes(selected)) {
-      change(order.map((item) => (item === selected ? id : item)))
-      setToast(`${getUnit(selected).name}と${getUnit(id).name}を入れ替えた`)
-      setSelected(id)
-      return
-    }
-    setToast('列はいっぱい。替えたい人を列で選んでから')
-  }
-
-  function dismiss(id: string) {
-    change(order.filter((item) => item !== id))
-  }
-
   function select(id: string) {
-    setStatus(null)
     setSelected((before) => (before === id ? null : id))
-    if (order.includes(id) && panelRef.current) panelRef.current.scrollTop = 0
   }
 
-  function startDrag(event: ReactPointerEvent, id: string, from: Drag['from']) {
+  function startDrag(event: ReactPointerEvent, id: string) {
     if (event.button || phase === 'play') return
-    // On a touch screen the bench scrolls, so only a mouse drags people out of it.
-    if (from === 'bench' && event.pointerType !== 'mouse') return
     const [startX, startY] = [event.clientX, event.clientY]
     let moved = false
     let live = order
@@ -296,7 +276,7 @@ export function BattleScreen({
       if (e.pointerId !== pointer) return
       if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 7) return
       moved = true
-      setDrag({ id, from, x: e.clientX, y: e.clientY, moved })
+      setDrag({ id, x: e.clientX, y: e.clientY })
       const cards = [...(lineRef.current?.querySelectorAll<HTMLElement>('[data-slot]') ?? [])]
       const box = lineRef.current?.getBoundingClientRect()
       if (!box || e.clientY < box.top - 60 || e.clientY > box.bottom + 60) return
@@ -313,18 +293,10 @@ export function BattleScreen({
           nearest = i
         }
       }
-      if (from === 'bench') {
-        if (live.includes(id)) return
-        live =
-          live.length < stage.pick
-            ? [...live.slice(0, nearest), id, ...live.slice(nearest)]
-            : live.map((item, i) => (i === nearest ? id : item))
-      } else {
-        const rest = live.filter((item) => item !== id)
-        rest.splice(nearest, 0, id)
-        if (rest.join() === live.join()) return
-        live = rest
-      }
+      const rest = live.filter((item) => item !== id)
+      rest.splice(nearest, 0, id)
+      if (rest.join() === live.join()) return
+      live = rest
       change(live)
     }
     const stop = (e: PointerEvent) => {
@@ -352,10 +324,11 @@ export function BattleScreen({
     const url = `${location.origin}${location.pathname}#${encodeLine(stage.id, order)}`
     try {
       await navigator.clipboard.writeText(url)
+      setPanel(null)
       setToast('この列のリンクをコピーした')
     } catch {
-      setToast('コピーできなかった。アドレス欄のリンクを使ってください')
-      location.hash = encodeLine(stage.id, order)
+      setPanel(null)
+      setShareUrl(url)
     }
   }
 
@@ -384,29 +357,19 @@ export function BattleScreen({
     const rows = Math.ceil(slots / max)
     return Math.ceil(slots / rows)
   }
-  const bench = stage.pool.filter((id) => {
-    const unit = getUnit(id)
-    if (role !== 'all' && unit.role !== role) return false
-    return !query || unit.name.includes(query) || skillText(unit.ops).includes(query)
-  })
-  // Someone on the bench opens in place; someone in the line opens at the top.
   const unit = selected && order.includes(selected) ? getUnit(selected) : null
   const slot = unit ? order.indexOf(unit.id) : -1
-  const slotTurns =
-    unit && last && sameAsLast && phase === 'done'
-      ? last.result.log
-          .map((item, i) => ({ ...item, at: i + 1 }))
-          .filter((item) => item.slot === slot)
-      : []
+  const acting = phase === 'play' && turn ? getUnit(order[(turn - 1) % order.length]) : null
+  const close = () => setPanel(null)
   const next = stages[stages.indexOf(stage) + 1]
   const nextAct = current.acts[hud.act % Math.max(1, current.acts.length)]
   const whole = stage.battle.forms.reduce((sum, form) => sum + form.hp, 0)
 
   return (
-    <div className="hi-battle" data-phase={phase}>
+    <main className="hi-battle" data-phase={phase} data-crowd={stage.pick > 12 || undefined}>
       <header className="hi-bar">
-        <button type="button" className="hi-link" onClick={leave}>
-          ← 一覧
+        <button type="button" className="hi-tool" onClick={leave}>
+          ‹ 面選択
         </button>
         <h1>
           <small>{stage.id}</small> {stage.name}
@@ -414,33 +377,44 @@ export function BattleScreen({
         <div className="hi-bar__tools">
           <button
             type="button"
-            className="hi-link"
+            className="hi-tool"
+            aria-label={`戦闘速度 ${save.speed}倍。押して変更`}
+            onClick={() => update({ speed: save.speed === 4 ? 1 : save.speed * 2 })}
+          >
+            <Icon name="speed" />
+            {save.speed}倍
+          </button>
+          <button
+            type="button"
+            className="hi-tool"
+            aria-label="効果音"
             aria-pressed={save.sound}
             onClick={() => {
               if (!save.sound) wakeSound()
               update({ sound: !save.sound })
             }}
           >
-            音{save.sound ? 'あり' : 'なし'}
+            <Icon name={save.sound ? 'sound' : 'mute'} />
           </button>
         </div>
       </header>
 
       <div className="hi-field">
         <canvas ref={canvasRef} aria-hidden="true" tabIndex={-1} />
+        {fallback && (
+          <div className="hi-fallback">
+            <FoeSprite art={current.art} />
+            <div>
+              {order.map((id) => (
+                <Sprite key={id} id={id} />
+              ))}
+            </div>
+          </div>
+        )}
         <div className="hi-field__pops" ref={overlayRef} aria-hidden="true" />
         <div className="hi-plate is-foe">
-          <button
-            type="button"
-            className="hi-plate__name"
-            onClick={() => {
-              setSelected(null)
-              setStatus(null)
-              setTab('foe')
-              if (panelRef.current) panelRef.current.scrollTop = 0
-            }}
-          >
-            {current.name}
+          <button type="button" className="hi-plate__name" onClick={() => setPanel('foe')}>
+            {current.name} ›
           </button>
           {stage.battle.forms.length > 1 ? (
             <span className="hi-forms" role="img" aria-label={`${hud.form + 1}つ目の姿`}>
@@ -465,347 +439,331 @@ export function BattleScreen({
           <HealthBar value={hud.hp[0]} max={stage.battle.hp} label="味方のHP" />
           <StatusChips amounts={hud.statuses[0]} onPick={setStatus} />
         </div>
-        {phase === 'play' ? (
-          <p className="hi-turn" aria-live="off">
-            {kanji(turn)}
-            <small>手目</small>
-          </p>
-        ) : null}
-        {sheet && last ? (
-          <div className={`hi-result ${last.result.won ? 'is-won' : 'is-lost'}`} role="alert">
-            <strong>{last.result.won ? '勝' : '負'}</strong>
-            <div>
-              {last.result.won ? (
-                <p>
-                  <b>{last.result.turns}手</b>で倒した。
-                  {record ? '自己ベスト更新。' : ''}
-                  {last.result.turns <= stage.best
-                    ? last.result.turns < stage.best
-                      ? `作者の${stage.best}手を超えた！`
-                      : '作者の記録とならんだ。'
-                    : `作者の記録は${stage.best}手。`}
-                </p>
-              ) : (
-                <p>
-                  {last.result.end === 'fell'
-                    ? `${last.result.turns}手目で力尽きた。`
-                    : '全員が動き終えた。'}
-                  敵の残りHP <b>{Math.round(whole * (1 - last.result.progress))}</b>／{whole}
-                </p>
-              )}
-              <div className="hi-result__actions">
-                {last.result.won && next ? (
-                  <button type="button" className="hi-button" onClick={() => go(next)}>
-                    次の面へ
-                  </button>
-                ) : null}
-                {last.result.won ? (
-                  <button type="button" className="hi-button is-quiet" onClick={share}>
-                    列を共有
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="hi-button is-quiet"
-                  onClick={() => setSheet(false)}
-                >
-                  {last.result.won ? '手順を見る' : '列を見直す'}
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
       </div>
 
-      <div className="hi-lineup">
-        <ol
-          ref={lineRef}
-          className="hi-line"
-          aria-label="行動する順番"
-          style={
-            {
-              '--wide': columns(10),
-              '--narrow': columns(stage.pick > 12 ? 7 : stage.pick > 8 ? 6 : 5)
-            } as React.CSSProperties
-          }
-        >
-          {Array.from({ length: Math.max(order.length, picking ? stage.pick : 0) }, (_, i) => {
-            const id = order[i]
-            if (!id)
-              return (
-                <li key={`empty-${i}`} className="hi-slot" data-slot>
-                  <span>{i + 1}</span>
-                </li>
-              )
-            const member = getUnit(id)
-            const rounds = Array.from(
-              { length: stage.battle.rounds },
-              (_, r) => i + 1 + r * order.length
-            )
-            const marks = rounds
-              .map((at) => (foeActs ?? planned).get(at))
-              .filter((name): name is string => !!name)
-            const dealt = damage.get(id)
-            return (
-              <li key={id} data-slot>
+      <section className="hi-deck" aria-label="編成と戦闘">
+        <div className="hi-lineup">
+          <div className="hi-linebar">
+            <h2>行動順</h2>
+            <span>
+              {order.length}
+              {picking ? `/${stage.pick}` : ''}人
+              {stage.battle.rounds > 1 ? `・${stage.battle.rounds}周` : ''}
+            </span>
+            {phase === 'play' ? (
+              <b>{turn}手目</b>
+            ) : (
+              <>
                 <button
                   type="button"
-                  className="hi-card"
-                  data-state={[
-                    selected === id ? 'selected' : '',
-                    drag?.id === id ? 'dragging' : '',
-                    phase === 'play' && (turn - 1) % order.length === i ? 'acting' : ''
-                  ].join(' ')}
-                  style={{ '--role': roles[member.role].color } as React.CSSProperties}
-                  aria-pressed={selected === id}
-                  aria-label={`${i + 1}番目 ${member.name}。${skillText(member.ops)}`}
-                  onPointerDown={(event) => startDrag(event, id, 'line')}
-                  onClick={() => select(id)}
-                  onKeyDown={(event) => {
-                    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
-                    if (!step || phase === 'play') return
-                    event.preventDefault()
-                    move(id, i + step)
+                  className="hi-tool"
+                  disabled={order.join() === stage.first.join()}
+                  aria-label="はじめの列に戻す"
+                  onClick={() => {
+                    change(stage.first)
+                    setSelected(null)
                   }}
                 >
-                  <span className="hi-card__number">{i + 1}</span>
-                  <Sprite id={id} />
-                  <span className="hi-card__name" data-long={member.name.length > 4 || undefined}>
-                    {member.name}
-                  </span>
-                  {dealt ? (
-                    <span className="hi-card__dealt" data-stale={!sameAsLast || undefined}>
-                      {dealt}
-                    </span>
-                  ) : null}
+                  ↺ 戻す
                 </button>
-                {marks.length ? (
-                  <span
-                    className="hi-foe-mark"
-                    data-sure={foeActs ? true : undefined}
-                    title={`${foeActs ? '' : '予定：'}${marks.join('、')}`}
+                <button
+                  type="button"
+                  className="hi-tool"
+                  disabled={!order.length}
+                  onClick={() => setPanel('roster')}
+                >
+                  技一覧
+                </button>
+                {picking && (
+                  <button
+                    type="button"
+                    className="hi-tool hi-reserves"
+                    onClick={() => setPanel('bench')}
                   >
-                    敵
-                  </span>
-                ) : null}
-              </li>
-            )
-          })}
-        </ol>
-        <div className="hi-actions">
-          {phase === 'play' ? (
-            <button type="button" className="hi-button is-quiet" onClick={skip}>
-              結果まで飛ばす
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="hi-button is-main"
-              onClick={fight}
-              disabled={!order.length}
-            >
-              {phase === 'done' && sameAsLast ? 'もう一度見る' : 'いざ、戦う'}
-            </button>
-          )}
-          <fieldset className="hi-speed">
-            <legend>はやさ</legend>
-            {[1, 2, 4].map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={save.speed === value}
-                onClick={() => update({ speed: value })}
-              >
-                {value}倍
-              </button>
-            ))}
-          </fieldset>
-          {picking ? (
-            <span className="hi-count">
-              {order.length}／{stage.pick}人
-            </span>
-          ) : null}
-          {stage.battle.rounds > 1 ? (
-            <span className="hi-count">{stage.battle.rounds}周</span>
-          ) : null}
-          {phase !== 'play' && order.join() !== stage.first.join() ? (
-            <button type="button" className="hi-link" onClick={() => change(stage.first)}>
-              はじめの列にもどす
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="hi-panel" ref={panelRef}>
-        {status ? (
-          <section className="hi-detail">
-            <Glossary ids={[status]} />
-            <button type="button" className="hi-link" onClick={() => setStatus(null)}>
-              とじる
-            </button>
-          </section>
-        ) : null}
-        {unit ? (
-          <UnitDetail unit={unit}>
-            <div className="hi-detail__actions">
-              <button
-                type="button"
-                className="hi-button is-quiet"
-                disabled={slot === 0 || phase === 'play'}
-                onClick={() => move(unit.id, slot - 1)}
-              >
-                ← 前へ
-              </button>
-              <button
-                type="button"
-                className="hi-button is-quiet"
-                disabled={slot === order.length - 1 || phase === 'play'}
-                onClick={() => move(unit.id, slot + 1)}
-              >
-                後ろへ →
-              </button>
-              {picking ? (
-                <button
-                  type="button"
-                  className="hi-button is-quiet"
-                  disabled={phase === 'play'}
-                  onClick={() => dismiss(unit.id)}
-                >
-                  はずす
-                </button>
-              ) : null}
-            </div>
-            {slotTurns.map((item) => (
-              <div className="hi-record" key={item.at}>
-                <h3>{item.at}手目に起きたこと</h3>
-                <ul>
-                  {item.events
-                    .map((event) => eventText(event, formNames))
-                    .filter(Boolean)
-                    .map((text, i) => (
-                      <li key={i}>{text}</li>
-                    ))}
-                </ul>
-              </div>
-            ))}
-          </UnitDetail>
-        ) : (
-          <>
-            <section className="hi-lead">
-              <p>{stage.lead}</p>
-              {stage.id === '1-1' ? (
-                <p className="hi-note">カードを左右に動かして並べ替える。押すと技がわかる。</p>
-              ) : null}
-              {hint ? (
-                <p className="hi-hint">{stage.hint}</p>
-              ) : (
-                <button type="button" className="hi-link" onClick={() => setHint(true)}>
-                  ヒントを見る
-                </button>
-              )}
-            </section>
-            {picking ? null : (
-              <ul className="hi-roster">
-                {order.map((id) => (
-                  <li key={id}>
-                    <b>{getUnit(id).name}</b>
-                    <span>{skillText(getUnit(id).ops)}</span>
-                  </li>
-                ))}
-              </ul>
+                    控え
+                  </button>
+                )}
+              </>
             )}
-            {picking ? null : <FoeInfo battle={stage.battle} />}
-          </>
-        )}
-        {picking ? (
-          <div className="hi-tabs" role="tablist" aria-label="控えと敵">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'bench'}
-              onClick={() => setTab('bench')}
-            >
-              控え {stage.pool.length}人
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'foe'}
-              onClick={() => setTab('foe')}
-            >
-              敵の姿と行動
-            </button>
           </div>
-        ) : null}
-        {picking && tab === 'foe' ? <FoeInfo battle={stage.battle} /> : null}
-        {picking && tab === 'bench' ? (
-          <section className="hi-bench">
-            <input
-              type="search"
-              value={query}
-              placeholder="名前や状態でさがす"
-              aria-label="控えを名前や状態でさがす"
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <fieldset className="hi-filters">
-              <legend>役割でしぼる</legend>
-              <button type="button" aria-pressed={role === 'all'} onClick={() => setRole('all')}>
-                全員
-              </button>
-              {(Object.keys(roles) as Role[]).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={role === key}
-                  style={{ '--role': roles[key].color } as React.CSSProperties}
-                  onClick={() => setRole(key)}
-                >
-                  {roles[key].name}
-                </button>
-              ))}
-            </fieldset>
-            <ul>
-              {bench.map((id) => {
-                const member = getUnit(id)
-                const inLine = order.includes(id)
+          <ol
+            ref={lineRef}
+            className="hi-line"
+            aria-label="行動する順番"
+            style={
+              {
+                '--wide': columns(10),
+                '--narrow': columns(stage.pick > 12 ? 7 : stage.pick > 8 ? 6 : 5)
+              } as React.CSSProperties
+            }
+          >
+            {Array.from({ length: Math.max(order.length, picking ? stage.pick : 0) }, (_, i) => {
+              const id = order[i]
+              if (!id)
                 return (
-                  <li key={id} data-in={inLine || undefined}>
+                  <li key={`empty-${i}`} className="hi-slot" data-slot>
                     <button
                       type="button"
-                      className="hi-row"
-                      style={{ '--role': roles[member.role].color } as React.CSSProperties}
-                      aria-pressed={selected === id}
-                      onPointerDown={(event) => inLine || startDrag(event, id, 'bench')}
-                      onClick={() => select(id)}
-                    >
-                      <Sprite id={id} />
-                      <span>
-                        <b>{member.name}</b>
-                        <span>{skillText(member.ops)}</span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="hi-add"
                       disabled={phase === 'play'}
-                      onClick={() => (inLine ? dismiss(id) : enlist(id))}
-                      aria-label={
-                        inLine ? `${member.name}を列からはずす` : `${member.name}を列に入れる`
-                      }
+                      aria-label="控えから追加"
+                      onClick={() => setPanel('bench')}
                     >
-                      {inLine ? '−' : '＋'}
+                      ＋
                     </button>
-                    {selected === id && !inLine ? <Glossary ids={mentioned(member.ops)} /> : null}
                   </li>
                 )
-              })}
-              {bench.length ? null : <li className="hi-note">「{query}」に合う人はいない</li>}
-            </ul>
-          </section>
-        ) : null}
-      </div>
+              const member = getUnit(id)
+              const rounds = Array.from(
+                { length: stage.battle.rounds },
+                (_, r) => i + 1 + r * order.length
+              )
+              const marks = rounds
+                .map((at) => (foeActs ?? planned).get(at))
+                .filter((name): name is string => !!name)
+              const dealt = damage.get(id)
+              return (
+                <li key={id} data-slot>
+                  <button
+                    type="button"
+                    className="hi-card"
+                    data-state={[
+                      selected === id ? 'selected' : '',
+                      drag?.id === id ? 'dragging' : '',
+                      phase === 'play' && (turn - 1) % order.length === i ? 'acting' : ''
+                    ].join(' ')}
+                    style={{ '--role': roles[member.role].color } as React.CSSProperties}
+                    aria-pressed={selected === id}
+                    aria-label={`${i + 1}番目 ${member.name}。${skillText(member.ops)}`}
+                    disabled={phase === 'play'}
+                    onPointerDown={(event) => startDrag(event, id)}
+                    onClick={() => select(id)}
+                    onKeyDown={(event) => {
+                      const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+                      if (!step || phase === 'play') return
+                      event.preventDefault()
+                      setSelected(id)
+                      move(id, i + step)
+                    }}
+                  >
+                    <span className="hi-card__number">{i + 1}</span>
+                    <Sprite id={id} />
+                    <span className="hi-card__name" data-long={member.name.length > 4 || undefined}>
+                      {member.name}
+                    </span>
+                    {dealt ? (
+                      <span className="hi-card__dealt" data-stale={!sameAsLast || undefined}>
+                        {dealt}
+                      </span>
+                    ) : null}
+                  </button>
+                  {marks.length ? (
+                    <span
+                      className="hi-foe-mark"
+                      data-sure={foeActs ? true : undefined}
+                      title={`${foeActs ? '' : '予定：'}${marks.join('、')}`}
+                    >
+                      敵
+                    </span>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ol>
+        </div>
+        <div className="hi-command">
+          <div className="hi-message" aria-live="polite">
+            {acting ? (
+              <>
+                <b>
+                  {turn}手目　{acting.name}
+                </b>
+                <p>{skillText(acting.ops)}</p>
+              </>
+            ) : unit ? (
+              <>
+                <p>
+                  <b>{unit.name}</b>　{skillText(unit.ops)}
+                </p>
+                <div className="hi-edits">
+                  <button
+                    type="button"
+                    className="hi-tool"
+                    disabled={slot === 0}
+                    onClick={() => move(unit.id, slot - 1)}
+                  >
+                    ‹ 前へ
+                  </button>
+                  <button
+                    type="button"
+                    className="hi-tool"
+                    disabled={slot === order.length - 1}
+                    onClick={() => move(unit.id, slot + 1)}
+                  >
+                    後ろへ ›
+                  </button>
+                  {picking && (
+                    <button
+                      type="button"
+                      className="hi-tool"
+                      onClick={() => {
+                        change(order.filter((id) => id !== unit.id))
+                        setSelected(null)
+                      }}
+                    >
+                      外す
+                    </button>
+                  )}
+                  <button type="button" className="hi-tool" onClick={() => setPanel('unit')}>
+                    詳細
+                  </button>
+                </div>
+              </>
+            ) : phase === 'done' && last ? (
+              <>
+                <b>
+                  {last.result.won ? '勝利' : '敗北'}　{last.result.turns}手
+                </b>
+                <div className="hi-edits">
+                  <button type="button" className="hi-tool" onClick={() => setPanel('record')}>
+                    手順を見る
+                  </button>
+                  <button type="button" className="hi-tool" onClick={() => setPanel('result')}>
+                    結果に戻る
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>{stage.lead}</p>
+                {stage.id === '1-1' && (
+                  <p className="hi-note">タップで技を確認。ドラッグで並べ替え。</p>
+                )}
+              </>
+            )}
+          </div>
+          <div className="hi-actions">
+            <button type="button" className="hi-button is-quiet" onClick={() => setPanel('foe')}>
+              敵情報
+            </button>
+            <button type="button" className="hi-button is-quiet" onClick={() => setPanel('hint')}>
+              <Icon name="bulb" />
+              ヒント
+            </button>
+            {phase === 'play' ? (
+              <button type="button" className="hi-button" onClick={skip}>
+                スキップ
+              </button>
+            ) : (
+              <button type="button" className="hi-button" onClick={fight} disabled={!order.length}>
+                <Icon name="sword" />
+                {phase === 'done' ? '再戦' : '戦う'}
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
 
-      {drag?.moved ? (
+      {panel === 'foe' && <FoeInfo battle={stage.battle} initial={hud.form} close={close} />}
+      {panel === 'hint' && (
+        <Window title="ヒント" close={close}>
+          <p>{stage.hint}</p>
+        </Window>
+      )}
+      {panel === 'unit' && unit && (
+        <Window title="技の詳細" close={close}>
+          <UnitDetail unit={unit}>
+            {phase === 'done' && last && slot < last.result.log.length && (
+              <button type="button" className="hi-tool" onClick={() => setPanel('record')}>
+                {slot + 1}手目の記録
+              </button>
+            )}
+          </UnitDetail>
+        </Window>
+      )}
+      {panel === 'record' && last && (
+        <RecordBook
+          log={last.result.log}
+          order={last.order}
+          battle={stage.battle}
+          initial={Math.max(0, slot)}
+          close={close}
+        />
+      )}
+      {(panel === 'bench' || panel === 'roster') && (
+        <Roster
+          pool={panel === 'bench' ? stage.pool : undefined}
+          order={order}
+          limit={stage.pick}
+          selected={selected}
+          change={(next, id) => {
+            change(next)
+            setSelected(id)
+          }}
+          close={close}
+        />
+      )}
+      {status && (
+        <Window title="状態" close={() => setStatus(null)}>
+          <Glossary ids={[status]} />
+        </Window>
+      )}
+      {panel === 'result' && last && (
+        <Window title={last.result.won ? '勝利' : '敗北'} close={close}>
+          <div className="hi-result" data-won={last.result.won}>
+            <strong aria-hidden="true">{last.result.won ? '勝' : '負'}</strong>
+            {last.result.won ? (
+              <p>
+                <b>{last.result.turns}手</b>で倒した。
+                {record ? '自己ベスト更新。' : ''}
+                {last.result.turns <= stage.best
+                  ? last.result.turns < stage.best
+                    ? `作者の${stage.best}手を超えた！`
+                    : '作者の記録とならんだ。'
+                  : `作者の記録は${stage.best}手。`}
+              </p>
+            ) : (
+              <p>
+                {last.result.end === 'fell'
+                  ? `${last.result.turns}手目で力尽きた。`
+                  : '全員が動き終えた。'}
+                <br />
+                敵の残りHP <b>{Math.round(whole * (1 - last.result.progress))}</b>／{whole}
+              </p>
+            )}
+          </div>
+          <div className="hi-result__actions">
+            <button
+              type="button"
+              className="hi-button"
+              onClick={last.result.won && next ? () => go(next) : close}
+            >
+              {last.result.won && next ? '次の面へ' : '列を見直す'}
+            </button>
+            <button type="button" className="hi-button is-quiet" onClick={() => setPanel('record')}>
+              手順を見る
+            </button>
+            {last.result.won && (
+              <button type="button" className="hi-button is-quiet" onClick={share}>
+                列を共有
+              </button>
+            )}
+          </div>
+        </Window>
+      )}
+      {shareUrl && (
+        <Window title="列を共有" close={() => setShareUrl('')}>
+          <p>このリンクをコピーすると、同じ列で遊べます。</p>
+          <input
+            type="text"
+            className="hi-share"
+            aria-label="この列のリンク"
+            readOnly
+            value={shareUrl}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </Window>
+      )}
+      {drag ? (
         <div className="hi-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
           <Sprite id={drag.id} />
         </div>
@@ -815,6 +773,6 @@ export function BattleScreen({
           {toast}
         </p>
       ) : null}
-    </div>
+    </main>
   )
 }

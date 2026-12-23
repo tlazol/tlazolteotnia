@@ -1,3 +1,3 @@
 // Kept apart from the game's data: every page's bundle includes this file.
 export const ichiretsuPath = '/app/ichiretsu'
-export const ichiretsuUpdatedAt = '2026-12-22'
+export const ichiretsuUpdatedAt = '2026-12-23'

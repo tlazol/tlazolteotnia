@@ -1,12 +1,21 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { skillText } from '#/lib/ichiretsu/describe'
+import { stages } from '#/lib/ichiretsu/stages'
 import { type StatusFamily, statuses, statusIds } from '#/lib/ichiretsu/statuses'
-import { units } from '#/lib/ichiretsu/units'
+import { type Role, roles, units } from '#/lib/ichiretsu/units'
 import { RoleTag } from './parts'
-import { Sprite } from './sprite'
+import { FoeSprite, Sprite } from './sprite'
 
 const families: StatusFamily[] = ['攻撃', '守り', '属性', '継続', '行動', '仕掛け']
-const units3 = { turn: '残り手数', use: '残り回数', stack: '強さ' }
+const meaning = { turn: '残り手数', use: '残り回数', stack: '強さ' }
+const byFamily = families.map((family) => ({
+  name: family,
+  entries: statusIds.map((id) => statuses[id]).filter((status) => status.family === family)
+}))
+const byRole = (Object.keys(roles) as Role[]).map((role) => ({
+  name: roles[role].name,
+  entries: units.filter((unit) => unit.role === role)
+}))
 
 const rules = [
   '1手ごとに「味方が動く → 敵の番なら敵が動く → 毒などがはたらき、手数が1へる」と進む。',
@@ -18,81 +27,144 @@ const rules = [
   '運の要素はない。同じ列なら、結果はいつも同じ。'
 ]
 
-export function Codex({ close }: { close: () => void }) {
-  const [tab, setTab] = useState<'rules' | 'statuses' | 'units'>('rules')
+function Rules() {
+  const first = stages[0]
   return (
-    <div className="hi-codex">
-      <header className="hi-bar">
-        <button type="button" className="hi-link" onClick={close}>
-          ← 一覧
-        </button>
-        <h1>図鑑</h1>
-        <div className="hi-bar__tools" />
-      </header>
-      <div className="hi-tabs" role="tablist" aria-label="図鑑の中身">
-        {(
-          [
-            ['rules', 'きまり'],
-            ['statuses', `状態 ${statusIds.length}`],
-            ['units', `味方 ${units.length}`]
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-          >
-            {label}
-          </button>
+    <section className="hi-rules" aria-label="きまり">
+      <div className="hi-rules__scene" aria-hidden="true">
+        {first.first.map((id) => (
+          <Sprite key={id} id={id} />
         ))}
+        <FoeSprite art={first.battle.forms[0].art} />
       </div>
-      <div className="hi-codex__body" role="tabpanel">
+      <ol>
+        {rules.map((rule) => (
+          <li key={rule}>{rule}</li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+function Choice({
+  group,
+  checked,
+  choose,
+  children
+}: {
+  group: string
+  checked: boolean
+  choose: () => void
+  children: ReactNode
+}) {
+  return (
+    <label>
+      <input type="radio" name={group} checked={checked} onChange={choose} />
+      {children}
+    </label>
+  )
+}
+
+function Index({ groups }: { groups: typeof byFamily | typeof byRole }) {
+  const [page, setPage] = useState(0)
+  const [slot, setSlot] = useState(0)
+  const { name, entries } = groups[page]
+  const selected = entries[slot]
+  return (
+    <>
+      <fieldset className="hi-codex__groups">
+        <legend>分類</legend>
+        {groups.map((group, i) => (
+          <Choice
+            key={group.name}
+            group="category"
+            checked={page === i}
+            choose={() => {
+              setPage(i)
+              setSlot(0)
+            }}
+          >
+            {group.name}
+          </Choice>
+        ))}
+      </fieldset>
+      <div className="hi-codex__book">
+        <fieldset className={groups === byRole ? 'hi-portraits' : 'hi-marks'}>
+          <legend>{name}</legend>
+          {entries.map((item, i) => (
+            <Choice key={item.name} group="entry" checked={i === slot} choose={() => setSlot(i)}>
+              {'id' in item ? (
+                <Sprite id={item.id} />
+              ) : (
+                <span className={`hi-chip is-${item.kind}`} aria-hidden="true">
+                  <span>{item.mark}</span>
+                </span>
+              )}
+              <span className="hi-codex__name">{item.name}</span>
+            </Choice>
+          ))}
+        </fieldset>
+        <section className="hi-codex__detail" aria-live="polite" aria-atomic="true">
+          {'id' in selected ? (
+            <>
+              <Sprite id={selected.id} />
+              <div>
+                <h2>{selected.name}</h2>
+                <RoleTag unit={selected} />
+                <p>{skillText(selected.ops)}</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className={`hi-chip is-${selected.kind}`} aria-hidden="true">
+                <span>{selected.mark}</span>
+              </span>
+              <div>
+                <h2>{selected.name}</h2>
+                <small>
+                  {selected.kind === 'buff' ? '強化' : '弱体'}・数字は{meaning[selected.decay]}
+                </small>
+                <p>{selected.text}</p>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </>
+  )
+}
+
+const tabs = {
+  rules: 'きまり',
+  statuses: `状態 ${statusIds.length}`,
+  units: `味方 ${units.length}`
+}
+
+export function Codex({ close }: { close: () => void }) {
+  const [tab, setTab] = useState<keyof typeof tabs>('rules')
+  return (
+    <main className="hi-codex">
+      <header className="hi-bar">
+        <button type="button" className="hi-tool" onClick={close}>
+          ‹ 戻る
+        </button>
+        <h1>図鑑ときまり</h1>
+      </header>
+      <div className="hi-codex__body">
+        <fieldset className="hi-codex__tabs">
+          <legend>図鑑の中身</legend>
+          {(Object.keys(tabs) as (keyof typeof tabs)[]).map((key) => (
+            <Choice key={key} group="codex" checked={tab === key} choose={() => setTab(key)}>
+              {tabs[key]}
+            </Choice>
+          ))}
+        </fieldset>
         {tab === 'rules' ? (
-          <ol className="hi-rules">
-            {rules.map((rule) => (
-              <li key={rule}>{rule}</li>
-            ))}
-          </ol>
-        ) : null}
-        {tab === 'statuses'
-          ? families.map((family) => (
-              <section key={family}>
-                <h2>{family}</h2>
-                <dl className="hi-glossary is-wide">
-                  {statusIds
-                    .filter((id) => statuses[id].family === family)
-                    .map((id) => (
-                      <div key={id}>
-                        <dt>
-                          <span className={`hi-chip is-${statuses[id].kind}`} aria-hidden="true">
-                            <span>{statuses[id].mark}</span>
-                          </span>
-                          {statuses[id].name}
-                          <small>{units3[statuses[id].decay]}</small>
-                        </dt>
-                        <dd>{statuses[id].text}</dd>
-                      </div>
-                    ))}
-                </dl>
-              </section>
-            ))
-          : null}
-        {tab === 'units' ? (
-          <ul className="hi-people">
-            {units.map((unit) => (
-              <li key={unit.id}>
-                <Sprite id={unit.id} />
-                <div>
-                  <b>{unit.name}</b> <RoleTag unit={unit} />
-                  <p>{skillText(unit.ops)}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+          <Rules />
+        ) : (
+          <Index key={tab} groups={tab === 'units' ? byRole : byFamily} />
+        )}
       </div>
-    </div>
+    </main>
   )
 }

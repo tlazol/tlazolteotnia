@@ -1,14 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { loadDisplayFont } from '#/lib/ichiretsu/display-font'
 import { decodeLine, emptySave, readSave, type Save, writeSave } from '#/lib/ichiretsu/save'
-import { chapters, type Stage, stages } from '#/lib/ichiretsu/stages'
+import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import { units } from '#/lib/ichiretsu/units'
 import { BattleScreen } from './battle'
 import { Codex } from './codex'
-import { kanji } from './parts'
-import { FoeSprite, Sprite } from './sprite'
+import { Icon } from './icon'
+import { Landscape } from './landscape'
+import { Sprite } from './sprite'
+import { StageSelect } from './stage-select'
 
-type View = { at: 'lobby' } | { at: 'codex' } | { at: 'stage'; stage: Stage; order: string[] }
+type View =
+  | { at: 'lobby' }
+  | { at: 'stages'; chapter: number }
+  | { at: 'codex' }
+  | { at: 'stage'; stage: Stage; order: string[] }
 
 export function IchiretsuGame() {
   const [view, setView] = useState<View>({ at: 'lobby' })
@@ -19,11 +25,14 @@ export function IchiretsuGame() {
     loadDisplayFont()
     const stored = readSave()
     setSave(stored)
+    let chapter = stages.find((stage) => !stored.best[stage.id])?.chapter ?? 0
     const follow = () => {
+      if (location.hash === '#stages') return setView({ at: 'stages', chapter })
       if (location.hash === '#codex') return setView({ at: 'codex' })
       const link = decodeLine(location.hash)
       const stage = link && stages.find((item) => item.id === link.stage)
       if (!stage) return setView({ at: 'lobby' })
+      chapter = stage.chapter
       setView({ at: 'stage', stage, order: startingOrder(stage, link.order, readSave().orders) })
     }
     follow()
@@ -46,8 +55,19 @@ export function IchiretsuGame() {
     }
   }
 
+  useEffect(() => {
+    function back(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || document.querySelector('.hi dialog[open]')) return
+      if (view.at === 'stage') open('stages')
+      else if (view.at !== 'lobby') open('')
+    }
+    addEventListener('keydown', back)
+    return () => removeEventListener('keydown', back)
+  }, [view])
+
   return (
     <div className="hi" data-view={view.at}>
+      <Landscape />
       {view.at === 'stage' ? (
         <BattleScreen
           key={view.stage.id + view.order.join()}
@@ -55,9 +75,11 @@ export function IchiretsuGame() {
           initial={view.order}
           save={save}
           update={update}
-          leave={() => open('')}
+          leave={() => open('stages')}
           go={(stage) => open(stage.id)}
         />
+      ) : view.at === 'stages' ? (
+        <StageSelect save={save} initialChapter={view.chapter} close={() => open('')} />
       ) : view.at === 'codex' ? (
         <Codex close={() => open('')} />
       ) : (
@@ -81,87 +103,71 @@ function startingOrder(stage: Stage, shared: string[], saved: Save['orders']) {
 function Lobby({ save }: { save: Save }) {
   const cleared = stages.filter((stage) => save.best[stage.id]).length
   const upNext = stages.find((stage) => !save.best[stage.id])
+  const menu = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    function navigate(event: KeyboardEvent) {
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      const items = [...(menu.current?.querySelectorAll('a') ?? [])]
+      const index =
+        document.activeElement instanceof HTMLAnchorElement
+          ? items.indexOf(document.activeElement)
+          : -1
+      if (event.key === 'Enter' && document.activeElement === document.body) items[0].click()
+      const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+      if (!step) return
+      event.preventDefault()
+      items[(Math.max(0, index) + step + items.length) % items.length].focus()
+    }
+    addEventListener('keydown', navigate)
+    return () => removeEventListener('keydown', navigate)
+  }, [])
+
   return (
     <main className="hi-lobby">
-      <div className="hi-hero">
-        <a className="hi-link hi-home" href="/">
-          0rga.org
+      <a className="hi-home" href="/">
+        ‹ 0rga.org
+      </a>
+      <div className="hi-title">
+        <h1>
+          百人一列<span aria-hidden="true">百人一列</span>
+        </h1>
+        <p>順番だけで勝つ戦闘パズル</p>
+      </div>
+      <nav className="hi-menu" ref={menu} aria-label="メインメニュー">
+        <a href={`#${upNext?.id ?? stages[0].id}`}>
+          <Icon name="sword" />
+          {upNext && cleared ? (
+            <>
+              つづきから <small>{upNext.id}</small>
+            </>
+          ) : (
+            'はじめる'
+          )}
         </a>
-        <div className="hi-hero__words">
-          <h1>百人一列</h1>
-          <p>
-            攻撃力2倍、脆弱、毒、時止め、死の宣告。
-            <br />
-            あらゆるRPGの強化と弱体をもつ100人を、
-            <br />
-            一列に並べる。順番だけで勝つ戦闘パズル。
-          </p>
-          <div className="hi-hero__actions">
-            {upNext ? (
-              <a className="hi-button is-main" href={`#${upNext.id}`}>
-                {cleared ? `つづきから　${upNext.id}` : 'はじめる'}
-              </a>
-            ) : null}
-            <a className="hi-button is-quiet" href="#codex">
-              図鑑ときまり
-            </a>
-          </div>
-        </div>
-        <div className="hi-parade" aria-hidden="true">
-          <div>
-            {[0, 1].map((copy) => (
-              <span key={copy}>
-                {units.map((unit) => (
-                  <Sprite key={unit.id} id={unit.id} />
-                ))}
-              </span>
-            ))}
-          </div>
+        <a href="#stages">
+          <Icon name="flag" />
+          面を選ぶ
+        </a>
+        <a href="#codex">
+          <Icon name="book" />
+          図鑑ときまり
+        </a>
+      </nav>
+      <div className="hi-parade" aria-hidden="true">
+        <div>
+          {[0, 1].map((copy) => (
+            <span key={copy}>
+              {units.map((unit) => (
+                <Sprite key={unit.id} id={unit.id} />
+              ))}
+            </span>
+          ))}
         </div>
       </div>
-      {chapters.map((chapter, i) => (
-        <section className="hi-chapter" key={chapter.name}>
-          <header>
-            <h2>{chapter.name}</h2>
-            <p>{chapter.text}</p>
-          </header>
-          <ul>
-            {stages
-              .filter((stage) => stage.chapter === i)
-              .map((stage) => (
-                <li key={stage.id}>
-                  <a
-                    className="hi-stage"
-                    href={`#${stage.id}`}
-                    data-cleared={!!save.best[stage.id] || undefined}
-                  >
-                    <span className="hi-stage__art">
-                      <FoeSprite art={stage.battle.forms[stage.battle.forms.length - 1].art} />
-                    </span>
-                    <span className="hi-stage__id">{stage.id}</span>
-                    <b>{stage.name}</b>
-                    <small>
-                      {stage.pool.length > stage.pick
-                        ? `${stage.pool.length}人から${stage.pick}人`
-                        : `${stage.pick}人`}
-                      {stage.battle.rounds > 1 ? `・${stage.battle.rounds}周` : ''}
-                    </small>
-                    {save.best[stage.id] ? (
-                      <span className="hi-seal">
-                        <span>{kanji(save.best[stage.id])}手</span>
-                      </span>
-                    ) : null}
-                  </a>
-                </li>
-              ))}
-          </ul>
-        </section>
-      ))}
-      <footer className="hi-foot">
-        <p>
-          {cleared}／{stages.length}面を突破。記録はこのブラウザに残る。
-        </p>
-      </footer>
+      <p className="hi-progress">
+        全{stages.length}面　{cleared}面突破
+      </p>
     </main>
   )
 }

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { enemyActText, mentioned, skillText } from '#/lib/ichiretsu/describe'
 import {
-  type Battle,
   type EnemyForm,
   elementNames,
   type Nature,
@@ -9,7 +8,7 @@ import {
 } from '#/lib/ichiretsu/engine'
 import { amountText, type StatusId, statuses, statusIds } from '#/lib/ichiretsu/statuses'
 import { roles, type Unit } from '#/lib/ichiretsu/units'
-import { Sprite } from './sprite'
+import { FoeSprite, Sprite } from './sprite'
 
 const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']
 export function kanji(n: number) {
@@ -111,62 +110,54 @@ export function UnitDetail({ unit, children }: { unit: Unit; children?: ReactNod
 
 const natureName = (nature: Nature) => (nature === 'physical' ? '物理' : elementNames[nature])
 
-function FormInfo({ form }: { form: EnemyForm }) {
+export function FormInfo({ form }: { form: EnemyForm }) {
   const start = statusIds.filter((id) => form.start?.[id])
   return (
-    <div className="hi-form">
-      <h3>
-        {form.name} <small>HP {form.hp}</small>
-      </h3>
-      {form.weak || form.resist ? (
-        <p>
-          {form.weak ? `弱点 ${form.weak.map(natureName).join('・')}　` : ''}
-          {form.resist ? `耐性 ${form.resist.map(natureName).join('・')}` : ''}
-        </p>
-      ) : null}
-      {start.length ? (
-        <p>
-          はじめから{' '}
-          {start
-            .map((id) => {
-              const n = form.start?.[id] ?? 0
-              return n >= 99
-                ? `${statuses[id].name}（ずっと）`
-                : `${statuses[id].name} ${amountText(id, n)}`
-            })
-            .join('、')}
-        </p>
-      ) : null}
-      {form.acts.length ? (
-        <ol>
-          {form.acts.map((act, i) => (
-            <li key={i}>
-              <b>{act.wait}手後</b>
-              <span>
-                {act.name}
-                {act.magic ? '（魔法）' : ''}：{enemyActText(act.ops)}
-              </span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p>行動しない</p>
-      )}
+    <>
+      <div className="hi-form">
+        <FoeSprite art={form.art} />
+        <h3>
+          {form.name} <small>HP {form.hp}</small>
+        </h3>
+        {form.weak || form.resist ? (
+          <p>
+            {form.weak ? `弱点 ${form.weak.map(natureName).join('・')}　` : ''}
+            {form.resist ? `耐性 ${form.resist.map(natureName).join('・')}` : ''}
+          </p>
+        ) : null}
+        {start.length ? (
+          <p>
+            はじめから{' '}
+            {start
+              .map((id) => {
+                const n = form.start?.[id] ?? 0
+                return n >= 99
+                  ? `${statuses[id].name}（ずっと）`
+                  : `${statuses[id].name} ${amountText(id, n)}`
+              })
+              .join('、')}
+          </p>
+        ) : null}
+        {form.acts.length ? (
+          <ol>
+            {form.acts.map((act, i) => (
+              <li key={i}>
+                <b>{act.wait}手後</b>
+                <span>
+                  {act.name}
+                  {act.magic ? '（魔法）' : ''}：{enemyActText(act.ops)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p>行動しない</p>
+        )}
+        {form.acts.length > 1 && (
+          <p className="hi-note">上から順に行動し、最後まで来たら最初に戻る。</p>
+        )}
+      </div>
       <Glossary ids={[...new Set([...start, ...form.acts.flatMap((act) => mentioned(act.ops))])]} />
-    </div>
-  )
-}
-
-export function FoeInfo({ battle }: { battle: Battle }) {
-  return (
-    <section className="hi-detail">
-      <h2>{battle.forms.length > 1 ? `敵は${battle.forms.length}つの姿をもつ` : '敵'}</h2>
-      {battle.forms.map((form) => (
-        <FormInfo key={form.name} form={form} />
-      ))}
-      {battle.forms.some((form) => form.acts.length > 1) ? (
-        <p className="hi-note">行動は上から順に行い、最後まで来たら最初にもどる。</p>
-      ) : null}
-    </section>
+    </>
   )
 }
