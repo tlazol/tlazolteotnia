@@ -673,10 +673,9 @@
   white-space: nowrap;
 }
 .hi-card__name[data-long] { font-size: min(18cqw, 13px) }
-.hi-line .hi-card[aria-expanded="true"] .hi-card__face,
-.hi-line .hi-card[data-state="acting"] .hi-card__face {
-  background: #fff4c4;
-  box-shadow: 0 0 0 3px var(--gold), 0 0 15px #ffbb4488;
+.hi-line .hi-card:is([aria-expanded="true"], [data-state="acting"]) .hi-card__face {
+  background: var(--highlight-face, #fff4c4);
+  box-shadow: var(--highlight-shadow, 0 0 0 3px var(--gold), 0 0 15px #ffbb4488);
 }
 .hi-line .hi-card[data-state="acting"] { translate: 0 -4px }
 .hi-line .hi-card[data-state="dragging"] { cursor: grabbing; opacity: 0.35 }
@@ -700,6 +699,8 @@
 }
 .hi-line [data-drop="after"]::after { left: calc(100% + var(--gap) / 2) }
 .hi-card.is-foe .hi-card__face {
+  --highlight-face: linear-gradient(#d55741, #872038);
+  --highlight-shadow: inset 0 0 0 1px #ffdfce, 0 0 0 3px var(--danger), 0 0 15px #ff7162b3;
   background: linear-gradient(#a94542, #641f32);
   box-shadow: inset 0 0 0 2px #ff9781, inset 0 0 0 3px #5b2232, 0 3px #060b1d;
   color: var(--paper);
@@ -716,10 +717,6 @@
   object-fit: contain;
   pointer-events: none;
   filter: drop-shadow(0 2px 0 #451425);
-}
-.hi-line .hi-card.is-foe[data-state="acting"] .hi-card__face {
-  background: linear-gradient(#d55741, #872038);
-  box-shadow: 0 0 0 3px var(--gold), 0 0 15px #ffbb4488;
 }
 .hi-card[data-blocked] .hi-foe { filter: grayscale(1); opacity: 0.65 }
 .hi-card[data-blocked] .hi-card__name { text-decoration: line-through }
@@ -929,6 +926,7 @@
 .hi-detail__head h3 {
   font: 800 24px / 1.3 var(--display);
 }
+.hi-detail__head .hi-note b { color: var(--paper); white-space: nowrap }
 .hi-detail__art {
   width: 84px;
   padding: 6px 8px 4px;
@@ -1035,21 +1033,6 @@
   filter: drop-shadow(0 3px 3px #060b21aa);
   pointer-events: none;
 }
-.hi-toast {
-  position: fixed;
-  z-index: 60;
-  top: 20%;
-  left: 50%;
-  pointer-events: none;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: 10px 16px !important;
-  border-radius: 3px;
-  background: var(--paper);
-  color: var(--ink);
-  font-weight: 700;
-  translate: -50% 0;
-}
 
 /* Pop-up windows. Headers and page controls stay outside long battle records. */
 .hi-window {
@@ -1127,7 +1110,7 @@
 .hi-pager .hi-tool { min-width: min(17vw, 68px) }
 .hi-result {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   text-align: center;
   margin: 8px 0;
 }

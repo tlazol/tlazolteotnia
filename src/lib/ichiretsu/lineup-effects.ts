@@ -6,6 +6,7 @@ import {
   type TurnLog,
   US
 } from './engine.ts'
+import { hasFinalStrike } from './lineup.ts'
 import { type StatusId, statuses, statusIds } from './statuses.ts'
 
 type Status = { team: Team; id: StatusId }
@@ -14,24 +15,25 @@ type EffectRange = Status & { through: number; targets: number[] }
 export type CardEffects = {
   index: number
   marks: Mark[]
-  detailMarks: Mark[]
   usedFoeDebuffs: Mark[]
   grants: EffectRange[]
 }
 
-// Enemy buffs are available in the details, without repeating them along the line.
-const inLineup = (team: Team, id: StatusId) => team === US || statuses[id].kind === 'debuff'
+// Enemy buffs belong under their holder, outside grant flags and range lines.
+export const isEnemyBuff = (team: Team, id: StatusId) =>
+  team === FOE && statuses[id].kind === 'buff'
 
-// Reserve one-shot boosts such as charge for their consumer. A debuff or
-// defence can be triggered by the other side, so show it while it's held.
+// Only allies reserve combo and one-shot boosts for the action that uses them.
+// The enemy shows everything it holds, including buffs stolen from the party.
 export function onlyOnUse(team: Team, id: StatusId) {
+  if (team === FOE) return false
   const { kind, family, decay } = statuses[id]
-  return team === US && kind === 'buff' && decay === 'use' && family !== '守り'
+  return id === 'combo' || (kind === 'buff' && decay === 'use' && family !== '守り')
 }
 
-// Two positions per turn, even when the enemy doesn't act. This keeps the range
-// independent of row breaks, round tabs and empty slots in the editor.
-export const position = (at: number, actor: Team) => 2 * (at - 1) + actor
+// Reserve two positions per turn, plus one after the last scheduled enemy move.
+export const position = (at: number, slot: Team | 'final') =>
+  slot === 'final' ? 2 * at : 2 * (at - 1) + slot
 
 type Pending = { range: EffectRange; ahead: number; left: number }
 
@@ -41,12 +43,13 @@ export function lineupEffects(log: readonly TurnLog[]) {
 
   function add(
     at: number,
-    actor: Team,
+    slot: Team | 'final',
     action: ActionEffects,
     after: [StatusAmounts, StatusAmounts],
     nextForm: number
   ) {
-    const index = position(at, actor)
+    const index = position(at, slot)
+    const actor = slot === 'final' ? FOE : slot
     const { before, used, given } = action
     const marks: Mark[] = []
     const usedFoeDebuffs: Mark[] = []
@@ -79,7 +82,7 @@ export function lineupEffects(log: readonly TurnLog[]) {
 
     for (const id of statusIds) {
       const n = used[actor][id] ?? before[actor][id]
-      if (n && (used[actor][id] || (id !== 'combo' && !onlyOnUse(actor, id))))
+      if (n && (used[actor][id] || !onlyOnUse(actor, id)))
         marks.push({ team: actor, id, n, used: !!used[actor][id] })
 
       const applied = used[FOE][id]
@@ -88,7 +91,7 @@ export function lineupEffects(log: readonly TurnLog[]) {
 
       for (const team of [US, FOE] as const) {
         const left = given[team][id]
-        if (!left || !inLineup(team, id)) continue
+        if (!left || isEnemyBuff(team, id)) continue
         const range: EffectRange = { team, id, through: index, targets: [] }
         if (team === actor && used[team][id] && !before[team][id]) range.targets.push(index)
         grants.push(range)
@@ -98,19 +101,26 @@ export function lineupEffects(log: readonly TurnLog[]) {
 
     // Keep effects which actually apply visible first on narrow cards.
     marks.sort((a, b) => Number(b.used) - Number(a.used))
-    cards[index] = {
-      index,
-      marks: marks.filter(({ team, id }) => inLineup(team, id)),
-      detailMarks: marks,
-      usedFoeDebuffs,
-      grants
-    }
+    cards[index] = { index, marks, usedFoeDebuffs, grants }
   }
 
   for (const [i, { effects, after }] of log.entries()) {
     const enemy = effects[FOE]
     add(i + 1, US, effects[US], enemy?.before ?? after.statuses, enemy?.form ?? after.form)
     if (enemy) add(i + 1, FOE, enemy, after.statuses, after.form)
+  }
+  // The strike follows status ticks and ignores both sides' effects. Show
+  // what the enemy still carries without counting the strike as a use.
+  const last = log.at(-1)
+  if (last && hasFinalStrike(last)) {
+    const { form, statuses } = last.after
+    add(
+      log.length,
+      'final',
+      { form, before: statuses, given: [{}, {}], used: [{}, {}] },
+      statuses,
+      form
+    )
   }
   return cards
 }

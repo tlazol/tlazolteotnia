@@ -548,7 +548,7 @@ export function createBattleScene(
     if (mine !== generation) return
     land()
     if (event.result === 'miss') {
-      pop(target, event.terms[0] === '暗闇' ? 'ミス' : '回避', 'is-word')
+      pop(target, event.terms[0] === '暗闇' ? 'ミス' : event.terms[0], 'is-word')
       void paint(at, 0.23, (c, t) => strike(c, t, inks.ice, 'thrust', reverse), 0.6)
       if (calm) return wait(0.2)
       const origin = target.group.position.clone()

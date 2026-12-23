@@ -1,16 +1,34 @@
 import { Fragment, type ReactNode, useId } from 'react'
-import { mentioned, remainingText, skillText } from '#/lib/ichiretsu/describe'
+import {
+  type GlossaryEntry,
+  remainingText,
+  skillGlossary,
+  skillText,
+  statusText,
+  type StatusValue
+} from '#/lib/ichiretsu/describe'
 import {
   type EnemyForm,
   elementNames,
+  FOE,
   type Nature,
   type StatusAmounts,
-  type Team
+  type Team,
+  US
 } from '#/lib/ichiretsu/engine'
 import { amountText, type StatusId, statuses, statusIds } from '#/lib/ichiretsu/statuses'
 import { roles, type Unit } from '#/lib/ichiretsu/units'
 import { StatusIcon } from './icon'
 import { FoeSprite, Sprite } from './sprite'
+
+function activeStatuses(team: Team, amounts: StatusAmounts = {}) {
+  const active: StatusValue[] = []
+  for (const id of statusIds) {
+    const n = amounts[id]
+    if (n) active.push({ id, team, n })
+  }
+  return active
+}
 
 export function StatusChips({
   team,
@@ -19,25 +37,27 @@ export function StatusChips({
 }: {
   team: Team
   amounts: StatusAmounts
-  onPick: (id: StatusId) => void
+  onPick: (status: StatusValue) => void
 }) {
-  const shown = statusIds.filter((id) => amounts[id])
   return (
     <ul className="hi-chips">
-      {shown.map((id) => (
-        <li key={id}>
-          <button
-            type="button"
-            className="hi-chip"
-            onClick={() => onPick(id)}
-            aria-label={`${statuses[id].name} ${remainingText(team, id, amounts[id] ?? 0)}`}
-            title={`${statuses[id].name}　${statuses[id].text}`}
-          >
-            <StatusIcon id={id} />
-            <b>{amounts[id]}</b>
-          </button>
-        </li>
-      ))}
+      {activeStatuses(team, amounts).map((status) => {
+        const { id, n } = status
+        return (
+          <li key={id}>
+            <button
+              type="button"
+              className="hi-chip"
+              onClick={() => onPick(status)}
+              aria-label={`${statuses[id].name} ${remainingText(team, id, n)}`}
+              title={`${statuses[id].name}　${statusText(status)}`}
+            >
+              <StatusIcon id={id} />
+              <b>{n}</b>
+            </button>
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -56,26 +76,27 @@ export function HealthBar({ value, max, label }: { value: number; max: number; l
   )
 }
 
-function StatusName({ id }: { id: StatusId }) {
+function StatusName({ id, amount }: { id: StatusId; amount?: string }) {
   const status = statuses[id]
   return (
     <span className="hi-status-name">
       <StatusIcon id={id} />
       {status.name}
+      {amount && `（${amount}）`}
     </span>
   )
 }
 
-export function Glossary({ ids }: { ids: readonly StatusId[] }) {
-  if (!ids.length) return null
+export function Glossary({ entries }: { entries: GlossaryEntry[] }) {
+  if (!entries.length) return null
   return (
     <dl className="hi-glossary">
-      {ids.map((id) => (
+      {entries.map(({ id, text, amount }) => (
         <div key={id}>
           <dt>
-            <StatusName id={id} />
+            <StatusName id={id} amount={amount} />
           </dt>
-          <dd>{statuses[id].text}</dd>
+          <dd>{text}</dd>
         </div>
       ))}
     </dl>
@@ -101,8 +122,8 @@ export function UnitDetail({
   children?: ReactNode
 }) {
   const skill = skillText(unit.ops)
-  const ids = mentioned(unit.ops)
-  const explained = ids.length === 1 && skill.includes(statuses[ids[0]].text)
+  const entries = skillGlossary(unit.ops, US)
+  const explained = entries.length === 1 && skill.includes(entries[0].text)
   return (
     <section className="hi-detail" aria-live="polite">
       <div className="hi-detail__head">
@@ -118,11 +139,11 @@ export function UnitDetail({
         </div>
       </div>
       <p className="hi-detail__skill">
-        {explained && <StatusName id={ids[0]} />}
+        {explained && <StatusName id={entries[0].id} />}
         {skill}
       </p>
       {children}
-      {!explained && <Glossary ids={ids} />}
+      {!explained && <Glossary entries={entries} />}
     </section>
   )
 }
@@ -130,7 +151,7 @@ export function UnitDetail({
 const natureName = (nature: Nature) => (nature === 'physical' ? '物理' : elementNames[nature])
 
 export function FormInfo({ form }: { form: EnemyForm }) {
-  const start = statusIds.filter((id) => form.start?.[id])
+  const start = activeStatuses(FOE, form.start)
   const prefix = useId()
   return (
     <div className="hi-form">
@@ -147,14 +168,14 @@ export function FormInfo({ form }: { form: EnemyForm }) {
       {start.length ? (
         <fieldset className="hi-initial">
           <legend>初期バフ・デバフ</legend>
-          {start.map((id) => (
-            <Fragment key={id}>
-              <button type="button" popoverTarget={`${prefix}-${id}`}>
-                <StatusIcon id={id} />
-                {statuses[id].name} {amountText(id, form.start?.[id] ?? 0)}
+          {start.map((status) => (
+            <Fragment key={status.id}>
+              <button type="button" popoverTarget={`${prefix}-${status.id}`}>
+                <StatusIcon id={status.id} />
+                {statuses[status.id].name} {amountText(status.id, status.n)}
               </button>
-              <span className="hi-initial-tip" id={`${prefix}-${id}`} popover="auto">
-                {statuses[id].text}
+              <span className="hi-initial-tip" id={`${prefix}-${status.id}`} popover="auto">
+                {statusText(status)}
               </span>
             </Fragment>
           ))}

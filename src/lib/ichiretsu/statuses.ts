@@ -20,6 +20,9 @@ export const LEECH_DAMAGE = 6
 export const SHOCK_DAMAGE = 15
 export const HIT_CAP = 20
 export const FROG_DAMAGE = 3
+export const MINE_DAMAGE = 30
+export const TRAP_DAMAGE = 24
+export const SPRING_HEAL = 24
 
 const table = {
   // ---- Buffs: attack
@@ -80,19 +83,31 @@ const table = {
   weak: s('脱力', 'debuff', 'turn', '攻撃', '攻撃で与えるダメージが半分'),
   blind: s('暗闇', 'debuff', 'turn', '攻撃', '必中以外の物理攻撃が外れる'),
   vulnerable: s('脆弱', 'debuff', 'turn', '守り', '攻撃や毒、爆弾などで受けるダメージが2倍'),
-  sunder: s('鎧くだき', 'debuff', 'stack', '守り', '受ける攻撃1発ごとの威力に鎧くだきの値を足す'),
+  sunder: s(
+    '鎧くだき',
+    'debuff',
+    'stack',
+    '守り',
+    '攻撃1発ごとに受けるダメージが、鎧くだきの強さだけ上がる。'
+  ),
   expose: s('弱点露出', 'debuff', 'turn', '属性', '受ける属性ダメージが2倍'),
   wet: s('水ぬれ', 'debuff', 'turn', '属性', '受ける雷ダメージが2倍、炎ダメージが半分'),
   oil: s('油まみれ', 'debuff', 'use', '属性', '次に受ける炎攻撃1発のダメージが3倍'),
   mini: s('小人', 'debuff', 'turn', '攻撃', '与える物理ダメージが4分の1、受ける物理ダメージが2倍'),
   // ---- Debuffs: over time
-  poison: s('毒', 'debuff', 'stack', '継続', '毎ターン、毒の強さと同じダメージを受け、強さが1減る'),
+  poison: s(
+    '毒',
+    'debuff',
+    'stack',
+    '継続',
+    '毎ターン、毒の強さのダメージを受ける。その後、強さが1減る。'
+  ),
   venom: s(
     '猛毒',
     'debuff',
     'stack',
     '継続',
-    '毎ターン、猛毒の強さと同じダメージを受け、強さが1増える'
+    '毎ターン、猛毒の強さのダメージを受ける。その後、強さが1増える。'
   ),
   burn: s(
     'やけど',
@@ -106,7 +121,7 @@ const table = {
     'debuff',
     'stack',
     '継続',
-    '攻撃を1発受けるたびに、出血の強さと同じ追加ダメージを受け、強さが1減る'
+    '攻撃を1発受けるたびに、出血の強さの追加ダメージを受ける。その後、強さが1減る。'
   ),
   shock: s('感電', 'debuff', 'use', '継続', `攻撃を1発受けるたびに${SHOCK_DAMAGE}の追加ダメージ`),
   leech: s(
@@ -123,7 +138,7 @@ const table = {
     'debuff',
     'turn',
     '仕掛け',
-    '残りターン数が0になると、味方はHPをすべて失い、敵は残りHPの半分を失う'
+    '残りターン数が0になると、敵は残りHPの半分を失う。味方に付いた場合はHPをすべて失う'
   ),
   noheal: s('禁癒', 'debuff', 'turn', '継続', 'HPを回復できない'),
   undead: s('ゾンビ', 'debuff', 'turn', '継続', '回復がダメージに変わる。受ける聖ダメージが2倍'),
@@ -149,7 +164,140 @@ const table = {
   charm: s('魅了', 'debuff', 'use', '行動', '次の行動を相手の技として実行する'),
   silence: s('沈黙', 'debuff', 'turn', '行動', '魔法を使えない'),
   frog: s('カエル', 'debuff', 'use', '行動', `次の行動が体当たり（物理 ${FROG_DAMAGE}）になる`),
-  fear: s('恐怖', 'debuff', 'turn', '行動', 'バフを受けられない')
+  fear: s('恐怖', 'debuff', 'turn', '行動', 'バフを受けられない'),
+
+  // ---- Order, hit count and HP
+  vigor: s('万全', 'buff', 'turn', '攻撃', 'HPが最大なら攻撃で与えるダメージが2倍'),
+  hunt: s('追い打ち', 'buff', 'turn', '攻撃', '攻撃対象のHPが半分以下なら与えるダメージが2倍'),
+  opening: s('先制', 'buff', 'turn', '攻撃', '攻撃対象のHPが最大なら威力が12上がる'),
+  cadence: s('拍子', 'buff', 'turn', '攻撃', 'コンボ1につき、攻撃1発ごとの威力が3上がる'),
+  ambition: s(
+    '大志',
+    'buff',
+    'turn',
+    '攻撃',
+    'かかっているバフ1種類につき、攻撃1発ごとの威力が2上がる'
+  ),
+  vendetta: s(
+    '雪辱',
+    'buff',
+    'turn',
+    '攻撃',
+    'かかっているデバフ1種類につき、攻撃1発ごとの威力が4上がる'
+  ),
+  precision: s('一意専心', 'buff', 'turn', '攻撃', '1発だけ放つ攻撃の威力が10上がる'),
+  barrage: s('乱れ撃ち', 'buff', 'turn', '攻撃', '2発以上放つ攻撃は1発ごとの威力が2上がる'),
+  echo: s('残響', 'buff', 'use', '攻撃', '次の攻撃の発数が1増える。連撃があれば2倍にした後で足す'),
+  // ---- Elements
+  holyblade: s('聖付与', 'buff', 'turn', '属性', '無属性の物理攻撃に聖属性を追加'),
+  darkblade: s('闇付与', 'buff', 'turn', '属性', '無属性の物理攻撃に闇属性を追加'),
+  ember: s('火種', 'buff', 'stack', '属性', '炎攻撃1発ごとの威力に火種の強さを足す'),
+  sleet: s('みぞれ', 'buff', 'stack', '属性', '氷攻撃1発ごとの威力にみぞれの強さを足す'),
+  spark: s('電荷', 'buff', 'stack', '属性', '雷攻撃1発ごとの威力に電荷の強さを足す'),
+  radiance: s('光輝', 'buff', 'stack', '属性', '聖攻撃1発ごとの威力に光輝の強さを足す'),
+  abyss: s('深淵', 'buff', 'stack', '属性', '闇攻撃1発ごとの威力に深淵の強さを足す'),
+  // ---- Reactions and defences
+  shred: s('削り刃', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに相手の鎧くだきが1増える'),
+  serration: s('のこぎり刃', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに相手の出血が2増える'),
+  bolster: s('盾の舞', 'buff', 'turn', '守り', '攻撃が1発当たるたびに障壁が3増える'),
+  fervor: s('熱気', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに力が1増える'),
+  armor: s(
+    '装甲',
+    'buff',
+    'stack',
+    '守り',
+    '攻撃1発で受けるダメージから装甲の強さを引く。貫通にも有効'
+  ),
+  parry: s('受け流し', 'buff', 'use', '守り', '物理攻撃を1発防ぐ。必中にも有効'),
+  veil: s('魔除け', 'buff', 'use', '守り', '属性攻撃を1発防ぐ。必中にも有効'),
+  shelter: s(
+    '厄除け',
+    'buff',
+    'turn',
+    '守り',
+    '毒や爆弾などで受けるダメージが半分。道連れと死の宣告は対象外'
+  ),
+  counter: s(
+    '反撃',
+    'buff',
+    'stack',
+    '守り',
+    '相手の攻撃を1発受けるたび、相手に反撃の強さと同じダメージ'
+  ),
+  grace: s('祝福', 'buff', 'turn', '守り', 'HPの回復量が2倍'),
+  mending: s('癒やしの刃', 'buff', 'turn', '守り', '攻撃が1発当たるたびにHPを3回復'),
+  rampart: s('城壁', 'buff', 'turn', '守り', '毎ターン、障壁が5増える'),
+  antidote: s('解毒', 'buff', 'turn', '守り', '毎ターン、ダメージを受ける前に毒と猛毒を解除'),
+  focus: s('集中', 'buff', 'turn', '仕掛け', '残りターン数が0になると「ためる」を1回分得る'),
+  spring: s('命の泉', 'buff', 'turn', '仕掛け', `残りターン数が0になるとHPを${SPRING_HEAL}回復`),
+  // ---- Weak points and traps
+  frostbite: s('凍傷', 'debuff', 'use', '属性', '次に受ける氷攻撃1発のダメージが3倍'),
+  eclipse: s('日食', 'debuff', 'use', '属性', '次に受ける闇攻撃1発のダメージが3倍'),
+  judgment: s('天罰', 'debuff', 'use', '属性', '次に受ける聖攻撃1発のダメージが3倍'),
+  conductor: s('避雷針', 'debuff', 'use', '属性', '次に受ける雷攻撃1発のダメージが3倍'),
+  brittle: s('ひび割れ', 'debuff', 'use', '守り', '次に受ける物理攻撃1発のダメージが2倍'),
+  fracture: s('破砕', 'debuff', 'turn', '守り', '攻撃を1発受けるたびに鎧くだきが2増える'),
+  mark: s('照準', 'debuff', 'use', '守り', '次に受ける攻撃1発の威力が10上がる'),
+  mine: s(
+    '地雷',
+    'debuff',
+    'use',
+    '仕掛け',
+    `物理攻撃を1発受けるたびに${MINE_DAMAGE}の追加ダメージ`
+  ),
+  trap: s(
+    '魔法の罠',
+    'debuff',
+    'use',
+    '仕掛け',
+    `属性攻撃を1発受けるたびに${TRAP_DAMAGE}の追加ダメージ`
+  ),
+  kindling: s('引火', 'debuff', 'turn', '属性', '炎攻撃を1発受けるたびにやけどが2ターン増える'),
+  shatter: s('霜割れ', 'debuff', 'turn', '属性', '氷攻撃を1発受けるたびに鎧くだきが5増える'),
+  static: s('帯電', 'debuff', 'turn', '属性', '雷攻撃を1発受けるたびに感電が1回増える'),
+  // ---- Attack and action penalties
+  attrition: s(
+    '消耗',
+    'debuff',
+    'stack',
+    '攻撃',
+    '攻撃1発ごとに与えるダメージが、消耗の強さだけ下がる。'
+  ),
+  haze: s('かすみ', 'debuff', 'turn', '攻撃', '与える属性ダメージが半分'),
+  backfire: s('反動', 'debuff', 'turn', '攻撃', '攻撃の直前に8ダメージ。複数発の攻撃でも1回分'),
+  disarm: s('武器封じ', 'debuff', 'use', '行動', '次の物理攻撃が全弾外れる。必中でも防げない'),
+  seal: s('属性封じ', 'debuff', 'use', '行動', '次の属性攻撃が全弾外れる。必中でも防げない'),
+  curse: s('呪縛', 'debuff', 'turn', '行動', 'バフを受けるたびに6ダメージ'),
+  insomnia: s('不眠', 'debuff', 'turn', '行動', '行動する直前に8ダメージ'),
+  countdown: s('時限の鎖', 'debuff', 'turn', '仕掛け', '残りターン数が0になると1回気絶'),
+  // ---- Over time
+  rust: s('さび', 'debuff', 'turn', '継続', '毎ターン、障壁が5減る'),
+  rot: s('腐食', 'debuff', 'turn', '継続', '毎ターン、鎧くだきが2増える'),
+  infection: s(
+    '感染',
+    'debuff',
+    'turn',
+    '継続',
+    '毎ターン、毒でダメージを受ける前に毒の強さが2倍になる（増加量は最大10）'
+  ),
+  blight: s('祟り', 'debuff', 'turn', '継続', '毎ターン、受けているバフ1種類につき4ダメージ'),
+  chill: s('悪寒', 'debuff', 'turn', '継続', '毎ターン、悪寒の残りターン数の3倍のダメージ'),
+  debt: s(
+    '血の契約',
+    'debuff',
+    'stack',
+    '継続',
+    '毎ターン、血の契約の強さのダメージを受ける。HPが回復すると解除される。'
+  ),
+  peril: s(
+    '厄災',
+    'debuff',
+    'turn',
+    '継続',
+    '毒や爆弾などで受けるダメージが2倍。道連れと死の宣告は対象外'
+  ),
+  thirst: s('渇き', 'debuff', 'turn', '継続', 'HPの回復量が半分'),
+  mire: s('泥沼', 'debuff', 'turn', '継続', '毎ターン、力が2減る')
 }
 
 function s(
@@ -184,7 +332,16 @@ export const opposites: readonly (readonly [StatusId, StatusId])[] = [
   ['haste', 'stun'],
   ['evade', 'shock'],
   ['immunity', 'freeze'],
-  ['rage', 'fear']
+  ['rage', 'fear'],
+  ['armor', 'attrition'],
+  ['rampart', 'rust'],
+  ['fervor', 'fracture'],
+  ['grace', 'thirst'],
+  ['shelter', 'peril'],
+  ['antidote', 'infection'],
+  ['focus', 'countdown'],
+  ['parry', 'disarm'],
+  ['veil', 'seal']
 ]
 
 export const amountText = (id: StatusId, n: number) =>

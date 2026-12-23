@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { EffectStrip } from '#/components/ichiretsu/lineup-effects'
+import { EffectStrip, effectsText } from '#/components/ichiretsu/lineup-effects'
 import { type Battle, FOE, previewEffects, simulate, US } from '#/lib/ichiretsu/engine'
 import { lineupEffects, position } from '#/lib/ichiretsu/lineup-effects'
 import { stages } from '#/lib/ichiretsu/stages'
@@ -14,7 +14,9 @@ describe('ichiretsu action effects', () => {
   it('distinguishes the duration of might from the attacks it boosts', () => {
     const order = ['priest', 'sage', 'stormcaller', 'paladin', 'warrior'].map(getUnit)
     const log = previewEffects(battle, order)
-    expect(log).toEqual(simulate(battle, order, true).log)
+    const played = simulate(battle, order, true).log
+    expect(log.slice(0, -1)).toEqual(played.slice(0, -1))
+    expect(log.at(-1)?.effects).toEqual(played.at(-1)?.effects)
     const actions = log.map((turn) => turn.effects[US])
     expect(actions[0].given[US]).toEqual({ might: 3 })
     expect(actions.map((action) => action.before[US].might ?? 0)).toEqual([0, 3, 2, 1, 0])
@@ -84,7 +86,7 @@ describe('ichiretsu action effects', () => {
 describe('effects on order cards', () => {
   function line(order: string[], fight = battle) {
     const cards = lineupEffects(previewEffects(fight, order.map(getUnit)))
-    return (at: number, actor: 0 | 1 = US) => cards[position(at, actor)]
+    return (at: number, actor: 0 | 1 | 'final' = US) => cards[position(at, actor)]
   }
 
   it('draws might over three turns, but charge only on the first attack', () => {
@@ -97,7 +99,44 @@ describe('effects on order cards', () => {
     expect(card(5).marks).toEqual([])
   })
 
-  it('traces both sources of poison past the last enemy action to the ninja in 2-6', () => {
+  it('shows the last turn of vulnerability on the slime even though its final strike ignores it', () => {
+    const fight = stages[0].battle
+    const order = ['wizard', 'priest', 'warrior'].map(getUnit)
+    const cards = lineupEffects(previewEffects(fight, order))
+    const wizard = cards[position(1, US)]
+    const final = cards[position(3, 'final')]
+    expect(wizard.grants).toEqual([
+      { team: FOE, id: 'vulnerable', through: final.index, targets: [position(3, US)] }
+    ])
+    expect(final.marks).toEqual([{ team: FOE, id: 'vulnerable', n: 1, used: false }])
+    expect(effectsText(final)).toContain('敵の脆弱')
+    const strip = renderToStaticMarkup(
+      createElement(EffectStrip, { card: final, selected: wizard, showGrant: true })
+    )
+    expect(strip).toContain('data-link="end"')
+    expect(strip).toContain('hi-status-icon')
+    expect(lineupEffects(simulate(fight, order, true).log)[final.index]).toBeUndefined()
+  })
+
+  it('keeps only surviving debuffs after the scheduled move and end-of-turn ticks', () => {
+    const act = { name: '棒', wait: 1, magic: false, ops: [hit(10)] }
+    const start = { stun: 1, weak: 1, poison: 3 }
+    const fight = { ...battle, forms: [{ ...target, acts: [act], start }] }
+    const order = [getUnit('wizard')]
+    for (const log of [previewEffects(fight, order), simulate(fight, order, true).log]) {
+      const cards = lineupEffects(log)
+      expect(cards[position(1, FOE)].marks.map(({ id }) => id)).toContain('stun')
+      expect(cards[position(1, 'final')].marks).toEqual(
+        expect.arrayContaining([
+          { team: FOE, id: 'poison', n: 2, used: false },
+          { team: FOE, id: 'vulnerable', n: 3, used: false }
+        ])
+      )
+      expect(cards[position(1, 'final')].marks).toHaveLength(2)
+    }
+  })
+
+  it('traces both sources of poison through the ninja to the final strike in 2-6', () => {
     const stage = stages.find(({ id }) => id === '2-6')
     if (!stage) throw new Error('Missing stage 2-6')
     const card = line(
@@ -109,15 +148,16 @@ describe('effects on order cards', () => {
       expect(card(at).grants).toContainEqual({
         team: FOE,
         id: 'poison',
-        through: ninja,
+        through: position(7, 'final'),
         targets: [ninja]
       })
       const strip = renderToStaticMarkup(
         createElement(EffectStrip, { card: card(7), selected: card(at), showGrant: true })
       )
-      expect(strip).toContain('data-link="end"')
+      expect(strip).toContain('data-link="mid"')
       expect(strip).not.toContain('hi-status-icon')
     }
+    expect(card(7, 'final').marks).toContainEqual({ team: FOE, id: 'poison', n: 1, used: false })
     expect(card(3).grants.find(({ id }) => id === 'frog')?.through).toBe(position(3, FOE))
     expect(card(7).marks).toEqual([])
     expect(card(7).usedFoeDebuffs).toEqual([
@@ -158,17 +198,63 @@ describe('effects on order cards', () => {
     expect(card(6, FOE).marks.map(({ id }) => id)).toEqual(['oil'])
   })
 
-  it('keeps enemy buffs in the details and off the order cards and their links', () => {
+  it('shows a remaining enemy buff under the next enemy card without changing grant flags', () => {
     const act = { name: '霧', wait: 1, magic: true, ops: [gain('evade', 2), inflict('weak', 1)] }
     const card = line(['mentor', 'warrior'], {
       ...battle,
       forms: [{ ...target, acts: [act] }]
     })
     expect(card(1, FOE).grants.map(({ id }) => id)).toEqual(['weak'])
+    expect(card(1, FOE).marks).toEqual([])
     expect(card(2).marks).toContainEqual({ team: US, id: 'charge', n: 1, used: true })
-    expect(card(2).detailMarks.some(({ team }) => team === FOE)).toBe(false)
-    expect(card(2, FOE).marks).toEqual([])
-    expect(card(2, FOE).detailMarks).toContainEqual({ team: FOE, id: 'evade', n: 1, used: false })
+    expect(card(2).marks.some(({ team }) => team === FOE)).toBe(false)
+    expect(card(2, FOE).marks).toEqual([{ team: FOE, id: 'evade', n: 1, used: false }])
+    expect(effectsText(card(2, FOE))).toContain('敵の回避')
+  })
+
+  it('shows held buffs alongside debuffs and removes stolen buffs from later enemy cards', () => {
+    const act = { name: '棒', wait: 1, magic: false, ops: [hit(8)] }
+    const fight = { ...battle, forms: [{ ...target, start: { might: 3 }, acts: [act] }] }
+    const order = ['wizard', 'thief'].map(getUnit)
+    for (const log of [previewEffects(fight, order), simulate(fight, order, true).log]) {
+      const cards = lineupEffects(log)
+      const first = cards[position(1, FOE)]
+      expect(first.marks).toEqual([
+        { team: FOE, id: 'might', n: 3, used: true },
+        { team: FOE, id: 'vulnerable', n: 3, used: false }
+      ])
+      const strip = renderToStaticMarkup(
+        createElement(EffectStrip, { card: first, showGrant: true })
+      )
+      expect(strip).toContain('data-kind="buff"')
+      expect(strip).toContain('data-kind="debuff"')
+      expect(cards[position(2, FOE)].marks.map(({ id }) => id)).toEqual(['vulnerable'])
+      expect(cards[position(2, 'final')].marks.map(({ id }) => id)).toEqual(['vulnerable'])
+    }
+  })
+
+  it('shows a combo stolen by the enemy even on a move that does not use it', () => {
+    const steal = { name: '写し取り', wait: 1, magic: true, ops: [{ do: 'steal' } as const] }
+    const card = line(['warrior', 'priest'], { ...battle, forms: [{ ...target, acts: [steal] }] })
+    expect(card(1, FOE).marks).toEqual([])
+    expect(card(2, FOE).marks).toEqual([{ team: FOE, id: 'combo', n: 1, used: false }])
+  })
+
+  it('keeps enemy buffs below the range arrow and line without tracing them', () => {
+    const act = { name: '霧', wait: 1, magic: true, ops: [inflict('weak', 2)] }
+    const card = line(['wizard', 'warrior'], {
+      ...battle,
+      forms: [{ ...target, start: { guard: 5 }, acts: [act] }]
+    })
+    const enemy = card(1, FOE)
+    for (const selected of [enemy, card(1)]) {
+      const strip = renderToStaticMarkup(
+        createElement(EffectStrip, { card: enemy, selected, showGrant: true })
+      )
+      expect(strip).toContain(selected === enemy ? 'data-link="start"' : 'data-link="mid"')
+      expect(strip.match(/data-kind="buff"/g)).toHaveLength(1)
+    }
+    expect(card(2, 'final').marks).toContainEqual({ team: FOE, id: 'guard', n: 3, used: false })
   })
 
   it('tracks a repeated charge across the round boundary in order of casting', () => {
@@ -187,7 +273,7 @@ describe('effects on order cards', () => {
         { ...target, acts: [act] }
       ]
     })
-    expect(card(2).grants[0].through).toBe(position(3, FOE))
+    expect(card(2).grants[0].through).toBe(position(3, 'final'))
     expect(card(2, FOE).marks).toEqual([{ team: FOE, id: 'sunder', n: 2, used: false }])
     expect(card(3).marks).toEqual([])
   })

@@ -1,4 +1,8 @@
+import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
+import { availableParallelism } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { attacks, simulate } from '../src/lib/ichiretsu/engine.ts'
 import { type Stage, stages } from '../src/lib/ichiretsu/stages.ts'
 import { getUnit } from '../src/lib/ichiretsu/units.ts'
@@ -15,7 +19,7 @@ import {
 
 // npm run ichiretsu -- [stage ids…] [--write]
 // Reports how hard each stage is. With --write, also saves the shortest line found:
-// the game shows its length, and the tests replay it.
+// the tests replay it and check its length.
 
 const solutionsFile = 'tests/fixtures/ichiretsu-solutions.json'
 const bestFile = 'src/lib/ichiretsu/best-turns.json'
@@ -37,7 +41,7 @@ function naiveWins(stage: Stage, random: () => number) {
   return wins / runs
 }
 
-function study(stage: Stage) {
+function study(stage: Stage, old?: string[]) {
   const random = randomFrom(11)
   let best: string[] = stage.first
   let top = 0
@@ -70,36 +74,69 @@ function study(stage: Stage) {
       if (score(stage.battle, skills(shuffled(stage.pool, stage.pick, random))) > 1) wins++
     share = wins / 40_000
   }
+  // A previously discovered line can beat this run's heuristic search. Recheck both
+  // its legality and its result after any changes to the roster or battle.
+  if (
+    old &&
+    old.length === stage.pick &&
+    new Set(old).size === stage.pick &&
+    old.every((id) => stage.pool.includes(id))
+  ) {
+    const before = score(stage.battle, skills(old))
+    if (before > 1 && before >= top) best = old
+  }
   const result = simulate(stage.battle, skills(best))
-  const tries = median(
-    Array.from({ length: stage.pick < 10 ? 25 : 7 }, () => climberTries(stage, 10_000, random))
-  )
-  console.log(
-    [
-      stage.id,
-      stage.name.padEnd(9, '　'),
-      result.won ? `最短${result.turns}/${stage.pick * stage.battle.rounds}ターン` : '解なし',
-      `でたらめ${(share * 100).toFixed(2)}%`,
-      `素朴${(naiveWins(stage, random) * 100).toFixed(1)}%`,
-      `試行${tries >= 10_000 ? '10000+' : tries}`,
-      score(stage.battle, skills(stage.first)) > 1 ? '最初の列で勝ってしまう' : '',
-      best.map((id) => getUnit(id).name).join('→')
-    ].join('  ')
-  )
-  return { won: result.won, order: best, turns: result.turns }
+  const tries = median(Array.from({ length: 25 }, () => climberTries(stage, 10_000, random)))
+  const firstWins = score(stage.battle, skills(stage.first)) > 1
+  const report = [
+    stage.id,
+    stage.name.padEnd(9, '　'),
+    result.won ? `探索最短${result.turns}/${stage.pick * stage.battle.rounds}ターン` : '解なし',
+    `でたらめ${(share * 100).toFixed(2)}%`,
+    `素朴${(naiveWins(stage, random) * 100).toFixed(1)}%`,
+    `試行${tries >= 10_000 ? '10000+' : tries}`,
+    firstWins ? '最初の列で勝ってしまう' : '',
+    best.map((id) => getUnit(id).name).join('→')
+  ].join('  ')
+  return { valid: result.won && !firstWins, order: best, report }
 }
 
-const solutions: Record<string, string[]> = JSON.parse(
-  await readFile(solutionsFile, 'utf8').catch(() => '{}')
-)
-for (const stage of stages) {
-  if (wanted.length && !wanted.includes(stage.id)) continue
-  const { won, order, turns } = study(stage)
-  const old = solutions[stage.id]
-  const before = old && simulate(stage.battle, skills(old))
-  if (won && !(before?.won && before.turns <= turns)) solutions[stage.id] = order
-}
-if (args.includes('--write')) {
+// Each stage has its own random seed, so the number of workers never affects results.
+async function balance() {
+  const solutions: Record<string, string[]> = JSON.parse(
+    await readFile(solutionsFile, 'utf8').catch(() => '{}')
+  )
+  const selected = stages.filter((stage) => !wanted.length || wanted.includes(stage.id))
+  for (const id of wanted)
+    if (!selected.some((stage) => stage.id === id)) throw new Error(`Unknown stage: ${id}`)
+  // Start the longest searches first. Only the main thread writes the fixtures.
+  const queue = [...selected].sort((a, b) => b.pick - a.pick)
+  const reports = new Map<string, string>()
+  let failed = false
+  const lanes = Math.min(availableParallelism(), queue.length, 6)
+  await Promise.all(
+    Array.from({ length: lanes }, async () => {
+      for (let stage = queue.shift(); stage; stage = queue.shift()) {
+        const { valid, order, report } = await new Promise<ReturnType<typeof study>>(
+          (resolve, reject) => {
+            const worker = new Worker(new URL(import.meta.url), {
+              workerData: { stage, old: solutions[stage.id] }
+            })
+            worker.once('message', resolve).once('error', reject)
+          }
+        )
+        reports.set(stage.id, report)
+        if (valid) solutions[stage.id] = order
+        else failed = true
+      }
+    })
+  )
+  for (const stage of selected) console.log(reports.get(stage.id))
+  if (failed) {
+    process.exitCode = 1
+    return
+  }
+  if (!args.includes('--write')) return
   const ids = stages.map((stage) => stage.id).filter((id) => solutions[id])
   await writeFile(
     solutionsFile,
@@ -110,4 +147,9 @@ if (args.includes('--write')) {
     return [id, stage ? simulate(stage.battle, skills(solutions[id])).turns : 0]
   })
   await writeFile(bestFile, `${JSON.stringify(Object.fromEntries(turns), null, 2)}\n`)
+  const biome = fileURLToPath(import.meta.resolve('@biomejs/biome/bin/biome'))
+  execFileSync(process.execPath, [biome, 'format', '--write', solutionsFile, bestFile])
 }
+
+if (isMainThread) await balance()
+else parentPort?.postMessage(study(workerData.stage, workerData.old))

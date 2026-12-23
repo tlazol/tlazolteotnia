@@ -394,29 +394,57 @@ export function statusInk(id: StatusId) {
     case 'poison':
     case 'venom':
     case 'plague':
+    case 'infection':
+    case 'rot':
     case 'toxic':
       return inks.poison
     case 'fireblade':
+    case 'ember':
+    case 'kindling':
+    case 'mine':
     case 'burn':
     case 'bomb':
       return inks.fire
     case 'iceblade':
+    case 'sleet':
+    case 'shatter':
+    case 'frostbite':
+    case 'chill':
     case 'freeze':
     case 'wet':
       return inks.ice
     case 'boltblade':
+    case 'spark':
+    case 'conductor':
+    case 'static':
     case 'shock':
     case 'paralyze':
       return inks.bolt
     case 'bleed':
+    case 'serration':
+    case 'fervor':
+    case 'debt':
     case 'rage':
     case 'berserk':
       return inks.foe
     case 'doom':
+    case 'abyss':
+    case 'eclipse':
+    case 'darkblade':
+    case 'curse':
+    case 'blight':
     case 'blind':
     case 'undead':
       return inks.dark
+    case 'holyblade':
+    case 'radiance':
+    case 'judgment':
+      return inks.holy
     case 'regen':
+    case 'spring':
+    case 'grace':
+    case 'antidote':
+    case 'mending':
     case 'leech':
       return inks.heal
     default:

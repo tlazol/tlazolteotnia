@@ -1,7 +1,17 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { skillText } from '#/lib/ichiretsu/describe'
 import { enemyArts, enemyUrl } from '#/lib/ichiretsu/enemy-art'
-import { type Battle, type Op, type Skill, simulate } from '#/lib/ichiretsu/engine'
+import {
+  type Battle,
+  FOE,
+  finalStrike,
+  type Op,
+  previewEffects,
+  type Skill,
+  simulate,
+  US
+} from '#/lib/ichiretsu/engine'
 import { dropTarget, foeTurns, reorder } from '#/lib/ichiretsu/lineup'
 import { decodeLine, encodeLine, stageProgress } from '#/lib/ichiretsu/save'
 import { chapters, stages } from '#/lib/ichiretsu/stages'
@@ -64,8 +74,8 @@ describe('ichiretsu rules', () => {
   it('reflects spells, not blades', () => {
     const mirror = dummy(100, { start: { reflect: 1 } })
     const bolt = spell(hit(10, { element: 'bolt' }))
-    expect(simulate(mirror, [bolt])).toMatchObject({ dealt: 0, hp: 90 })
-    expect(simulate(mirror, [skill(hit(10))])).toMatchObject({ dealt: 10, hp: 100 })
+    expect(previewEffects(mirror, [bolt])[0].after.hp).toEqual([90, 100])
+    expect(previewEffects(mirror, [skill(hit(10))])[0].after.hp).toEqual([100, 90])
   })
 
   it('turns healing into damage for the undead', () => {
@@ -86,16 +96,18 @@ describe('ichiretsu rules', () => {
     expect(result.dealt).toBe(10)
     expect(result.log[1].after).toMatchObject({
       form: 1,
-      hp: [100, 50],
+      hp: [0, 50],
       statuses: [{ combo: 1 }, {}]
     })
   })
 
   it('lets the enemy act on schedule unless it is delayed, stunned or beaten first', () => {
     const club = dummy(100, { acts: [{ name: '棒', wait: 2, magic: false, ops: [hit(30)] }] })
-    expect(simulate(club, [idle, idle, idle]).hp).toBe(70)
-    expect(simulate(club, [skill({ do: 'delay', n: 2 }), idle, idle]).hp).toBe(100)
-    expect(simulate(club, [skill(inflict('stun', 1)), idle, idle]).hp).toBe(100)
+    const hpAfterClub = (first: Skill) =>
+      simulate(club, [first, idle, idle], true).log[1].after.hp[US]
+    expect(hpAfterClub(idle)).toBe(70)
+    expect(hpAfterClub(skill({ do: 'delay', n: 2 }))).toBe(100)
+    expect(hpAfterClub(skill(inflict('stun', 1)))).toBe(100)
     expect(simulate(club, [idle, skill(hit(100)), idle])).toMatchObject({
       won: true,
       hp: 100,
@@ -116,28 +128,53 @@ describe('ichiretsu rules', () => {
       const { log, ...result } = simulate(stage.battle, order, true)
       expect(simulate(stage.battle, order)).toEqual({ ...result, log: [] })
       expect(log).toHaveLength(result.turns)
+      expect(result.hp).toBe(0)
+      expect(log.at(-1)?.after.hp[US]).toBe(0)
     }
   })
 })
 
 describe('ichiretsu cast', () => {
-  it('has one hundred different people with different skills', () => {
-    expect(units).toHaveLength(100)
-    expect(new Set(units.map((unit) => unit.id)).size).toBe(100)
-    expect(new Set(units.map((unit) => unit.name)).size).toBe(100)
-    expect(new Set(units.map((unit) => skillText(unit.ops))).size).toBe(100)
+  it('has 200 different jobs with different skills', () => {
+    expect(units).toHaveLength(200)
+    expect(new Set(units.map((unit) => unit.id)).size).toBe(units.length)
+    expect(new Set(units.map((unit) => unit.name)).size).toBe(units.length)
+    expect(new Set(units.map((unit) => skillText(unit.ops))).size).toBe(units.length)
   })
 
   it('paints each ally with a look of their own', () => {
     const pictures = units.map((unit) => paintUnit(unit).data.join())
-    expect(new Set(pictures).size).toBe(100)
+    expect(new Set(pictures).size).toBe(units.length)
   })
 
   it('gives every enemy, including each transformation, a distinct sprite', () => {
     const forms = stages.flatMap((stage) => stage.battle.forms)
     const art = forms.map((form) => form.art)
+    expect(new Set(forms.map((form) => form.name)).size).toBe(forms.length)
+    const sprites = art.map((id) => readFileSync(`src/lib/ichiretsu/foes/${id}.png`, 'base64'))
+    expect(new Set(sprites).size).toBe(forms.length)
     expect(art.sort()).toEqual([...enemyArts].sort())
     expect(new Set(art.map(enemyUrl)).size).toBe(forms.length)
+  })
+
+  it('offers 62 buffs and 58 debuffs, all obtainable in battle', () => {
+    expect(statusIds.filter((id) => statuses[id].kind === 'buff')).toHaveLength(62)
+    expect(statusIds.filter((id) => statuses[id].kind === 'debuff')).toHaveLength(58)
+    const granted = new Set<string>()
+    for (const unit of units) {
+      const { log } = simulate(dummy(), [unit], true)
+      for (const side of log[0].after.statuses) {
+        for (const id of Object.keys(side)) granted.add(id)
+      }
+    }
+    for (const { battle } of stages) {
+      for (const form of battle.forms) {
+        for (const id of Object.keys(form.start ?? {})) granted.add(id)
+        for (const op of form.acts.flatMap((act) => act.ops))
+          if (op.do === 'give') granted.add(op.status)
+      }
+    }
+    expect(statusIds.filter((id) => !granted.has(id))).toEqual([])
   })
 
   it('gives every status a distinct icon and name', () => {
@@ -149,16 +186,37 @@ describe('ichiretsu cast', () => {
 })
 
 describe('ichiretsu stages', () => {
-  it('ends with twenty out of a hundred', () => {
+  it('introduces all jobs before the final stage and offers all 200 there', () => {
+    expect(stages).toHaveLength(50)
+    expect(new Set(stages.slice(0, -1).flatMap((stage) => stage.pool))).toEqual(
+      new Set(units.map((unit) => unit.id))
+    )
     expect(stages.at(-1)).toMatchObject({ pick: 20, chapter: chapters.length - 1 })
-    expect(stages.at(-1)?.pool).toHaveLength(100)
+    expect(stages.at(-1)?.pool).toEqual(units.map((unit) => unit.id))
     expect(new Set(stages.map((stage) => stage.id)).size).toBe(stages.length)
+  })
+
+  it('can clear the final boss with the opening party, as the hint promises', () => {
+    const last = stages[stages.length - 1]
+    const order = [
+      'coach falconer monk juggler',
+      'thief priest swordsman',
+      'librarian firebreather oilman pyromancer',
+      'judge sage locksmith hero',
+      'gravitist fortuneteller mentor twins berserker'
+    ]
+      .join(' ')
+      .split(' ')
+    expect(new Set(order)).toEqual(new Set(last.first))
+    expect(simulate(last.battle, order.map(getUnit)).won).toBe(true)
   })
 
   it.each(stages.map((stage) => [stage.id, stage] as const))('%s can be won', (id, stage) => {
     expect(new Set(stage.pool).size).toBe(stage.pool.length)
     for (const member of stage.pool) getUnit(member)
     expect(stage.first).toHaveLength(stage.pick)
+    expect(new Set(stage.first).size).toBe(stage.pick)
+    expect(stage.first.every((member) => stage.pool.includes(member))).toBe(true)
     expect(simulate(stage.battle, stage.first.map(getUnit)).won).toBe(false)
 
     const order = (solutions as Record<string, string[]>)[id]
@@ -194,10 +252,53 @@ describe('ichiretsu enemy turns', () => {
   const follow = { ...skill(hit(10)), name: '棒', wait: 1 }
   const battle = dummy(100, { acts: [swing, follow] })
 
+  it('ends the last round with a fatal strike even for a passive, incapacitated enemy', () => {
+    const fight: Battle = {
+      ...dummy(100, { start: { stun: 2, stop: 3 } }),
+      start: { evade: 1, barrier: 999, endure: 1, counter: 999 },
+      rounds: 2
+    }
+    const order = [skill({ do: 'delay', n: 4 }), idle]
+    const preview = previewEffects(fight, order)
+    expect(foeTurns(fight, 4, preview).get('final')?.act).toBe(finalStrike)
+    const result = simulate(fight, order, true)
+    expect(result).toMatchObject({ end: 'fell', turns: 4, hp: 0, dealt: 0 })
+    expect(result.log.slice(0, 3)).toEqual(preview.slice(0, 3))
+    expect(result.log[3].events).toMatchObject([
+      { type: 'act', team: US },
+      { type: 'act', team: FOE, name: finalStrike.name, final: true },
+      { type: 'hit', team: US, amount: 100, hp: 0 }
+    ])
+    expect(result.log[3].after.hp).toEqual([0, 100])
+    expect([...foeTurns(fight, 4, result.log).keys()]).toEqual(['final'])
+  })
+
+  it('keeps the regular attack and strikes with the form left after poison', () => {
+    const fight = dummy(1, { acts: [follow], start: { poison: 1 } })
+    fight.forms.push({ name: '次', art: 'imp', hp: 50, acts: [] })
+    const { log } = simulate(fight, [idle], true)
+    const moves = foeTurns(fight, 1, log)
+    expect([...moves.keys()]).toEqual([1, 'final'])
+    expect(moves.get(1)).toEqual({ form: fight.forms[0], act: follow })
+    expect(moves.get('final')).toEqual({ form: fight.forms[1], act: finalStrike })
+    expect(log[0].events.at(-1)).toMatchObject({ type: 'hit', team: US, amount: 90, hp: 0 })
+  })
+
+  it('omits the strike when poison wins on the last turn or the party already fell', () => {
+    const poison = dummy(1, { start: { poison: 1 } })
+    const win = simulate(poison, [idle], true)
+    expect(win).toMatchObject({ won: true, turns: 1, hp: 100 })
+    expect(foeTurns(poison, 1, win.log).size).toBe(0)
+    const lethal = { ...battle, hp: 5 }
+    const loss = simulate(lethal, [idle, idle, idle], true)
+    expect(loss).toMatchObject({ end: 'fell', turns: 2, hp: 0 })
+    expect([...foeTurns(lethal, 3, loss.log).keys()]).toEqual([2])
+  })
+
   it('cycles through attack intervals across rounds without adding turns to the line', () => {
-    expect(foeTurns(dummy(), 6).size).toBe(0)
+    expect([...foeTurns(dummy(), 6).keys()]).toEqual(['final'])
     const turns = foeTurns({ ...battle, rounds: 2 }, 6)
-    expect([...turns.keys()]).toEqual([2, 3, 5, 6])
+    expect([...turns.keys()]).toEqual([2, 3, 5, 6, 'final'])
     expect(turns.get(3)?.act).toBe(follow)
     expect(turns.get(5)?.act).toBe(swing)
   })
@@ -205,7 +306,7 @@ describe('ichiretsu enemy turns', () => {
   it('carries delays forward and advances the schedule even when an attack is blocked', () => {
     const delay = skill({ do: 'delay', n: 1 }, inflict('stun', 1))
     const { log } = simulate(battle, [delay, idle, idle, idle], true)
-    expect([...foeTurns(battle, 4, log.slice(0, 1)).keys()]).toEqual([3, 4])
+    expect([...foeTurns(battle, 4, log.slice(0, 1)).keys()]).toEqual([3, 4, 'final'])
     const turns = foeTurns(battle, 4, log.slice(0, 3))
     expect(turns.get(3)).toMatchObject({ act: swing, blocked: 'stun' })
     expect(turns.get(4)?.act).toBe(follow)
@@ -269,7 +370,17 @@ describe('ichiretsu lineup', () => {
 
 describe('ichiretsu links', () => {
   it('carries a line in the address and back', () => {
-    const order = stages[26].first
+    const order = units.slice(-20).map((unit) => unit.id)
+    for (const stage of stages) {
+      expect(decodeLine(encodeLine(stage.id, stage.first))).toEqual({
+        stage: stage.id,
+        order: stage.first
+      })
+    }
+    expect(decodeLine('#5-1.00012r')).toEqual({
+      stage: '5-1',
+      order: ['warrior', 'swordsman', 'changeling']
+    })
     expect(decodeLine(`#${encodeLine('5-1', order)}`)).toEqual({ stage: '5-1', order })
     expect(decodeLine('#2-3')).toEqual({ stage: '2-3', order: [] })
     expect(decodeLine('#zz')).toBeNull()

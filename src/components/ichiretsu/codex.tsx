@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from 'react'
 import { skillText } from '#/lib/ichiretsu/describe'
+import { finalStrike } from '#/lib/ichiretsu/engine'
 import { stages } from '#/lib/ichiretsu/stages'
 import { type StatusFamily, statuses, statusIds, statusKindNames } from '#/lib/ichiretsu/statuses'
-import { type Role, roles, units } from '#/lib/ichiretsu/units'
+import { getUnit, type Role, roles, units } from '#/lib/ichiretsu/units'
 import { StatusIcon } from './icon'
 import { FoeSprite, Sprite } from './sprite'
 
@@ -20,7 +21,10 @@ const byRole = (Object.keys(roles) as Role[]).map((role) => ({
 }))
 
 const rules = [
-  ['勝利条件', '指定の周回数以内に敵をすべて倒す。味方のHPが0になると敗北。'],
+  [
+    '勝利条件',
+    `指定の周回数以内に敵をすべて倒す。最後のターンに毒などが発動した後も敵が残ると、防げない「${finalStrike.name}」で味方が全滅する。途中でも味方のHPが0になれば敗北。`
+  ],
   ['面の進め方', '1-1から順に、勝つと次の面に進める。クリアした面には何度でも挑戦できる。'],
   ['編成', '味方を選ぶと技を確認できる。第3章からは「編成」で味方を交代できる。'],
   [
@@ -41,7 +45,7 @@ const rules = [
   ],
   [
     '効果の範囲',
-    'カード右上の印は、その技でかけるバフ・デバフ。味方のカードの下には味方のバフ・デバフ、敵のカードの下には敵のデバフが並ぶ。カードを選ぶと、効果が続く範囲が線でわかる。味方の技に影響する敵のデバフは、技の詳細で確認できる。'
+    'カード右上の印は、その技でかけるバフ・デバフ。カードの下には、行動時にその味方や敵にかかっているバフ・デバフが並ぶ。カードを選ぶと、効果が続く範囲が線でわかる。味方の技に影響する敵のデバフは、技の詳細で確認できる。'
   ],
   [
     '次の3人',
@@ -62,11 +66,11 @@ const rules = [
   ],
   [
     'ダメージ',
-    '威力に「力」と「鎧くだき」を足してから倍率をかけ、小数点以下を切り捨てる。最後に障壁で防いだ分を引く。'
+    '「力」や「鎧くだき」などで威力を増減してから倍率をかけ、小数点以下を切り捨てて最低1とする。最後に装甲、障壁の順でダメージを減らす。'
   ],
   [
     '連続攻撃',
-    '剣士は威力5の物理攻撃を3発放つ。「次の攻撃」のバフは3発すべてに効き、回避は1発ごとに減る。'
+    `剣士の技は${skillText(getUnit('swordsman').ops)}。「次の攻撃」のバフは3回すべてに効き、回避は1回ごとに減る。`
   ],
   [
     '敵の形態変化',
@@ -139,7 +143,7 @@ function Index({ groups }: { groups: typeof byFamily | typeof byRole }) {
         ))}
       </fieldset>
       <div className="hi-codex__book">
-        <fieldset className={groups === byRole ? 'hi-portraits' : 'hi-marks'}>
+        <fieldset key={name} className={groups === byRole ? 'hi-portraits' : 'hi-marks'}>
           <legend>{name}</legend>
           {entries.map((item, i) => (
             <Choice key={item.name} group="entry" checked={i === slot} choose={() => setSlot(i)}>

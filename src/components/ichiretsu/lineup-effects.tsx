@@ -1,13 +1,13 @@
-import { remainingText } from '#/lib/ichiretsu/describe'
+import { remainingText, type StatusValue } from '#/lib/ichiretsu/describe'
 import { FOE, type Team } from '#/lib/ichiretsu/engine'
-import { type CardEffects, type Mark, onlyOnUse } from '#/lib/ichiretsu/lineup-effects'
+import { type CardEffects, isEnemyBuff, type Mark, onlyOnUse } from '#/lib/ichiretsu/lineup-effects'
 import { statuses } from '#/lib/ichiretsu/statuses'
 import { StatusIcon } from './icon'
 
 const side = (team: Team) => (team === FOE ? '敵' : '味方')
-const label = ({ team, id }: Mark) => `${side(team)}の${statuses[id].name}`
+const label = ({ team, id }: StatusValue) => `${side(team)}の${statuses[id].name}`
 
-export function markLabel(mark: Mark) {
+export function markLabel(mark: StatusValue) {
   return `${label(mark)} ${remainingText(mark.team, mark.id, mark.n)}`
 }
 
@@ -32,6 +32,7 @@ export function EffectStrip({
   const end = Math.max(...(selected?.grants.map(({ through }) => through) ?? []))
   const tracing = end > start
   const linked = tracing && start <= index && index <= end
+  const buffsBelowLink = linked ? card.marks.filter(({ team, id }) => isEnemyBuff(team, id)) : []
   const marks =
     linked && selected
       ? card.marks.filter(({ id, team }) =>
@@ -66,6 +67,13 @@ export function EffectStrip({
           marks.map(({ id }) => <StatusIcon key={id} id={id} />)
         )}
       </span>
+      {buffsBelowLink.length > 0 && (
+        <span className="hi-effects" aria-hidden="true">
+          {buffsBelowLink.map(({ id }) => (
+            <StatusIcon key={id} id={id} />
+          ))}
+        </span>
+      )}
     </>
   )
 }

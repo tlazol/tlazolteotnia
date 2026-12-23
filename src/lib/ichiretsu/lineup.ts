@@ -1,11 +1,27 @@
-import { type Battle, type EnemyAct, type EnemyForm, FOE, type TurnLog } from './engine.ts'
+import {
+  type Battle,
+  type EnemyAct,
+  type EnemyForm,
+  FOE,
+  finalStrike,
+  type TurnLog
+} from './engine.ts'
 import type { StatusId } from './statuses.ts'
 
 export type FoeTurn = { form: EnemyForm; act: EnemyAct; blocked?: StatusId }
+// The last turn may have both a scheduled move and the final strike.
+export type FoeTiming = number | 'final'
+
+/** Previews keep both sides alive. In a completed battle only show a strike that happened. */
+export function hasFinalStrike(last: TurnLog) {
+  return (
+    !last.after.hp.includes(0) || last.events.some((event) => event.type === 'act' && event.final)
+  )
+}
 
 /** Actual enemy turns so far, then the current form's schedule if nothing interferes. */
 export function foeTurns(battle: Battle, total: number, played: readonly TurnLog[] = []) {
-  const turns = new Map<number, FoeTurn>()
+  const turns = new Map<FoeTiming, FoeTurn>()
   let form = battle.forms[0]
   let index = 0
   for (const [i, turn] of played.entries()) {
@@ -15,7 +31,7 @@ export function foeTurns(battle: Battle, total: number, played: readonly TurnLog
       if (event.type === 'form' && !move) {
         form = battle.forms[event.form]
         index = 0
-      } else if (event.type === 'act' && event.team === FOE) {
+      } else if (event.type === 'act' && event.team === FOE && !event.final) {
         move = { form, act: form.acts[index] }
       } else if (event.type === 'blocked' && event.team === FOE && move) {
         move.blocked = event.by
@@ -26,14 +42,16 @@ export function foeTurns(battle: Battle, total: number, played: readonly TurnLog
     index = turn.after.act
   }
 
-  if (!form.acts.length) return turns
-  let wait = played.at(-1)?.after.wait ?? form.acts[0].wait
-  for (let at = played.length + 1; at <= total; at++) {
+  const last = played.at(-1)
+  if (!total || (last && !hasFinalStrike(last))) return turns
+  let wait = last?.after.wait ?? form.acts[0]?.wait
+  for (let at = played.length + 1; form.acts.length && at <= total; at++) {
     if (--wait > 0) continue
     turns.set(at, { form, act: form.acts[index] })
     index = (index + 1) % form.acts.length
     wait = form.acts[index].wait
   }
+  turns.set('final', { form, act: finalStrike })
   return turns
 }
 

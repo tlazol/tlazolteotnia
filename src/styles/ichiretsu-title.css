@@ -140,7 +140,7 @@
 .hi-parade > div {
   display: flex;
   width: max-content;
-  animation: hi-march 158s linear infinite;
+  animation: hi-march 316s linear infinite;
 }
 .hi-parade span { display: flex }
 .hi-parade .hi-sprite {

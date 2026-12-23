@@ -16,7 +16,7 @@ export function stageProgress(best: Save['best']) {
   const cleared = stages.filter((stage) => best[stage.id]).length
   const upNext = stages.find((stage) => !best[stage.id])
   // Older saves may have gaps. A later win allows replays but cannot unlock another stage.
-  const canPlay = (stage: Stage) => stage === upNext || !!best[stage.id]
+  const canPlay = (stage: Stage) => stage.id === upNext?.id || !!best[stage.id]
   return { cleared, upNext, canPlay }
 }
 
@@ -49,7 +49,7 @@ export function encodeLine(stage: string, order: readonly string[]) {
 }
 
 export function decodeLine(hash: string): { stage: string; order: string[] } | null {
-  const match = /^#?(\d-\d)(?:\.([0-9a-z]*))?$/.exec(hash)
+  const match = /^#?(\d-\d{1,2})(?:\.([0-9a-z]*))?$/.exec(hash)
   if (!match) return null
   const order: string[] = []
   for (const code of match[2]?.match(/../g) ?? []) {
