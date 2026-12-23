@@ -1,62 +1,165 @@
 import type { BattleEvent } from './engine.ts'
 import { statuses } from './statuses.ts'
 
-// Every sound is a short synthesized blip, so there is nothing to download.
 let context: AudioContext | null = null
-
-function tone(
-  from: number,
-  to: number,
-  span: number,
-  type: OscillatorType = 'square',
-  volume = 0.05,
-  delay = 0
-) {
-  if (!context) return
-  const at = context.currentTime + delay
-  const wave = context.createOscillator()
-  const gain = context.createGain()
-  wave.type = type
-  wave.frequency.setValueAtTime(from, at)
-  wave.frequency.exponentialRampToValueAtTime(Math.max(20, to), at + span)
-  gain.gain.setValueAtTime(volume, at)
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + span)
-  wave.connect(gain).connect(context.destination)
-  wave.start(at)
-  wave.stop(at + span)
-}
+let noise: AudioBuffer | null = null
+let output: GainNode | null = null
 
 /** Browsers only allow sound after a tap, so this runs from a button. */
 export function wakeSound() {
+  if (typeof AudioContext === 'undefined') return
   context ??= new AudioContext()
   void context.resume()
-}
-
-export function playEvent(event: BattleEvent) {
-  switch (event.type) {
-    case 'hit':
-      if (event.result === 'miss') return tone(900, 500, 0.06, 'triangle', 0.03)
-      tone(event.amount >= 60 ? 180 : 320, 50, event.amount >= 60 ? 0.3 : 0.1, 'square', 0.06)
-      if (event.element) tone(700, 1400, 0.1, 'triangle', 0.03)
-      return
-    case 'hurt':
-      return event.by === 'bomb' || event.by === 'doom'
-        ? tone(140, 30, 0.5, 'sawtooth', 0.09)
-        : tone(240, 120, 0.09, 'sawtooth', 0.03)
-    case 'heal':
-      tone(520, 780, 0.12, 'sine', 0.05)
-      return tone(780, 1040, 0.14, 'sine', 0.04, 0.08)
-    case 'status':
-      return statuses[event.status].kind === 'buff'
-        ? tone(440, 880, 0.12, 'triangle', 0.05)
-        : tone(420, 180, 0.14, 'triangle', 0.05)
-    case 'form':
-      return tone(90, 40, 0.6, 'sawtooth', 0.09)
+  if (!output) {
+    output = context.createGain()
+    output.connect(context.destination)
+  }
+  if (!noise) {
+    noise = context.createBuffer(1, context.sampleRate, context.sampleRate)
+    const data = noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
   }
 }
 
-export function playEnd(won: boolean) {
-  const notes = won ? [523, 659, 784, 1047] : [330, 262, 196]
-  for (const [i, note] of notes.entries())
-    tone(note, note, won ? 0.22 : 0.3, 'triangle', 0.07, i * 0.13)
+export function muteSound() {
+  if (!output || !context) return
+  // Fade the entire cue, including scheduled notes. A new tap gets a fresh bus.
+  output.gain.setTargetAtTime(0, context.currentTime, 0.003)
+  output = null
+}
+
+// Schedule all layers from the same sample clock. At 4× leave a little more
+// room for the ear to hear the pitch, and soften the overlapping tails.
+function cue(ctx: AudioContext, bus: GainNode, hiss: AudioBuffer, speed: number) {
+  const start = ctx.currentTime
+  const scale = 1 / Math.min(speed, 2.5)
+  function sound(
+    type: OscillatorType | 'noise',
+    from: number,
+    to: number,
+    seconds: number,
+    volume: number,
+    delay = 0
+  ) {
+    const at = start + delay / speed
+    const end = at + seconds * scale
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0, at)
+    gain.gain.linearRampToValueAtTime(volume * Math.sqrt(scale), at + 0.002)
+    gain.gain.exponentialRampToValueAtTime(0.0001, end)
+    gain.connect(bus)
+
+    function sweep(pitch: AudioParam) {
+      pitch.setValueAtTime(from, at)
+      pitch.exponentialRampToValueAtTime(to, end)
+    }
+    if (type === 'noise') {
+      const burst = ctx.createBufferSource()
+      burst.buffer = hiss
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'bandpass'
+      sweep(filter.frequency)
+      burst.connect(filter).connect(gain)
+      burst.start(at, 0, end - at)
+    } else {
+      const wave = ctx.createOscillator()
+      wave.type = type
+      sweep(wave.frequency)
+      wave.connect(gain)
+      wave.start(at)
+      wave.stop(end)
+    }
+  }
+
+  function notes(pitches: number[], step: number, span = 0.18, volume = 0.045) {
+    for (const [i, pitch] of pitches.entries())
+      sound('triangle', pitch, pitch, span, volume, i * step)
+  }
+  return { sound, notes }
+}
+
+export function playEvent(event: BattleEvent, speed = 1) {
+  if (!context || !noise || !output) return
+  const { sound, notes } = cue(context, output, noise, speed)
+  switch (event.type) {
+    case 'act':
+      if (event.team === 0) return sound('triangle', 340, 620, 0.09, 0.026)
+      sound('noise', 450, 2200, 0.3, 0.07)
+      sound('sawtooth', 98, 196, 0.25, 0.04)
+      return sound('square', 147, 110, 0.14, 0.029, 0.1)
+    case 'hit': {
+      if (event.result === 'miss') return sound('noise', 3200, 340, 0.2, 0.09)
+      if (event.result === 'reflected') notes([1568, 2093], 0.036)
+      if (event.amount === 0) return notes([784, 1175, 784], 0.025)
+      const heavy = event.amount >= 60 || event.hp === 0
+      sound('sine', heavy ? 165 : 240, 44, heavy ? 0.4 : 0.19, 0.09)
+      if (event.physical) {
+        sound('noise', 4500, 700, 0.13, 0.11)
+        sound('square', heavy ? 145 : 310, 60, heavy ? 0.25 : 0.11, 0.038)
+      }
+      switch (event.element) {
+        case 'fire':
+          sound('noise', 1700, 120, 0.42, 0.16)
+          return sound('sawtooth', 190, 48, 0.28, 0.043)
+        case 'ice':
+          sound('noise', 5800, 2600, 0.11, 0.06)
+          return notes([2093, 1568, 2349, 1319], 0.028, 0.19, 0.034)
+        case 'bolt':
+          sound('noise', 5800, 170, 0.26, 0.12)
+          for (let i = 0; i < 3; i++) sound('sawtooth', 1540, 95, 0.065, 0.039, i * 0.043)
+          return
+        case 'holy':
+          sound('sine', 523, 523, 0.42, 0.052)
+          return notes([784, 1047, 1319, 1568], 0.038, 0.31)
+        case 'dark':
+          sound('sawtooth', 210, 40, 0.37, 0.043)
+          return sound('triangle', 420, 65, 0.3, 0.055, 0.045)
+      }
+      return
+    }
+    case 'hurt':
+      if (event.by === 'bomb' || event.by === 'doom') {
+        sound('noise', 3200, 90, 0.62, 0.16)
+        sound('sine', 128, 38, 0.5, 0.11)
+        return sound('sawtooth', 110, 28, 0.4, 0.048)
+      }
+      sound('sawtooth', 260, 90, 0.1, 0.036)
+      return sound('triangle', 370, 185, 0.12, 0.036, 0.04)
+    case 'heal':
+      return notes([523, 659, 784, 1047], 0.052, 0.24, event.amount ? 0.055 : 0.025)
+    case 'status':
+      if (statuses[event.status].kind === 'buff') {
+        sound('sine', 390, 1175, 0.23, 0.038)
+        return notes([587, 880, 1175], 0.041)
+      }
+      sound('sawtooth', 440, 98, 0.21, 0.023)
+      return notes([523, 370, 262], 0.045)
+    case 'resist':
+      sound('noise', 2900, 4600, 0.12, 0.075)
+      return notes([1175, 1760], 0.03, 0.23)
+    case 'blocked':
+      sound('square', 196, 124, 0.1, 0.035)
+      return sound('square', 196, 124, 0.11, 0.035, 0.09)
+    case 'note':
+      return notes([523, 784], 0.04, 0.12, 0.024)
+    case 'form':
+      sound('noise', 3900, 140, 0.56, 0.11)
+      sound('sawtooth', 140, 35, 0.54, 0.051)
+      sound('triangle', 110, 880, 0.4, 0.059, 0.27)
+      return sound('sine', 150, 38, 0.34, 0.1, 0.8)
+  }
+}
+
+export function playEnd(won: boolean, speed = 1) {
+  if (!context || !noise || !output) return
+  const { sound, notes } = cue(context, output, noise, Math.min(2, speed))
+  if (won) {
+    notes([523, 659, 784, 1047], 0.115, 0.32, 0.07)
+    sound('square', 262, 262, 0.39, 0.024)
+    sound('triangle', 784, 784, 0.54, 0.047, 0.345)
+    sound('triangle', 523, 523, 0.54, 0.054, 0.345)
+  } else {
+    notes([330, 262, 196], 0.13, 0.36, 0.063)
+    sound('triangle', 165, 82, 0.55, 0.05)
+  }
 }

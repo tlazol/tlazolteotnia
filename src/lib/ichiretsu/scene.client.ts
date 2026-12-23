@@ -1,7 +1,5 @@
 import {
   BoxGeometry,
-  BufferAttribute,
-  BufferGeometry,
   DataTexture,
   Group,
   InstancedMesh,
@@ -11,8 +9,6 @@ import {
   Object3D,
   OrthographicCamera,
   PlaneGeometry,
-  Points,
-  PointsMaterial,
   RGBAFormat,
   Scene,
   ShaderMaterial,
@@ -21,12 +17,32 @@ import {
   Vector3,
   WebGLRenderer
 } from 'three'
+import {
+  aura,
+  enemyWeapon,
+  finale,
+  type Ink,
+  impact,
+  inks,
+  lock,
+  PIXELS,
+  prepare,
+  shield,
+  shockwave,
+  sparks,
+  spell,
+  statusInk,
+  strike,
+  tick,
+  trail,
+  weapon
+} from './battle-art.ts'
+import { createBattleLayer } from './battle-layer.client.ts'
 import { enemyUrl } from './enemy-art.ts'
-import type { BattleEvent, Element, Team } from './engine.ts'
+import type { BattleEvent, Team } from './engine.ts'
 import { mix, Pixels, type Rgb, ramp, rgb } from './pixels.ts'
-import { drawStatus } from './status-art.ts'
-import { statuses } from './statuses.ts'
-import { paintUnit, UNIT_PIXEL } from './unit-art.ts'
+import { type StatusId, statuses } from './statuses.ts'
+import { type Look, paintUnit, readLook, UNIT_PIXEL } from './unit-art.ts'
 import type { Unit } from './units.ts'
 
 /** Sprite pixels per tile. */
@@ -50,18 +66,6 @@ const themes: Tile[] = [
   { top: '957ec6', side: '4b4181', accent: 'd9cbfc', edge: 'd9ac55' }
 ]
 
-const particleColors: Record<Element | 'physical' | 'heal' | 'buff' | 'debuff', string[]> = {
-  physical: ['fffbe8', 'ffd98a', 'c8c0b0'],
-  fire: ['ffe070', 'ff9a2c', 'e2402c'],
-  ice: ['ffffff', 'b8ecff', '5fb4e0'],
-  bolt: ['ffffff', 'ffe84a', 'a888ff'],
-  holy: ['ffffff', 'fff0a8', 'ffd24a'],
-  dark: ['c07aff', '6a3aa8', '2a1a48'],
-  heal: ['c8ffb0', '7ed957', 'ffffff'],
-  buff: ['9effdb', '47eab4', 'ffffff'],
-  debuff: ['d08aff', '8a4ac0', '4a2a6a']
-}
-
 const vertexShader = `
 varying vec2 vUv;
 void main() {
@@ -74,11 +78,19 @@ uniform vec3 tint;
 uniform float flash;
 uniform float dim;
 uniform float melt;
+uniform bool activeAlly;
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec4 c = texture2D(map, vUv);
-  if (c.a < 0.5) discard;
+  if (c.a < 0.5) {
+    if (!activeAlly) discard;
+    vec2 dx = vec2(1.0 / float(textureSize(map, 0).x), 0.0);
+    vec2 dy = vec2(0.0, 1.0 / float(textureSize(map, 0).y));
+    if (texture2D(map, vUv + dx).a + texture2D(map, vUv - dx).a +
+        texture2D(map, vUv + dy).a + texture2D(map, vUv - dy).a < 0.5) discard;
+    c.rgb = vec3(1.0, 0.84, 0.3);
+  }
   if (melt > 0.0 && hash(floor(vUv * 64.0)) < melt) discard;
   vec3 color = mix(c.rgb, tint, flash);
   gl_FragColor = vec4(mix(color, vec3(0.09, 0.16, 0.16), dim), 1.0);
@@ -149,7 +161,8 @@ class Actor {
           tint: { value: [1, 1, 1] },
           flash: { value: 0 },
           dim: { value: 0 },
-          melt: { value: 0 }
+          melt: { value: 0 },
+          activeAlly: { value: false }
         }
       })
     )
@@ -171,6 +184,12 @@ class Actor {
   set size(value: number) {
     this.zoom = value
     this.group.scale.setScalar(value)
+  }
+  set active(value: boolean) {
+    // Keep the acting ally in front of the waiting rows.
+    this.body.renderOrder = value ? 1 : 0
+    this.body.material.depthTest = !value
+    this.body.material.uniforms.activeAlly.value = value
   }
   set flash(value: number) {
     this.body.material.uniforms.flash.value = value
@@ -278,6 +297,7 @@ export function createBattleScene(
   let line: Actor[] = []
   let texelOnDevice = 1
   let ids: string[] = []
+  let gear: Look['gear'][] = []
   let foe: Actor | null = null
   const target = new Vector3(0, 0, -0.6)
   const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
@@ -316,6 +336,7 @@ export function createBattleScene(
     if (wanted.join() === ids.join()) return
     const rows = partyRows()
     ids = wanted
+    gear = next.map((unit) => readLook(unit.look).gear)
     if (rows !== partyRows()) resize()
     for (const [id, actor] of actors)
       if (!wanted.includes(id)) {
@@ -413,21 +434,17 @@ export function createBattleScene(
     return arrival
   }
 
-  function reset() {
-    for (const actor of line) {
-      actor.dim = 0
-      actor.melt = 0
-      actor.flash = 0
-      actor.group.position.copy(actor.home)
-    }
-    if (foe) {
-      foe.melt = 0
-      foe.flash = 0
-      foe.group.position.copy(foe.home)
-    }
-  }
+  // ---- Combat playback ---------------------------------------------------------
+  let generation = 0
+  let shake = 0
+  let acting = 0
+  let side: Team = 0
+  let shot = 0
+  const spot = new Vector3()
+  let width = 1
+  let height = 1
+  let canvasHeight = 1
 
-  // ---- Tweens ----------------------------------------------------------------
   type Tween = {
     at: number
     span: number
@@ -436,222 +453,281 @@ export function createBattleScene(
     own: boolean
   }
   let tweens: Tween[] = []
-  /** Seconds at normal speed; `own` ones ignore the battle speed. */
+  /** Seconds at normal speed; lineup moves ignore the battle speed. */
   function tween(span: number, run: (t: number) => void, own = false) {
     return new Promise<void>((done) => tweens.push({ at: 0, span, run, done, own }))
   }
   const wait = (span: number) => tween(span, () => {})
+  const layer = createBattleLayer(overlay, camera, tween, calm)
+  const { paint } = layer
+  const actorOf = (team: Team) => (team === 0 ? line[acting] : foe)
+  // The bodies are billboards. Measure along the camera's up axis, not world Y.
+  const middle = (actor: Actor) =>
+    actor.group.position.clone().addScaledVector(up, actor.height * 0.42)
+  const sizeOf = (actor: Actor) => Math.min(1.4, Math.max(1.1, actor.height / 3.5))
 
-  // ---- Particles --------------------------------------------------------------
-  const MAX = 420
-  const positions = new Float32Array(MAX * 3).fill(-999)
-  const colors = new Float32Array(MAX * 3)
-  const motion = Array.from({ length: MAX }, () => ({ vx: 0, vy: 0, vz: 0, life: 0, fall: 0 }))
-  let cursor = 0
-  const dust = new BufferGeometry()
-  dust.setAttribute('position', new BufferAttribute(positions, 3))
-  dust.setAttribute('color', new BufferAttribute(colors, 3))
-  const dustMaterial = new PointsMaterial({ size: 4, sizeAttenuation: false, vertexColors: true })
-  const points = new Points(dust, dustMaterial)
-  points.frustumCulled = false
-  scene.add(points)
-
-  function burst(
-    at: Vector3,
-    kind: keyof typeof particleColors,
-    amount: number,
-    force = 1,
-    rise = false
-  ) {
-    for (let i = 0; i < amount; i++) {
-      const k = cursor++ % MAX
-      const palette = particleColors[kind]
-      const c = rgb(palette[Math.floor(Math.random() * palette.length)])
-      for (let j = 0; j < 3; j++) colors[k * 3 + j] = (c[j] / 255) ** 2.2
-      const angle = Math.random() * Math.PI * 2
-      const reach = Math.random() * (rise ? 0.9 : 0.4)
-      positions[k * 3] = at.x + Math.cos(angle) * reach
-      positions[k * 3 + 1] = at.y + (rise ? Math.random() * 0.4 - 0.6 : Math.random() * 0.4)
-      positions[k * 3 + 2] = at.z + Math.sin(angle) * reach
-      const speedy = (1 + Math.random() * 3) * force
-      Object.assign(motion[k], {
-        vx: rise ? 0 : Math.cos(angle) * speedy,
-        vy: rise ? 1.5 + Math.random() * 2 : 1 + Math.random() * 3 * force,
-        vz: rise ? 0 : Math.sin(angle) * speedy,
-        life: 0.35 + Math.random() * 0.45,
-        fall: rise ? 0 : 9
-      })
+  function reset() {
+    // Skip can land in a flight, a form change, or the victory animation.
+    generation++
+    for (const item of tweens) item.done()
+    tweens = []
+    layer.reset()
+    shake = 0
+    for (const actor of [...line, foe]) {
+      if (!actor) continue
+      actor.active = false
+      actor.dim = 0
+      actor.melt = 0
+      actor.flash = 0
+      actor.body.position.set(0, 0, 0)
+      actor.group.scale.setScalar(actor.size)
+      actor.group.position.copy(actor.home)
     }
   }
 
-  // ---- Words over heads ---------------------------------------------------------
-  const spot = new Vector3()
-  let width = 1
-  let height = 1
-  let canvasHeight = 1
-  function pop(actor: Actor, content: string | HTMLCanvasElement, className: string, lift = 0.65) {
-    spot.copy(actor.group.position)
-    spot.y += actor.height * lift
-    spot.project(camera)
-    const label = document.createElement('span')
-    label.className = `hi-pop ${className}`
-    if (typeof content === 'string') label.textContent = content
-    else label.appendChild(content)
-    label.style.left = `${((spot.x + 1) / 2) * width + (Math.random() - 0.5) * 26}px`
-    label.style.top = `${((1 - spot.y) / 2) * canvasHeight + (Math.random() - 0.5) * 14}px`
-    label.addEventListener('animationend', () => label.remove())
-    overlay.appendChild(label)
-    if (overlay.childElementCount > 40) overlay.firstElementChild?.remove()
+  function pop(actor: Actor, text: string, kind: string, icon?: StatusId) {
+    layer.pop(middle(actor), actor === foe, text, kind, icon)
   }
 
-  let shake = 0
-  const middle = (actor: Actor) =>
-    actor.group.position.clone().add(new Vector3(0, actor.height * 0.42, 0))
-  let acting = 0
+  function flash(actor: Actor, ink: Ink, strength: number, recoil = 0) {
+    if (calm) return
+    actor.tint(ink[2].slice(1))
+    if (recoil) shake = Math.max(shake, recoil)
+    void tween(0.19, (t) => {
+      actor.flash = (1 - t) * strength
+      const kick = (Math.sin(t * Math.PI) * (1 - t) * recoil * 3) / actor.size
+      actor.body.position.copy(right).multiplyScalar(actor === foe ? kick : -kick)
+    })
+  }
 
-  const actorOf = (team: Team) => (team === 0 ? line[acting] : foe)
+  function fly(from: Actor, to: Actor, ink: Ink, arc: number) {
+    const start = middle(from)
+    const delta = middle(to).sub(start)
+    const dx = delta.dot(right) * PIXELS
+    const dy = -delta.dot(up) * PIXELS
+    return paint(start, 0.14, (c, t) => trail(c, t, ink, dx, dy, arc))
+  }
 
-  /** Play one thing that happened. Resolves when the next one may start. */
-  async function show(event: BattleEvent, art: (form: number) => string): Promise<void> {
+  async function attack(
+    event: Extract<BattleEvent, { type: 'hit' }>,
+    land: () => void,
+    mine: number
+  ) {
+    const target = actorOf(event.team)
+    if (!target) return land()
+    const caster = actorOf(side)
+    const mirror = event.result === 'reflected' ? actorOf(event.team === 0 ? 1 : 0) : null
+    const style = side === 1 ? enemyWeapon(foeArt) : weapon(gear[acting])
+    const ink = event.element ? inks[event.element] : side === 1 ? inks.foe : inks.blade
+    const reverse = shot++ % 2 === 1
+    const big = event.amount >= 60 || event.hp === 0
+    const scale = sizeOf(target) * (big ? 1.22 : 1)
+    const at = middle(target)
+    if (mirror) {
+      if (caster && caster !== mirror) await fly(caster, mirror, ink, 26)
+      if (mine !== generation) return
+      pop(mirror, '反射', 'is-word', 'reflect')
+      void paint(middle(mirror), 0.44, (c, t) => shield(c, t, inks.ice))
+      await fly(mirror, target, ink, -18)
+    } else if (caster && caster !== target) {
+      if (!event.physical || style === 'shot')
+        await fly(caster, target, ink, event.physical ? 0 : 32)
+      else if (!calm) {
+        const origin = caster.group.position.clone()
+        const lunge = target.group.position
+          .clone()
+          .sub(origin)
+          .multiplyScalar(side === 1 ? 0.24 : 0.42)
+        await tween(0.08, (t) => caster.group.position.copy(origin).addScaledVector(lunge, t * t))
+        if (mine !== generation) return
+        void tween(0.12, (t) =>
+          caster.group.position.copy(origin).addScaledVector(lunge, 1 - ease(t))
+        )
+      }
+    }
+    if (mine !== generation) return
+    land()
+    if (event.result === 'miss') {
+      pop(target, event.terms[0] === '暗闇' ? 'ミス' : '回避', 'is-word')
+      void paint(at, 0.23, (c, t) => strike(c, t, inks.ice, 'thrust', reverse), 0.6)
+      if (calm) return wait(0.2)
+      const origin = target.group.position.clone()
+      return tween(0.22, (t) =>
+        target.group.position
+          .copy(origin)
+          .addScaledVector(right, Math.sin(t * Math.PI) * (target === foe ? 1 : -1))
+      )
+    }
+    const guarded = event.terms.some((term) => term.startsWith('障壁－'))
+    const element = event.element
+    if (guarded) void paint(at, 0.38, (c, t) => shield(c, t, inks.ice), scale)
+    if (event.amount) {
+      if (big || side === 1) void paint(at, 0.43, (c, t) => shockwave(c, t, ink))
+      void paint(
+        at,
+        big ? 0.6 : 0.43,
+        (c, t) => {
+          if (element) spell(c, t, element)
+          if (event.physical) {
+            strike(c, t, ink, style, reverse)
+            if (big && style === 'slash') strike(c, t, ink, style, !reverse)
+          }
+        },
+        scale
+      )
+      void paint(
+        at,
+        big ? 0.32 : 0.21,
+        (c, t) => impact(c, t, ink, big),
+        scale * (element ? 0.62 : 0.82)
+      )
+      flash(target, ink, big ? 0.8 : 0.54, big ? 0.38 : side === 1 ? 0.26 : 0.14)
+    }
+    void paint(
+      at,
+      big ? 0.74 : 0.53,
+      (c, t) => sparks(c, t, guarded ? inks.ice : ink, big ? 48 : 26, big ? 158 : 129),
+      scale
+    )
+    pop(
+      target,
+      String(event.amount),
+      `is-damage${big ? ' is-big' : ''}${event.team === 0 ? ' is-ours' : ''}`,
+      guarded ? 'barrier' : undefined
+    )
+    return wait(big ? 0.4 : element ? 0.26 : 0.18)
+  }
+
+  /** Resolve when the next event may start. HP and sound follow contact. */
+  async function show(event: BattleEvent, art: (form: number) => string, land: () => void) {
+    const mine = generation
     await arrival
-    if (disposed) return
+    if (mine !== generation) return
+    if (event.type === 'hit') return attack(event, land, mine)
+    if (
+      (event.type === 'status' || event.type === 'resist') &&
+      event.team !== side &&
+      statuses[event.status].kind === 'debuff'
+    ) {
+      const caster = actorOf(side)
+      const victim = actorOf(event.team)
+      if (caster && victim) await fly(caster, victim, statusInk(event.status), 22)
+      if (mine !== generation) return
+    }
+    land()
+    if (event.type === 'form') {
+      const old = foe
+      if (old) {
+        void paint(middle(old), 0.69, (c, t) => finale(c, t, inks.dark))
+        await tween(0.45, (t) => {
+          old.melt = t
+        })
+      }
+      if (mine !== generation) return
+      await setFoe(art(event.form))
+      const next = foe as Actor | null
+      if (!next || mine !== generation) return
+      await tween(0.35, (t) => {
+        next.group.position.y = calm ? 0 : (1 - t * t) * 7
+      })
+      if (mine !== generation) return
+      flash(next, inks.holy, 0.5, 0.36)
+      void paint(next.home, 0.58, (c, t) => {
+        prepare(c, t, true)
+        sparks(c, t, inks.foe, 36, 155)
+      })
+      return wait(0.32)
+    }
+    if (event.type === 'act') {
+      acting = event.slot
+      side = event.team
+      shot = 0
+    }
+    const actor = actorOf(event.team)
+    if (!actor) return
+    const at = middle(actor)
+    const scale = sizeOf(actor)
     switch (event.type) {
       case 'act': {
-        if (event.team === 0) acting = event.slot
-        const actor = actorOf(event.team)
-        if (!actor) return
+        const enemy = event.team === 1
+        if (!enemy) actor.active = true
         const from = actor.home
-        const to =
-          event.team === 0 ? new Vector3(0, 0, -1.1) : from.clone().add(new Vector3(0, 0, 1.4))
-        await tween(event.team === 0 ? 0.2 : 0.24, (t) => {
-          actor.group.position.lerpVectors(from, to, ease(t))
-          actor.group.position.y = Math.sin(t * Math.PI) * (event.team === 0 ? 1 : 0.3)
+        const to = enemy ? from.clone().add(new Vector3(0, 0, 1.1)) : new Vector3(-1.55, 0, -0.85)
+        void paint(to, enemy ? 0.49 : 0.38, (c, t) => prepare(c, t, enemy), scale)
+        await tween(enemy ? 0.25 : 0.2, (t) => {
+          actor.group.position.lerpVectors(from, to, calm ? 1 : ease(t))
+          if (!calm) actor.group.position.y = Math.sin(t * Math.PI) * (enemy ? 0.32 : 0.95)
         })
-        if (event.name) pop(actor, event.name, 'is-name', 1.05)
-        return wait(0.1)
-      }
-      case 'hit': {
-        const target = actorOf(event.team)
-        if (!target) return
-        const by = event.result === 'reflected' ? target : actorOf((1 - event.team) as Team)
-        if (event.result === 'miss') {
-          pop(target, event.terms[0] === '暗闇' ? 'ミス' : '回避', 'is-word')
-          const x = target.group.position.x
-          return tween(0.16, (t) => {
-            target.group.position.x = x + Math.sin(t * Math.PI) * 0.9
-          })
-        }
-        const kind = event.element ?? 'physical'
-        const big = event.amount >= 60
-        if (event.element && by) await beam(middle(by), middle(target), event.element)
-        else if (by) {
-          const origin = by.group.position.clone()
-          const toward = target.group.position.clone().sub(origin).multiplyScalar(0.3)
-          await tween(0.07, (t) => by.group.position.copy(origin).addScaledVector(toward, t))
-          void tween(0.1, (t) => by.group.position.copy(origin).addScaledVector(toward, 1 - t))
-        }
-        burst(middle(target), kind, big ? 46 : 14, big ? 1.7 : 1)
-        target.tint(event.element ? particleColors[event.element][1] : 'ffffff')
-        void tween(0.16, (t) => {
-          target.flash = (1 - t) * 0.6
-        })
-        if (!calm) shake = Math.max(shake, big ? 0.34 : event.team === 0 ? 0.2 : 0.08)
-        pop(
-          target,
-          String(event.amount),
-          `is-damage${big ? ' is-big' : ''}${event.team === 0 ? ' is-ours' : ''}`
-        )
-        return wait(big ? 0.34 : 0.13)
+        if (mine !== generation) return
+        if (enemy && event.name) pop(actor, event.name, 'is-name')
+        if (enemy) flash(actor, inks.foe, 0.36)
+        return wait(enemy ? 0.18 : 0.1)
       }
       case 'hurt': {
-        const target = actorOf(event.team)
-        if (!target) return
-        burst(
-          middle(target),
-          event.by === 'burn' ? 'fire' : event.by === 'pay' ? 'physical' : 'debuff',
-          10
+        const heavy = event.by === 'bomb' || event.by === 'doom' || event.hp === 0
+        const ink = event.by === 'pay' ? inks.foe : statusInk(event.by)
+        void paint(at, heavy ? 0.65 : 0.4, (c, t) => tick(c, t, event.by), scale)
+        flash(actor, ink, 0.5, heavy ? 0.35 : 0.07)
+        pop(
+          actor,
+          String(event.amount),
+          `is-damage is-tick${heavy ? ' is-big' : ''}${event.team === 0 ? ' is-ours' : ''}`,
+          event.by === 'pay' ? undefined : event.by
         )
-        target.tint('b07aff')
-        void tween(0.18, (t) => {
-          target.flash = (1 - t) * 0.5
-        })
-        if (event.by === 'bomb' || event.by === 'doom') {
-          burst(middle(target), 'fire', 70, 2)
-          if (!calm) shake = 0.4
-        }
-        pop(target, String(event.amount), `is-damage is-tick${event.team === 0 ? ' is-ours' : ''}`)
-        return wait(0.18)
+        return wait(heavy ? 0.36 : 0.2)
       }
-      case 'heal': {
-        const target = actorOf(event.team)
-        if (!target || !event.amount) return
-        burst(middle(target), 'heal', 16, 1, true)
-        pop(target, `+${event.amount}`, 'is-heal')
-        return wait(0.18)
-      }
+      case 'heal':
       case 'status': {
-        const target = actorOf(event.team)
-        if (!target) return
-        const { kind } = statuses[event.status]
-        burst(middle(target), kind, 14, 1, true)
-        const icon = document.createElement('canvas')
-        icon.className = 'hi-status-icon'
-        icon.dataset.kind = kind
-        drawStatus(icon, event.status)
-        pop(target, icon, 'is-mark', 0.9)
-        return wait(0.16)
-      }
-      case 'resist': {
-        const target = actorOf(event.team)
-        if (target) pop(target, `${statuses[event.by].name}で無効`, 'is-word')
-        return wait(0.2)
-      }
-      case 'blocked': {
-        const target = actorOf(event.team)
-        if (target) pop(target, `${statuses[event.by].name}で行動不可`, 'is-word')
-        return wait(0.3)
-      }
-      case 'note': {
-        const target = actorOf(event.team)
-        if (target) pop(target, event.text, 'is-word', 1)
-        return wait(0.26)
-      }
-      case 'form': {
-        const old = foe
-        if (old) {
-          burst(middle(old), 'holy', 80, 2)
-          await tween(0.45, (t) => {
-            old.melt = t
-          })
+        const id = event.type === 'heal' ? 'heal' : event.status
+        const ink = id === 'heal' ? inks.heal : statusInk(id)
+        const floor = (actor.height * 0.42 * PIXELS) / scale
+        void paint(at, 0.61, (c, t) => aura(c, t, id, floor), scale)
+        flash(actor, ink, 0.36)
+        if (event.type === 'heal') pop(actor, `+${event.amount}`, 'is-heal')
+        else {
+          const spec = statuses[event.status]
+          pop(actor, spec.name, `is-mark is-${spec.kind}`, event.status)
         }
-        await setFoe(art(event.form))
-        const next = foe as Actor | null
-        if (!next) return
-        await tween(0.35, (t) => {
-          next.group.position.y = (1 - ease(t)) * 7
-        })
-        if (!calm) shake = 0.4
-        burst(next.group.position, 'physical', 40, 1.8)
         return wait(0.3)
       }
+      case 'resist':
+        void paint(at, 0.46, (c, t) => shield(c, t, inks.ice), scale)
+        pop(actor, `${statuses[event.by].name}で無効`, 'is-word', event.by)
+        return wait(0.28)
+      case 'blocked':
+        void paint(at, 0.56, lock, scale)
+        pop(actor, `${statuses[event.by].name}で行動不可`, 'is-word', event.by)
+        return wait(0.4)
+      case 'note':
+        void paint(
+          at,
+          0.48,
+          (c, t) => {
+            strike(c, t, inks.ice, 'smash', false)
+            sparks(c, t, inks.holy, 18, 82)
+          },
+          scale
+        )
+        pop(actor, event.text, 'is-word')
+        return wait(0.32)
     }
   }
 
   /** Whoever has acted steps back into the line. */
   async function endTurn(slot: number) {
-    const actor = line[slot]
     const moves: Promise<void>[] = []
     for (const [who, dim] of [
-      [actor, 0.45],
+      [line[slot], 0.45],
       [foe, 0]
     ] as const) {
       if (!who) continue
       const from = who.group.position.clone()
       if (from.distanceTo(who.home) < 0.01) continue
       moves.push(
-        tween(0.14, (t) => {
-          who.group.position.lerpVectors(from, who.home, t)
+        tween(0.16, (t) => {
+          who.group.position.lerpVectors(from, who.home, calm ? 1 : t)
           who.dim = dim * t
+          if (t === 1) who.active = false
         })
       )
     }
@@ -661,42 +737,35 @@ export function createBattleScene(
     for (const actor of line) actor.dim = 0
   }
 
-  async function finish(won: boolean) {
+  async function finish(won: boolean, skip: boolean) {
+    const mine = generation
     await arrival
+    if (mine !== generation) return
+    if (skip) {
+      if (won && foe) foe.melt = 1
+      for (const actor of line) actor.dim = won ? 0 : 0.6
+      return
+    }
     if (won && foe) {
       const fallen = foe
-      burst(middle(fallen), 'holy', 120, 2.4)
-      if (!calm) shake = 0.5
+      void paint(middle(fallen), 1, (c, t) => finale(c, t, inks.holy), 1.2)
+      flash(fallen, inks.holy, 0.95, 0.42)
       await tween(0.7, (t) => {
         fallen.melt = t
       })
+      if (mine !== generation) return
       for (const [i, actor] of line.entries()) {
         actor.dim = 0
-        void tween(0.9, (t) => {
-          actor.group.position.y = Math.abs(Math.sin(t * Math.PI * 3 + i)) * 0.5 * (1 - t)
-        })
+        if (!calm)
+          void tween(0.9, (t) => {
+            actor.group.position.y = Math.abs(Math.sin(t * Math.PI * 3 + i)) * 0.5 * (1 - t)
+          })
       }
-    } else for (const actor of line) actor.dim = 0.6
-    await wait(0.3)
-  }
-
-  // Elements travel as a jagged ribbon of particles.
-  async function beam(from: Vector3, to: Vector3, element: Element) {
-    const at = new Vector3()
-    if (element === 'bolt' || element === 'holy') {
-      const top = to.clone().add(new Vector3(0, 6, 0))
-      for (let i = 0; i <= 16; i++) {
-        at.lerpVectors(top, to, i / 16)
-        if (element === 'bolt') at.x += (Math.random() - 0.5) * 0.7
-        burst(at, element, 2, 0.12)
-      }
-      return wait(0.08)
+    } else {
+      for (const actor of line) actor.dim = 0.6
+      if (foe) void paint(foe.home, 0.48, (c, t) => prepare(c, t, true))
     }
-    await tween(0.12, (t) => {
-      at.lerpVectors(from, to, t)
-      at.y += Math.sin(t * Math.PI) * 0.8
-      burst(at, element, 4, 0.25)
-    })
+    await wait(won ? 0.36 : 0.48)
   }
 
   // ---- The frame -------------------------------------------------------------
@@ -758,7 +827,7 @@ export function createBattleScene(
     camera.left = -width / 2 / perTile
     camera.right = width / 2 / perTile
     look()
-    dustMaterial.size = Math.max(2, Math.round(texel * 1.6)) * ratio
+    layer.resize(perTile, canvasHeight)
   }
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
@@ -770,6 +839,20 @@ export function createBattleScene(
   let before = performance.now()
   function step(dt: number, now: number) {
     const fast = dt * speed.value
+    if (lift !== wantedLift) {
+      const near = Math.abs(wantedLift - lift) < 0.02
+      lift = near ? wantedLift : lift + (wantedLift - lift) * Math.min(1, dt * 6)
+      look()
+    }
+    shake = Math.max(0, shake - fast * 1.3)
+    camera.position.copy(offset).add(target)
+    if (shake) {
+      camera.position.x += (Math.random() - 0.5) * shake
+      camera.position.y += (Math.random() - 0.5) * shake
+    }
+    // Both renderers need this frame's camera, including the shake.
+    camera.updateMatrixWorld()
+    layer.clear()
     const live = tweens
     tweens = []
     for (const item of live) {
@@ -779,36 +862,10 @@ export function createBattleScene(
       if (t < 1) tweens.push(item)
       else item.done()
     }
-    for (let i = 0; i < MAX; i++) {
-      const m = motion[i]
-      if (m.life <= 0) continue
-      m.life -= dt
-      if (m.life <= 0) {
-        positions[i * 3 + 1] = -999
-        continue
-      }
-      m.vy -= m.fall * dt
-      positions[i * 3] += m.vx * dt
-      positions[i * 3 + 1] += m.vy * dt
-      positions[i * 3 + 2] += m.vz * dt
-    }
-    dust.attributes.position.needsUpdate = true
-    dust.attributes.color.needsUpdate = true
     if (!calm) {
       for (const actor of line)
         actor.body.scale.y = 1 + (Math.sin(now / 260 + actor.phase) > 0.2 ? 0 : -1 / 36)
       if (foe) foe.body.scale.y = 1 + Math.sin(now / 520) * 0.018
-    }
-    if (lift !== wantedLift) {
-      const near = Math.abs(wantedLift - lift) < 0.02
-      lift = near ? wantedLift : lift + (wantedLift - lift) * Math.min(1, dt * 6)
-      look()
-    }
-    shake = Math.max(0, shake - dt * 1.3)
-    camera.position.copy(offset).add(target)
-    if (shake) {
-      camera.position.x += (Math.random() - 0.5) * shake
-      camera.position.y += (Math.random() - 0.5) * shake
     }
     renderer.render(scene, camera)
     placeFoeTarget()
@@ -838,12 +895,9 @@ export function createBattleScene(
       disposed = true
       cancelAnimationFrame(frame)
       observer.disconnect()
-      for (const item of tweens) item.done()
-      tweens = []
+      reset()
       for (const actor of actors.values()) actor.dispose()
       foe?.dispose()
-      dust.dispose()
-      dustMaterial.dispose()
       shadowTexture.dispose()
       overlay.replaceChildren()
       renderer.dispose()

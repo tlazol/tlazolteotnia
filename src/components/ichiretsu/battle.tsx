@@ -21,7 +21,7 @@ import {
 import { lineupEffects, type Mark, position } from '#/lib/ichiretsu/lineup-effects'
 import { encodeLine, type Save, stageProgress } from '#/lib/ichiretsu/save'
 import type { BattleScene } from '#/lib/ichiretsu/scene.client'
-import { playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
+import { muteSound, playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import { type StatusId, statuses } from '#/lib/ichiretsu/statuses'
 import { getUnit, roles } from '#/lib/ichiretsu/units'
@@ -128,6 +128,7 @@ export function BattleScreen({
   const [shareUrl, setShareUrl] = useState('')
   const [toast, setToast] = useState('')
   const [fallback, setFallback] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
@@ -139,6 +140,7 @@ export function BattleScreen({
   const sceneRef = useRef<BattleScene | null>(null)
   const speed = useRef({ value: save.speed })
   const token = useRef(0)
+  const finishing = useRef(false)
   const sound = useRef(save.sound)
   speed.current.value = save.speed
   sound.current = save.sound
@@ -177,8 +179,12 @@ export function BattleScreen({
       .catch(() => {
         if (!gone) setFallback(true)
       })
+      .finally(() => {
+        if (!gone) setLoading(false)
+      })
     return () => {
       gone = true
+      muteSound()
       token.current++
       sceneRef.current?.dispose()
       sceneRef.current = null
@@ -226,6 +232,7 @@ export function BattleScreen({
       units.map((unit) => unit.name)
     )
     const mine = ++token.current
+    finishing.current = false
     setPhase('play')
     setPanel(null)
     setStatus(null)
@@ -243,11 +250,17 @@ export function BattleScreen({
       if (item.slot === 0 && i) scene?.newRound()
       for (const event of item.events) {
         if (token.current !== mine) return
-        if (sound.current) playEvent(event)
-        if (event.type === 'act' && event.team === 1) setFoeActing(true)
-        setHud((before) => applyEvent(before, event, stage))
-        if (scene) await scene.show(event, artOf)
-        else await new Promise((resolve) => setTimeout(resolve, 120 / speed.current.value))
+        const land = () => {
+          if (token.current !== mine) return
+          if (sound.current) playEvent(event, speed.current.value)
+          if (event.type === 'act' && event.team === 1) setFoeActing(true)
+          setHud((before) => applyEvent(before, event, stage))
+        }
+        if (scene) await scene.show(event, artOf, land)
+        else {
+          land()
+          await new Promise((resolve) => setTimeout(resolve, 120 / speed.current.value))
+        }
       }
       if (token.current !== mine) return
       setHud(item.after)
@@ -256,22 +269,33 @@ export function BattleScreen({
     if (token.current === mine) void conclude({ order, result }, mine)
   }
 
-  async function conclude(run: Run, mine: number) {
+  async function conclude(run: Run, mine: number, skipped = false) {
     const { result } = run
     const final = result.log[result.log.length - 1]
     setHud(final.after)
     setTurn(result.turns)
     setRound(Math.floor((result.turns - 1) / run.order.length))
-    if (sound.current) playEnd(result.won)
-    if (result.won) {
-      const best = save.best[stage.id]
-      const better = !best || result.turns < best
-      setRecord(better && !!best)
-      if (better) update({ best: { ...save.best, [stage.id]: result.turns } })
+    // A skip during the victory animation must not replay the fanfare or
+    // overwrite a new record with the same score.
+    if (!finishing.current) {
+      finishing.current = true
+      if (sound.current) {
+        if (skipped) {
+          muteSound()
+          wakeSound()
+        }
+        playEnd(result.won, speed.current.value)
+      }
+      if (result.won) {
+        const best = save.best[stage.id]
+        const better = !best || result.turns < best
+        setRecord(better && !!best)
+        if (better) update({ best: { ...save.best, [stage.id]: result.turns } })
+      }
     }
     const scene = sceneRef.current
     void scene?.setFoe(stage.battle.forms[final.after.form].art)
-    await scene?.finish(result.won)
+    await scene?.finish(result.won, skipped)
     if (token.current !== mine) return
     setStatus(null)
     setPhase('done')
@@ -282,7 +306,7 @@ export function BattleScreen({
     if (phase !== 'play' || !last) return
     const mine = ++token.current
     sceneRef.current?.reset()
-    void conclude(last, mine)
+    void conclude(last, mine, true)
   }
 
   // ---- Arranging the line ---------------------------------------------------------
@@ -437,7 +461,8 @@ export function BattleScreen({
             aria-label="効果音"
             aria-pressed={save.sound}
             onClick={() => {
-              if (!save.sound) wakeSound()
+              if (save.sound) muteSound()
+              else wakeSound()
               update({ sound: !save.sound })
             }}
           >
@@ -731,7 +756,7 @@ export function BattleScreen({
               type="button"
               className="hi-button hi-fight"
               onClick={fight}
-              disabled={!order.length}
+              disabled={loading || !order.length}
             >
               <Icon name="sword" />
               {phase === 'done' ? '再戦' : '戦う'}
