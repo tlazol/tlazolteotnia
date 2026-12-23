@@ -1,6 +1,10 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { EffectStrip } from '#/components/ichiretsu/lineup-effects'
 import { type Battle, FOE, previewEffects, simulate, US } from '#/lib/ichiretsu/engine'
 import { lineupEffects, position } from '#/lib/ichiretsu/lineup-effects'
+import { stages } from '#/lib/ichiretsu/stages'
 import { gain, getUnit, hit, inflict } from '#/lib/ichiretsu/units'
 
 const target = { name: '的', art: 'slime', hp: 1000, acts: [] }
@@ -93,18 +97,63 @@ describe('effects on order cards', () => {
     expect(card(5).marks).toEqual([])
   })
 
-  it('shows wet and unspent oil only on enemy cards while each is active', () => {
+  it('traces both sources of poison past the last enemy action to the ninja in 2-6', () => {
+    const stage = stages.find(({ id }) => id === '2-6')
+    if (!stage) throw new Error('Missing stage 2-6')
+    const card = line(
+      ['twins', 'plaguedoctor', 'witch', 'beekeeper', 'pyromancer', 'torturer', 'ninja'],
+      stage.battle
+    )
+    const ninja = position(7, US)
+    for (const at of [3, 4]) {
+      expect(card(at).grants).toContainEqual({
+        team: FOE,
+        id: 'poison',
+        through: ninja,
+        targets: [ninja]
+      })
+      const strip = renderToStaticMarkup(
+        createElement(EffectStrip, { card: card(7), selected: card(at), showGrant: true })
+      )
+      expect(strip).toContain('data-link="end"')
+      expect(strip).not.toContain('hi-status-icon')
+    }
+    expect(card(3).grants.find(({ id }) => id === 'frog')?.through).toBe(position(3, FOE))
+    expect(card(7).marks).toEqual([])
+    expect(card(7).usedFoeDebuffs).toEqual([
+      { team: FOE, id: 'poison', n: 2, used: true },
+      { team: FOE, id: 'burn', n: 4, used: true },
+      { team: FOE, id: 'bleed', n: 1, used: true },
+      { team: FOE, id: 'plague', n: 2, used: true }
+    ])
+  })
+
+  it('ends poison on the ally who consumes it even if the enemy never acts', () => {
+    const card = line(['poisoner', 'gasman', 'ninja'])
+    const burst = position(2, US)
+    expect(card(1).grants[0]).toMatchObject({ through: burst, targets: [burst] })
+    expect(card(3).usedFoeDebuffs).toEqual([])
+  })
+
+  it('traces wet for its full duration and records which ally uses it', () => {
     const act = { name: '棒', wait: 2, magic: false, ops: [hit(8)] }
     const card = line(['hydromancer', 'oilman', 'stormcaller', 'warrior', 'lancer', 'archer'], {
       ...battle,
       forms: [{ ...target, acts: [act] }]
     })
-    expect(card(1).grants[0]).toMatchObject({ team: FOE, id: 'wet', through: position(4, FOE) })
+    expect(card(1).grants[0]).toEqual({
+      team: FOE,
+      id: 'wet',
+      through: position(5, US),
+      targets: [position(3, US)]
+    })
     expect(card(2, FOE).marks).toEqual([
       { team: FOE, id: 'wet', n: 4, used: false },
       { team: FOE, id: 'oil', n: 1, used: false }
     ])
     expect(card(3).marks).toEqual([])
+    expect(card(3).usedFoeDebuffs).toEqual([{ team: FOE, id: 'wet', n: 3, used: true }])
+    expect(card(5).usedFoeDebuffs).toEqual([])
     expect(card(4, FOE).marks.map(({ id }) => id)).toEqual(['wet', 'oil'])
     expect(card(6, FOE).marks.map(({ id }) => id)).toEqual(['oil'])
   })

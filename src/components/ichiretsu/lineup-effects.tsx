@@ -12,7 +12,9 @@ export function markLabel(mark: Mark) {
 }
 
 export function effectsText(card?: CardEffects) {
-  return card?.marks.length ? `。${card.marks.map(label).join('、')}` : ''
+  if (!card) return ''
+  const marks = card.marks.concat(card.usedFoeDebuffs)
+  return marks.length ? `。${marks.map(label).join('、')}` : ''
 }
 
 export function EffectStrip({
@@ -68,14 +70,8 @@ export function EffectStrip({
   )
 }
 
-export function EffectIcons({
-  card,
-  onPick
-}: {
-  card?: CardEffects
-  onPick: (mark: Mark) => void
-}) {
-  return card?.detailMarks.map((mark) => (
+export function EffectIcons({ marks, onPick }: { marks?: Mark[]; onPick: (mark: Mark) => void }) {
+  return marks?.map((mark) => (
     <button
       key={mark.id}
       type="button"

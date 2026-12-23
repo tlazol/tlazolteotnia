@@ -792,7 +792,7 @@ export function BattleScreen({
                     <div>
                       <div className="hi-detail__name">
                         <h3>{enemy.move.form.name}</h3>
-                        <EffectIcons card={selected} onPick={setStatus} />
+                        <EffectIcons marks={selected?.detailMarks} onPick={setStatus} />
                       </div>
                       <span className="hi-note">
                         {foeTiming(enemy.at)}　{enemy.move.act.name}
@@ -811,8 +811,14 @@ export function BattleScreen({
               <UnitDetail
                 key={unit.id}
                 unit={unit}
-                icons={<EffectIcons card={selected} onPick={setStatus} />}
+                icons={<EffectIcons marks={selected?.detailMarks} onPick={setStatus} />}
               >
+                {!!selected?.usedFoeDebuffs.length && (
+                  <div className="hi-detail__debuffs hi-note">
+                    技に影響する敵のデバフ
+                    <EffectIcons marks={selected.usedFoeDebuffs} onPick={setStatus} />
+                  </div>
+                )}
                 {phase === 'done' &&
                   last &&
                   last.result.log.map(

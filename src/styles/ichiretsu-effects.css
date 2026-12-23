@@ -96,19 +96,20 @@
   .hi-lineup .hi-line { --track: 16px }
   .hi-line .hi-effects { --badge: min(13px, 32cqw) }
 }
-.hi-detail__name {
+.hi-detail__name,
+.hi-detail__debuffs {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
 }
 .hi-detail__name h3 { margin-right: 3px; white-space: nowrap }
-.hi-detail__name .hi-effect {
+.hi-detail .hi-effect {
   --badge: 21px;
   min-height: 24px;
 }
 @container inspector (height < 220px) and (width >= 560px) {
-  .hi-detail__name { gap: 2px }
-  .hi-detail__name .hi-effect { --badge: 17px; min-height: 21px }
+  .hi-detail__name, .hi-detail__debuffs { gap: 2px }
+  .hi-detail .hi-effect { --badge: 17px; min-height: 21px }
 }
 .hi-line .is-foe .hi-grant > :nth-child(2) { display: none }

@@ -15,6 +15,7 @@ export type CardEffects = {
   index: number
   marks: Mark[]
   detailMarks: Mark[]
+  usedFoeDebuffs: Mark[]
   grants: EffectRange[]
 }
 
@@ -48,6 +49,7 @@ export function lineupEffects(log: readonly TurnLog[]) {
     const index = position(at, actor)
     const { before, used, given } = action
     const marks: Mark[] = []
+    const usedFoeDebuffs: Mark[] = []
     const grants: EffectRange[] = []
 
     ongoing = ongoing.filter((pending) => {
@@ -55,7 +57,9 @@ export function lineupEffects(log: readonly TurnLog[]) {
       const { team, id } = range
       const n = before[team][id]
       if (!n) return false
-      if (team !== actor) return true
+      // Enemy debuffs stay in range between enemy moves, even after the last one.
+      // Party effects still count allies only.
+      if (team === US && actor === FOE) return true
       if (onlyOnUse(team, id)) {
         if (!used[team][id]) return true
         // Repeated grants (e.g. a mimicked charge) are spent oldest first.
@@ -78,6 +82,10 @@ export function lineupEffects(log: readonly TurnLog[]) {
       if (n && (used[actor][id] || (id !== 'combo' && !onlyOnUse(actor, id))))
         marks.push({ team: actor, id, n, used: !!used[actor][id] })
 
+      const applied = used[FOE][id]
+      if (actor === US && applied && statuses[id].kind === 'debuff')
+        usedFoeDebuffs.push({ team: FOE, id, n: applied, used: true })
+
       for (const team of [US, FOE] as const) {
         const left = given[team][id]
         if (!left || !inLineup(team, id)) continue
@@ -94,6 +102,7 @@ export function lineupEffects(log: readonly TurnLog[]) {
       index,
       marks: marks.filter(({ team, id }) => inLineup(team, id)),
       detailMarks: marks,
+      usedFoeDebuffs,
       grants
     }
   }
