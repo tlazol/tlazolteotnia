@@ -16,7 +16,7 @@ export function stageProgress(best: Save['best']) {
   const cleared = stages.filter((stage) => best[stage.id]).length
   const upNext = stages.find((stage) => !best[stage.id])
   // Older saves may have gaps. A later win allows replays but cannot unlock another stage.
-  const canPlay = (stage: Stage) => stage === upNext || !!best[stage.id]
+  const canPlay = (stage: Stage) => stage.id === upNext?.id || !!best[stage.id]
   return { cleared, upNext, canPlay }
 }
 

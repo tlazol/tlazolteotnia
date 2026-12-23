@@ -19,7 +19,7 @@ import {
 
 // npm run ichiretsu -- [stage ids…] [--write]
 // Reports how hard each stage is. With --write, also saves the shortest line found:
-// the game shows its length, and the tests replay it.
+// the tests replay it and check its length.
 
 const solutionsFile = 'tests/fixtures/ichiretsu-solutions.json'
 const bestFile = 'src/lib/ichiretsu/best-turns.json'

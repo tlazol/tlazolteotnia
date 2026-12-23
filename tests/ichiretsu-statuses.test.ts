@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { eventText } from '#/lib/ichiretsu/describe'
-import { FOE, type Op, type StatusAmounts, simulate, US } from '#/lib/ichiretsu/engine'
+import { FOE, type Op, type Result, type StatusAmounts, simulate, US } from '#/lib/ichiretsu/engine'
 import { gain, heal, hit, inflict } from '#/lib/ichiretsu/units'
 
 const foe = { hp: 1000, name: '的', art: 'slime', acts: [] }
@@ -10,13 +10,23 @@ function fight(own: StatusAmounts, target: StatusAmounts, ...turns: Op[][]) {
   return simulate(battle, turns.map(skill), true)
 }
 
+// On a loss at the turn limit, the final strike takes exactly the HP left
+// after the ordinary attacks, counters, healing and status effects.
+function expectRemainingHp(result: Result, hp: number) {
+  expect(result.log.at(-1)?.events.slice(-2)).toMatchObject([
+    { type: 'act', team: FOE, final: true },
+    { type: 'hit', team: US, amount: hp, hp: 0 }
+  ])
+}
+
 describe('ichiretsu attack bonuses', () => {
   it('checks HP for each shot, including after a counter', () => {
     const result = fight({ opening: 1, vigor: 1, hunt: 1 }, { counter: 1 }, [
       hit(240, { times: 2 })
     ])
     // The first hit is (240 + 12) × 2. The second gets only the low-target-HP multiplier.
-    expect(result).toMatchObject({ dealt: 984, hp: 98 })
+    expect(result.dealt).toBe(984)
+    expectRemainingHp(result, 98)
   })
 
   it('decides single or multiple hits after doubling and adding the extra shot', () => {
@@ -87,8 +97,10 @@ describe('ichiretsu defences and action penalties', () => {
   it('damages each action, attack and successful buff grant separately', () => {
     const own = { haste: 1, curse: 1, insomnia: 1, backfire: 1 }
     const action = [gain('strength', 1), hit(2, { times: 3 })]
-    expect(fight(own, {}, action)).toMatchObject({ hp: 100 - (6 + 8 + 8) * 2, dealt: 21 })
-    expect(fight({ ...own, fear: 1 }, {}, action).hp).toBe(100 - (8 + 8) * 2)
+    const result = fight(own, {}, action)
+    expect(result.dealt).toBe(21)
+    expectRemainingHp(result, 100 - (6 + 8 + 8) * 2)
+    expectRemainingHp(fight({ ...own, fear: 1 }, {}, action), 100 - (8 + 8) * 2)
   })
 
   it('stops the remaining shots when a mine breaks an enemy form', () => {
@@ -114,7 +126,8 @@ describe('ichiretsu defences and action penalties', () => {
     const act = { name: '連続技', wait: 1, ...skill([gain('guard', 2), hit(50)]) }
     const first = { ...foe, hp: 6, start: { curse: 1 }, acts: [act] }
     const result = simulate({ hp: 100, rounds: 1, forms: [first, foe] }, [skill([])], true)
-    expect(result.log[0].after).toMatchObject({ hp: [100, 1000], form: 1 })
+    expectRemainingHp(result, 100)
+    expect(result.log[0].after).toMatchObject({ hp: [0, 1000], form: 1 })
   })
 })
 
@@ -133,15 +146,17 @@ describe('ichiretsu timers and healing', () => {
   it('clears a blood debt only if HP actually goes up', () => {
     const own = { debt: 12, mending: 2, grace: 2 }
     const result = fight(own, {}, [heal(5)], [hit(1)], [])
-    expect(result.hp).toBe(94)
+    expectRemainingHp(result, 94)
     expect(result.log[1].after.statuses[US].debt).toBeUndefined()
-    expect(fight({ ...own, noheal: 2 }, {}, [], [heal(10)]).hp).toBe(76)
+    expectRemainingHp(fight({ ...own, noheal: 2 }, {}, [], [heal(10)]), 76)
   })
 
   it('resolves delayed effects at the end of the last turn and respects time stop', () => {
     const own = { stop: 1, focus: 1, spring: 1, thirst: 1 }
     const turns = [[{ do: 'pay', n: 30 } as const], [hit(1)], [hit(2)]]
-    expect(fight(own, {}, ...turns)).toMatchObject({ hp: 82, dealt: 7 })
+    const result = fight(own, {}, ...turns)
+    expect(result.dealt).toBe(7)
+    expectRemainingHp(result, 82)
     expect(fight({ countdown: 1 }, {}, [hit(1)], [hit(2)], [hit(4)]).dealt).toBe(5)
   })
 

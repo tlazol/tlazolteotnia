@@ -1,5 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { matchesSkill, skillText, turnLines } from '#/lib/ichiretsu/describe'
+import { actionName, matchesSkill, skillText, turnLines } from '#/lib/ichiretsu/describe'
 import type { Battle, TurnLog } from '#/lib/ichiretsu/engine'
 import { getUnit, type Role, roles } from '#/lib/ichiretsu/units'
 import { FormInfo, UnitDetail } from './parts'
@@ -12,7 +12,7 @@ export function Window({
   wide = false
 }: {
   title: string
-  close: () => void
+  close?: () => void
   children: ReactNode
   wide?: boolean
 }) {
@@ -26,14 +26,16 @@ export function Window({
     <dialog
       className={wide ? 'hi-window is-wide' : 'hi-window'}
       aria-label={title}
+      closedby={close ? undefined : 'none'}
       ref={ref}
       onCancel={(event) => {
         event.stopPropagation()
-        close()
+        event.preventDefault()
+        close?.()
       }}
       onClick={(event) => {
         // Only a tap on the backdrop dismisses the window.
-        if (event.target !== event.currentTarget) return
+        if (!close || event.target !== event.currentTarget) return
         const box = event.currentTarget.getBoundingClientRect()
         if (
           event.clientX < box.left ||
@@ -46,9 +48,11 @@ export function Window({
     >
       <header>
         <h2>{title}</h2>
-        <button className="hi-tool" type="button" onClick={close} aria-label="閉じる">
-          ✕
-        </button>
+        {close && (
+          <button className="hi-tool" type="button" onClick={close} aria-label="閉じる">
+            ✕
+          </button>
+        )}
       </header>
       {children}
     </dialog>
@@ -172,7 +176,7 @@ export function Roster({
   const ids = (pool ?? order).filter((id) => {
     const unit = getUnit(id)
     if (role !== 'all' && role !== unit.role) return false
-    return !query || unit.name.includes(query) || matchesSkill(unit.ops, query)
+    return !query || actionName(unit).includes(query) || matchesSkill(unit.ops, query)
   })
   const full = order.length === limit
   function toggle(id: string) {
@@ -247,7 +251,7 @@ export function Roster({
                 <span>
                   <b>
                     {inLine && `${position + 1}. `}
-                    {unit.name}
+                    {actionName(unit)}
                   </b>
                   {skillText(unit.ops)}
                 </span>

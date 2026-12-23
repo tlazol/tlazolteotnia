@@ -60,11 +60,18 @@ export type Op =
   | { do: 'burst'; status: StatusId; power: number }
   | { do: 'forward'; n: number }
   | { do: 'delay'; n: number }
+  | { do: 'finish' }
   | { do: 'mimic' }
   | { do: 'if'; when: Condition; then: Op[]; else: Op[] }
 
 export type Skill = { ops: Op[]; magic: boolean }
 export type EnemyAct = Skill & { name: string; wait: number }
+export const finalStrike: EnemyAct = {
+  name: 'とどめの一撃',
+  wait: 0,
+  magic: false,
+  ops: [{ do: 'finish' }]
+}
 export type EnemyForm = {
   name: string
   art: string
@@ -96,7 +103,7 @@ export type Snapshot = {
   act: number
 }
 export type BattleEvent =
-  | { type: 'act'; team: Team; slot: number; name?: string; again?: boolean }
+  | { type: 'act'; team: Team; slot: number; name?: string; final?: boolean }
   | { type: 'blocked'; team: Team; by: StatusId }
   | {
       type: 'hit'
@@ -286,7 +293,7 @@ function resolveBattle(
     wait = spec.acts[0]?.wait ?? 0
   }
 
-  // Every loss of HP ends here, so falling, enduring and changing form have one rule.
+  // Ordinary damage can be endured. Only the final strike bypasses this rule.
   function lower(team: Team, amount: number) {
     if (over) return 0
     let taken = amount
@@ -663,6 +670,21 @@ function resolveBattle(
         case 'hit':
           attack(team, other, op)
           break
+        case 'finish': {
+          const amount = hp[other]
+          hp[other] = 0
+          say?.({
+            type: 'hit',
+            team: other,
+            amount,
+            hp: 0,
+            physical: true,
+            terms: ['防御不可'],
+            result: 'hit'
+          })
+          settle(other)
+          break
+        }
         case 'give':
           give(op.to === 'own' ? team : other, I[op.status], op.n)
           break
@@ -941,6 +963,12 @@ function resolveBattle(
     action = undefined
     if (!over) pass(FOE)
     if (!over) pass(US)
+    // Poison and counters can still win on the last turn. Only then does the
+    // enemy strike, outside its normal schedule and regardless of statuses.
+    if (!over && turn === total && !preview) {
+      say?.({ type: 'act', team: FOE, slot, name: finalStrike.name, final: true })
+      run(FOE, finalStrike.ops)
+    }
     if (effects) log.push({ slot, events, effects, after: snapshot() })
   }
 
@@ -959,7 +987,10 @@ function resolveBattle(
 }
 
 export function attacks(ops: Op[]): boolean {
-  return ops.some((op) =>
-    op.do === 'hit' ? true : op.do === 'if' ? attacks(op.then) || attacks(op.else) : false
+  return ops.some(
+    (op) =>
+      op.do === 'hit' ||
+      op.do === 'finish' ||
+      (op.do === 'if' && (attacks(op.then) || attacks(op.else)))
   )
 }
