@@ -79,7 +79,7 @@ export const stages: Stage[] = [
     id: '1-3',
     chapter: 0,
     name: '敵の番',
-    hint: '小鬼の攻撃までに障壁を張る。攻撃力アップが続く3手の間に2人とも攻撃する。',
+    hint: '小鬼の攻撃までに障壁を張る。僧侶の後の3人に、攻撃役を2人とも入れる。',
     pool: 'warrior lancer priest shieldbearer',
     battle: { hp: 24, rounds: 1, forms: [foe('小鬼', 'imp', 45, [act('こん棒', 2, [hit(26)])])] }
   }),
@@ -95,7 +95,7 @@ export const stages: Stage[] = [
     id: '1-5',
     chapter: 0,
     name: '毒と猛毒',
-    hint: '毒の強さは毎手1ずつ減るので、早めに倍にする。脆弱で毒のダメージも2倍になる。',
+    hint: '毒の強さは毎ターン1ずつ減るので、早めに倍にする。脆弱で毒のダメージも2倍になる。',
     pool: 'warrior wizard poisoner pharmacist snaker',
     battle: { hp: 30, rounds: 1, forms: [foe('大きのこ', 'mushroom', 130)] }
   }),
@@ -103,7 +103,7 @@ export const stages: Stage[] = [
     id: '1-6',
     chapter: 0,
     name: '門番オーガ',
-    hint: '4手目の大なぎ払いに守備アップを合わせる。騎士が攻撃すると「ためる」も消費する。',
+    hint: '4番目の味方が行動した後の大なぎ払いに守備アップを合わせる。騎士が攻撃すると「ためる」も消費する。',
     pool: 'warrior monk priest strategist mentor knight',
     battle: {
       hp: 30,
@@ -164,7 +164,7 @@ export const stages: Stage[] = [
     id: '2-4',
     chapter: 1,
     name: '金剛の防御',
-    hint: '爆弾を仕掛けてから4手後、敵が脆弱なら爆発のダメージが2倍になる。',
+    hint: '爆弾を仕掛けてから4ターン後、敵が脆弱なら爆発のダメージが2倍になる。',
     pool: 'warrior swordsman strategist bomber wizard priest',
     battle: {
       hp: 30,
@@ -320,7 +320,7 @@ export const stages: Stage[] = [
     id: '3-5',
     chapter: 2,
     name: '3匹の蜘蛛',
-    hint: '時止めの間は攻撃力アップや狂化の残り手数が減らない。強化を重ねて、続けて攻撃する。',
+    hint: '時止めの間は攻撃力アップや狂化の残りターンが減らない。強化を重ねて、続けて攻撃する。',
     pool: 'warrior swordsman duelist lancer monk priest beastmaster clockmaker bard wizard knight',
     pick: 7,
     battle: {
@@ -399,7 +399,7 @@ export const stages: Stage[] = [
     id: '4-1',
     chapter: 3,
     name: '山の巨人',
-    hint: '発動に数手かかる技は前半に使う。後半は攻撃役の直前に強化をまとめる。',
+    hint: '発動に数ターンかかる技は前半に使う。後半は攻撃役の直前に強化をまとめる。',
     pool: 'warrior swordsman monk samurai ninja assassin wizard stormcaller hydromancer sage thundersmith priest strategist mentor twins bard dancer drummer poisoner pharmacist bomber reaper knight shieldbearer',
     pick: 10,
     battle: {
@@ -418,7 +418,7 @@ export const stages: Stage[] = [
     id: '4-2',
     chapter: 3,
     name: '強化の解除',
-    hint: '「夜風」と「夜のとばり」の直後なら、次に強化を消されるまで4手使える。',
+    hint: '「夜風」と「夜のとばり」の直後なら、次に強化を消されるまで4ターン使える。',
     pool: 'warrior swordsman monk ninja duelist gunner berserker spellblade wizard warlock sage spiritist flamesmith oilman pyromancer priest strategist mentor fortuneteller twins bard dancer beastmaster locksmith plaguedoctor toxicologist gasman bomber pharmacist exorcist friar saint illusionist hypnotist contrarian thief',
     pick: 12,
     battle: {
@@ -452,7 +452,7 @@ export const stages: Stage[] = [
     id: '4-3',
     chapter: 3,
     name: '歩く城と城主',
-    hint: '「力」は手数が経っても減らない。「勅令」を防げば、1周目に増やした分が2周目も残る。',
+    hint: '「力」はターンが進んでも減らない。「勅令」を防げば、1周目に増やした分が2周目も残る。',
     pool: 'warrior swordsman monk dragoon duelist juggler shieldbreaker avenger lancer axeman wizard stormcaller hydromancer sage electrician thundersmith priest bannerman strategist drummer mentor twins bard clockmaker cook poisoner snaker pharmacist chronoburner gardener torturer knight shieldbearer friar thornknight dollmaker phoenix healer petrifier gravitist',
     pick: 10,
     battle: {
@@ -516,7 +516,7 @@ export const stages: Stage[] = [
     id: '5-1',
     chapter: 4,
     name: '万象王',
-    hint: '1つの姿を倒す目安は4手。味方の強化は次の姿に持ち越せる。敵に消されたり奪われたりする前に攻撃する。',
+    hint: '1つの姿を倒す目安は4ターン。味方の強化は次の姿に持ち越せる。敵に消されたり奪われたりする前に攻撃する。',
     pool: units.map((unit) => unit.id).join(' '),
     pick: 20,
     first:

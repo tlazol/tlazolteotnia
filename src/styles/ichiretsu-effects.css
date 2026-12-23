@@ -1,0 +1,123 @@
+/* Flags show the status a skill gives. Squares show the recipient's statuses. */
+.hi-lineup .hi-line {
+  --track: clamp(19px, min(3.3dvh, 10dvh / var(--rows)), 30px);
+  row-gap: calc(var(--gap) + var(--track));
+  padding-bottom: var(--track);
+}
+.hi-grant,
+.hi-effects {
+  --badge: clamp(13px, min(21cqw, 2.5dvh), 20px);
+  font-size: clamp(10px, calc(var(--badge) * 0.74), 14px);
+  font-weight: 700;
+  line-height: 1;
+}
+.hi-grant > span,
+.hi-effect b {
+  background: var(--gold);
+  color: var(--ink);
+}
+.hi-grant > [data-kind="debuff"],
+.hi-effect b[data-kind="debuff"] {
+  background: var(--violet);
+  color: white;
+}
+.hi-grant {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  filter: drop-shadow(0 1px 0 #07132dbb);
+}
+.hi-grant > span {
+  display: grid;
+  place-items: center;
+  width: calc(var(--badge) + 5px);
+  height: var(--badge);
+  padding-right: 3px;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 0 100%);
+}
+.hi-effects {
+  --tint: var(--gold);
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  width: 100%;
+  height: var(--track);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--paper);
+  isolation: isolate;
+}
+.hi-effects[data-kind="debuff"] { --tint: #c59aff }
+.hi-line .hi-card:has([data-link]):hover:not(:disabled) { translate: none }
+.hi-effects[data-dim] { opacity: 0.35 }
+.hi-effects[data-link]::before {
+  content: "";
+  position: absolute;
+  inset-inline: calc(var(--gap) / -2 - 0.5px);
+  height: 3px;
+  background: var(--tint);
+  box-shadow: 0 1px 1px var(--deep);
+  z-index: -1;
+}
+.hi-effects[data-link="start"]::before { left: 50% }
+.hi-effects[data-link="end"]::before { right: 50% }
+.hi-effects__arrow {
+  padding: 0 2px;
+  color: var(--ink);
+  background: var(--tint);
+  font-size: var(--badge);
+  border-radius: 2px;
+}
+.hi-effect {
+  display: flex;
+  align-items: center;
+}
+.hi-effect b {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--badge);
+  height: var(--badge);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--deep), 0 2px 0 var(--deep);
+}
+.hi-effects:has(> :nth-child(4)) { --badge: clamp(12px, (100cqw - 18px) / 4, 20px) }
+.hi-effects:has(> :nth-child(5)) .hi-effect:nth-child(n+4) { display: none }
+.hi-effects:has(> :nth-child(5))::after { content: "＋" }
+@container (width < 78px) {
+  .hi-effects:has(> :nth-child(3)) { --badge: clamp(12px, (100cqw - 16px) / 3, 17px) }
+  .hi-effects:has(> :nth-child(4)) .hi-effect:nth-child(n+3) { display: none }
+  .hi-effects:has(> :nth-child(4))::after { content: "＋" }
+}
+@container (width < 56px) {
+  .hi-effects { gap: 1px }
+  .hi-effects:has(> :nth-child(2)) { --badge: clamp(11px, (100cqw - 12px) / 2, 15px) }
+  .hi-effects:has(> :nth-child(3)) .hi-effect:nth-child(n+2) { display: none }
+  .hi-effects:has(> :nth-child(3))::after { content: "＋" }
+  .hi-grant > span + span { display: none }
+}
+@media (max-height: 560px) {
+  .hi-lineup .hi-line { --track: 16px }
+  .hi-line .hi-card .hi-effects { --badge: min(13px, 32cqw); top: calc(100% + 1px) }
+}
+.hi-detail__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hi-detail__name h3 { margin-right: 3px; white-space: nowrap }
+.hi-detail__name .hi-effect {
+  --badge: 21px;
+  min-height: 24px;
+  font-size: 14px;
+  line-height: 1;
+}
+@container inspector (height < 220px) and (width >= 560px) {
+  .hi-detail__name { gap: 2px }
+  .hi-detail__name .hi-effect { --badge: 17px; font-size: 12px; min-height: 21px }
+}
+.hi-line .is-foe .hi-grant > span + span { display: none }

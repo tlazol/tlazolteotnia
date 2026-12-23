@@ -4,7 +4,9 @@ import {
   elementNames,
   type Op,
   type Scale,
-  type Target
+  type Target,
+  type Team,
+  US
 } from './engine.ts'
 import { amountText, type StatusId, statuses } from './statuses.ts'
 
@@ -21,12 +23,37 @@ function scaleText(scale: Scale, { own, foe }: Voice) {
     foeDebuffs: `${foe}の弱体1種につき`,
     ownBuffs: `${own}の強化1種につき`,
     lost: `${own}が失ったHP10につき`,
-    turn: '1手目から毎手',
-    left: 'この後の1手につき',
+    turn: '1ターン目から毎ターン',
+    left: 'この後の1ターンにつき',
     combo: 'コンボ1につき',
     barrier: `${own}の障壁1につき`
   }
   return `${basis[scale.by]}＋${scale.add}`
+}
+
+// On a card the remaining count includes the current ally. A skill description
+// looks forward from the ally who grants the effect.
+export function remainingText(team: Team, id: StatusId, n: number) {
+  const status = statuses[id]
+  if (status.decay !== 'turn') return amountText(id, n)
+  return team === US && status.kind === 'buff' ? `残り${n}人分` : `残り${n}ターン`
+}
+
+function grantText(recipient: string, id: StatusId, n: number) {
+  const status = statuses[id]
+  if (status.decay === 'stack') return `${recipient}の${status.name}＋${n}`
+  if (recipient === '味方' && status.kind === 'buff') {
+    if (id === 'charge' && n === 1) return status.text
+    if (status.decay === 'turn') {
+      const next = `次の${n}人`
+      if (id === 'might' || id === 'arcana') return `${next}は${status.text}`
+      if (id === 'truesight' || id === 'pierce') return `${next}の攻撃が${status.name}`
+      // Defences already apply if the enemy strikes right after this skill.
+      if (status.family === '守り') return `味方に${status.name}（${next}まで）`
+      return `${next}に${status.name}`
+    }
+  }
+  return `${recipient}に${status.name} ${amountText(id, n)}`
 }
 
 function conditionText(when: Condition, voice: Voice) {
@@ -51,12 +78,8 @@ function opText(op: Op, voice: Voice): string {
         extras.length ? `（${extras.join('、')}）` : ''
       }`
     }
-    case 'give': {
-      const status = statuses[op.status]
-      return status.decay === 'stack'
-        ? `${side(op.to)}の${status.name}＋${op.n}`
-        : `${side(op.to)}に${status.name} ${amountText(op.status, op.n)}`
-    }
+    case 'give':
+      return grantText(side(op.to), op.status, op.n)
     case 'heal':
       return `${voice.own}のHPを${op.n}回復`
     case 'pay':
@@ -74,15 +97,17 @@ function opText(op: Op, voice: Voice): string {
     case 'swap':
       return '敵と味方の状態をすべて入れ替える'
     case 'extend':
-      return `${side(op.to)}の${op.to === 'own' ? '強化' : '弱体'}の残り手数を${op.n}手延長`
+      return op.to === 'own'
+        ? `${voice.own}の強化を${op.n}${voice === ally ? '人分' : 'ターン'}延長`
+        : `${voice.foe}の弱体を${op.n}ターン延長`
     case 'double':
       return `${side(op.to)}の${op.statuses.map((id) => statuses[id].name).join('・')}を2倍（${op.statuses.length > 1 ? '各' : ''}＋${op.most}まで）`
     case 'burst':
       return `${voice.foe}の${statuses[op.status].name}を全消費（1につき${op.power}ダメージ）`
     case 'forward':
-      return `${voice.foe}の状態だけを${op.n}手進める`
+      return `${voice.foe}の状態だけを${op.n}ターン進める`
     case 'delay':
-      return `${voice.foe}の次の行動を${op.n}手遅らせる`
+      return `${voice.foe}の次の行動を${op.n}ターン遅らせる`
     case 'mimic':
       return '直前の味方の技を使う'
     case 'if':

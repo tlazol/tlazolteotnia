@@ -1,17 +1,43 @@
 import { describe, expect, it } from 'vitest'
-import { enemyActText, eventText, mentioned, skillText, turnLines } from '#/lib/ichiretsu/describe'
-import { simulate } from '#/lib/ichiretsu/engine'
-import { gain, heal, hit, inflict } from '#/lib/ichiretsu/units'
+import {
+  enemyActText,
+  eventText,
+  mentioned,
+  remainingText,
+  skillText,
+  turnLines
+} from '#/lib/ichiretsu/describe'
+import { FOE, simulate, US } from '#/lib/ichiretsu/engine'
+import { gain, getUnit, heal, hit, inflict } from '#/lib/ichiretsu/units'
 
 describe('ichiretsu descriptions', () => {
   it('keeps the player perspective and distinguishes turns, uses and strength', () => {
     const ops = [heal(6), gain('guard', 3), gain('evade', 2), inflict('poison', 5)]
     expect(skillText(ops)).toBe(
-      '味方のHPを6回復 → 味方に守備アップ 3手 → 味方に回避 2回 → 敵の毒＋5'
+      '味方のHPを6回復 → 味方に守備アップ（次の3人まで） → 味方に回避 2回 → 敵の毒＋5'
     )
     expect(enemyActText(ops)).toBe(
-      '敵のHPを6回復 → 敵に守備アップ 3手 → 敵に回避 2回 → 味方の毒＋5'
+      '敵のHPを6回復 → 敵に守備アップ 3ターン → 敵に回避 2回 → 味方の毒＋5'
     )
+  })
+
+  it('counts the next allies for boosts and the next attack for charge', () => {
+    const skill = (id: string) => skillText(getUnit(id).ops)
+    expect(skill('priest')).toBe('次の3人は物理攻撃のダメージが2倍')
+    expect(skill('falconer')).toBe('物理 5（必中） → 次の4人の攻撃が必中')
+    expect(skill('mentor')).toBe('次の攻撃のダメージが3倍')
+    expect(skill('hydromancer')).toBe('味方のHPを6回復 → 敵に水ぬれ 4ターン')
+    expect(skill('mercenary')).toBe('物理 22 → 味方に脱力 2ターン')
+    expect(enemyActText([inflict('weak', 3)])).toBe('味方に脱力 3ターン')
+  })
+
+  it('includes the current ally in remaining counts and preserves uses and stacks', () => {
+    expect(remainingText(US, 'might', 1)).toBe('残り1人分')
+    expect(remainingText(FOE, 'might', 3)).toBe('残り3ターン')
+    expect(remainingText(FOE, 'wet', 2)).toBe('残り2ターン')
+    expect(remainingText(US, 'charge', 1)).toBe('1回')
+    expect(remainingText(FOE, 'evade', 6)).toBe('6回')
+    expect(remainingText(US, 'strength', 4)).toBe('4')
   })
 
   it('explains attack properties even when they do not grant a status', () => {

@@ -1,19 +1,22 @@
-import type { ReactNode } from 'react'
-import { enemyActText, mentioned, skillText } from '#/lib/ichiretsu/describe'
+import { Fragment, type ReactNode, useId } from 'react'
+import { mentioned, remainingText, skillText } from '#/lib/ichiretsu/describe'
 import {
   type EnemyForm,
   elementNames,
   type Nature,
-  type StatusAmounts
+  type StatusAmounts,
+  type Team
 } from '#/lib/ichiretsu/engine'
 import { amountText, type StatusId, statuses, statusIds } from '#/lib/ichiretsu/statuses'
 import { roles, type Unit } from '#/lib/ichiretsu/units'
 import { FoeSprite, Sprite } from './sprite'
 
 export function StatusChips({
+  team,
   amounts,
   onPick
 }: {
+  team: Team
   amounts: StatusAmounts
   onPick: (id: StatusId) => void
 }) {
@@ -26,7 +29,7 @@ export function StatusChips({
             type="button"
             className={`hi-chip is-${statuses[id].kind}`}
             onClick={() => onPick(id)}
-            aria-label={`${statuses[id].name} ${amountText(id, amounts[id] ?? 0)}`}
+            aria-label={`${statuses[id].name} ${remainingText(team, id, amounts[id] ?? 0)}`}
             title={`${statuses[id].name}　${statuses[id].text}`}
           >
             <span>{statuses[id].mark}</span>
@@ -52,6 +55,18 @@ export function HealthBar({ value, max, label }: { value: number; max: number; l
   )
 }
 
+function StatusName({ id }: { id: StatusId }) {
+  const status = statuses[id]
+  return (
+    <span className="hi-status-name">
+      <span className={`hi-chip is-${status.kind}`} aria-hidden="true">
+        <span>{status.mark}</span>
+      </span>
+      {status.name}
+    </span>
+  )
+}
+
 export function Glossary({ ids }: { ids: readonly StatusId[] }) {
   if (!ids.length) return null
   return (
@@ -59,10 +74,7 @@ export function Glossary({ ids }: { ids: readonly StatusId[] }) {
       {ids.map((id) => (
         <div key={id}>
           <dt>
-            <span className={`hi-chip is-${statuses[id].kind}`} aria-hidden="true">
-              <span>{statuses[id].mark}</span>
-            </span>
-            {statuses[id].name}
+            <StatusName id={id} />
           </dt>
           <dd>{statuses[id].text}</dd>
         </div>
@@ -80,7 +92,18 @@ function RoleTag({ unit }: { unit: Unit }) {
   )
 }
 
-export function UnitDetail({ unit, children }: { unit: Unit; children?: ReactNode }) {
+export function UnitDetail({
+  unit,
+  icons,
+  children
+}: {
+  unit: Unit
+  icons?: ReactNode
+  children?: ReactNode
+}) {
+  const skill = skillText(unit.ops)
+  const ids = mentioned(unit.ops)
+  const explained = ids.length === 1 && skill.includes(statuses[ids[0]].text)
   return (
     <section className="hi-detail" aria-live="polite">
       <div className="hi-detail__head">
@@ -88,13 +111,19 @@ export function UnitDetail({ unit, children }: { unit: Unit; children?: ReactNod
           <Sprite id={unit.id} />
         </div>
         <div>
-          <h3>{unit.name}</h3>
+          <div className="hi-detail__name">
+            <h3>{unit.name}</h3>
+            {icons}
+          </div>
           <RoleTag unit={unit} />
         </div>
       </div>
-      <p className="hi-detail__skill">{skillText(unit.ops)}</p>
+      <p className="hi-detail__skill">
+        {explained && <StatusName id={ids[0]} />}
+        {skill}
+      </p>
       {children}
-      <Glossary ids={mentioned(unit.ops)} />
+      {!explained && <Glossary ids={ids} />}
     </section>
   )
 }
@@ -103,52 +132,37 @@ const natureName = (nature: Nature) => (nature === 'physical' ? '物理' : eleme
 
 export function FormInfo({ form }: { form: EnemyForm }) {
   const start = statusIds.filter((id) => form.start?.[id])
+  const prefix = useId()
   return (
-    <>
-      <div className="hi-form">
-        <FoeSprite art={form.art} />
-        <h3>
-          {form.name} <small>HP {form.hp}</small>
-        </h3>
-        {form.weak || form.resist ? (
-          <p>
-            {form.weak ? `弱点 ${form.weak.map(natureName).join('・')}（2倍）　` : ''}
-            {form.resist ? `耐性 ${form.resist.map(natureName).join('・')}（半減）` : ''}
-          </p>
-        ) : null}
-        {start.length ? (
-          <p className="hi-initial">
-            <b>初期状態</b>
-            {start.map((id) => (
-              <span key={id}>
-                {statuses[id].name} {amountText(id, form.start?.[id] ?? 0)}
-              </span>
-            ))}
-          </p>
-        ) : null}
-        {form.acts.length ? (
-          <ol>
-            {form.acts.map((act, i) => (
-              <li key={i}>
-                <b>
-                  {act.wait}手{form.acts.length === 1 ? 'ごと' : '後'}
-                </b>
-                <span>
-                  <strong>
-                    {act.name}
-                    {act.magic && '（魔法）'}
-                  </strong>
-                  {enemyActText(act.ops)}
+    <div className="hi-form">
+      <FoeSprite art={form.art} />
+      <h3>
+        {form.name} <small>HP {form.hp}</small>
+      </h3>
+      {form.weak || form.resist ? (
+        <p>
+          {form.weak ? `弱点 ${form.weak.map(natureName).join('・')}（2倍）　` : ''}
+          {form.resist ? `耐性 ${form.resist.map(natureName).join('・')}（半減）` : ''}
+        </p>
+      ) : null}
+      {start.length ? (
+        <fieldset className="hi-initial">
+          <legend>初期状態</legend>
+          {start.map((id) => (
+            <Fragment key={id}>
+              <button type="button" popoverTarget={`${prefix}-${id}`}>
+                <span className={`hi-chip is-${statuses[id].kind}`} aria-hidden="true">
+                  <span>{statuses[id].mark}</span>
                 </span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p>敵の行動なし</p>
-        )}
-        {form.acts.length > 1 && <p className="hi-note">上から順に繰り返す。手数は行動の間隔。</p>}
-      </div>
-      <Glossary ids={[...new Set([...start, ...form.acts.flatMap((act) => mentioned(act.ops))])]} />
-    </>
+                {statuses[id].name} {amountText(id, form.start?.[id] ?? 0)}
+              </button>
+              <span className="hi-initial-tip" id={`${prefix}-${id}`} popover="auto">
+                {statuses[id].text}
+              </span>
+            </Fragment>
+          ))}
+        </fieldset>
+      ) : null}
+    </div>
   )
 }

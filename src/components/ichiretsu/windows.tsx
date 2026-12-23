@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { skillText, turnLines } from '#/lib/ichiretsu/describe'
+import { mentioned, skillText, turnLines } from '#/lib/ichiretsu/describe'
 import type { Battle, TurnLog } from '#/lib/ichiretsu/engine'
+import { statuses } from '#/lib/ichiretsu/statuses'
 import { getUnit, type Role, roles } from '#/lib/ichiretsu/units'
 import { FormInfo, UnitDetail } from './parts'
 import { Sprite } from './sprite'
@@ -64,7 +65,7 @@ function Pager({
   at: number
   count: number
   change: (at: number) => void
-  unit: '手' | '形態'
+  unit: 'ターン' | '形態'
 }) {
   if (count <= 1) return null
   return (
@@ -73,7 +74,9 @@ function Pager({
         ‹ 前へ
       </button>
       <span aria-live="polite">
-        {unit === '手' ? `${at + 1}手目 / 全${count}手` : `第${at + 1}形態 / 全${count}形態`}
+        {unit === 'ターン'
+          ? `${at + 1}ターン目 / 全${count}ターン`
+          : `第${at + 1}形態 / 全${count}形態`}
       </span>
       <button type="button" className="hi-tool" onClick={() => change((at + 1) % count)}>
         次へ ›
@@ -122,7 +125,7 @@ export function RecordBook({
   const names = battle.forms.map((form) => form.name)
   return (
     <Window title="戦闘記録" close={close}>
-      <Pager unit="手" at={index} count={log.length} change={setIndex} />
+      <Pager unit="ターン" at={index} count={log.length} change={setIndex} />
       <section className="hi-info" key={index}>
         <h3>
           <Sprite id={id} />
@@ -170,7 +173,12 @@ export function Roster({
   const ids = (pool ?? order).filter((id) => {
     const unit = getUnit(id)
     if (role !== 'all' && role !== unit.role) return false
-    return !query || unit.name.includes(query) || skillText(unit.ops).includes(query)
+    return (
+      !query ||
+      unit.name.includes(query) ||
+      skillText(unit.ops).includes(query) ||
+      mentioned(unit.ops).some((id) => statuses[id].name.includes(query))
+    )
   })
   const full = order.length === limit
   function toggle(id: string) {

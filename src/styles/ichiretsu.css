@@ -1,6 +1,7 @@
 @import "./ichiretsu-title.css";
 @import "./ichiretsu-stages.css";
 @import "./ichiretsu-codex.css";
+@import "./ichiretsu-effects.css";
 
 .hi {
   --deep: #08182f;
@@ -268,9 +269,24 @@
   margin-bottom: var(--footroom);
   z-index: 1;
 }
+.hi-field__enemy,
 .hi-field__pops {
   position: absolute;
   inset: var(--headroom) 0 0;
+}
+.hi-field__enemy { overflow: clip }
+.hi-field__enemy button {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+}
+.hi-field__enemy button:empty {
+  visibility: hidden;
+  top: 0;
+  left: 0;
+  translate: -50% -100%;
+}
+.hi-field__pops {
   z-index: 1;
   pointer-events: none;
 }
@@ -413,17 +429,21 @@
   font-variant-numeric: tabular-nums;
 }
 .hi-chips:empty { display: none }
-.hi-fallback .hi-foe {
-  position: absolute;
-  top: calc(var(--headroom) + 4px);
+.hi-field__enemy button:not(:empty) {
+  top: 4px;
   left: 66%;
   translate: -50% 0;
-  width: 40%;
-  height: calc((100% - var(--headroom)) * 0.6);
+  width: max-content;
+  max-width: 40%;
+  height: 60%;
+}
+.hi-field__enemy .hi-foe {
+  display: block;
+  height: 100%;
   object-fit: contain;
   object-position: center top;
 }
-.hi-fallback > div {
+.hi-fallback {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   position: absolute;
@@ -699,8 +719,6 @@
 }
 .hi-card.is-foe:not(:disabled) { cursor: pointer }
 .hi-card.is-foe::after { display: none }
-.hi-card.is-foe .hi-card__number { background: #7a1e2c; z-index: 1 }
-.hi-card.is-foe .hi-card__number span { display: none }
 .hi-card__name[data-long="6"] { font-size: min(15.5cqw, 13px) }
 .hi-card .hi-foe {
   width: 87%;
@@ -709,16 +727,6 @@
   object-fit: contain;
   pointer-events: none;
   filter: drop-shadow(0 2px 0 #451425);
-}
-@container (height >= 62px) and (width >= 46px) {
-  .hi-line .hi-card.is-foe { grid-template-rows: auto minmax(0, 1fr) auto }
-  .hi-card.is-foe .hi-card__number {
-    position: static;
-    background: transparent;
-    font-size: clamp(10px, 17cqw, 13px);
-    padding: 0;
-  }
-  .hi-card.is-foe .hi-card__number span { display: inline }
 }
 .hi-card.is-foe[data-state="acting"] {
   background: linear-gradient(#d55741, #872038);
@@ -850,6 +858,15 @@
   .hi-actions .hi-button { font-size: 12px; padding-inline: 2px }
   .hi-actions .hi-fight { font-size: 17px }
 }
+/* Reserve the same space for short and long skills so the field stays still. */
+@media (max-width: 419px) {
+  .hi-battle[data-phase="play"] .hi-caption {
+    height: 4.1em;
+    font-size: clamp(12px, 3.5vw, 13px);
+    line-height: 1.35;
+  }
+  .hi-caption p b { display: block; margin-right: 0 }
+}
 @media (min-width: 560px) and (max-height: 620px) {
   .hi-battle .hi-bar { height: 40px }
   .hi-caption { height: 32px; font-size: 12px }
@@ -868,8 +885,8 @@
 }
 @media (min-width: 560px) and (max-height: 620px) and (min-aspect-ratio: 3/2) {
   .hi-battle { --headroom: 4px; --footroom: 0px }
-  .hi-fallback .hi-foe { left: 55%; width: 26% }
-  .hi-fallback > div { left: 28%; width: min(30%, 25dvh) }
+  .hi-field__enemy button:not(:empty) { left: 55%; max-width: 26% }
+  .hi-fallback { left: 28%; width: min(30%, 25dvh) }
   .hi-plate.is-foe, .hi-plate.is-party {
     top: 20%;
     left: auto;
@@ -953,26 +970,24 @@
   gap: 8px;
   font-size: 13px;
 }
-.hi-glossary dt {
+.hi-status-name {
   display: flex;
   align-items: center;
   gap: 7px;
+  font-size: 13px;
   font-weight: 700;
 }
-.hi-glossary dt .hi-chip {
+.hi-status-name .hi-chip {
   height: 20px;
 }
-.hi-glossary dt .hi-chip > span {
+.hi-status-name .hi-chip > span {
   width: 20px;
   font-size: 12px;
-}
-.hi-glossary dt small {
-  color: var(--soft);
-  font-weight: 400;
 }
 .hi-glossary dd {
   padding-left: 27px;
 }
+.hi-form { display: flow-root }
 .hi-form h3 {
   font: 800 17px / 1.5 var(--display);
 }
@@ -980,27 +995,55 @@
   margin-left: 6px;
   color: #ff9a86;
 }
-.hi-form p,
-.hi-form ol {
+.hi-form p {
   margin-bottom: 8px;
   font-size: 13px;
 }
-.hi-form .hi-initial {
+.hi-initial {
+  anchor-name: --hi-initial;
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 0.8em;
+  column-gap: 14px;
+  margin-top: 3px;
 }
-.hi-initial b { color: var(--soft) }
-.hi-form li {
-  display: grid;
-  grid-template-columns: 4.5em 1fr;
-  gap: 5px;
+.hi-initial button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  font-size: 14px;
+  white-space: nowrap;
 }
-.hi-form li + li { margin-top: 8px }
-.hi-form li span { color: var(--soft) }
-.hi-form li strong { display: block; color: var(--paper) }
-.hi-form li b {
-  color: #ff9a86;
+.hi-initial button:focus-visible { outline-offset: 0 }
+.hi-initial button:hover { color: var(--gold-pale) }
+.hi-initial button:has(+ :popover-open) {
+  anchor-name: --hi-picked;
+  color: var(--gold);
+}
+.hi-initial .hi-chip { height: 22px }
+.hi-initial-tip {
+  width: max-content;
+  max-width: min(22em, 84vw);
+  padding: 6px 10px;
+  border: 1px solid var(--gold);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 2px 6px #06122c99;
+  font-size: 13px;
+  line-height: 1.5;
+}
+@supports (top: anchor(bottom)) {
+  .hi-initial-tip {
+    inset: auto;
+    margin: 0;
+    top: calc(anchor(--hi-initial bottom) + 2px);
+    left: anchor(--hi-picked left);
+    position-try-fallbacks: --hi-tip-start;
+  }
+}
+@position-try --hi-tip-start {
+  left: anchor(--hi-initial left);
 }
 .hi-ghost {
   position: fixed;
@@ -1082,7 +1125,7 @@
   font-weight: 700;
 }
 .hi-info .hi-sprite { width: 52px; margin-right: 8px }
-.hi-info ul, .hi-form ol {
+.hi-info ul {
   clear: both;
   margin: 10px 0;
   padding: 8px 12px;
@@ -1099,7 +1142,7 @@
   gap: 8px;
 }
 .hi-pager span { min-width: 7em; text-align: center; font-size: clamp(12px, 3.5vw, 14px) }
-.hi-pager .hi-tool { min-width: 68px }
+.hi-pager .hi-tool { min-width: min(17vw, 68px) }
 .hi-result {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1112,7 +1155,7 @@
   font-size: clamp(11px, 3.4vw, 14px);
 }
 .hi-result dd {
-  font-size: clamp(21px, 6vw, 28px);
+  font-size: clamp(18px, 6vw, 28px);
   font-weight: 700;
 }
 .hi-result > div:first-child dd, .hi-defeat b { color: var(--gold-pale) }
@@ -1214,10 +1257,8 @@
 }
 .hi-share { user-select: text; -webkit-user-select: text }
 @media (max-height: 600px) {
-  .hi-info, .hi-info .hi-glossary { line-height: 1.35 }
+  .hi-info { line-height: 1.35 }
   .hi-info .hi-note { font-size: 12px }
-  .hi-info .hi-form ol { margin-block: 5px; padding: 5px; line-height: 1.4 }
-  .hi-info .hi-glossary { gap: 4px }
 }
 @media (max-height: 520px) and (min-width: 560px) {
   .hi-window:has(> .hi-info, > .hi-detail) { width: min(94vw, 800px) }
@@ -1226,7 +1267,7 @@
     top: 10px;
     right: 64px;
   }
-  .hi-info:has(.hi-glossary), .hi-detail:has(.hi-glossary) {
+  .hi-detail:has(.hi-glossary) {
     display: grid;
     align-items: start;
     grid-template-columns: 1fr 1fr;

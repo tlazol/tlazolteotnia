@@ -100,7 +100,7 @@ export function StageSelect({
               {save.best[stage.id] ? (
                 <span className="hi-encounter__record">
                   <span>自己ベスト </span>
-                  {save.best[stage.id]}手
+                  {save.best[stage.id]}ターン
                 </span>
               ) : null}
             </a>

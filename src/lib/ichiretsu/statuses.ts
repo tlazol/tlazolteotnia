@@ -40,7 +40,7 @@ const table = {
   pierce: s('貫通', '貫', 'buff', 'turn', '攻撃', '守備アップ・結界・障壁を無視して攻撃'),
   truesight: s('必中', '必', 'buff', 'turn', '攻撃', '回避と暗闇を無視して攻撃'),
   desperation: s('背水', '背', 'buff', 'turn', '攻撃', 'HPが半分以下なら攻撃で与えるダメージが2倍'),
-  momentum: s('高揚', '昂', 'buff', 'turn', '攻撃', '毎手、力が1増える'),
+  momentum: s('高揚', '昂', 'buff', 'turn', '攻撃', '毎ターン、力が1増える'),
   drain: s('吸血', '吸', 'buff', 'turn', '攻撃', '攻撃1発ごとに、与えたダメージの半分だけHPを回復'),
   toxic: s('毒の刃', '刃', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに相手の毒が2増える'),
   combo: s(
@@ -78,7 +78,7 @@ const table = {
   ),
   cap: s('金剛', '金', 'buff', 'turn', '守り', `攻撃1発で受けるダメージの上限は${HIT_CAP}`),
   endure: s('食いしばり', '耐', 'buff', 'use', '守り', 'HPが0になるとき、1だけ残る'),
-  regen: s('再生', '癒', 'buff', 'turn', '守り', '毎手、HPを4回復'),
+  regen: s('再生', '癒', 'buff', 'turn', '守り', '毎ターン、HPを4回復'),
   immunity: s('加護', '加', 'buff', 'use', '守り', '弱体を1回防ぐ'),
   rage: s('激怒', '怒', 'buff', 'turn', '守り', '攻撃を1発受けるたびに力が2増える'),
   link: s('道連れ', '縁', 'buff', 'turn', '守り', '受けたダメージを相手にも与える'),
@@ -99,7 +99,7 @@ const table = {
     'buff',
     'turn',
     '行動',
-    '他の状態の残り手数と毎手の効果が止まる。敵にかかると次の行動までの手数も減らない'
+    '他の状態の残りターンが減らず、毎ターンの効果も止まる。敵にかかると次の行動までのカウントも止まる'
   ),
   // ---- Debuffs: attack and defence
   weak: s('脱力', '脱', 'debuff', 'turn', '攻撃', '攻撃で与えるダメージが半分'),
@@ -131,7 +131,7 @@ const table = {
     'debuff',
     'stack',
     '継続',
-    '毎手、毒の強さと同じダメージを受け、強さが1減る'
+    '毎ターン、毒の強さと同じダメージを受け、強さが1減る'
   ),
   venom: s(
     '猛毒',
@@ -139,7 +139,7 @@ const table = {
     'debuff',
     'stack',
     '継続',
-    '毎手、猛毒の強さと同じダメージを受け、強さが1増える'
+    '毎ターン、猛毒の強さと同じダメージを受け、強さが1増える'
   ),
   burn: s(
     'やけど',
@@ -147,7 +147,7 @@ const table = {
     'debuff',
     'turn',
     '継続',
-    `毎手${BURN_DAMAGE}ダメージを受ける。与える物理ダメージが半分`
+    `毎ターン${BURN_DAMAGE}ダメージを受ける。与える物理ダメージが半分`
   ),
   bleed: s(
     '出血',
@@ -171,17 +171,17 @@ const table = {
     'debuff',
     'turn',
     '継続',
-    `毎手${LEECH_DAMAGE}ダメージを受け、相手のHPが${LEECH_DAMAGE}回復`
+    `毎ターン${LEECH_DAMAGE}ダメージを受け、相手のHPが${LEECH_DAMAGE}回復`
   ),
-  plague: s('疫病', '疫', 'debuff', 'turn', '継続', '毎手、受けている弱体1種類につき3ダメージ'),
-  bomb: s('爆弾', '爆', 'debuff', 'turn', '仕掛け', `残り手数が0になると${BOMB_DAMAGE}ダメージ`),
+  plague: s('疫病', '疫', 'debuff', 'turn', '継続', '毎ターン、受けている弱体1種類につき3ダメージ'),
+  bomb: s('爆弾', '爆', 'debuff', 'turn', '仕掛け', `残りターンが0になると${BOMB_DAMAGE}ダメージ`),
   doom: s(
     '死の宣告',
     '死',
     'debuff',
     'turn',
     '仕掛け',
-    '残り手数が0になると、味方はHPをすべて失い、敵は残りHPの半分を失う'
+    '残りターンが0になると、味方はHPをすべて失い、敵は残りHPの半分を失う'
   ),
   noheal: s('禁癒', '禁', 'debuff', 'turn', '継続', 'HPを回復できない'),
   undead: s(
@@ -263,4 +263,4 @@ export const opposites: readonly (readonly [StatusId, StatusId])[] = [
 ]
 
 export const amountText = (id: StatusId, n: number) =>
-  statuses[id].decay === 'turn' ? `${n}手` : statuses[id].decay === 'use' ? `${n}回` : `${n}`
+  statuses[id].decay === 'turn' ? `${n}ターン` : statuses[id].decay === 'use' ? `${n}回` : `${n}`

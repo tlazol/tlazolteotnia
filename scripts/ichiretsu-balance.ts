@@ -78,7 +78,7 @@ function study(stage: Stage) {
     [
       stage.id,
       stage.name.padEnd(9, '　'),
-      result.won ? `最短${result.turns}/${stage.pick * stage.battle.rounds}手` : '解なし',
+      result.won ? `最短${result.turns}/${stage.pick * stage.battle.rounds}ターン` : '解なし',
       `でたらめ${(share * 100).toFixed(2)}%`,
       `素朴${(naiveWins(stage, random) * 100).toFixed(1)}%`,
       `試行${tries >= 10_000 ? '10000+' : tries}`,

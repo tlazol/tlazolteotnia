@@ -80,8 +80,8 @@ export type Battle = {
 }
 
 export type Team = 0 | 1
-export const US: Team = 0
-export const FOE: Team = 1
+export const US = 0
+export const FOE = 1
 
 export type StatusAmounts = Partial<Record<StatusId, number>>
 export type Snapshot = {
@@ -111,7 +111,19 @@ export type BattleEvent =
   | { type: 'resist'; team: Team; status: StatusId; by: StatusId }
   | { type: 'note'; team: Team; text: string }
   | { type: 'form'; form: number }
-export type TurnLog = { slot: number; events: BattleEvent[]; after: Snapshot }
+/** Each pair is indexed by the side carrying the status, even when the other side acts. */
+export type ActionEffects = {
+  form: number
+  before: [StatusAmounts, StatusAmounts]
+  given: [StatusAmounts, StatusAmounts]
+  used: [StatusAmounts, StatusAmounts]
+}
+export type TurnLog = {
+  slot: number
+  events: BattleEvent[]
+  effects: [ActionEffects, ActionEffects?]
+  after: Snapshot
+}
 export type Result = {
   won: boolean
   /** Turns taken until the battle ended. */
@@ -156,6 +168,21 @@ export function simulate(
   withLog = false,
   names?: readonly string[]
 ): Result {
+  return resolveBattle(battle, order, withLog, false, names)
+}
+
+/** Keep both sides alive through the planned order, allowing earlier forms to fall. */
+export function previewEffects(battle: Battle, order: readonly Skill[]): TurnLog[] {
+  return resolveBattle(battle, order, true, true).log
+}
+
+function resolveBattle(
+  battle: Battle,
+  order: readonly Skill[],
+  withLog: boolean,
+  preview: boolean,
+  names?: readonly string[]
+): Result {
   const hp = [battle.hp, battle.forms[0].hp]
   let amounts = [new Int16Array(statusCount), new Int16Array(statusCount)]
   // A status that just landed neither fires nor counts down until the next turn.
@@ -173,20 +200,38 @@ export function simulate(
   let events: BattleEvent[] = []
   const say = withLog ? (event: BattleEvent) => events.push(event) : null
   const maxHp = (team: Team) => (team === US ? battle.hp : battle.forms[form].hp)
+  let action: ActionEffects | undefined
+
+  function beginAction(): ActionEffects {
+    action = { form, before: [read(US), read(FOE)], given: [{}, {}], used: [{}, {}] }
+    return action
+  }
+
+  // Only mark an effect when it fires or contributes to a skill. Moving, prolonging
+  // or removing it doesn't count as using it. Keep the value before the first hit.
+  const active = withLog ? recordUse : (team: Team, i: number) => amounts[team][i]
+  function recordUse(team: Team, i: number) {
+    const n = amounts[team][i]
+    if (n && action) action.used[team][statusIds[i]] ??= n
+    return n
+  }
 
   function set(team: Team, i: number, n: number) {
-    amounts[team][i] = Math.min(MAX_AMOUNT, Math.max(0, n))
+    const value = Math.min(MAX_AMOUNT, Math.max(0, n))
+    if (action && i !== I.combo && value > amounts[team][i])
+      action.given[team][statusIds[i]] = value
+    amounts[team][i] = value
   }
 
   function give(team: Team, i: number, n: number) {
     const own = amounts[team]
     if (isDebuff[i]) {
-      if (own[I.immunity]) {
+      if (active(team, I.immunity)) {
         own[I.immunity]--
         say?.({ type: 'resist', team, status: statusIds[i], by: 'immunity' })
         return
       }
-    } else if (own[I.fear]) {
+    } else if (active(team, I.fear)) {
       say?.({ type: 'resist', team, status: statusIds[i], by: 'fear' })
       return
     }
@@ -196,6 +241,7 @@ export function simulate(
   }
 
   function enter(next: number) {
+    if (action) action.given[FOE] = {}
     form = next
     const spec = battle.forms[form]
     hp[FOE] = spec.hp
@@ -211,10 +257,12 @@ export function simulate(
     if (over) return 0
     let taken = amount
     if (taken >= hp[team]) {
-      if (amounts[team][I.endure]) {
+      if (active(team, I.endure)) {
         amounts[team][I.endure]--
         taken = hp[team] - 1
         say?.({ type: 'note', team, text: '食いしばりでHP1' })
+      } else if (preview && (team === US || form + 1 === battle.forms.length)) {
+        taken = hp[team] - 1
       } else taken = hp[team]
     }
     hp[team] -= taken
@@ -235,9 +283,9 @@ export function simulate(
 
   function hurt(team: Team, amount: number, by: StatusId) {
     if (over || amount <= 0) return
-    const taken = lower(team, amounts[team][I.vulnerable] ? amount * 2 : amount)
+    const taken = lower(team, active(team, I.vulnerable) ? amount * 2 : amount)
     say?.({ type: 'hurt', team, amount: taken, hp: hp[team], by })
-    const linked = amounts[team][I.link] > 0
+    const linked = active(team, I.link) > 0
     settle(team)
     if (linked) share(team, taken)
   }
@@ -253,11 +301,11 @@ export function simulate(
 
   function heal(team: Team, n: number) {
     if (over || n <= 0) return
-    if (amounts[team][I.undead]) {
+    if (active(team, I.undead)) {
       hurt(team, n, 'undead')
       return
     }
-    if (amounts[team][I.noheal]) {
+    if (active(team, I.noheal)) {
       say?.({ type: 'note', team, text: '禁癒で回復不可' })
       return
     }
@@ -268,7 +316,11 @@ export function simulate(
 
   function count(team: Team, list: number[]) {
     let n = 0
-    for (const i of list) if (amounts[team][i]) n++
+    for (const i of list) {
+      if (!amounts[team][i]) continue
+      if (action) recordUse(team, i)
+      n++
+    }
     return n
   }
 
@@ -286,31 +338,40 @@ export function simulate(
       case 'left':
         return scale.add * (total - turn)
       case 'combo':
-        return scale.add * amounts[team][I.combo]
+        return scale.add * active(team, I.combo)
       case 'barrier':
-        return scale.add * amounts[team][I.barrier]
+        return scale.add * active(team, I.barrier)
     }
   }
 
   function attack(team: Team, to: Team, op: Extract<Op, { do: 'hit' }>) {
     const own = amounts[team]
     let target = to
-    if (own[I.confuse]) {
+    if (active(team, I.confuse)) {
       own[I.confuse]--
       target = (1 - target) as Team
       say?.({ type: 'note', team, text: '混乱で自分を攻撃' })
     }
     const physical = !op.element || !!op.blade
     let element = op.element
-    if (!element) for (const [i, blade] of BLADES) if (own[i]) element = blade
-    const charge = own[I.charge] > 0
-    const crit = own[I.crit] > 0
-    const multi = own[I.multi] > 0
+    if (!element) {
+      // Later entries take precedence if several elements were added.
+      for (let j = BLADES.length - 1; j >= 0; j--) {
+        const [i, blade] = BLADES[j]
+        if (active(team, i)) {
+          element = blade
+          break
+        }
+      }
+    }
+    const charge = active(team, I.charge) > 0
+    const crit = active(team, I.crit) > 0
+    const multi = active(team, I.multi) > 0
     if (charge) own[I.charge]--
     if (crit) own[I.crit]--
     if (multi) own[I.multi]--
-    const pierce = !!op.pierce || crit || own[I.pierce] > 0
-    const sure = !!op.sure || own[I.truesight] > 0
+    const pierce = !!op.pierce || crit || active(team, I.pierce) > 0
+    const sure = !!op.sure || active(team, I.truesight) > 0
     const power = op.power + (op.scale ? scaled(team, op.scale) : 0)
     const times = (op.times ?? 1) * (multi ? 2 : 1)
 
@@ -330,17 +391,17 @@ export function simulate(
           result: 'miss'
         })
       if (!sure) {
-        if (physical && own[I.blind]) {
+        if (physical && active(team, I.blind)) {
           miss('暗闇')
           continue
         }
-        if (it[I.evade]) {
+        if (active(target, I.evade)) {
           it[I.evade]--
           miss('回避')
           continue
         }
       }
-      let damage = power + own[I.strength] + it[I.sunder]
+      let damage = power + active(team, I.strength) + active(target, I.sunder)
       if (say) {
         terms.push(`威力${power}`)
         if (own[I.strength]) terms.push(`力＋${own[I.strength]}`)
@@ -351,26 +412,26 @@ export function simulate(
         damage *= factor
         if (say) terms.push(`${label}${factor < 1 ? `÷${Math.round(1 / factor)}` : `×${factor}`}`)
       }
-      times2(physical && own[I.might], 2, '攻撃力アップ')
-      times2(element && own[I.arcana], 2, '魔力アップ')
+      times2(physical && active(team, I.might), 2, '攻撃力アップ')
+      times2(element && active(team, I.arcana), 2, '魔力アップ')
       times2(charge, 3, 'ためる')
       times2(crit, 2, '会心')
-      times2(own[I.berserk], 2, '狂化')
-      times2(own[I.desperation] && hp[team] * 2 <= maxHp(team), 2, '背水')
-      times2(own[I.weak], 0.5, '脱力')
-      times2(physical && own[I.burn], 0.5, 'やけど')
-      times2(physical && own[I.mini], 0.25, '小人')
-      times2(it[I.vulnerable], 2, '脆弱')
-      times2(target !== team && it[I.berserk], 2, '相手の狂化')
-      times2(element && it[I.expose], 2, '弱点露出')
-      times2(element === 'bolt' && it[I.wet], 2, '水ぬれ')
-      times2(element === 'fire' && it[I.wet], 0.5, '水ぬれ')
-      times2(element === 'fire' && it[I.oil], 3, '油まみれ')
-      times2(element === 'holy' && it[I.undead], 2, 'ゾンビ')
-      times2(physical && it[I.mini], 2, '相手の小人')
-      times2(physical && it[I.freeze], 2, '凍結')
-      times2(it[I.sleep], 2, '眠り')
-      times2(it[I.petrify], 0.5, '石化')
+      times2(active(team, I.berserk), 2, '狂化')
+      times2(hp[team] * 2 <= maxHp(team) && active(team, I.desperation), 2, '背水')
+      times2(active(team, I.weak), 0.5, '脱力')
+      times2(physical && active(team, I.burn), 0.5, 'やけど')
+      times2(physical && active(team, I.mini), 0.25, '小人')
+      times2(active(target, I.vulnerable), 2, '脆弱')
+      times2(target !== team && active(target, I.berserk), 2, '相手の狂化')
+      times2(element && active(target, I.expose), 2, '弱点露出')
+      times2(element === 'bolt' && active(target, I.wet), 2, '水ぬれ')
+      times2(element === 'fire' && active(target, I.wet), 0.5, '水ぬれ')
+      times2(element === 'fire' && active(target, I.oil), 3, '油まみれ')
+      times2(element === 'holy' && active(target, I.undead), 2, 'ゾンビ')
+      times2(physical && active(target, I.mini), 2, '相手の小人')
+      times2(physical && active(target, I.freeze), 2, '凍結')
+      times2(active(target, I.sleep), 2, '眠り')
+      times2(active(target, I.petrify), 0.5, '石化')
       if (target === FOE) {
         if (element) {
           times2(spec.weak?.includes(element), 2, `${elementNames[element]}弱点`)
@@ -382,11 +443,11 @@ export function simulate(
         }
       }
       if (!pierce) {
-        times2(physical && it[I.guard], 0.5, '守備アップ')
-        times2(element && it[I.ward], 0.5, '結界')
+        times2(physical && active(target, I.guard), 0.5, '守備アップ')
+        times2(element && active(target, I.ward), 0.5, '結界')
       }
       damage = Math.max(1, Math.floor(damage))
-      if (it[I.cap] && damage > HIT_CAP) {
+      if (damage > HIT_CAP && active(target, I.cap)) {
         damage = HIT_CAP
         if (say) terms.push(`金剛で${HIT_CAP}まで`)
       }
@@ -396,14 +457,14 @@ export function simulate(
 
       let victim = target
       let result: 'hit' | 'reflected' = 'hit'
-      if (element && it[I.reflect]) {
+      if (element && active(target, I.reflect)) {
         it[I.reflect]--
         victim = (1 - target) as Team
         result = 'reflected'
         if (say) terms.push('反射')
       }
       const hurtOnes = amounts[victim]
-      if (hurtOnes[I.barrier] && !pierce) {
+      if (!pierce && active(victim, I.barrier)) {
         const blocked = Math.min(damage, hurtOnes[I.barrier])
         hurtOnes[I.barrier] -= blocked
         damage -= blocked
@@ -421,27 +482,28 @@ export function simulate(
         terms,
         result
       })
-      const linked = hurtOnes[I.link] > 0
+      const linked = active(victim, I.link) > 0
       settle(victim)
       if (linked) share(victim, taken)
-      if (own[I.drain] && victim !== team) heal(team, Math.floor(taken / 2))
+      if (victim !== team && active(team, I.drain)) heal(team, Math.floor(taken / 2))
       if (over) return
       // The rest of the attack was aimed at a body that is gone.
       if (form !== formBefore) return
       if (victim !== target) continue
-      if (own[I.toxic]) give(target, I.poison, 2)
-      if (it[I.rage]) give(target, I.strength, 2)
-      if (it[I.bleed]) {
+      if (active(team, I.toxic)) give(target, I.poison, 2)
+      if (active(target, I.rage)) give(target, I.strength, 2)
+      if (active(target, I.bleed)) {
         const n = it[I.bleed]--
         hurt(target, n, 'bleed')
         if (form !== formBefore) return
       }
-      if (it[I.shock]) {
+      if (active(target, I.shock)) {
         it[I.shock]--
         hurt(target, SHOCK_DAMAGE, 'shock')
         if (form !== formBefore) return
       }
-      if (physical && it[I.thorns] && target !== team) hurt(team, it[I.thorns], 'thorns')
+      if (physical && target !== team && active(target, I.thorns))
+        hurt(team, it[I.thorns], 'thorns')
     }
   }
 
@@ -453,7 +515,7 @@ export function simulate(
       case 'hpFull':
         return hp[on] >= maxHp(on)
       case 'has':
-        return when.any.some((id) => amounts[on][I[id]] > 0)
+        return when.any.some((id) => active(on, I[id]) > 0)
     }
   }
 
@@ -507,11 +569,20 @@ export function simulate(
             const n = theirs[a]
             theirs[a] = theirs[b]
             theirs[b] = n
+            if (action && theirs[a]) action.given[other][statusIds[a]] = theirs[a]
+            if (action && theirs[b]) action.given[other][statusIds[b]] = theirs[b]
           }
           say?.({ type: 'note', team: other, text: '強化と弱体を反転' })
           break
         }
         case 'swap':
+          if (action) {
+            for (let i = 0; i < statusCount; i++) {
+              if (i === I.combo) continue
+              if (own[i]) action.given[other][statusIds[i]] = own[i]
+              if (theirs[i]) action.given[team][statusIds[i]] = theirs[i]
+            }
+          }
           amounts = [amounts[1], amounts[0]]
           fresh = [fresh[1], fresh[0]]
           say?.({ type: 'note', team, text: '敵と味方の状態を交換' })
@@ -537,19 +608,19 @@ export function simulate(
           break
         }
         case 'burst': {
-          const n = theirs[I[op.status]]
+          const n = active(other, I[op.status])
           theirs[I[op.status]] = 0
           if (n) hurt(other, n * op.power, op.status)
           else say?.({ type: 'note', team: other, text: `${statuses[op.status].name}なし` })
           break
         }
         case 'forward':
-          say?.({ type: 'note', team: other, text: `状態を${op.n}手進めた` })
+          say?.({ type: 'note', team: other, text: `状態を${op.n}ターン進めた` })
           for (let i = 0; i < op.n && !over; i++) pass(other)
           break
         case 'delay':
           if (other === FOE) wait += op.n
-          say?.({ type: 'note', team: other, text: `次の行動が${op.n}手遅れる` })
+          say?.({ type: 'note', team: other, text: `次の行動が${op.n}ターン遅れる` })
           break
         case 'mimic':
           if (lastOps) run(team, lastOps)
@@ -566,26 +637,27 @@ export function simulate(
     const own = amounts[team]
     for (const i of BLOCKERS)
       if (own[i]) {
+        if (action) recordUse(team, i)
         if (i === I.stun || i === I.freeze) own[i]--
         say?.({ type: 'blocked', team, by: statusIds[i] })
         return
       }
-    const repeat = own[I.haste] ? 2 : 1
+    const repeat = active(team, I.haste) ? 2 : 1
     if (own[I.haste]) own[I.haste]--
     for (let r = 0; r < repeat && !over; r++) {
       if (r && say) say({ type: 'note', team, text: '加速で再行動' })
       const mine = amounts[team]
       let ops = skill.ops
-      if (mine[I.frog]) {
+      if (active(team, I.frog)) {
         mine[I.frog]--
         ops = FROG
         say?.({ type: 'note', team, text: 'カエルの体当たり' })
-      } else if (skill.magic && mine[I.silence]) {
+      } else if (skill.magic && active(team, I.silence)) {
         say?.({ type: 'blocked', team, by: 'silence' })
         continue
       }
       let as = team
-      if (mine[I.charm]) {
+      if (active(team, I.charm)) {
         mine[I.charm]--
         as = (1 - team) as Team
         say?.({ type: 'note', team, text: '魅了で相手の技として発動' })
@@ -604,7 +676,11 @@ export function simulate(
   function pass(team: Team) {
     const own = amounts[team]
     const isFresh = fresh[team]
-    const live = (i: number) => own[i] > 0 && !isFresh[i]
+    const live = (i: number) => {
+      if (own[i] <= 0 || isFresh[i]) return false
+      if (action) recordUse(team, i) // A skill can advance time during its action.
+      return true
+    }
     if (live(I.stop)) {
       own[I.stop]--
       return
@@ -650,13 +726,14 @@ export function simulate(
     isFresh.fill(0)
   }
 
+  function read(team: Team) {
+    const found: StatusAmounts = {}
+    for (let i = 0; i < statusCount; i++)
+      if (amounts[team][i]) found[statusIds[i]] = amounts[team][i]
+    return found
+  }
+
   function snapshot(): Snapshot {
-    const read = (team: Team) => {
-      const found: StatusAmounts = {}
-      for (let i = 0; i < statusCount; i++)
-        if (amounts[team][i]) found[statusIds[i]] = amounts[team][i]
-      return found
-    }
     return { hp: [hp[0], hp[1]], statuses: [read(US), read(FOE)], form, wait, act: actIndex }
   }
 
@@ -667,6 +744,7 @@ export function simulate(
     const slot = turn % order.length
     turn++
     if (withLog) events = []
+    const effects: TurnLog['effects'] | undefined = withLog ? [beginAction()] : undefined
     say?.({ type: 'act', team: US, slot, name: names?.[slot] })
     act(US, order[slot])
     if (!over && battle.forms[form].acts.length) {
@@ -676,13 +754,16 @@ export function simulate(
         const chosen = acts[actIndex % acts.length]
         actIndex = (actIndex + 1) % acts.length
         wait = acts[actIndex].wait
+        if (effects) effects[FOE] = beginAction()
         say?.({ type: 'act', team: FOE, slot, name: chosen.name })
         act(FOE, chosen)
       }
     }
+    // End-of-turn effects belong to neither card.
+    action = undefined
     if (!over) pass(FOE)
     if (!over) pass(US)
-    if (withLog) log.push({ slot, events, after: snapshot() })
+    if (effects) log.push({ slot, events, effects, after: snapshot() })
   }
 
   const whole = battle.forms.reduce((sum, item) => sum + item.hp, 0)

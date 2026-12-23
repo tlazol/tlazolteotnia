@@ -180,6 +180,9 @@ class Actor {
   set dim(value: number) {
     this.body.material.uniforms.dim.value = value
   }
+  get melt(): number {
+    return this.body.material.uniforms.melt.value
+  }
   set melt(value: number) {
     this.body.material.uniforms.melt.value = value
   }
@@ -203,6 +206,7 @@ export function createBattleScene(
   canvas: HTMLCanvasElement,
   overlay: HTMLElement,
   foeHud: HTMLElement,
+  foeTarget: HTMLButtonElement,
   speed: Speed
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true })
@@ -699,6 +703,25 @@ export function createBattleScene(
     const top = home.dot(up) + foe.height + 0.3
     foeHud.style.setProperty('--foe-x', `${width / 2 + home.dot(right) * scale}px`)
     foeHud.style.setProperty('--foe-y', `${Math.min(height, height / 2 + (top - lift) * scale)}px`)
+    foeTarget.style.width = `${foe.body.geometry.parameters.width * foe.size * scale}px`
+    foeTarget.style.height = `${foe.height * scale}px`
+  }
+
+  // The sprite faces the camera and is anchored at its feet. Follow its actual
+  // position during attacks, camera shake and form changes.
+  let targetPosition = ''
+  function placeFoeTarget() {
+    let position = ''
+    if (foe && foe.melt < 1) {
+      spot.copy(foe.group.position).project(camera)
+      const x = Math.round(((spot.x + 1) / 2) * width)
+      const y = Math.round(((1 - spot.y) / 2) * canvasHeight)
+      position = `translate(${x}px, ${y}px)`
+    }
+    if (position === targetPosition) return
+    targetPosition = position
+    foeTarget.style.transform = position
+    foeTarget.style.visibility = position ? 'visible' : 'hidden'
   }
 
   function look() {
@@ -782,6 +805,7 @@ export function createBattleScene(
       camera.position.y += (Math.random() - 0.5) * shake
     }
     renderer.render(scene, camera)
+    placeFoeTarget()
   }
   function loop(now: number) {
     if (disposed) return
