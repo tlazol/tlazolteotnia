@@ -40,13 +40,13 @@ const COLUMNS = 5
 export type Speed = { value: number }
 
 type Tile = { top: string; side: string; accent: string; edge: string }
-// Meadow, mossy temple, lacquered hall, night fortress, the golden room.
+// Meadow, mossy forest, underground labyrinth, dragon keep, celestial throne.
 const themes: Tile[] = [
   { top: '7fae56', side: '8a6440', accent: '96c264', edge: '5f8f48' },
   { top: '8a917c', side: '5d6358', accent: '74805f', edge: '667a50' },
-  { top: 'b98a56', side: '6b3a28', accent: 'c99c66', edge: '8f3a2c' },
-  { top: '5d638c', side: '34355c', accent: '6b729e', edge: '474a78' },
-  { top: 'd9a93e', side: '9c2f26', accent: 'e8c05a', edge: 'b5382c' }
+  { top: '54799b', side: '29405b', accent: '6b9ec3', edge: '345779' },
+  { top: '746782', side: '393156', accent: '967785', edge: '594062' },
+  { top: '957ec6', side: '4b4181', accent: 'd9cbfc', edge: 'd9ac55' }
 ]
 
 const particleColors: Record<Element | 'physical' | 'heal' | 'buff' | 'debuff', string[]> = {
@@ -788,6 +788,9 @@ export function createBattleScene(canvas: HTMLCanvasElement, overlay: HTMLElemen
       shadowTexture.dispose()
       overlay.replaceChildren()
       renderer.dispose()
+      // Each stage owns its canvas. Release its WebGL slot on unmount, even
+      // when the next battle starts before the browser collects this one.
+      if (!canvas.isConnected) renderer.forceContextLoss()
     }
   }
 }
@@ -806,9 +809,8 @@ function paintTile(top: string, accent: string, theme: number, variant: number) 
       const n = noise(x + variant * 31, y + theme * 17)
       let c: Rgb = n > 0.86 ? a[2] : n < 0.1 ? mix(r[2], r[1], 0.5) : r[2]
       if (theme === 0 && variant && n > 0.94) c = rgb('f7e27a')
-      if (theme === 2) c = y % 4 === 3 ? r[1] : n > 0.8 ? a[2] : r[2]
       if (theme === 4) c = mix(r[2], a[3], n * 0.35)
-      if (theme !== 0 && theme !== 2 && (x === 0 || y === 0)) c = mix(r[1], r[2], 0.35)
+      if (theme !== 0 && (x === 0 || y === 0)) c = mix(r[1], r[2], 0.35)
       p.set(x, y, c)
     }
   return p

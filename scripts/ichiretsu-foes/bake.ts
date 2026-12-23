@@ -6,12 +6,13 @@ import sharp from 'sharp'
 import { beasts } from './beasts.ts'
 import { fiends } from './fiends.ts'
 import { type Picture, render } from './sculpt.ts'
+import { spiders } from './spiders.ts'
 
 // Bakes the enemies of /app/ichiretsu into small PNG files.
 //   npm run ichiretsu:foes            every enemy, about 15 minutes on 4 cores
 //   npm run ichiretsu:foes -- ogre    only the named ones
 
-const figures = { ...beasts, ...fiends }
+const figures = { ...beasts, ...fiends, ...spiders }
 const folder = fileURLToPath(new URL('../../src/lib/ichiretsu/foes/', import.meta.url))
 
 /** Empty rows and columns only waste texture. */

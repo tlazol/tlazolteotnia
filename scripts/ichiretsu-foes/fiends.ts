@@ -622,6 +622,136 @@ export function scarecrow(): Scene {
   }
 }
 
+/** A wind-up soldier with a brass boiler, one glass eye and a mill saw. */
+export function automaton(): Scene {
+  const f = new Figure()
+  const brass = metal(67, 0.13, 0.58, { dark: 18 })
+  const enamel = metal(215, 0.1, 0.46, { high: 0.81 })
+  const spark = glow(187, 0.83)
+  f.both((s) => {
+    // The two pistons are out of step.
+    const x = 18 * s
+    const z = -s * 8
+    f.add(dim, cone([s * 11, 47, 0], [x, 12, z], 8, 7))
+    f.add(brass, box([x, 8, z + 4], [13, 7, 17], 4))
+    f.add(dim, box([x, 3, z + 4], [13.2, 3, 17.2], 2))
+    f.add(
+      enamel,
+      lathe(
+        [x, 22, z],
+        [
+          [11, -8],
+          [10, 3],
+          [12, 10]
+        ],
+        {}
+      )
+    )
+    f.add(gold, torus([x, 30, z], 11, 2, { x: 90 }))
+    f.add(brass, ellipsoid([x, 30, z + 8], [7, 7, 4]))
+    f.add(dim, box([x, 30, z + 12], [4, 1, 1], 0.6, { z: 30 * s }))
+    // Exhaust pipes
+    f.add(
+      dim,
+      lathe(
+        [s * 20, 104, -16],
+        [
+          [6, -30],
+          [6, 9],
+          [9, 15]
+        ],
+        { turn: { z: -s * 12 } }
+      )
+    )
+    f.add(brass, torus([s * 23, 118, -16], 8, 2, { x: 90 }))
+    f.cut(pit, ellipsoid([s * 23, 120, -16], 6.8))
+    // Armature and articulated shoulder
+    f.add(dim, cone([s * 23, 79, 0], [s * 41, 58, 6], 11, 9))
+    f.add(brass, ellipsoid([s * 35, 78, 1], [15, 16, 15]))
+    f.add(enamel, ellipsoid([s * 35, 78, 9], [12, 12, 10]))
+    f.add(gold, torus([s * 35, 78, 16], 8, 1.7))
+    f.add(steel, ellipsoid([s * 35, 78, 18], 4))
+  })
+  // Riveted boiler with a furnace grate
+  f.add(dim, ellipsoid([0, 48, 0], [24, 14, 19]))
+  f.add(
+    brass,
+    lathe(
+      [0, 74, 0],
+      [
+        [19, -30],
+        [26, -22],
+        [28, 10],
+        [25, 21],
+        [18, 28],
+        [8, 32]
+      ],
+      {}
+    )
+  )
+  for (const y of [51, 69, 95]) f.add(gold, torus([0, y, 0], y === 69 ? 27.5 : 25, 2, { x: 90 }))
+  for (const [x, y, z] of ring([0, 73, 0], 27, 16)) f.add(steel, ellipsoid([x, y, z], 1.8))
+  for (let i = -2; i <= 2; i++) {
+    const z = 26 - i * i * 0.65
+    f.cut(pit, box([i * 5, 60, z], [1.8, 6, 4], 1))
+    f.add(glow(50, 0.72), box([i * 5, 60, z - 3], [1.2, 5, 1], 0.6))
+  }
+  f.add(enamel, ellipsoid([0, 86, 23], [19, 18, 9]))
+  f.add(gold, torus([0, 86, 31], 13, 2.5))
+  f.add(pit, ellipsoid([0, 86, 31], [11, 11, 5]))
+  f.add(spark, ellipsoid([-1, 86, 35], [7, 7, 3]))
+  f.add(pit, ellipsoid([-2, 86, 37], [3, 4, 1.5]))
+  f.add(glow(175, 1, 0.04), ellipsoid([-4, 89, 38], 1.8))
+  // The bow of the winding key
+  f.add(
+    enamel,
+    lathe(
+      [0, 105, 0],
+      [
+        [10, -2],
+        [8, 5]
+      ],
+      {}
+    )
+  )
+  f.add(brass, cone([0, 108, 0], [0, 127, 0], 3.5, 3.5))
+  f.both((s) => f.add(gold, torus([s * 10, 129, 0], 9, 3)))
+  // Pincer on the near arm
+  f.add(steel, cone([41, 58, 6], [46, 50, 21], 8, 8))
+  f.add(enamel, box([46, 48, 25], [13, 12, 11], 4))
+  f.both((s) =>
+    f.add(
+      brass,
+      spike(
+        [
+          [46 + s * 8, 48, 30],
+          [46 + s * 14, 44, 39],
+          [46 + s * 13, 33, 43],
+          [46 + s * 5, 27, 44]
+        ],
+        6
+      )
+    )
+  )
+  // Cut every sawtooth from one disc, keeping the tips sharp.
+  f.add(steel, cone([-41, 58, 6], [-48, 66, 36], 8, 6))
+  const hub: V3 = [-48, 66, 37]
+  const teeth: [number, number][] = []
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8
+    teeth.push(
+      [26 * Math.cos(a), 26 * Math.sin(a)],
+      [33 * Math.cos(a - 0.08), 33 * Math.sin(a - 0.08)]
+    )
+  }
+  f.add(steel, plate(hub, teeth, 1.8, { round: 0.3 }))
+  f.add(dim, torus(add(hub, [0, 0, 2]), 19, 1.4))
+  f.add(brass, ellipsoid(add(hub, [0, 0, 2]), [12, 12, 4]))
+  f.add(enamel, torus(add(hub, [0, 0, 6]), 6, 2))
+  f.add(spark, ellipsoid(add(hub, [0, 0, 6]), 4))
+  return { width: 166, height: 148, origin: [99, 6], figure: f, yaw: -25, pitch: 8 }
+}
+
 export function ghost(): Scene {
   const f = new Figure()
   const shroud: Material = {
@@ -2088,6 +2218,168 @@ export function colossus(): Scene {
   return { width: 196, height: 192, origin: [98, 14], figure: f, yaw: -22, pitch: 9 }
 }
 
+/** The night queen's owl carries a star in its talons. */
+export function guide(): Scene {
+  const f = new Figure()
+  const night = strands(273, 0.1, { low: 0.08, high: 0.71 }, { depth: 1.3 })
+  const twilight = strands(243, 0.11, { low: 0.15, high: 0.92 })
+  const down = strands(212, 0.055, { low: 0.24, high: 1 })
+  const moon = metal(84, 0.1, 0.45, { low: 0.24, high: 1 })
+  const gleam = glow(190, 0.78)
+  // The outer flight feathers fan out from the leading edge.
+  f.both((s) => {
+    const wing = (x: number, y: number, z: number): V3 => [x * s, y + s * x * 0.1, z]
+    f.add(
+      night,
+      tube([wing(14, 82, -1), wing(43, 101, -5), wing(61, 114, -10)], (t) => 14 - t * 6)
+    )
+    for (let i = 0; i < 8; i++) {
+      const root = wing(56 - i * 4, 110 - i * 3, -10)
+      const tip = wing(108 - i * 5, 150 - i * 13, -20 - i * 2)
+      const mid = wing(80 - i * 5, 122 - i * 8, -10 - i * 2)
+      f.add(i % 2 ? night : twilight, spike([root, mid, tip], 10))
+      f.add(down, spike([mid, tip], 1.45))
+      const start = add(root, [0, 1, 7])
+      f.add(twilight, spike([start, add(mid, [0, 0, 5])], 7))
+      f.add(gleam, ellipsoid(add(start, [s * 5, -2, 4]), [3.5, 1.5, 1.8], { z: s * 28 }))
+    }
+    // Tail and folded feet
+    for (let i = 0; i < 3; i++) {
+      f.add(
+        i === 1 ? twilight : night,
+        spike(
+          [
+            [s * 6, 60, -9],
+            [s * (10 + i * 5), 39, -16],
+            [s * (17 + i * 12), 8 + i * 7, -24]
+          ],
+          9
+        )
+      )
+    }
+    f.add(night, ellipsoid([s * 13, 54, 2], [11, 17, 11]))
+    f.add(moon, cone([s * 12, 47, 5], [s * 10, 34, 14], 3.5, 3))
+    for (let i = -1; i <= 1; i++) {
+      const x = s * (9 + 3 * i)
+      f.add(
+        moon,
+        spike(
+          [
+            [x, 35, 13],
+            [x, 35, 19],
+            [x, 30, 21]
+          ],
+          1.8
+        )
+      )
+    }
+  })
+  f.add(night, ellipsoid([0, 76, 0], [26, 36, 21]))
+  f.add(down, ellipsoid([0, 74, 8], [19, 28, 16]))
+  for (let i = 0; i < 3; i++) {
+    f.both((s) =>
+      f.add(
+        twilight,
+        spike(
+          [
+            [s * (9 - i), 74 - i * 8, 22 - i * 2],
+            [0, 68 - i * 8, 24 - i * 2]
+          ],
+          2.4
+        )
+      )
+    )
+  }
+  // Facial discs, ringed eyes and long ear tufts
+  f.add(night, ellipsoid([0, 104, 6], [31, 25, 22]))
+  f.both((s) => {
+    f.add(
+      twilight,
+      spike(
+        [
+          [s * 18, 114, 5],
+          [s * 31, 128, 3],
+          [s * 39, 143, -6]
+        ],
+        11
+      )
+    )
+    f.add(down, ellipsoid([s * 12, 103, 21], [15, 16, 9], { z: -s * 22 }))
+    f.add(night, ellipsoid([s * 12, 104, 27], [11, 12, 5]))
+    f.add(moon, torus([s * 12, 104, 30], 9, 1.6))
+    f.add(glow(78, 0.79), ellipsoid([s * 12, 104, 31], [7.6, 8, 3]))
+    f.add(pit, ellipsoid([s * 12 - 0.8, 104, 33], [3.5, 6, 2]))
+    f.add(glow(80, 1, 0.02), ellipsoid([s * 12 - 3, 107, 35], 1.8))
+    f.add(
+      twilight,
+      spike(
+        [
+          [s * 4, 112, 30],
+          [s * 20, 117, 28],
+          [s * 36, 131, 18]
+        ],
+        5.6
+      )
+    )
+    f.add(
+      moon,
+      spike(
+        [
+          [s, 108, 31],
+          [s * 16, 117, 33],
+          [s * 31, 125, 24]
+        ],
+        2.4
+      )
+    )
+    f.add(
+      night,
+      spike(
+        [
+          [s * 20, 95, 14],
+          [s * 26, 84, 15],
+          [s * 30, 74, 14]
+        ],
+        9
+      )
+    )
+    // Crescent diadem
+    f.add(
+      moon,
+      spike(
+        [
+          [0, 121, 25],
+          [s * 11, 126, 24],
+          [s * 15, 141, 21]
+        ],
+        3.8
+      )
+    )
+  })
+  f.add(
+    moon,
+    spike(
+      [
+        [0, 101, 29],
+        [0, 97, 35],
+        [0, 89, 33]
+      ],
+      4.6
+    )
+  )
+  f.add(gleam, ellipsoid([0, 133, 25], [3, 6, 3]))
+  const star: V3 = [0, 23, 16]
+  f.add(moon, torus(star, 14, 2))
+  f.add(gleam, ellipsoid(star, 7.8))
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4
+    const r = i % 2 ? 11 : 22
+    f.add(gleam, cone(star, add(star, [Math.sin(a) * r, Math.cos(a) * r, 0]), 4.1, 0.4))
+  }
+  f.add(glow(184, 1, 0.05), ellipsoid([0, 23, 22], 4))
+  return { width: 222, height: 170, figure: f, yaw: -18, pitch: 5, rim: [130, 187, 253] }
+}
+
 export function lich(): Scene {
   const f = new Figure()
   const night = cloth(285, 0.1, { low: 0.08, high: 0.68 })
@@ -2522,6 +2814,261 @@ export function castle(): Scene {
     yaw: -28,
     pitch: 11,
     rim: [150, 130, 230]
+  }
+}
+
+/** The master of the walking castle, leaning on his sword of judgment. */
+export function castellan(): Scene {
+  const f = new Figure()
+  const iron = metal(266, 0.07, 0.69, { low: 0.055, high: 0.71 })
+  const trim = metal(68, 0.135, 0.54, { low: 0.18, dark: 15 })
+  const velvet = cloth(18, 0.185, { low: 0.09, high: 0.86, dark: 340 })
+  const fire = glow(23, 0.52, 0.27)
+  f.add(
+    velvet,
+    robe(
+      [3, 0, -18],
+      [
+        [56, 3],
+        [51, 30],
+        [32, 94],
+        [26, 126]
+      ],
+      { folds: 12, deep: 5, flat: 0.4, ragged: 23 }
+    )
+  )
+  // A length of the cloak caught on the wind
+  f.add(
+    velvet,
+    plate(
+      [29, 87, -21],
+      [
+        [0, 32],
+        [27, -5],
+        [51, -18],
+        [67, -41],
+        [51, -36],
+        [58, -52],
+        [45, -48],
+        [39, -69],
+        [19, -60],
+        [4, -28]
+      ],
+      2.5,
+      { bend: (x, y) => Math.sin((x + y) * 0.14) * 5 }
+    )
+  )
+  f.both((s) => {
+    const x = s * 23
+    const z = -s * 6
+    f.add(iron, box([x, 7, z + 6], [10, 6, 15], 4))
+    f.add(
+      trim,
+      spike(
+        [
+          [x, 8, z + 15],
+          [x, 6, z + 22],
+          [x, 7, z + 29]
+        ],
+        6
+      )
+    )
+    f.add(
+      iron,
+      lathe(
+        [x, 23, z],
+        [
+          [9, -14],
+          [8, -4],
+          [11, 14]
+        ],
+        {}
+      )
+    )
+    f.add(trim, cone([x, 10, z + 9], [x, 35, z + 11], 1.4, 2.4))
+    f.add(dim, cone([x, 36, z], [s * 14, 72, 0], 9.5, 11))
+    f.add(iron, ellipsoid([x, 37, z + 8], [11, 10, 7]))
+    f.add(
+      trim,
+      spike(
+        [
+          [x, 36, z + 13],
+          [x + s * 8, 39, z + 10],
+          [x + s * 14, 45, z + 5]
+        ],
+        3
+      )
+    )
+    for (let i = 0; i < 3; i++) {
+      const x = s * (24 - i * 2)
+      const y = 53 + i * 9
+      f.add(
+        iron,
+        plate(
+          [x, y, 8],
+          [
+            [-12, 8],
+            [10, 9],
+            [14, -4],
+            [1, -13],
+            [-13, -6]
+          ],
+          3,
+          { turn: { y: s * 28, x: -18 }, bend: (x) => -x * x * 0.024 }
+        )
+      )
+      f.add(trim, cone([x - s * 8, y - 4, 14], [x + s * 10, y - 4, 5], 1.4, 1.4))
+    }
+  })
+  f.add(
+    velvet,
+    robe(
+      [0, 0, 4],
+      [
+        [19, 23],
+        [14, 54],
+        [19, 78]
+      ],
+      { flat: 0.75, folds: 6, deep: 2.8, ragged: 9 }
+    )
+  )
+  f.add(iron, ellipsoid([0, 92, 0], [25, 32, 20]))
+  f.add(iron, ellipsoid([0, 110, 5], [33, 21, 20]), 4)
+  for (let y = 76; y <= 94; y += 8) f.add(trim, torus([0, y, 0], y === 76 ? 23 : 25, 2, { x: 90 }))
+  f.both((s) => {
+    // A raised collar and layered, lance-tipped pauldrons
+    f.add(velvet, cone([0, 120, 0], [s * 29, 136, -12], 16, 9))
+    f.add(
+      trim,
+      spike(
+        [
+          [s * 16, 121, 10],
+          [s * 27, 131, 0],
+          [s * 35, 148, -11]
+        ],
+        3.6
+      )
+    )
+    for (let i = 0; i < 3; i++) {
+      const x = s * (37 + i * 4)
+      const y = 124 - i * 9
+      const r = 21 - i * 2
+      f.add(iron, ellipsoid([x, y, 0], [r, 12, r], { z: s * 19 }))
+      f.add(
+        trim,
+        spike(
+          [
+            [x - s * 13, y - 5, r - 4],
+            [x, y - 1, r],
+            [x + s * r, y + 7, 9]
+          ],
+          3.2
+        )
+      )
+    }
+    for (let i = 0; i < 2; i++) {
+      f.add(
+        iron,
+        spike(
+          [
+            [s * (36 + i * 12), 126 - i * 8, 1],
+            [s * (49 + i * 12), 139 - i * 11, 0],
+            [s * (54 + i * 16), 157 - i * 18, -6]
+          ],
+          9
+        )
+      )
+    }
+    f.add(iron, cone([s * 37, 111, 0], [s * 40, 85, 11], 13, 10))
+    // Gauntlets close on the hilt, one above the other.
+    const hand: V3 = [-7 + s * 2, 103 + s * 6, 36]
+    const wrist: V3 = add(hand, [s * 11, 0, -6])
+    f.add(dim, cone([s * 40, 85, 11], wrist, 11, 8))
+    f.add(trim, cone(wrist, add(wrist, [s * 3, -1, -2]), 10, 12))
+    f.add(iron, ellipsoid(hand, [10, 7, 8]))
+    for (let i = -1; i <= 1; i++) f.add(dim, box(add(hand, [0, i * 3.5, 6]), [6, 1.55, 3], 1.3))
+  })
+  // Fluted great helm, a black slit behind the crown's nose guard
+  f.add(
+    iron,
+    lathe(
+      [0, 139, 6],
+      [
+        [8, -15],
+        [16, -8],
+        [17, 10],
+        [12, 18],
+        [2, 23]
+      ],
+      {}
+    )
+  )
+  f.cut(pit, box([0, 141, 22], [16, 4, 7], 1))
+  f.both((s) => {
+    f.add(fire, ellipsoid([s * 7, 141, 16], [5, 1.8, 2], { z: s * 10 }))
+    for (let i = 0; i < 3; i++)
+      f.cut(pit, box([s * (4 + i * 3), 133, 21 - i], [0.8, 3, 3], 0.6, { z: s * 12 }))
+    f.add(
+      trim,
+      spike(
+        [
+          [0, 146, 23],
+          [s * 14, 149, 16],
+          [s * 21, 168, 7]
+        ],
+        4
+      )
+    )
+    f.add(
+      iron,
+      spike(
+        [
+          [s * 13, 145, 5],
+          [s * 29, 157, 0],
+          [s * 32, 170, -5],
+          [s * 26, 182, -5]
+        ],
+        8
+      )
+    )
+    f.add(trim, torus([s * 18, 149, 4], 7, 1.8, { z: -s * 45, x: 90 }))
+  })
+  f.add(
+    trim,
+    spike(
+      [
+        [0, 149, 21],
+        [0, 136, 24],
+        [0, 127, 20]
+      ],
+      3
+    )
+  )
+  f.add(trim, prism([0, 146, 22], [0, 175, 12], 5))
+  f.add(fire, ellipsoid([0, 152, 24], [2.3, 4, 2]))
+  // Crossguard in the shape of outstretched wings
+  const guard: V3 = [-8, 86, 36]
+  sword(f, guard, [-8, 0, 36], 8, trim, steel)
+  f.both((s) =>
+    f.add(
+      trim,
+      spike(
+        [add(guard, [s * 10, 0, 0]), add(guard, [s * 22, 5, 1]), add(guard, [s * 28, 17, 0])],
+        4
+      )
+    )
+  )
+  f.add(trim, torus([-8, 86, 40], 7, 2))
+  f.add(fire, ellipsoid([-8, 86, 41], [4, 6, 2]))
+  f.add(fire, cone([-8, 74, 39], [-8, 19, 39], 1.25, 0.55))
+  return {
+    width: 183,
+    height: 196,
+    origin: [77, 9],
+    figure: f,
+    yaw: -22,
+    pitch: 6,
+    rim: [217, 132, 163]
   }
 }
 
@@ -3486,6 +4033,7 @@ export function omega(): Scene {
 export const fiends: Record<string, () => Scene> = {
   armor,
   scarecrow,
+  automaton,
   ghost,
   golem,
   king,
@@ -3494,8 +4042,10 @@ export const fiends: Record<string, () => Scene> = {
   treant,
   mirror,
   colossus,
+  guide,
   lich,
   castle,
+  castellan,
   'omega-shell': omegaShell,
   'omega-mirror': omegaMirror,
   'omega-mist': omegaMist,

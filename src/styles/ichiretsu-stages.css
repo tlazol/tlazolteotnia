@@ -24,8 +24,8 @@
 .hi-stages .hi-chapters {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 3px;
-  width: min(740px, 100% - 2 * var(--gutter));
+  gap: clamp(3px, 0.7vw, 8px);
+  width: min(790px, 100% - 2 * var(--gutter));
   margin-top: clamp(8px, 2.5dvh, 32px);
 }
 .hi .hi-chapters button {
@@ -34,9 +34,11 @@
   gap: 3px;
   height: clamp(46px, 8dvh, 72px);
   border: 1px solid var(--line);
-  background: linear-gradient(#2c3b68, #192447);
+  background: var(--blue-face);
+  border-radius: 3px 3px 12px 12px;
+  white-space: nowrap;
   color: var(--paper);
-  font: 800 clamp(16px, 4.5vw, 24px) / 1.15 var(--mincho);
+  font: 800 clamp(12px, 3.75vw, 23px) / 1.15 var(--display);
   box-shadow: inset 0 -3px 0 #101732, 0 2px 0 var(--deep);
 }
 .hi-chapters small {
@@ -47,7 +49,7 @@
   border-color: var(--gold-pale);
 }
 .hi .hi-chapters button[aria-pressed="true"] {
-  background: linear-gradient(var(--gold-pale), var(--gold));
+  background: var(--gold-face);
   color: var(--deep);
   border-color: var(--gold-pale);
   box-shadow: inset 0 -3px 0 #ce7f30, 0 2px 0 var(--deep);
@@ -82,8 +84,11 @@
   color: var(--paper);
   text-decoration: none;
   line-height: 1.4;
-  background: linear-gradient(#1c29504d, #1c295096 45%, #121c3cf2 82%);
-  border-bottom: 2px solid var(--line);
+  background: radial-gradient(ellipse at 50% 44%, #407bad77, transparent 62%), linear-gradient(#0917314d, #0b2746b3 48%, #091d39f5 82%);
+  border-radius: 6px;
+  border: 1px solid #b9daf54d;
+  border-bottom: 2px solid #cca764;
+  box-shadow: inset 0 -2px #08142c, 0 2px 3px #0713296b;
 }
 .hi-encounter__art {
   display: grid;
@@ -93,24 +98,18 @@
   width: 100%;
   padding-bottom: clamp(4px, 1dvh, 10px);
 }
-/* A stepped stone plinth below each enemy. */
+/* A foreshortened magic seal beneath the enemy's feet. */
 .hi-encounter__art::before {
   content: "";
   position: absolute;
-  inset: auto 12% 0;
-  height: 23%;
-  max-height: 36px;
-  background: linear-gradient(
-    #6b78a6 0 10%,
-    #536493 10% 54%,
-    #8593b9 54% 65%,
-    #374674 65% 86%,
-    #101936 86%
-  );
-  clip-path: polygon(
-    0 34%, 8% 34%, 8% 15%, 18% 15%, 18% 0, 82% 0, 82% 15%, 92% 15%, 92% 34%, 100% 34%,
-    100% 73%, 92% 73%, 92% 88%, 82% 88%, 82% 100%, 18% 100%, 18% 88%, 8% 88%, 8% 73%, 0 73%
-  );
+  inset: auto 11% 0;
+  height: 26%;
+  max-height: 50px;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse closest-side, #0c2149 52%, #8adcf8 55%, #165584 59% 70%, transparent 72% 91%, #a6e6ff 94%, #2a67ae 98%),
+    repeating-conic-gradient(#9feaff 0 2deg, #266098 2deg 9deg);
+  box-shadow: 0 1px 6px #5bcbfd99;
 }
 .hi-encounter .hi-foe {
   position: relative;
@@ -120,16 +119,11 @@
   object-position: center bottom;
   filter: drop-shadow(0 3px 0 #0c112877);
 }
-/* The slime and the great slime share one sprite. */
-.hi-encounter[href="#1-1"] .hi-foe {
-  width: 58%;
-  height: 70%;
-}
 .hi-encounter b {
   display: flex;
   gap: 0.4em;
   align-items: baseline;
-  font: 800 clamp(13px, 3.8vw, 20px) / 1.45 var(--mincho);
+  font: 800 clamp(13px, 3.8vw, 20px) / 1.45 var(--display);
   white-space: nowrap;
 }
 .hi-encounter b span {
@@ -195,7 +189,7 @@
   }
   .hi .hi-chapters button {
     height: 40px;
-    font-size: 16px;
+    font-size: clamp(12px, 3.75vw, 16px);
   }
   .hi-chapters small {
     font-size: 10px;
@@ -215,7 +209,7 @@
     font-size: 11px;
   }
 }
-@media (max-height: 540px) and (min-width: 480px) {
+@media (max-height: 540px) and (min-width: 624px) {
   .hi .hi-chapters button {
     display: flex;
     align-items: center;

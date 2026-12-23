@@ -10,12 +10,6 @@ import { amountText, type StatusId, statuses, statusIds } from '#/lib/ichiretsu/
 import { roles, type Unit } from '#/lib/ichiretsu/units'
 import { FoeSprite, Sprite } from './sprite'
 
-const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']
-export function kanji(n: number) {
-  const tens = Math.floor(n / 10)
-  return `${tens > 1 ? digits[tens] : ''}${tens ? '十' : ''}${digits[n % 10]}`
-}
-
 export function StatusChips({
   amounts,
   onPick

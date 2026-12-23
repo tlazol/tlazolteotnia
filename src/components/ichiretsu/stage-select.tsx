@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Save } from '#/lib/ichiretsu/save'
 import { chapters, stages } from '#/lib/ichiretsu/stages'
-import { kanji } from './parts'
 import { FoeSprite } from './sprite'
 
 export function StageSelect({
@@ -48,7 +47,7 @@ export function StageSelect({
   }, [chapter])
 
   return (
-    <main className="hi-stages">
+    <main className="hi-stages" data-chapter={chapter + 1}>
       <header className="hi-bar">
         <button type="button" className="hi-tool" onClick={close}>
           ‹ タイトル
@@ -69,7 +68,7 @@ export function StageSelect({
             aria-pressed={chapter === i}
             onClick={() => setChapter(i)}
           >
-            <small>第{kanji(i + 1)}章</small>
+            <small>第{i + 1}章</small>
             {item.name}
           </button>
         ))}

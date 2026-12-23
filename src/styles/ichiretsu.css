@@ -1,19 +1,25 @@
+@import "./ichiretsu-title.css";
 @import "./ichiretsu-stages.css";
 @import "./ichiretsu-codex.css";
 
 .hi {
-  --deep: #0c1128;
-  --panel: #192447;
-  --lift: #2b3d68;
-  --line: #536894;
-  --paper: #fff6db;
-  --gold: #ffc65a;
-  --gold-pale: #ffe8a3;
-  --soft: #c0cde8;
-  --ink: #19132d;
-  --shu: #ff665d;
-  --violet: #9163da;
-  --mincho: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --deep: #08182f;
+  --panel: #112e54;
+  --lift: #215885;
+  --line: #6084a9;
+  --paper: #fff9e6;
+  --gold: #ffca5e;
+  --gold-pale: #ffeaa8;
+  --soft: #c3d9ee;
+  --ink: #14203b;
+  --danger: #ff7162;
+  --violet: #8054bf;
+  --gilt: linear-gradient(#fffbd9, #ffcf65 45%, #b66526 60%, #ffdc7a);
+  --blue-face: linear-gradient(#285581, #143863 50%, #102a50 51%, #1a3e68);
+  --gold-face: linear-gradient(#ffefaa, #ffd76b 50%, #ffbf45 51%, #ffcf66);
+  --valley: url("./ichiretsu-valley.webp");
+  --chapters: url("./ichiretsu-chapters.webp");
+  --display: "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
   position: relative;
   isolation: isolate;
   height: 100vh;
@@ -29,17 +35,43 @@
   -webkit-user-select: none;
   touch-action: manipulation;
 }
-.hi-landscape {
+/* The first chapter opens in the valley shown on the title screen. */
+.hi-lobby::before,
+.hi-codex::before,
+.hi-stages::before,
+.hi-field::before {
+  content: "";
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
+  background: var(--scenery, var(--valley) center / 100% 100%) no-repeat;
   pointer-events: none;
-  z-index: -1;
-}
-.hi:not([data-view="lobby"]) .hi-landscape {
+  z-index: -2;
   opacity: 0.4;
+}
+.hi-lobby::before { opacity: 1 }
+.hi-field::before { opacity: 0.65 }
+@media (max-aspect-ratio: 1) {
+  .hi-lobby, .hi-codex, .hi-stages { --valley: url("./ichiretsu-valley-tall.webp") }
+}
+@media (min-aspect-ratio: 2) {
+  .hi-lobby::before { background-size: cover }
+}
+/* A single 2 x 2 sheet. Crop just inside each scene to keep the seam offscreen. */
+.hi [data-chapter="2"] { --scenery: var(--chapters) left top / 201% 201% }
+.hi [data-chapter="3"] { --scenery: var(--chapters) right top / 201% 201% }
+.hi [data-chapter="4"] { --scenery: var(--chapters) left bottom / 201% 201% }
+.hi [data-chapter="5"] { --scenery: var(--chapters) right bottom / 201% 201% }
+
+/* Crop the sides on narrow screens and the floor on very wide battlefields. */
+.hi-stages, .hi-field {
+  container-type: size;
+  overflow: hidden;
+}
+.hi-stages:not([data-chapter="1"])::before, .hi-field::before {
+  inset: 20% auto auto 50%;
+  translate: -50% -20%;
+  width: max(100%, 125cqh);
+  height: max(100%, 49cqw);
 }
 .hi :where(button, input, select) {
   font: inherit;
@@ -101,7 +133,7 @@
   min-height: 40px;
   padding: 0 14px;
   border-radius: 5px;
-  background: linear-gradient(#ffdf83, #ffb441);
+  background: var(--gold-face);
   border: 1px solid #ffefa6;
   box-shadow: inset 0 -3px #de7b27, 0 3px #070f26;
   color: #371c19;
@@ -110,8 +142,8 @@
 }
 .hi-button.is-quiet,
 .hi-tool {
-  background: linear-gradient(#364b7b, #23335d);
-  border-color: #7993bf;
+  background: var(--blue-face);
+  border-color: #88acce;
   box-shadow: inset 0 -3px #192446, 0 3px #080f24;
   color: var(--paper);
 }
@@ -138,14 +170,15 @@
   align-items: center;
   height: clamp(42px, 7dvh, 62px);
   padding: 0 clamp(8px, 2vw, 32px);
-  background: linear-gradient(#101834f7, #111933c7);
-  border-bottom: 1px solid #b8c5ff40;
+  background: linear-gradient(90deg, #071935ed, #123a67f5, #071935ed);
+  border-bottom: 2px solid #ddb66c;
+  box-shadow: inset 0 -3px #122240;
 }
 .hi-bar > .hi-tool {
   justify-self: start;
 }
 .hi-bar h1 {
-  font: 800 clamp(16px, 4.5vw, 24px)/1.2 var(--mincho);
+  font: 800 clamp(16px, 4.5vw, 24px)/1.2 var(--display);
   text-shadow: 0 2px 0 var(--deep);
   white-space: nowrap;
 }
@@ -164,187 +197,6 @@
   font-size: 13px;
 }
 
-/* Title screen. Keep the march on the skyline's grassy ledge. */
-.hi-lobby {
-  height: 100%;
-  display: grid;
-  justify-items: center;
-  align-items: center;
-  grid-template-rows: 14fr auto 7fr auto 19fr;
-  text-align: center;
-}
-.hi-home {
-  position: absolute;
-  top: max(8px, env(safe-area-inset-top));
-  left: max(8px, env(safe-area-inset-left));
-  padding: 10px;
-  font-size: 13px;
-  color: var(--soft);
-}
-.hi-title {
-  grid-row: 2;
-  filter: drop-shadow(0 3px 0 #281933) drop-shadow(0 5px 7px #10082180);
-}
-.hi-title h1 {
-  font: 800 min(19.5vw, 19dvh, 178px)/1.16 var(--mincho);
-  letter-spacing: 0.035em;
-  padding: 0 0 0.06em 0.035em;
-  position: relative;
-  color: #351930;
-  -webkit-text-stroke: 0.06em #351930;
-  filter: drop-shadow(0 0.032em 0 #ba4040);
-}
-.hi-title h1 span {
-  position: absolute;
-  inset: 0;
-  padding: inherit;
-  -webkit-text-stroke: 0;
-  background: linear-gradient(#fffef2 30%, #ffe28a 67%, #ee8e38 95%);
-  color: transparent;
-  background-clip: text;
-
-}
-.hi-title p {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.8em;
-  color: #fff3c8;
-  font-weight: 700;
-  font-size: clamp(13px, min(3.7vw, 2.5dvh), 21px);
-  letter-spacing: 0.06em;
-  text-shadow: 0 0 4px #1a1029;
-}
-.hi-title p::before,
-.hi-title p::after {
-  content: "";
-  width: min(8vw, 12dvh);
-  height: 10px;
-  background: var(--gold);
-  clip-path: polygon(0 40%, calc(100% - 10px) 40%, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, calc(100% - 10px) 60%, 0 60%);
-}
-.hi-title p::after {
-  scale: -1 1;
-}
-.hi-menu {
-  grid-row: 4;
-  display: grid;
-  width: min(63vw, clamp(228px, 39dvh, 338px));
-  padding: 8px;
-  gap: 2px;
-  border: 2px solid var(--gold-pale);
-  border-radius: 6px;
-  background: linear-gradient(120deg,#263868f7,#12132ef7);
-  box-shadow: inset 0 0 0 2px #83604e, 0 0 0 3px #120d25, 0 6px #130d25, 0 12px 30px #1a102c77;
-}
-.hi-menu a {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: clamp(42px, 6.8dvh, 66px);
-  font-size: clamp(16px, 2.45dvh, 22px);
-  font-weight: 700;
-  text-shadow: 0 2px #13132b;
-  padding-left: 1.3em;
-  letter-spacing: 0.06em;
-  border-radius: 2px;
-  outline: none;
-}
-.hi-menu .hi-icon {
-  position: absolute;
-  left: 12%;
-  width: 1.4em;
-  height: 1.4em;
-  filter: drop-shadow(1px 2px #291e38);
-}
-.hi-menu small {
-  font-size: 0.78em;
-  margin-left: 0.6em;
-}
-.hi-menu:not(:focus-within) a:first-child,
-.hi-menu a:focus {
-  background: linear-gradient(#ffe796, #ffb649);
-  box-shadow: inset 0 2px #fff5c5, inset 0 -3px #dc812f;
-  color: #341f2b;
-  text-shadow: 0 1px #fff19a;
-}
-.hi-menu:not(:focus-within) a:first-child::before,
-.hi-menu a:focus::before {
-  position: absolute;
-  left: -1.75em;
-  content: "";
-  background: #ffe77e;
-  width: 0.8em;
-  height: 1.1em;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-}
-@media (hover:hover) {
-  .hi-menu a:hover:not(:focus) {
-    box-shadow: inset 0 0 0 2px #ffdb85;
-  }
-}
-.hi-parade {
-  position: absolute;
-  inset: auto 0 9% 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.hi-parade > div {
-  display: flex;
-  width: max-content;
-  animation: hi-march 158s linear infinite;
-}
-.hi-parade span {
-  display: flex;
-}
-.hi-parade .hi-sprite {
-  width: clamp(38px, min(17vw, 10.5dvh), 104px);
-  animation: hi-step 0.65s steps(2, jump-none) infinite;
-}
-.hi-parade .hi-sprite:nth-child(3n) { animation-delay: -0.22s }
-.hi-parade .hi-sprite:nth-child(3n + 1) { animation-delay: -0.44s }
-@keyframes hi-march {
-  from { transform: translateX(-50%) }
-}
-@keyframes hi-step {
-  to { transform: translateY(2px) }
-}
-.hi-progress {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 1.6%;
-  font-size: clamp(11px, 1.75dvh, 15px);
-  letter-spacing: 0.1em;
-  color: var(--soft);
-  text-shadow: 0 1px 2px var(--deep);
-}
-@media (max-aspect-ratio: 2/3) {
-  .hi-lobby { grid-template-rows: 17fr auto 6fr auto 24fr }
-}
-@media (max-width: 380px) {
-  .hi-menu { width: 224px }
-  .hi-menu .hi-icon { left: 8% }
-}
-@media (max-height: 480px) and (orientation: landscape) {
-  .hi-lobby {
-    grid-template: 1fr / 52% 48%;
-    padding: 0 3% 8dvh;
-  }
-  .hi-title, .hi-menu { grid-row: 1 }
-  .hi-title h1 { font-size: min(10vw, 17dvh) }
-  .hi-menu { width: min(37vw, 274px) }
-  .hi-title p { font-size: min(1.95vw, 14px) }
-  .hi-title p::before, .hi-title p::after { width: 5vw }
-  .hi-progress { bottom: 0 }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hi-parade > div,
-  .hi-parade .hi-sprite {
-    animation: none;
-  }
-}
-
 /* Battle board. The board and the controls always share one viewport. */
 .hi-battle {
   --swap: #6af5d4;
@@ -356,7 +208,13 @@
 .hi-field {
   grid-area: field;
   position: relative;
-  overflow: hidden;
+  isolation: isolate;
+}
+.hi-field::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: linear-gradient(#14183755, transparent 60%, var(--deep));
 }
 .hi-field > canvas,
@@ -372,9 +230,9 @@
   position: absolute;
   width: min(292px, 45%);
   padding: 6px 10px;
-  background: #101735db;
-  border: 1px solid #8ea0d484;
-  box-shadow: 0 3px 0 #090c21a6, inset 0 0 0 2px #212d4f;
+  background: linear-gradient(115deg, #12335be8, #06142eed);
+  border: 1px solid #e7c583;
+  box-shadow: 0 3px 0 #08152fa6, inset 0 0 0 2px #133357;
   border-radius: 5px;
 }
 .hi-plate.is-foe {
@@ -431,7 +289,7 @@
   transition: width 0.12s;
 }
 .is-foe .hi-hp__track em {
-  background: var(--shu);
+  background: var(--danger);
 }
 .hi-hp__number {
   font-size: 12px;
@@ -520,7 +378,7 @@
 }
 .hi-pop.is-damage {
   color: #fff6d8;
-  font: 800 27px / 1 var(--mincho);
+  font: 800 27px / 1 var(--display);
 }
 .hi-pop.is-damage.is-ours {
   color: #ff9c8a;
@@ -536,7 +394,7 @@
 }
 .hi-pop.is-heal {
   color: #a8f08a;
-  font: 800 24px / 1 var(--mincho);
+  font: 800 24px / 1 var(--display);
 }
 .hi-pop.is-name,
 .hi-pop.is-word {
@@ -550,7 +408,7 @@
   border-radius: 4px;
   background: var(--gold);
   color: var(--ink);
-  font: 800 21px / 1 var(--mincho);
+  font: 800 21px / 1 var(--display);
   -webkit-text-stroke: 0;
 }
 .hi-pop.is-mark.is-debuff {
@@ -587,9 +445,9 @@
   display: grid;
   padding: var(--space) var(--inset) calc(var(--space) + 4px);
   gap: var(--space);
-  border-top: 2px solid #b28c65;
-  background: linear-gradient(150deg,#1e2b54,#101731 70%);
-  box-shadow: 0 -3px #0a102b, inset 0 2px #52405a;
+  border-top: 2px solid #ffda87;
+  background: radial-gradient(ellipse at top, #1d436e, #0a1c39 78%);
+  box-shadow: 0 -3px #091734, inset 0 2px #966636;
 }
 .hi-battle[data-crowd] .hi-deck {
   --card: clamp(48px, 8dvh, 78px);
@@ -765,10 +623,10 @@
   display: grid;
   align-content: center;
   gap: 6px;
-  background: #0b122be8;
-  border: 1px solid #6a7fae;
+  background: #051732eb;
+  border: 1px solid #7d9fc6;
   border-radius: 5px;
-  box-shadow: inset 0 0 0 3px #1b284d;
+  box-shadow: inset 0 0 0 3px #102c52;
   padding: 6px 14px;
   font-size: clamp(14px, 1.85dvh, 17px);
 }
@@ -927,7 +785,7 @@
   gap: 14px;
 }
 .hi-detail__head h3 {
-  font: 800 24px / 1.3 var(--mincho);
+  font: 800 24px / 1.3 var(--display);
 }
 .hi-detail__art {
   width: 84px;
@@ -979,7 +837,7 @@
   padding-left: 27px;
 }
 .hi-form h3 {
-  font: 800 17px / 1.5 var(--mincho);
+  font: 800 17px / 1.5 var(--display);
 }
 .hi-form h3 small {
   margin-left: 6px;
@@ -1037,7 +895,7 @@
   max-width: none;
   max-height: calc(100dvh - 28px);
   margin: auto;
-  background: linear-gradient(135deg,#253660,#131b37);
+  background: linear-gradient(135deg,#1b416e,#0b1b37);
   color: var(--paper);
   padding: clamp(12px, 3.5vw, 22px);
   border-radius: 6px;
@@ -1060,7 +918,7 @@
   border-bottom: 1px solid var(--line);
 }
 .hi-window > header h2 {
-  font: 800 21px/1.3 var(--mincho);
+  font: 800 21px/1.3 var(--display);
   color: var(--gold-pale);
 }
 .hi-window > header .hi-tool { min-width: 38px }

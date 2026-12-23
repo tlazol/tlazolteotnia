@@ -34,11 +34,11 @@ const foe = (
 ): EnemyForm => ({ name, art, hp, acts, ...rest })
 
 export const chapters = [
-  { name: '順番', text: '全員の行動順を決めて、1周で敵を倒す。' },
-  { name: '状態', text: '敵の行動に合わせて、強化と弱体を組み合わせる。' },
-  { name: '選抜', text: '面ごとに戦う味方を選び、行動順を決める。' },
-  { name: '軍勢', text: '最大15人で、HPの高い敵や複数の敵と戦う。' },
-  { name: '決戦', text: '1周で5つの姿をすべて倒す。' }
+  { name: '風の草原', text: '全員の行動順を決めて、1周で敵を倒す。' },
+  { name: '霧の森', text: '敵の行動に合わせて、強化と弱体を組み合わせる。' },
+  { name: '地下迷宮', text: '面ごとに戦う味方を選び、行動順を決める。' },
+  { name: '竜の砦', text: '最大15人で、HPの高い敵や複数の敵と戦う。' },
+  { name: '星の玉座', text: '1周で5つの姿をすべて倒す。' }
 ] as const
 
 type Draft = Omit<Stage, 'pick' | 'first' | 'pool' | 'best'> & {
@@ -77,7 +77,7 @@ export const stages: Stage[] = [
     lead: '「ためる」の次が3発の攻撃なら、3発ともダメージが3倍になる。',
     hint: '戦士は威力12、剣士は5×3発で合計15。「ためる」は合計が大きい方に使う。',
     pool: 'warrior swordsman mentor priest',
-    battle: { hp: 30, rounds: 1, forms: [foe('大スライム', 'slime', 112)] }
+    battle: { hp: 30, rounds: 1, forms: [foe('ファングボア', 'boar', 112)] }
   }),
   stage({
     id: '1-3',
@@ -267,7 +267,7 @@ export const stages: Stage[] = [
     id: '3-1',
     chapter: 2,
     name: '4人の編成',
-    lead: '「編成」で味方を交代できる。からくり兵は雷に強い。',
+    lead: '「編成」で味方を交代できる。歯車の衛兵は雷に強い。',
     hint: '攻撃役を1人に絞ると、残りの3人でその攻撃の威力を上げられる。',
     pool: 'warrior monk stormcaller priest sage strategist mentor wizard',
     pick: 4,
@@ -275,7 +275,7 @@ export const stages: Stage[] = [
       hp: 30,
       rounds: 1,
       forms: [
-        foe('からくり兵', 'scarecrow', 150, [act('回転のこぎり', 3, [hit(20)])], {
+        foe('歯車の衛兵', 'automaton', 150, [act('回転のこぎり', 3, [hit(20)])], {
           resist: ['bolt']
         })
       ]
@@ -329,7 +329,7 @@ export const stages: Stage[] = [
       hp: 60,
       rounds: 1,
       forms: [
-        foe('闘技場の主', 'ogre', 400, [
+        foe('ミノタウロス', 'minotaur', 400, [
           act('連続パンチ', 2, [hit(9, { times: 2 })]),
           act('渾身', 2, [hit(45)])
         ])
@@ -349,8 +349,8 @@ export const stages: Stage[] = [
       rounds: 1,
       forms: [
         foe('朝の蜘蛛', 'spider', 60, [act('糸', 3, [hit(8)])]),
-        foe('昼の蜘蛛', 'spider', 75, [act('毒牙', 3, [hit(10), inflict('poison', 4)])]),
-        foe('夜の蜘蛛', 'spider', 75, [act('毒牙', 2, [hit(12), inflict('poison', 4)])])
+        foe('昼の蜘蛛', 'spider-noon', 75, [act('毒牙', 3, [hit(10), inflict('poison', 4)])]),
+        foe('夜の蜘蛛', 'spider-night', 75, [act('毒牙', 2, [hit(12), inflict('poison', 4)])])
       ]
     }
   }),
@@ -453,7 +453,7 @@ export const stages: Stage[] = [
       forms: [
         foe(
           '夜の案内人',
-          'ghost',
+          'guide',
           150,
           [
             act('まやかし', 2, [gain('evade', 3)], true),
@@ -497,7 +497,7 @@ export const stages: Stage[] = [
           ],
           { start: { guard: 6, barrier: 40 } }
         ),
-        foe('城のあるじ', 'king', 950, [
+        foe('城のあるじ', 'castellan', 950, [
           act('王の剣', 3, [hit(30)]),
           act('勅令', 3, [{ do: 'dispel' }, inflict('fear', 2)], true)
         ])

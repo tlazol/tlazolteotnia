@@ -1,7 +1,7 @@
 import type { MetaDescriptor } from '@tanstack/react-router'
 import type { MetaHTMLAttributes } from 'react'
 import type { BlogPost } from '#/lib/blog-post'
-import { ichiretsuPath } from '#/lib/ichiretsu/page'
+import { ichiretsuPath, ichiretsuTitle } from '#/lib/ichiretsu/page'
 import { type InfoPage, infoPageLabels, infoPagePaths } from '#/lib/info-pages'
 import { type Locale, localeRoutes, locales, otherLocale } from '#/lib/locale'
 import { getBlogPostModifiedDate } from '#/lib/post-dates'
@@ -208,7 +208,7 @@ export function getInfoPageHead(page: InfoPage, locale: Locale) {
 
 export function getIchiretsuHead() {
   const url = getAbsoluteUrl(ichiretsuPath)
-  const title = `百人一列 | ${siteName}`
+  const title = `${ichiretsuTitle} | ${siteName}`
   const description =
     '味方の行動順を決めて敵を倒す、全27面の戦闘パズル。味方は先頭から1人ずつ技を使います。最終面では100人から最大20人を選びます。ブラウザで無料で遊べます。'
   const head = getPageHead({

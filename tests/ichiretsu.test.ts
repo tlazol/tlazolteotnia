@@ -127,12 +127,16 @@ describe('ichiretsu cast', () => {
     expect(new Set(units.map((unit) => skillText(unit.ops))).size).toBe(100)
   })
 
-  it('can paint everyone, each with a look of their own', () => {
+  it('paints each ally with a look of their own', () => {
     const pictures = units.map((unit) => paintUnit(unit).data.join())
     expect(new Set(pictures).size).toBe(100)
-    for (const stage of stages)
-      for (const form of stage.battle.forms) expect(enemyArts).toContain(form.art)
-    expect(new Set(enemyArts.map(enemyUrl)).size).toBe(enemyArts.length)
+  })
+
+  it('gives every enemy, including each transformation, a distinct sprite', () => {
+    const forms = stages.flatMap((stage) => stage.battle.forms)
+    const art = forms.map((form) => form.art)
+    expect(art.sort()).toEqual([...enemyArts].sort())
+    expect(new Set(art.map(enemyUrl)).size).toBe(forms.length)
   })
 
   it('marks every status with its own character', () => {

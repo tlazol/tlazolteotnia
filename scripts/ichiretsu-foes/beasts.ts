@@ -1,5 +1,6 @@
 import {
   bone,
+  cloth,
   cluster,
   fingers,
   flesh,
@@ -12,6 +13,7 @@ import {
   mossy,
   pit,
   ring,
+  robe,
   scales,
   skull,
   spike,
@@ -24,6 +26,7 @@ import {
   ellipsoid,
   Figure,
   lathe,
+  lerp,
   type Material,
   noise,
   ramp,
@@ -244,6 +247,198 @@ export function ogre(): Scene {
   return { width: 170, height: 172, origin: [92, 5], figure: f }
 }
 
+export function minotaur(): Scene {
+  const f = new Figure()
+  const hide = hideOf(250, 0.056, { high: 0.83 })
+  const mane = strands(282, 0.05, { high: 0.6 })
+  const muzzle = hideOf(235, 0.032, { low: 0.22, high: 0.94 })
+  const iron = metal(278, 0.065, 0.65, { high: 0.79 })
+  const gold = goldLeaf()
+  const red = cloth(17, 0.18)
+  const leather = cloth(39, 0.075, { high: 0.64 })
+
+  // Braced hind legs, one hoof ahead, tail flicking out behind.
+  f.both((s) => {
+    const z = -s * 9
+    limb(
+      f,
+      mane,
+      [
+        [s * 17, 54, 0],
+        [s * 31, 33, z + 8],
+        [s * 35, 18, z - 6],
+        [s * 36, 9, z]
+      ],
+      [14, 9, 7, 6]
+    )
+    for (const t of [-1, 1])
+      f.add(iron, box([s * 37 + t * 5, 5, z + 5], [4.8, 6, 10], 2, { y: s * 13 + t * 5, x: -10 }))
+    f.add(gold, torus([s * 35, 14, z - 4], 7.6, 2.1, { x: 64 }))
+  })
+  f.add(
+    hide,
+    tube(
+      [
+        [0, 54, -11],
+        [36, 38, -40],
+        [67, 31, -41],
+        [79, 54, -35]
+      ],
+      (t) => 3.4 - t * 1.9
+    )
+  )
+  f.add(
+    mane,
+    spike(
+      [
+        [79, 53, -35],
+        [86, 62, -34],
+        [83, 75, -30]
+      ],
+      5
+    )
+  )
+
+  // Broad chest and the heavy muscles of a bull's neck.
+  f.add(hide, cone([0, 64, -2], [0, 98, -2], 18, 24), 6)
+  f.add(hide, ellipsoid([0, 103, -1], [40, 24, 21]), 8)
+  f.add(mane, ellipsoid([0, 121, -2], [31, 19, 23]), 7)
+  f.both((s) => {
+    f.add(hide, ellipsoid([s * 17, 101, 17], [19, 12, 13], { z: s * 10 }), 3)
+    for (const y of [70, 78, 86]) f.add(hide, ellipsoid([s * 7, y, 19], [8, 5, 7]), 1)
+  })
+  f.add(
+    red,
+    robe(
+      [0, 0, 0],
+      [
+        [37, 29],
+        [32, 47],
+        [24, 62]
+      ],
+      { flat: 0.82, ragged: 9, folds: 13 }
+    )
+  )
+  f.add(
+    leather,
+    lathe(
+      [0, 59, 0],
+      [
+        [29, -5],
+        [25, 5]
+      ],
+      { flat: 0.84 }
+    )
+  )
+  f.add(gold, box([0, 59, 23], [10, 7, 3], 2))
+  skull(f, [0, 59, 26], 5.6)
+
+  // The far fist guards the face while the other is winding up a hook.
+  f.both((s) => {
+    const shoulder: V3 = [s * 43, 108, 0]
+    const elbow: V3 = [s * 67, 78, 7]
+    const fist: V3 = s < 0 ? [-61, 108, 53] : [56, 75, 57]
+    const [x, y, z] = fist
+    f.add(hide, ellipsoid(shoulder, [19, 19, 17]), 6)
+    limb(f, hide, [shoulder, elbow, fist], [14, 13, 9], 0.14)
+    const wrist = (t: number) => lerp(elbow, fist, t)
+    f.add(iron, cone(wrist(0.33), wrist(0.68), 17, 14))
+    for (const [t, r] of [
+      [0.26, 18],
+      [0.69, 15]
+    ])
+      f.add(gold, cone(wrist(t), wrist(t + 0.05), r, r))
+    f.add(leather, box(fist, [15, 14, 13], 7))
+    for (let i = 0; i < 4; i++) {
+      const dx = (i - 1.5) * 7.4
+      const dy = -Math.abs(dx) * 0.26
+      f.add(leather, box([x + dx, y + dy + 2, z + 10], [4, 8, 7], 3))
+      f.add(leather, ellipsoid([x + dx, y + dy - 7, z + 11], [3.8, 5, 4]))
+      f.add(gold, ellipsoid([x + dx, y + dy + 5, z + 16], 3.2))
+    }
+    f.add(leather, cone([x - s * 14, y - 2, z + 6], [x - s * 5, y - 11, z + 13], 5, 4), 1)
+  })
+
+  // A single gold-edged, spiked pauldron.
+  f.add(
+    leather,
+    tube(
+      [
+        [41, 115, 9],
+        [23, 101, 28],
+        [1, 85, 25],
+        [-19, 64, 11]
+      ],
+      () => 4
+    )
+  )
+  f.add(iron, ellipsoid([47, 113, 0], [24, 18, 23], { z: -18 }))
+  f.add(gold, torus([47, 113, 0], 23.5, 2.6, { x: 90, y: 18 }))
+  for (const [x, y, dx, dy] of [
+    [44, 126, -1, 15],
+    [56, 124, 8, 16],
+    [66, 118, 15, 10]
+  ])
+    f.add(bone, cone([x, y, 3], [x + dx, y + dy, 4], 5.5, 0.4))
+  f.add(gold, ellipsoid([53, 115, 21], [6, 7, 3]))
+  f.add(red, ellipsoid([53, 115, 24], [3.5, 4, 2]))
+
+  // Low head, long ivory horns, flared nostrils and a gold nose ring.
+  f.add(mane, ellipsoid([0, 131, 20], [22, 20, 18]), 4)
+  f.add(mane, cone([0, 133, 31], [0, 119, 43], 8, 9), 5)
+  f.add(muzzle, ellipsoid([0, 118, 44], [14, 9, 10]), 2)
+  f.add(pit, ellipsoid([0, 120, 50], [11, 6, 6]))
+  f.both((s) => {
+    f.add(
+      bone,
+      spike(
+        [
+          [s * 14, 139, 21],
+          [s * 35, 142, 21],
+          [s * 50, 155, 25],
+          [s * 53, 172, 34],
+          [s * 47, 183, 44]
+        ],
+        10
+      )
+    )
+    f.add(gold, torus([s * 24, 141, 21], 9, 2.5, { y: 90 }))
+    f.add(mane, ellipsoid([s * 24, 130, 19], [11, 4.5, 6], { z: s * 15 }))
+    f.add(mane, ellipsoid([s * 10, 137, 34], [12, 4.5, 5], { z: s * 22, y: s * 20 }), 2)
+    f.cut(pit, ellipsoid([s * 11, 131, 36], [6, 4, 6]), 1)
+    f.add(glow(36, 0.77), ellipsoid([s * 11, 131, 34], [4, 2, 3], { z: s * 20 }))
+    f.cut(gum, ellipsoid([s * 5.5, 121, 55], [2.4, 3, 4], { z: s * 27 }))
+    for (const y of [118, 124, 130])
+      f.add(
+        mane,
+        spike(
+          [
+            [s * 15, y, 26],
+            [s * 21, y - 6, 24],
+            [s * 24, y - 13, 19]
+          ],
+          6
+        ),
+        1
+      )
+  })
+  f.add(gold, torus([0, 114, 55], 5.5, 1.8))
+  for (const x of [-10, 0, 10])
+    f.add(
+      mane,
+      spike(
+        [
+          [x, 145, 22],
+          [x * 1.2, 155, 15],
+          [x * 1.3, 160, 1]
+        ],
+        7
+      ),
+      1
+    )
+  return { width: 200, height: 195, figure: f, yaw: -22, pitch: 8, rim: [130, 175, 255] }
+}
+
 export function slime(): Scene {
   const f = new Figure()
   const jelly: Material = {
@@ -312,6 +507,131 @@ export function slime(): Scene {
   ] as const)
     f.add({ ...jelly, gloss: 2 }, ellipsoid([x, y, z], r), 1)
   return { width: 124, height: 86, origin: [62, 7], figure: f, yaw: -22, rim: [120, 230, 220] }
+}
+
+export function boar(): Scene {
+  const f = new Figure()
+  const fur = strands(46, 0.1, { high: 0.79 }, { along: 'z', width: 1.5, depth: 1.6 })
+  const mane = strands(22, 0.055, { high: 0.55 }, { along: 'z' })
+  const muzzle = strands(70, 0.08, { low: 0.23, high: 0.96 })
+  const nose = flesh(23, 0.1)
+  const hoof = metal(280, 0.025, 0.4, { low: 0.16, high: 0.72 })
+
+  // Short hocks, split hooves and a high shoulder.
+  f.add(fur, ellipsoid([0, 43, -8], [23, 24, 46]), 6)
+  f.add(fur, ellipsoid([0, 51, 16], [25, 29, 28]), 10)
+  f.both((s) => {
+    const x = s * 15
+    const step = -s * 4
+    for (const z of [18, -34]) {
+      f.add(fur, ellipsoid([x, 38, z], [11, 20, 15]), 6)
+      f.add(fur, cone([x, 29, z + step], [x, 16, z + step - 5], 9, 5), 4)
+      f.add(muzzle, cone([x, 16, z + step - 5], [x, 7, z + step], 5, 4), 2)
+      for (const t of [-1, 1])
+        f.add(hoof, box([x + t * 3, 4, z + step + 2], [2.9, 4, 6], 1.5, { x: -12 }))
+    }
+  })
+  f.add(
+    fur,
+    tube(
+      [
+        [0, 50, -50],
+        [0, 60, -62],
+        [2, 55, -71],
+        [6, 48, -68],
+        [9, 50, -62]
+      ],
+      () => 2
+    )
+  )
+  f.add(
+    mane,
+    spike(
+      [
+        [9, 50, -62],
+        [11, 58, -62],
+        [13, 62, -66]
+      ],
+      3.5
+    )
+  )
+
+  // The raised bristles sweep from the brow to the rump.
+  for (let i = 0; i < 10; i++) {
+    const z = 37 - i * 8
+    const y = 74 - Math.abs(i - 2) * 3
+    const h = 19 - i
+    for (const x of [-8, 0, 8]) {
+      const base = y - Math.abs(x)
+      f.add(
+        mane,
+        spike(
+          [
+            [x, base, z],
+            [x * 1.3, base + h * 0.65, z - 6],
+            [x * 1.8, base + h, z - 17]
+          ],
+          7,
+          3
+        ),
+        2
+      )
+    }
+  }
+
+  // Wide cheeks taper to a flat, upturned snout.
+  f.add(fur, ellipsoid([0, 45, 40], [23, 24, 24]), 6)
+  f.add(fur, cone([0, 47, 52], [0, 37, 73], 14, 10), 6)
+  f.add(muzzle, ellipsoid([0, 31, 54], [18, 10, 19]), 3)
+  f.add(nose, ellipsoid([0, 38, 76], [12, 9, 5], { x: -14 }))
+  f.cut(pit, ellipsoid([0, 29, 66], [16, 2, 10], { x: 9 }), 0.8)
+  f.both((s) => {
+    f.cut(pit, ellipsoid([s * 5, 39, 80], [2.8, 4.5, 4], { z: s * 18 }))
+    f.add(
+      fur,
+      spike(
+        [
+          [s * 14, 60, 38],
+          [s * 22, 71, 38],
+          [s * 30, 78, 30]
+        ],
+        9
+      ),
+      1
+    )
+    f.cut(nose, ellipsoid([s * 22, 71, 42], [4, 9, 4], { z: -s * 35 }))
+    f.add(mane, ellipsoid([s * 14, 55, 56], [11, 4, 5], { z: s * 27, y: s * 38 }), 2)
+    f.cut(pit, ellipsoid([s * 16, 50, 57], [5, 4, 5]), 0.7)
+    f.add(glow(66, 0.77), ellipsoid([s * 15, 49.5, 56], [4, 2.5, 3.5], { z: s * 20 }))
+    f.add(pit, ellipsoid([s * 16, 49, 59], [1.5, 2, 1.3]))
+    for (const y of [35, 42, 49])
+      f.add(
+        muzzle,
+        spike(
+          [
+            [s * 17, y, 47],
+            [s * 25, y - 3, 39],
+            [s * 30, y - 5, 28]
+          ],
+          5
+        ),
+        1
+      )
+    f.add(
+      bone,
+      spike(
+        [
+          [s * 12, 27, 59],
+          [s * 21, 29, 68],
+          [s * 28, 40, 76],
+          [s * 29, 56, 79],
+          [s * 25, 65, 77]
+        ],
+        7
+      )
+    )
+  })
+  return { width: 160, height: 106, figure: f, yaw: -55, pitch: 7 }
 }
 
 export function imp(): Scene {
@@ -1166,135 +1486,6 @@ export function prism(a: V3, b: V3, r: number) {
   }
 }
 
-export function spider(): Scene {
-  const f = new Figure()
-  const shell = scales(300, 0.09, 9, { low: 0.1, high: 0.86 })
-  const legs = strands(310, 0.05, { low: 0.1, high: 0.84 }, { width: 1.2, long: 3, along: 'x' })
-  const gold = goldLeaf()
-  const ivory: Material = { ramp: ramp(88, 0.05, { low: 0.3, high: 0.99 }), gloss: 0.8 }
-  const ink: Material = { ramp: ramp(290, 0.04, { low: 0.08, high: 0.5 }) }
-  // The abdomen carries a clock
-  f.add(shell, ellipsoid([26, 52, -16], [33, 29, 32]))
-  f.add(shell, ellipsoid([50, 48, -26], [16, 16, 16]), 9)
-  const dial: V3 = [22, 62, 15]
-  const face = { x: -16, y: 4 }
-  f.add(gold, torus(dial, 19, 3.2, face))
-  f.add(ivory, ellipsoid(dial, [18.4, 18.4, 3.6], face))
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2
-    f.add(
-      i % 3 ? ink : gold,
-      ellipsoid(
-        [22 + Math.cos(a) * 14.4, 62 + Math.sin(a) * 14, 17.4 - Math.sin(a) * 4],
-        i % 3 ? 1.4 : 2.1
-      )
-    )
-  }
-  f.add(ink, cone([22, 62, 19.5], [24, 73, 16.5], 1.7, 1))
-  f.add(ink, cone([22, 62, 19.5], [14, 58, 21], 1.9, 1.2))
-  f.add(gold, ellipsoid([22, 62, 20], 2.4))
-  f.add(
-    gold,
-    tube(
-      [
-        [20, 81, 8],
-        [23, 88, 6],
-        [29, 86, 4]
-      ],
-      () => 2.2
-    )
-  )
-  // Body and head
-  f.add(shell, ellipsoid([-14, 42, 10], [19, 14, 17]), 5)
-  f.add(shell, ellipsoid([-32, 38, 20], [13, 11.5, 12]), 5)
-  for (const [x, y, z, r] of [
-    [-41, 41, 27, 2.8],
-    [-35, 43, 31, 2.8],
-    [-44, 38, 23, 2],
-    [-30, 42.6, 32, 2],
-    [-40, 46, 25, 1.9],
-    [-34, 47.4, 28, 1.9],
-    [-41, 36, 29, 1.7],
-    [-35, 38, 33, 1.7]
-  ] as const)
-    f.add(glow(25, 0.6), ellipsoid([x, y, z], r))
-  for (const s of [-1, 1]) {
-    const [x, z] = s < 0 ? [-40, 24] : [-32, 32]
-    f.add(
-      shell,
-      tube(
-        [
-          [x, 33, z],
-          [x - 5, 26, z + 4],
-          [x - 5, 20, z + 3]
-        ],
-        (t) => 5 - t * 1.4
-      ),
-      1.5
-    )
-    f.add(
-      bone,
-      spike(
-        [
-          [x - 5, 21, z + 3],
-          [x - 6, 12, z + 4],
-          [x - 1, 6, z + 2]
-        ],
-        2.8
-      )
-    )
-  }
-  // Eight jointed legs
-  const leg = (a: V3, knee: V3, ankle: V3, foot: V3) => {
-    f.add(legs, cone(a, knee, 4.4, 3.4), 1)
-    f.add(gold, ellipsoid(knee, 4.2))
-    f.add(legs, cone(knee, ankle, 3.6, 2.4), 0.6)
-    f.add(legs, ellipsoid(ankle, 2.8), 0.6)
-    f.add(
-      bone,
-      spike(
-        [
-          ankle,
-          [
-            (ankle[0] * 2 + foot[0]) / 3,
-            (ankle[1] * 2 + foot[1]) / 3,
-            (ankle[2] * 2 + foot[2]) / 3
-          ],
-          foot
-        ],
-        2.2,
-        3
-      )
-    )
-    for (let i = 1; i < 5; i++) {
-      const t = i / 5
-      const p: V3 = [
-        knee[0] + (ankle[0] - knee[0]) * t,
-        knee[1] + (ankle[1] - knee[1]) * t,
-        knee[2] + (ankle[2] - knee[2]) * t
-      ]
-      f.add(legs, cone(p, [p[0] - 4, p[1] + 3, p[2] + 2], 1, 0.3))
-    }
-  }
-  leg([-22, 42, 22], [-48, 76, 38], [-62, 30, 48], [-66, 0, 48])
-  leg([-10, 42, 26], [-14, 78, 52], [-24, 32, 66], [-26, 0, 66])
-  leg([2, 42, 24], [10, 66, 56], [14, 28, 68], [15, 0, 68])
-  leg([8, 40, 18], [58, 60, 36], [74, 28, 44], [80, 0, 44])
-  leg([-24, 44, 2], [-62, 82, -4], [-82, 36, 2], [-88, 0, 4])
-  leg([-16, 44, -4], [-40, 92, -34], [-58, 44, -44], [-62, 0, -44])
-  leg([0, 44, -8], [40, 94, -44], [66, 44, -52], [74, 0, -52])
-  leg([6, 44, 0], [72, 86, -16], [92, 36, -16], [98, 0, -16])
-  return {
-    width: 212,
-    height: 126,
-    origin: [104, 22],
-    figure: f,
-    yaw: -18,
-    pitch: 14,
-    rim: [170, 110, 230]
-  }
-}
-
 export function clam(): Scene {
   const f = new Figure()
   const ridged = (): Material => ({
@@ -1952,13 +2143,14 @@ function pointOn(points: readonly V3[], t: number): V3 {
 
 export const beasts: Record<string, () => Scene> = {
   slime,
+  boar,
   imp,
   mushroom,
   ogre,
+  minotaur,
   wolf,
   toad,
   lizard,
-  spider,
   clam,
   'hydra-stone': () => hydra('stone'),
   'hydra-fire': () => hydra('fire'),

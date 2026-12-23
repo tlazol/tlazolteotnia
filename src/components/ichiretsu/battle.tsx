@@ -342,7 +342,12 @@ export function BattleScreen({
   const nextSpeed = save.speed === 4 ? 1 : save.speed * 2
 
   return (
-    <main className="hi-battle" data-phase={phase} data-crowd={stage.pick > 12 || undefined}>
+    <main
+      className="hi-battle"
+      data-chapter={stage.chapter + 1}
+      data-phase={phase}
+      data-crowd={stage.pick > 12 || undefined}
+    >
       <header className="hi-bar">
         <button type="button" className="hi-tool" onClick={leave}>
           ‹ 面を選ぶ

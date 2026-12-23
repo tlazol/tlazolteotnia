@@ -1,0 +1,210 @@
+.hi-lobby {
+  height: 100%;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  grid-template-rows: 10fr auto 5fr auto 19fr;
+  text-align: center;
+  --road: clamp(30px, 7.5dvh, 68px);
+}
+.hi .hi-home {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  padding: 5px 12px;
+  font-size: 13px;
+  color: white;
+  background: #062455c9;
+  border: 1px solid #ffe7a0;
+  border-radius: 3px;
+}
+.hi .hi-home:hover { background: var(--panel) }
+.hi-title {
+  grid-row: 2;
+  width: min(62vw, 98dvh, 1040px);
+  filter: drop-shadow(0 4px 0 #061c4d55) drop-shadow(0 5px 7px #09285754);
+}
+.hi-title h1 {
+  aspect-ratio: 900 / 276;
+  background: url("./ichiretsu-logo.svg") no-repeat center / contain;
+}
+.hi-title p {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  margin: 0.15em auto 0;
+  padding: 0.28em 2.75em 0.35em;
+  font-size: clamp(12px, min(3.4vw, 2.3dvh), 22px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow: 0 2px 1px #091944;
+  background: linear-gradient(90deg, #102855, #175091, #102855);
+  border-block: 2px solid var(--gold);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 1em) 50%, 100% 100%, 0 100%, 1em 50%);
+}
+.hi-title p::before, .hi-title p::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 1.5em;
+  width: 0.55em;
+  height: 0.55em;
+  translate: 0 -50%;
+  rotate: 45deg;
+  background: var(--gilt);
+}
+.hi-title p::after { left: auto; right: 1.5em }
+
+.hi-menu {
+  grid-row: 4;
+  display: grid;
+  container-type: inline-size;
+  gap: clamp(8px, 1.35dvh, 15px);
+  width: min(67vw, clamp(235px, 39dvh, 350px));
+  filter: drop-shadow(0 2px 0 #132341) drop-shadow(0 0 2px #0d1b3c) drop-shadow(0 4px 4px #0d1b3c77);
+}
+.hi-menu a {
+  --cut: 12px;
+  --face: linear-gradient(#2d6493, #143765 48%, #102855 50%, #1e497a);
+  --edge: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(42px, 7dvh, 67px);
+  font-size: clamp(16px, min(2.45dvh, 8cqw), 23px);
+  font-weight: 700;
+  color: white;
+  text-shadow: 0 2px 1px #101434;
+  padding-left: 0.8em;
+  letter-spacing: 0.08em;
+  background: var(--gilt);
+  clip-path: var(--edge);
+  outline: none;
+}
+.hi-menu a::before {
+  content: "";
+  position: absolute;
+  inset: 3px 4px;
+  z-index: -1;
+  clip-path: var(--edge);
+  background: var(--face);
+  border-block: 1px solid #fffbca77;
+}
+.hi-menu a::after {
+  content: "";
+  position: absolute;
+  right: 10%;
+  width: 0.42em;
+  aspect-ratio: 1;
+  rotate: 45deg;
+  background: var(--gilt);
+  box-shadow: 0 0 0 2px #09183166;
+}
+.hi-menu .hi-icon {
+  position: absolute;
+  left: 13%;
+  width: 1.4em;
+  height: 1.4em;
+  filter: drop-shadow(1px 2px #291e38);
+}
+.hi-menu small {
+  font-size: 0.78em;
+  margin-left: 0.45em;
+}
+.hi-menu a:first-child {
+  --face: linear-gradient(#f57151, #d63633 48%, #ad1d32 50%, #d73a34);
+  font-size: clamp(18px, min(2.8dvh, 8.8cqw), 26px);
+}
+.hi-menu a:is(:focus-visible, :hover) {
+  background: #fffde1;
+  --face: linear-gradient(#fffdb5, #ffce56 48%, #ffb43a 50%, #ffdc66);
+  color: var(--ink);
+  text-shadow: 0 1px white;
+}
+.hi-menu a:is(:focus-visible, :hover)::after {
+  background: var(--ink);
+  box-shadow: none;
+}
+.hi-menu a:active { translate: 0 2px }
+
+/* Their shoes land one sprite pixel above the bottom of the canvas. */
+.hi-parade {
+  --size: clamp(38px, min(18vw, 11dvh), 116px);
+  position: absolute;
+  inset: auto 0 calc(var(--road) - var(--size) / 26 - 2px) 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hi-parade > div {
+  display: flex;
+  width: max-content;
+  animation: hi-march 158s linear infinite;
+}
+.hi-parade span { display: flex }
+.hi-parade .hi-sprite {
+  width: var(--size);
+  animation: hi-step 0.65s steps(2, jump-none) infinite;
+}
+.hi-parade .hi-sprite:nth-child(3n) { animation-delay: -0.22s }
+.hi-parade .hi-sprite:nth-child(3n + 1) { animation-delay: -0.44s }
+@keyframes hi-march {
+  from { transform: translateX(-50%) }
+}
+@keyframes hi-step {
+  to { transform: translateY(2px) }
+}
+.hi-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--road);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4em;
+  padding-top: 3px;
+  z-index: -1;
+  background: linear-gradient(#254570, #091f42 70%);
+  border-top: 3px solid #ffdc81;
+  box-shadow: inset 0 3px #574535, inset 0 5px #8295a5;
+  font-size: clamp(12px, 1.95dvh, 18px);
+  letter-spacing: 0.075em;
+  color: var(--paper);
+}
+.hi-progress b { color: var(--gold-pale); font-size: 1.2em }
+.hi-progress::before, .hi-progress::after {
+  content: "";
+  margin-inline: 0.6em;
+  width: min(16vw, 122px);
+  height: 0.65em;
+  background: linear-gradient(90deg, transparent, var(--gold));
+  clip-path: polygon(0 43%, calc(100% - 0.65em) 43%, calc(100% - 0.325em) 0, 100% 50%, calc(100% - 0.325em) 100%, calc(100% - 0.65em) 57%, 0 57%);
+}
+.hi-progress::after { scale: -1 1 }
+
+@media (max-aspect-ratio: 1) {
+  .hi-title { width: 92vw }
+  .hi-lobby { grid-template-rows: 14fr auto 11fr auto 21fr }
+}
+@media (max-aspect-ratio: 2/3) {
+  .hi-lobby { grid-template-rows: 14fr auto 15fr auto 23fr }
+  .hi-menu { width: min(66vw, 310px) }
+}
+@media (max-width: 380px) {
+  .hi-menu { width: 224px }
+  .hi-menu .hi-icon { left: 10% }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .hi-lobby {
+    grid-template: 1fr / 54% 46%;
+    padding: 0 3% 8dvh;
+  }
+  .hi-title, .hi-menu { grid-row: 1 }
+  .hi-title { width: 100% }
+  .hi-title p { font-size: min(2.12vw, 14px) }
+  .hi-menu { width: min(38vw, 274px) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hi-parade > div, .hi-parade .hi-sprite { animation: none }
+}

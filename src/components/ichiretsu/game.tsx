@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadDisplayFont } from '#/lib/ichiretsu/display-font'
+import { ichiretsuTitle } from '#/lib/ichiretsu/page'
 import { decodeLine, emptySave, readSave, type Save, writeSave } from '#/lib/ichiretsu/save'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import { units } from '#/lib/ichiretsu/units'
 import { BattleScreen } from './battle'
 import { Codex } from './codex'
 import { Icon } from './icon'
-import { Landscape } from './landscape'
 import { Sprite } from './sprite'
 import { StageSelect } from './stage-select'
 
@@ -22,7 +21,6 @@ export function IchiretsuGame() {
 
   // The address keeps the stage, so the back button and shared links work.
   useEffect(() => {
-    loadDisplayFont()
     const stored = readSave()
     setSave(stored)
     let chapter = stages.find((stage) => !stored.best[stage.id])?.chapter ?? 0
@@ -67,7 +65,6 @@ export function IchiretsuGame() {
 
   return (
     <div className="hi" data-view={view.at}>
-      <Landscape />
       {view.at === 'stage' ? (
         <BattleScreen
           key={view.stage.id + view.order.join()}
@@ -130,7 +127,7 @@ function Lobby({ save }: { save: Save }) {
       </a>
       <div className="hi-title">
         <h1>
-          百人一列<span aria-hidden="true">百人一列</span>
+          <span className="sr-only">{ichiretsuTitle}</span>
         </h1>
         <p>味方の行動順を決める戦闘パズル</p>
       </div>
@@ -168,7 +165,7 @@ function Lobby({ save }: { save: Save }) {
         </div>
       </div>
       <p className="hi-progress">
-        クリア {cleared} / {stages.length} 面
+        クリア <b>{cleared}</b> / {stages.length} 面
       </p>
     </main>
   )
