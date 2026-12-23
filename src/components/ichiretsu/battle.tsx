@@ -2,9 +2,9 @@ import { createClientOnlyFn } from '@tanstack/react-start'
 import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react'
 import {
   actionName,
-  enemyActText,
+  foeSkill,
+  foeTiming,
   type StatusValue,
-  skillGlossary,
   skillText,
   statusText
 } from '#/lib/ichiretsu/describe'
@@ -31,11 +31,18 @@ import { encodeLine, type Save, stageProgress } from '#/lib/ichiretsu/save'
 import type { BattleScene } from '#/lib/ichiretsu/scene.client'
 import { muteSound, playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
-import { statuses } from '#/lib/ichiretsu/statuses'
 import { getUnit, roles } from '#/lib/ichiretsu/units'
+import { Flow } from './flow'
 import { Icon } from './icon'
 import { EffectIcons, EffectStrip, effectsText, markLabel } from './lineup-effects'
-import { Glossary, HealthBar, StatusChips, UnitDetail } from './parts'
+import {
+  activeStatuses,
+  FoeTurnDetail,
+  Glossary,
+  HealthBar,
+  StatusChips,
+  UnitDetail
+} from './parts'
 import { FoeSprite, Sprite } from './sprite'
 import { FoeInfo, RecordBook, Roster, Window } from './windows'
 
@@ -46,7 +53,7 @@ type Phase = 'plan' | 'play' | 'done'
 type Drag = { id: string; x: number; y: number; target: DropTarget | null }
 type FoeCard = { at: FoeTiming; move: FoeTurn }
 type Panel =
-  | 'roster'
+  | 'flow'
   | 'foe'
   | 'hint'
   | 'result'
@@ -89,13 +96,6 @@ function applyEvent(hud: Snapshot, event: BattleEvent, stage: Stage): Snapshot {
     return { ...hud, statuses: next }
   }
   return hud
-}
-
-const foeTiming = (at: FoeTiming) => (at === 'final' ? '最終ターン終了時' : `${at}番目の味方の後`)
-
-function foeSkill({ act, blocked }: FoeTurn) {
-  if (blocked) return `${statuses[blocked].name}で行動できない`
-  return enemyActText(act.ops)
 }
 
 const damageIn = (turn: TurnLog) =>
@@ -534,7 +534,7 @@ export function BattleScreen({
         )}
         <div className="hi-field__pops" ref={overlayRef} aria-hidden="true" />
         <div className="hi-plate is-foe" ref={foeRef}>
-          <StatusChips team={FOE} amounts={hud.statuses[FOE]} onPick={setStatus} />
+          <StatusChips active={activeStatuses(FOE, hud.statuses[FOE])} onPick={setStatus} />
           <button
             type="button"
             className="hi-plate__name"
@@ -562,7 +562,7 @@ export function BattleScreen({
         <div className="hi-plate is-party">
           <span className="hi-plate__name">味方</span>
           <HealthBar value={hud.hp[0]} max={stage.battle.hp} label="味方のHP" />
-          <StatusChips team={US} amounts={hud.statuses[US]} onPick={setStatus} />
+          <StatusChips active={activeStatuses(US, hud.statuses[US])} onPick={setStatus} />
         </div>
       </div>
 
@@ -628,9 +628,10 @@ export function BattleScreen({
                 type="button"
                 className="hi-tool"
                 disabled={!order.length}
-                onClick={() => setPanel('roster')}
+                aria-label="戦闘の流れ"
+                onClick={() => setPanel('flow')}
               >
-                <Icon name="book" /> 技一覧
+                <Icon name="book" /> 流れ
               </button>
               {picking && (
                 <button
@@ -798,24 +799,12 @@ export function BattleScreen({
             </button>
             {enemy && (
               <>
-                <section className="hi-detail" key={enemy.at} aria-live="polite">
-                  <div className="hi-detail__head">
-                    <div className="hi-detail__art is-foe">
-                      <FoeSprite art={enemy.move.form.art} />
-                    </div>
-                    <div>
-                      <div className="hi-detail__name">
-                        <h3>{enemy.move.form.name}</h3>
-                        <EffectIcons marks={selected?.marks} onPick={setStatus} />
-                      </div>
-                      <span className="hi-note">
-                        {foeTiming(enemy.at)}　<b>{actionName(enemy.move.act)}</b>
-                      </span>
-                    </div>
-                  </div>
-                  <p className="hi-detail__skill">{foeSkill(enemy.move)}</p>
-                  <Glossary entries={skillGlossary(enemy.move.act.ops, FOE)} />
-                </section>
+                <FoeTurnDetail
+                  key={enemy.at}
+                  at={enemy.at}
+                  move={enemy.move}
+                  icons={<EffectIcons marks={selected?.marks} onPick={setStatus} />}
+                />
                 <button type="button" className="hi-tool" onClick={() => setPanel('foe')}>
                   敵の情報
                 </button>
@@ -880,12 +869,25 @@ export function BattleScreen({
           close={close}
         />
       )}
-      {(panel === 'roster' || (detail && 'bench' in detail)) && (
+      {panel === 'flow' && (
+        <Flow
+          order={order}
+          rounds={stage.battle.rounds}
+          round={round}
+          log={log}
+          moves={moves}
+          effects={effects}
+          won={phase === 'done' ? last?.result.won : undefined}
+          onPick={setStatus}
+          close={close}
+        />
+      )}
+      {detail && 'bench' in detail && (
         <Roster
-          pool={panel === 'roster' ? undefined : stage.pool}
+          pool={stage.pool}
           order={order}
           limit={stage.pick}
-          selected={detail && 'bench' in detail ? detail.bench : null}
+          selected={detail.bench}
           change={change}
           close={close}
         />

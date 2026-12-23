@@ -1,8 +1,10 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { Flow } from '#/components/ichiretsu/flow'
 import { EffectStrip, effectsText } from '#/components/ichiretsu/lineup-effects'
 import { type Battle, FOE, previewEffects, simulate, US } from '#/lib/ichiretsu/engine'
+import { foeTurns } from '#/lib/ichiretsu/lineup'
 import { lineupEffects, position } from '#/lib/ichiretsu/lineup-effects'
 import { stages } from '#/lib/ichiretsu/stages'
 import { gain, getUnit, hit, inflict } from '#/lib/ichiretsu/units'
@@ -297,5 +299,58 @@ describe('effects on order cards', () => {
     expect(card(1, FOE).grants[0].targets).toEqual([position(2, US)])
     expect(new Set(card(2).marks.map(({ id }) => id))).toEqual(new Set(['guard', 'weak']))
     expect(card(2, FOE).marks).toEqual([])
+  })
+})
+
+describe('the whole battle in one list', () => {
+  /** The rows as text, with the names of their status chips in brackets. */
+  function rows(fight: Battle, order: string[], played = false) {
+    const units = order.map(getUnit)
+    const result = simulate(fight, units, true)
+    const log = played ? result.log : previewEffects(fight, units)
+    const html = renderToStaticMarkup(
+      createElement(Flow, {
+        order,
+        rounds: fight.rounds,
+        round: 0,
+        log,
+        moves: foeTurns(fight, log.length, log),
+        effects: lineupEffects(log),
+        won: played ? result.won : undefined,
+        onPick: () => {},
+        close: () => {}
+      })
+    )
+    const list = html.slice(html.indexOf('<ol'), html.indexOf('</ol>'))
+    return list
+      .replace(/<button[^>]*class="hi-chip"[^>]*aria-label="([^"]*)".*?<\/button>/g, '[$1]')
+      .split(/<li(?= class="is-foe"| class="hi-flow| style| data-idle)/)
+      .slice(1)
+      .map((row) => row.replace(/^[^>]*>|<[^>]*>/g, ''))
+  }
+  const strike = { name: '棒', wait: 2, magic: false, ops: [hit(8)] }
+
+  it('puts enemy actions between the allies, with the effects at work on both sides', () => {
+    const fight = { ...battle, forms: [{ ...target, start: { wet: 3 }, acts: [strike] }] }
+    const [knight, wizard, foe, warrior, final, ...rest] = rows(fight, [
+      'knight',
+      'wizard',
+      'warrior'
+    ])
+    expect(knight).toMatch(/^1\. /)
+    expect(wizard).toMatch(/^2\. .*\[味方の/)
+    expect(foe).toMatch(/^的の棒8ダメージ.*\[敵の.*味方\[味方の/)
+    expect(warrior).toMatch(/^3\. .*敵\[敵の脆弱/)
+    expect(final).toMatch(/^的のとどめの一撃/)
+    expect(rest).toEqual([])
+  })
+
+  it('separates the rounds and marks where a battle ended', () => {
+    const fight = { ...battle, rounds: 2, forms: [{ ...target, hp: 30 }] }
+    const order = ['warrior', 'swordsman']
+    expect(rows(fight, order).filter((row) => /周目$/.test(row))).toEqual(['1周目', '2周目'])
+    const played = rows(fight, order, true)
+    expect(played.findIndex((row) => row === '3ターン目で勝利')).toBe(5)
+    expect(played.at(-1)).toMatch(/^4\. /)
   })
 })

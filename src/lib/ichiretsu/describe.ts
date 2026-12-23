@@ -8,6 +8,7 @@ import {
   type Team,
   US
 } from './engine.ts'
+import type { FoeTiming, FoeTurn } from './lineup.ts'
 import { amountText, type StatusId, statuses, statusKindNames } from './statuses.ts'
 
 // Skill text is generated from the same data the engine runs, so it cannot drift from
@@ -211,6 +212,14 @@ function opsText(ops: Op[], voice: Voice): string {
 
 export const skillText = (ops: Op[]) => opsText(ops, ally)
 export const enemyActText = (ops: Op[]) => opsText(ops, enemy)
+
+export const foeTiming = (at: FoeTiming) =>
+  at === 'final' ? '最終ターン終了時' : `${at}番目の味方の後`
+
+export function foeSkill({ act, blocked }: FoeTurn) {
+  if (blocked) return `${statuses[blocked].name}で行動できない`
+  return enemyActText(act.ops)
+}
 
 // Silence checks the whole skill. A spell can still deal physical damage.
 export function actionName({ name, magic }: { name: string; magic: boolean }) {
