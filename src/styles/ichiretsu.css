@@ -1271,10 +1271,14 @@
 .hi-unit-panel .hi-detail__skill { margin: 8px 0 0; font-size: 15px }
 .hi-unit-panel .hi-detail__skill:not(:last-child) { margin-bottom: 8px }
 @media (min-width: 1080px) and (min-height: 621px) {
-  .hi-window.hi-unit-panel { width: clamp(324px, 26vw, 390px); margin-left: var(--inset) }
+  .hi-window.hi-unit-panel { width: clamp(324px, 26vw, 390px) }
 }
-@media (max-height: 680px) {
+@media (min-width: 920px), (max-height: 680px) {
   .hi-inspector { grid-area: 1 / 1 / lineup-start / -1 }
+}
+@media (min-width: 920px) {
+  /* Mirror the lineup's height above the panel, leaving room on short screens. */
+  .hi-inspector { top: clamp(0px, 100cqh - 100%, 100% - 192px) }
 }
 @container inspector (height < 310px) {
   .hi-window.hi-unit-panel { padding: 8px 10px; gap: 6px }
@@ -1284,8 +1288,19 @@
   .hi-unit-panel .hi-edits { padding-top: 5px; gap: 5px }
   .hi-unit-panel .hi-tool { min-height: 30px }
 }
-@container inspector (height < 310px) and (width >= 560px) {
+@container inspector (height < 310px) and (560px <= width < 920px) {
   .hi-window.hi-unit-panel { width: min(100% - 24px, 740px) }
   .hi-unit-panel .hi-detail { padding-right: 42px }
   .hi-unit-panel .hi-detail__head { padding: 0 }
+}
+@container inspector (height < 310px) and (width >= 920px) {
+  .hi-unit-panel:has(.hi-glossary) { width: 740px }
+  .hi-unit-panel .hi-detail:has(.hi-glossary) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 14px;
+    align-items: start;
+    padding-right: 42px;
+  }
+  .hi-unit-panel .hi-glossary { grid-column: 2; grid-row: 1 / span 4 }
 }
