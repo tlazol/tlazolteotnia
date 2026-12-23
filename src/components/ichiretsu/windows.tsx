@@ -161,7 +161,7 @@ export function Roster({
   change,
   close
 }: {
-  pool?: string[]
+  pool: string[]
   order: string[]
   limit: number
   selected: string | null
@@ -173,7 +173,7 @@ export function Roster({
   const [detail, setDetail] = useState<string | null>(null)
   const [slot, setSlot] = useState(Math.max(0, order.indexOf(selected ?? '')))
   const list = useRef<HTMLUListElement>(null)
-  const ids = (pool ?? order).filter((id) => {
+  const ids = pool.filter((id) => {
     const unit = getUnit(id)
     if (role !== 'all' && role !== unit.role) return false
     return !query || actionName(unit).includes(query) || matchesSkill(unit.ops, query)
@@ -190,54 +190,52 @@ export function Roster({
     }
   }
   return (
-    <Window title={pool ? '編成' : '技一覧'} close={close} wide={!!pool || order.length > 5}>
-      {pool && (
-        <div className="hi-pool">
+    <Window title="編成" close={close} wide>
+      <div className="hi-pool">
+        <label>
+          <span>役割</span>
+          <select
+            value={role}
+            onChange={(event) => {
+              setRole(event.target.value)
+              list.current?.scrollTo(0, 0)
+            }}
+          >
+            <option value="all">全員</option>
+            {(Object.keys(roles) as Role[]).map((key) => (
+              <option key={key} value={key}>
+                {roles[key].name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <input
+          type="search"
+          value={query}
+          placeholder="名前や技で検索"
+          aria-label="味方を名前や技で検索"
+          onChange={(event) => {
+            setQuery(event.target.value)
+            list.current?.scrollTo(0, 0)
+          }}
+        />
+        {full ? (
           <label>
-            <span>役割</span>
-            <select
-              value={role}
-              onChange={(event) => {
-                setRole(event.target.value)
-                list.current?.scrollTo(0, 0)
-              }}
-            >
-              <option value="all">全員</option>
-              {(Object.keys(roles) as Role[]).map((key) => (
-                <option key={key} value={key}>
-                  {roles[key].name}
+            交代する味方
+            <select value={slot} onChange={(event) => setSlot(Number(event.target.value))}>
+              {order.map((id, i) => (
+                <option key={id} value={i}>
+                  {i + 1}. {getUnit(id).name}
                 </option>
               ))}
             </select>
           </label>
-          <input
-            type="search"
-            value={query}
-            placeholder="名前や技で検索"
-            aria-label="味方を名前や技で検索"
-            onChange={(event) => {
-              setQuery(event.target.value)
-              list.current?.scrollTo(0, 0)
-            }}
-          />
-          {full ? (
-            <label>
-              交代する味方
-              <select value={slot} onChange={(event) => setSlot(Number(event.target.value))}>
-                {order.map((id, i) => (
-                  <option key={id} value={i}>
-                    {i + 1}. {getUnit(id).name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <span role="status">
-              {order.length} / {limit}人　行動順の最後に追加
-            </span>
-          )}
-        </div>
-      )}
+        ) : (
+          <span role="status">
+            {order.length} / {limit}人　行動順の最後に追加
+          </span>
+        )}
+      </div>
       <ul className="hi-roster" ref={list}>
         {ids.map((id) => {
           const unit = getUnit(id)
@@ -256,22 +254,20 @@ export function Roster({
                   {skillText(unit.ops)}
                 </span>
               </button>
-              {pool && (
-                <button
-                  type="button"
-                  className={inLine ? 'hi-tool' : 'hi-button'}
-                  aria-label={
-                    inLine
-                      ? `${unit.name}を編成から外す`
-                      : full
-                        ? `${getUnit(order[slot]).name}と${unit.name}を交代`
-                        : `${unit.name}を編成に追加`
-                  }
-                  onClick={() => toggle(id)}
-                >
-                  {action}
-                </button>
-              )}
+              <button
+                type="button"
+                className={inLine ? 'hi-tool' : 'hi-button'}
+                aria-label={
+                  inLine
+                    ? `${unit.name}を編成から外す`
+                    : full
+                      ? `${getUnit(order[slot]).name}と${unit.name}を交代`
+                      : `${unit.name}を編成に追加`
+                }
+                onClick={() => toggle(id)}
+              >
+                {action}
+              </button>
             </li>
           )
         })}

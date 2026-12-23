@@ -1,0 +1,65 @@
+/* The whole battle in one column. Enemy rows share the red of the enemy cards. */
+.hi-flow {
+  /* Hold the visually hidden text, which would otherwise make the window scroll. */
+  position: relative;
+  container-type: inline-size;
+  display: grid;
+  gap: 4px;
+  /* Leave room for the focus outline inside the scroll area. */
+  margin: -4px;
+  padding: 4px;
+}
+.hi-flow > li {
+  padding-bottom: 6px;
+  border-left: 4px solid var(--role);
+  background: #0e1733ab;
+}
+.hi-flow > .is-foe {
+  --role: var(--danger);
+  background: linear-gradient(90deg, #7a2a3a, #641f32aa);
+}
+.hi-flow > li:has(> .hi-row:hover) { background: #354975 }
+.hi-flow > .is-foe:has(> .hi-row:hover) { background: #a94542 }
+.hi-flow > [data-idle] { opacity: 0.5 }
+.hi-flow .hi-row {
+  width: 100%;
+  padding-bottom: 0;
+}
+.hi-flow .hi-row:hover { background: none }
+.hi-flow .hi-row > :nth-child(2) { flex: 1; min-width: 0 }
+.hi-flow .is-foe .hi-row { color: #ffdcd3 }
+.hi-flow [data-blocked] b { text-decoration: line-through }
+.hi-flow .hi-foe {
+  flex: none;
+  width: 52px;
+  height: 46px;
+  object-fit: contain;
+}
+.hi-flow .hi-grant {
+  --badge: 20px;
+  position: static;
+  align-self: start;
+}
+/* Line the effects up with the text beside the art. */
+.hi-flow__effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 5px 6px 0 58px;
+}
+.hi-flow__effects .hi-chips { margin: 0 }
+.hi-flow__effects .hi-chips:not(:empty) + .hi-note { margin-left: 6px }
+.hi-flow__effects .hi-chip { --badge: 20px; font-size: 12px }
+.hi-flow > .hi-flow__mark {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--gold-pale);
+  font-weight: 700;
+  text-align: center;
+}
+@container (width < 315px) {
+  .hi-flow .hi-foe { width: 38px; height: 38px }
+  .hi-flow__effects { margin-left: 44px }
+}

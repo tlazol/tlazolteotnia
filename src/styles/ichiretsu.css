@@ -2,6 +2,7 @@
 @import "./ichiretsu-stages.css";
 @import "./ichiretsu-codex.css";
 @import "./ichiretsu-effects.css";
+@import "./ichiretsu-flow.css";
 
 .hi {
   --deep: #08182f;
@@ -1071,7 +1072,7 @@
   font-size: 16px;
   line-height: 1.8;
 }
-.hi-detail, .hi-info, .hi-roster {
+.hi-detail, .hi-info, .hi-roster, .hi-flow {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-color: var(--line) transparent;
@@ -1183,7 +1184,7 @@
   border-left: 4px solid var(--role);
   background: #0e1733ab;
 }
-.hi-roster .hi-row {
+.hi-row {
   display: flex;
   flex: 1;
   min-width: 0;

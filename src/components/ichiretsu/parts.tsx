@@ -1,7 +1,9 @@
 import { Fragment, type ReactNode, useId } from 'react'
 import {
+  actionName,
+  foeSkill,
+  foeTiming,
   type GlossaryEntry,
-  remainingText,
   skillGlossary,
   skillText,
   statusText,
@@ -16,12 +18,14 @@ import {
   type Team,
   US
 } from '#/lib/ichiretsu/engine'
+import type { FoeTiming, FoeTurn } from '#/lib/ichiretsu/lineup'
 import { amountText, type StatusId, statuses, statusIds } from '#/lib/ichiretsu/statuses'
 import { roles, type Unit } from '#/lib/ichiretsu/units'
 import { StatusIcon } from './icon'
+import { markLabel } from './lineup-effects'
 import { FoeSprite, Sprite } from './sprite'
 
-function activeStatuses(team: Team, amounts: StatusAmounts = {}) {
+export function activeStatuses(team: Team, amounts: StatusAmounts = {}) {
   const active: StatusValue[] = []
   for (const id of statusIds) {
     const n = amounts[id]
@@ -31,17 +35,15 @@ function activeStatuses(team: Team, amounts: StatusAmounts = {}) {
 }
 
 export function StatusChips({
-  team,
-  amounts,
+  active,
   onPick
 }: {
-  team: Team
-  amounts: StatusAmounts
+  active: StatusValue[]
   onPick: (status: StatusValue) => void
 }) {
   return (
     <ul className="hi-chips">
-      {activeStatuses(team, amounts).map((status) => {
+      {active.map((status) => {
         const { id, n } = status
         return (
           <li key={id}>
@@ -49,7 +51,7 @@ export function StatusChips({
               type="button"
               className="hi-chip"
               onClick={() => onPick(status)}
-              aria-label={`${statuses[id].name} ${remainingText(team, id, n)}`}
+              aria-label={markLabel(status)}
               title={`${statuses[id].name}　${statusText(status)}`}
             >
               <StatusIcon id={id} />
@@ -144,6 +146,37 @@ export function UnitDetail({
       </p>
       {children}
       {!explained && <Glossary entries={entries} />}
+    </section>
+  )
+}
+
+export function FoeTurnDetail({
+  at,
+  move,
+  icons
+}: {
+  at: FoeTiming
+  move: FoeTurn
+  icons?: ReactNode
+}) {
+  return (
+    <section className="hi-detail" aria-live="polite">
+      <div className="hi-detail__head">
+        <div className="hi-detail__art is-foe">
+          <FoeSprite art={move.form.art} />
+        </div>
+        <div>
+          <div className="hi-detail__name">
+            <h3>{move.form.name}</h3>
+            {icons}
+          </div>
+          <span className="hi-note">
+            {foeTiming(at)}　<b>{actionName(move.act)}</b>
+          </span>
+        </div>
+      </div>
+      <p className="hi-detail__skill">{foeSkill(move)}</p>
+      <Glossary entries={skillGlossary(move.act.ops, FOE)} />
     </section>
   )
 }
