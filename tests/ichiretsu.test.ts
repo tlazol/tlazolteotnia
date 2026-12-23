@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { skillText } from '#/lib/ichiretsu/describe'
 import { enemyArts, enemyUrl } from '#/lib/ichiretsu/enemy-art'
 import { type Battle, type Op, type Skill, simulate } from '#/lib/ichiretsu/engine'
+import { dropTarget, reorder } from '#/lib/ichiretsu/lineup'
 import { decodeLine, encodeLine } from '#/lib/ichiretsu/save'
 import { chapters, stages } from '#/lib/ichiretsu/stages'
 import { statuses, statusIds } from '#/lib/ichiretsu/statuses'
@@ -159,6 +160,47 @@ describe('ichiretsu stages', () => {
     const result = simulate(stage.battle, order.map(getUnit))
     expect(result.won).toBe(true)
     expect(result.turns).toBe(stage.best)
+  })
+})
+
+describe('ichiretsu lineup', () => {
+  const order = ['a', 'b', 'c', 'd', 'e']
+  const slots = Array.from({ length: 6 }, (_, i) => ({
+    left: (i % 3) * 100,
+    top: Math.floor(i / 3) * 100,
+    width: 90,
+    height: 90
+  }))
+  function drop(from: number, x: number, y: number) {
+    const target = dropTarget(slots, order.length, x, y)
+    return target && reorder(order, from, target)
+  }
+
+  it('swaps just the two members when dropped on a card', () => {
+    expect(drop(0, 145, 145)).toEqual(['e', 'b', 'c', 'd', 'a'])
+    expect(order).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+
+  it('inserts into the indicated gap from either direction', () => {
+    expect(drop(4, 195, 45)).toEqual(['a', 'b', 'e', 'c', 'd'])
+    expect(drop(0, 95, 145)).toEqual(['b', 'c', 'd', 'a', 'e'])
+  })
+
+  it('treats both edges at a row break as the same gap', () => {
+    expect(drop(0, 288, 45)).toEqual(['b', 'c', 'a', 'd', 'e'])
+    expect(drop(0, 2, 145)).toEqual(['b', 'c', 'a', 'd', 'e'])
+  })
+
+  it('appends on an empty slot and ignores drops outside the line', () => {
+    expect(drop(0, 245, 145)).toEqual(['b', 'c', 'd', 'e', 'a'])
+    expect(drop(0, 145, -200)).toBeNull()
+    expect(drop(0, 600, 45)).toBeNull()
+  })
+
+  it('keeps the original line on the source card or either adjacent gap', () => {
+    expect(drop(1, 145, 45)).toBe(order)
+    expect(drop(1, 95, 45)).toBe(order)
+    expect(drop(1, 195, 45)).toBe(order)
   })
 })
 

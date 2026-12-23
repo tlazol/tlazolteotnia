@@ -8,6 +8,7 @@ import {
   simulate,
   type TurnLog
 } from '#/lib/ichiretsu/engine'
+import { type DropTarget, dropTarget, reorder } from '#/lib/ichiretsu/lineup'
 import { encodeLine, type Save } from '#/lib/ichiretsu/save'
 import type { BattleScene } from '#/lib/ichiretsu/scene.client'
 import { playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
@@ -23,7 +24,7 @@ const loadScene = createClientOnlyFn(() => import('#/lib/ichiretsu/scene.client'
 
 type Run = { order: string[]; result: Result }
 type Phase = 'plan' | 'play' | 'done'
-type Drag = { id: string; x: number; y: number }
+type Drag = { id: string; x: number; y: number; target: DropTarget | null }
 type Panel = 'roster' | 'bench' | 'foe' | 'hint' | 'unit' | 'record' | 'result'
 
 function opening(stage: Stage): Snapshot {
@@ -121,6 +122,7 @@ export function BattleScreen({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
   const lineRef = useRef<HTMLOListElement>(null)
+  const press = useRef({ x: 0, y: 0, moved: false })
   const orderRef = useRef(order)
   const sceneRef = useRef<BattleScene | null>(null)
   const speed = useRef({ value: save.speed })
@@ -256,68 +258,41 @@ export function BattleScreen({
   }
 
   // ---- Arranging the line ---------------------------------------------------------
-  function move(id: string, to: number) {
-    const rest = order.filter((item) => item !== id)
-    rest.splice(Math.max(0, Math.min(rest.length, to)), 0, id)
-    if (rest.join() !== order.join()) change(rest)
+  function stepBy(from: number, step: number) {
+    const index = from + step
+    if (index >= 0 && index < order.length) change(reorder(order, from, { index, kind: 'swap' }))
   }
 
   function select(id: string) {
     setSelected((before) => (before === id ? null : id))
   }
 
-  function startDrag(event: ReactPointerEvent, id: string) {
-    if (event.button || phase === 'play') return
-    const [startX, startY] = [event.clientX, event.clientY]
-    let moved = false
-    let live = order
-    const pointer = event.pointerId
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerId !== pointer) return
-      if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 7) return
-      moved = true
-      setDrag({ id, x: e.clientX, y: e.clientY })
-      const cards = [...(lineRef.current?.querySelectorAll<HTMLElement>('[data-slot]') ?? [])]
-      const box = lineRef.current?.getBoundingClientRect()
-      if (!box || e.clientY < box.top - 60 || e.clientY > box.bottom + 60) return
-      let nearest = 0
-      let distance = Number.POSITIVE_INFINITY
-      for (const [i, card] of cards.entries()) {
-        const r = card.getBoundingClientRect()
-        const d = Math.hypot(
-          e.clientX - r.left - r.width / 2,
-          (e.clientY - r.top - r.height / 2) * 1.6
-        )
-        if (d < distance) {
-          distance = d
-          nearest = i
-        }
-      }
-      const rest = live.filter((item) => item !== id)
-      rest.splice(nearest, 0, id)
-      if (rest.join() === live.join()) return
-      live = rest
-      change(live)
-    }
-    const stop = (e: PointerEvent) => {
-      if (e.pointerId !== pointer) return
-      removeEventListener('pointermove', onMove)
-      removeEventListener('pointerup', stop)
-      removeEventListener('pointercancel', stop)
+  function startDrag(event: ReactPointerEvent) {
+    if (event.button || !event.isPrimary || phase === 'play') return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    press.current = { x: event.clientX, y: event.clientY, moved: false }
+  }
+
+  function dragCard(event: ReactPointerEvent, from: number) {
+    if (!event.isPrimary || phase === 'play') return
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    const { clientX: x, clientY: y } = event
+    const start = press.current
+    if (!start.moved && Math.hypot(x - start.x, y - start.y) < 7) return
+    start.moved = true
+
+    // Keep the targets still until release, even when crossing several rows.
+    const slots = Array.from(lineRef.current?.querySelectorAll('[data-slot]') ?? [], (slot) =>
+      slot.getBoundingClientRect()
+    )
+    const target = dropTarget(slots, order.length, x, y)
+    const next = target ? reorder(order, from, target) : order
+    if (event.type === 'pointerup') {
       setDrag(null)
-      if (moved) {
-        // The click that follows a drag should not open the card.
-        const swallow = (click: MouseEvent) => {
-          click.stopPropagation()
-          click.preventDefault()
-        }
-        addEventListener('click', swallow, { capture: true, once: true })
-        setTimeout(() => removeEventListener('click', swallow, { capture: true }), 60)
-      }
+      if (next !== order) change(next)
+    } else {
+      setDrag({ id: order[from], x, y, target: next === order ? null : target })
     }
-    addEventListener('pointermove', onMove)
-    addEventListener('pointerup', stop)
-    addEventListener('pointercancel', stop)
   }
 
   async function share() {
@@ -522,7 +497,11 @@ export function BattleScreen({
                 .filter((name): name is string => !!name)
               const dealt = damage.get(id)
               return (
-                <li key={id} data-slot>
+                <li
+                  key={id}
+                  data-slot
+                  data-drop={drag?.target?.index === i ? drag.target.kind : undefined}
+                >
                   <button
                     type="button"
                     className="hi-card"
@@ -535,14 +514,19 @@ export function BattleScreen({
                     aria-pressed={selected === id}
                     aria-label={`${i + 1}番目 ${member.name}。${skillText(member.ops)}`}
                     disabled={phase === 'play'}
-                    onPointerDown={(event) => startDrag(event, id)}
-                    onClick={() => select(id)}
+                    onPointerDown={startDrag}
+                    onPointerMove={(event) => dragCard(event, i)}
+                    onPointerUp={(event) => dragCard(event, i)}
+                    onLostPointerCapture={() => setDrag(null)}
+                    onClick={(event) => {
+                      if (!press.current.moved || event.detail === 0) select(id)
+                    }}
                     onKeyDown={(event) => {
                       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
                       if (!step || phase === 'play') return
                       event.preventDefault()
                       setSelected(id)
-                      move(id, i + step)
+                      stepBy(i, step)
                     }}
                   >
                     <span className="hi-card__number">{i + 1}</span>
@@ -589,7 +573,7 @@ export function BattleScreen({
                     type="button"
                     className="hi-tool"
                     disabled={slot === 0}
-                    onClick={() => move(unit.id, slot - 1)}
+                    onClick={() => stepBy(slot, -1)}
                   >
                     ‹ 前へ
                   </button>
@@ -597,7 +581,7 @@ export function BattleScreen({
                     type="button"
                     className="hi-tool"
                     disabled={slot === order.length - 1}
-                    onClick={() => move(unit.id, slot + 1)}
+                    onClick={() => stepBy(slot, 1)}
                   >
                     後ろへ ›
                   </button>
@@ -635,9 +619,7 @@ export function BattleScreen({
             ) : (
               <>
                 <p>{stage.lead}</p>
-                {stage.id === '1-1' && (
-                  <p className="hi-note">タップで技を確認。ドラッグで並べ替え。</p>
-                )}
+                {stage.id === '1-1' && <p className="hi-note">タップで技を確認。</p>}
               </>
             )}
           </div>
@@ -764,7 +746,11 @@ export function BattleScreen({
         </Window>
       )}
       {drag ? (
-        <div className="hi-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+        <div
+          className="hi-ghost"
+          style={{ left: `clamp(34px, ${drag.x}px, 100% - 34px)`, top: drag.y }}
+          aria-hidden="true"
+        >
           <Sprite id={drag.id} />
         </div>
       ) : null}

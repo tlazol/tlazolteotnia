@@ -347,6 +347,7 @@
 
 /* Battle board. The board and the controls always share one viewport. */
 .hi-battle {
+  --swap: #6af5d4;
   display: grid;
   height: 100%;
   grid-template: "bar" auto "field" minmax(0,1fr) "deck" auto / minmax(0,1fr);
@@ -629,6 +630,7 @@
 }
 .hi-line {
   --columns: var(--narrow);
+  --gap: clamp(5px, 1.4vw, 10px);
   /* Enemy turn markers sit across the gap after a card. */
   padding-inline: 8px;
   margin-inline: -8px;
@@ -636,7 +638,7 @@
   grid-template-columns: repeat(var(--columns), minmax(0, var(--card-width)));
   grid-auto-rows: var(--card);
   justify-content: center;
-  gap: clamp(5px, 1.4vw, 10px);
+  gap: var(--gap);
 }
 .hi-line li {
   position: relative;
@@ -714,11 +716,30 @@
   box-shadow: 0 0 0 3px var(--gold), 0 0 15px #ffbb4488;
   background: #fff4c4;
 }
-.hi-card[data-state~="dragging"] { opacity: 0.35 }
+.hi-line .hi-card[data-state~="dragging"] { cursor: grabbing; opacity: 0.35 }
+.hi-line [data-drop="swap"] .hi-card {
+  background: #d0fff1;
+  box-shadow: 0 0 0 3px var(--swap), 0 0 12px #6af5d477;
+}
+.hi-line :is([data-drop="before"], [data-drop="after"])::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  top: -2px;
+  bottom: -2px;
+  left: calc(var(--gap) / -2);
+  translate: -50% 0;
+  width: 4px;
+  background: var(--gold);
+  border-block: 4px solid var(--gold-pale);
+  box-shadow: 0 0 0 1px var(--deep), 0 0 8px #ffc65aaa;
+}
+.hi-line [data-drop="after"]::after { left: calc(100% + var(--gap) / 2) }
 .hi-foe-mark {
   pointer-events: none;
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   top: 32%;
   right: -8px;
   background: var(--deep);
@@ -846,7 +867,7 @@
   }
   .hi-battle[data-crowd] .hi-deck { --card: clamp(34px, calc((100dvh - 86px - 5 * var(--space) - var(--action) - var(--message)) / 3), 65px) }
   .hi-linebar { height: 30px }
-  .hi-line { --columns: var(--narrow); gap: 4px }
+  .hi-line { --columns: var(--narrow); --gap: 4px }
   .hi-deck .hi-tool { min-height: 28px }
   .hi-plate { padding: 3px 6px; width: max(40%, 125px) }
   .hi-plate.is-party { width: 38% }
@@ -948,13 +969,9 @@
 .hi-ghost {
   position: fixed;
   z-index: 50;
-  width: 76px;
-  padding: 6px;
-  border-radius: 5px;
-  background: var(--paper);
-  box-shadow: 0 12px 24px rgb(0 0 0 / 0.45);
-  translate: -50% -70%;
-  rotate: -4deg;
+  width: 62px;
+  translate: -50% calc(-100% - 28px);
+  filter: drop-shadow(0 3px 3px #060b21aa);
   pointer-events: none;
 }
 .hi-toast {
