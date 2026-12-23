@@ -542,11 +542,11 @@ function resolveBattle(
         }
         case 'cleanse':
           for (const i of DEBUFFS) own[i] = 0
-          say?.({ type: 'note', team, text: '弱体をすべて解除' })
+          say?.({ type: 'note', team, text: 'デバフをすべて解除' })
           break
         case 'dispel':
           for (const i of BUFFS) theirs[i] = 0
-          say?.({ type: 'note', team: other, text: '強化をすべて解除' })
+          say?.({ type: 'note', team: other, text: 'バフをすべて解除' })
           break
         case 'steal':
           for (const i of BUFFS) {
@@ -572,7 +572,7 @@ function resolveBattle(
             if (action && theirs[a]) action.given[other][statusIds[a]] = theirs[a]
             if (action && theirs[b]) action.given[other][statusIds[b]] = theirs[b]
           }
-          say?.({ type: 'note', team: other, text: '強化と弱体を反転' })
+          say?.({ type: 'note', team: other, text: '対になるバフとデバフを入れ替え' })
           break
         }
         case 'swap':
@@ -585,7 +585,7 @@ function resolveBattle(
           }
           amounts = [amounts[1], amounts[0]]
           fresh = [fresh[1], fresh[0]]
-          say?.({ type: 'note', team, text: '敵と味方の状態を交換' })
+          say?.({ type: 'note', team, text: '敵と味方のバフ・デバフを入れ替え' })
           break
         case 'extend': {
           const side = op.to === 'own' ? team : other
@@ -615,7 +615,7 @@ function resolveBattle(
           break
         }
         case 'forward':
-          say?.({ type: 'note', team: other, text: `状態を${op.n}ターン進めた` })
+          say?.({ type: 'note', team: other, text: `バフ・デバフを${op.n}ターン進めた` })
           for (let i = 0; i < op.n && !over; i++) pass(other)
           break
         case 'delay':

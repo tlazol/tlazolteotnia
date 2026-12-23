@@ -147,7 +147,7 @@ export function FormInfo({ form }: { form: EnemyForm }) {
       ) : null}
       {start.length ? (
         <fieldset className="hi-initial">
-          <legend>初期状態</legend>
+          <legend>初期バフ・デバフ</legend>
           {start.map((id) => (
             <Fragment key={id}>
               <button type="button" popoverTarget={`${prefix}-${id}`}>

@@ -8,7 +8,7 @@ import {
   type Team,
   US
 } from './engine.ts'
-import { amountText, type StatusId, statuses } from './statuses.ts'
+import { amountText, type StatusId, statuses, statusKindNames } from './statuses.ts'
 
 // Skill text is generated from the same data the engine runs, so it cannot drift from
 // what a skill really does.
@@ -20,8 +20,8 @@ const enemy: Voice = { own: '敵', foe: '味方' }
 
 function scaleText(scale: Scale, { own, foe }: Voice) {
   const basis = {
-    foeDebuffs: `${foe}の弱体1種につき`,
-    ownBuffs: `${own}の強化1種につき`,
+    foeDebuffs: `${foe}のデバフ1種類につき`,
+    ownBuffs: `${own}のバフ1種類につき`,
     lost: `${own}が失ったHP10につき`,
     turn: '1ターン目から毎ターン',
     left: 'この後の1ターンにつき',
@@ -85,27 +85,27 @@ function opText(op: Op, voice: Voice): string {
     case 'pay':
       return `${voice.own}のHPを${op.n}消費（下限1）`
     case 'cleanse':
-      return `${voice.own}の弱体をすべて解除`
+      return `${voice.own}のデバフをすべて解除`
     case 'dispel':
-      return `${voice.foe}の強化をすべて解除`
+      return `${voice.foe}のバフをすべて解除`
     case 'steal':
-      return `${voice.foe}の強化をすべて奪う`
+      return `${voice.foe}のバフをすべて奪う`
     case 'pass':
-      return `${voice.own}の弱体をすべて${voice.foe}に移す`
+      return `${voice.own}のデバフをすべて${voice.foe}に移す`
     case 'flip':
-      return `${voice.foe}の強化と弱体を対になるもの同士で入れ替える`
+      return `${voice.foe}のバフとデバフを対になるもの同士で入れ替える`
     case 'swap':
-      return '敵と味方の状態をすべて入れ替える'
+      return '敵と味方のバフ・デバフをすべて入れ替える'
     case 'extend':
       return op.to === 'own'
-        ? `${voice.own}の強化を${op.n}${voice === ally ? '人分' : 'ターン'}延長`
-        : `${voice.foe}の弱体を${op.n}ターン延長`
+        ? `${voice.own}のバフを${op.n}${voice === ally ? '人分' : 'ターン'}延長`
+        : `${voice.foe}のデバフを${op.n}ターン延長`
     case 'double':
       return `${side(op.to)}の${op.statuses.map((id) => statuses[id].name).join('・')}を2倍（${op.statuses.length > 1 ? '各' : ''}＋${op.most}まで）`
     case 'burst':
       return `${voice.foe}の${statuses[op.status].name}を全消費（1につき${op.power}ダメージ）`
     case 'forward':
-      return `${voice.foe}の状態だけを${op.n}ターン進める`
+      return `${voice.foe}のバフ・デバフだけを${op.n}ターン進める`
     case 'delay':
       return `${voice.foe}の次の行動を${op.n}ターン遅らせる`
     case 'mimic':
@@ -143,6 +143,20 @@ export function mentioned(ops: Op[]): StatusId[] {
   }
   visit(ops)
   return [...found]
+}
+
+export function matchesSkill(ops: Op[], query: string) {
+  const text = skillText(ops)
+  // バフ is also the last two characters of デバフ.
+  const searchable =
+    query === statusKindNames.buff ? text.replaceAll(statusKindNames.debuff, '') : text
+  return (
+    searchable.includes(query) ||
+    mentioned(ops).some((id) => {
+      const { name, kind } = statuses[id]
+      return name.includes(query) || statusKindNames[kind] === query
+    })
+  )
 }
 
 const sides = ['味方', '敵']

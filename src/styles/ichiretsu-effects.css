@@ -1,9 +1,8 @@
 /* Flags show the status a skill gives. Squares show the recipient's statuses. */
 .hi-lineup .hi-line {
   --track: clamp(19px, min(3.3dvh, 10dvh / var(--rows)), 30px);
-  row-gap: calc(var(--gap) + var(--track));
-  padding-bottom: var(--track);
 }
+.hi-line li { min-height: calc(var(--card) + var(--track)) }
 .hi-grant,
 .hi-effects {
   --badge: clamp(13px, min(21cqw, 2.5dvh), 20px);
@@ -23,6 +22,7 @@
 }
 .hi-grant {
   position: absolute;
+  pointer-events: none;
   top: 0;
   right: 0;
   display: flex;
@@ -38,15 +38,14 @@
 }
 .hi-effects {
   --tint: var(--gold);
-  position: absolute;
-  top: calc(100% + 3px);
-  left: 0;
-  width: 100%;
-  height: var(--track);
+  position: relative;
+  margin-top: 5px;
+  min-height: calc(var(--track) - 5px);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px 2px;
   color: var(--paper);
   isolation: isolate;
 }
@@ -84,24 +83,15 @@
   border-radius: 3px;
   box-shadow: 0 0 0 1px var(--deep), 0 2px 0 var(--deep);
 }
-.hi-effects:has(> :nth-child(4)) { --badge: clamp(12px, (100cqw - 18px) / 4, 20px) }
-.hi-effects:has(> :nth-child(5)) .hi-effect:nth-child(n+4) { display: none }
-.hi-effects:has(> :nth-child(5))::after { content: "＋" }
-@container (width < 78px) {
-  .hi-effects:has(> :nth-child(3)) { --badge: clamp(12px, (100cqw - 16px) / 3, 17px) }
-  .hi-effects:has(> :nth-child(4)) .hi-effect:nth-child(n+3) { display: none }
-  .hi-effects:has(> :nth-child(4))::after { content: "＋" }
-}
+.hi-effects:has(> :nth-child(5)) { --badge: clamp(13px, (100cqw - 8px) / 5, 16px) }
 @container (width < 56px) {
-  .hi-effects { gap: 1px }
-  .hi-effects:has(> :nth-child(2)) { --badge: clamp(11px, (100cqw - 12px) / 2, 15px) }
-  .hi-effects:has(> :nth-child(3)) .hi-effect:nth-child(n+2) { display: none }
-  .hi-effects:has(> :nth-child(3))::after { content: "＋" }
+  .hi-effects { column-gap: 1px }
+  .hi-effects:has(> :nth-child(4)) { --badge: clamp(10px, (100cqw - 3px) / 4, 13px) }
   .hi-grant > span + span { display: none }
 }
 @media (max-height: 560px) {
   .hi-lineup .hi-line { --track: 16px }
-  .hi-line .hi-card .hi-effects { --badge: min(13px, 32cqw); top: calc(100% + 1px) }
+  .hi-line .hi-effects { --badge: min(13px, 32cqw) }
 }
 .hi-detail__name {
   display: flex;

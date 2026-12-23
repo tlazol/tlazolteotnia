@@ -1,7 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { mentioned, skillText, turnLines } from '#/lib/ichiretsu/describe'
+import { matchesSkill, skillText, turnLines } from '#/lib/ichiretsu/describe'
 import type { Battle, TurnLog } from '#/lib/ichiretsu/engine'
-import { statuses } from '#/lib/ichiretsu/statuses'
 import { getUnit, type Role, roles } from '#/lib/ichiretsu/units'
 import { FormInfo, UnitDetail } from './parts'
 import { Sprite } from './sprite'
@@ -173,12 +172,7 @@ export function Roster({
   const ids = (pool ?? order).filter((id) => {
     const unit = getUnit(id)
     if (role !== 'all' && role !== unit.role) return false
-    return (
-      !query ||
-      unit.name.includes(query) ||
-      skillText(unit.ops).includes(query) ||
-      mentioned(unit.ops).some((id) => statuses[id].name.includes(query))
-    )
+    return !query || unit.name.includes(query) || matchesSkill(unit.ops, query)
   })
   const full = order.length === limit
   function toggle(id: string) {
@@ -235,7 +229,7 @@ export function Roster({
             </label>
           ) : (
             <span role="status">
-              {order.length} / {limit}人　列の最後に追加
+              {order.length} / {limit}人　行動順の最後に追加
             </span>
           )}
         </div>
@@ -264,10 +258,10 @@ export function Roster({
                   className={inLine ? 'hi-tool' : 'hi-button'}
                   aria-label={
                     inLine
-                      ? `${unit.name}を列から外す`
+                      ? `${unit.name}を編成から外す`
                       : full
                         ? `${getUnit(order[slot]).name}と${unit.name}を交代`
-                        : `${unit.name}を列に追加`
+                        : `${unit.name}を編成に追加`
                   }
                   onClick={() => toggle(id)}
                 >

@@ -1,5 +1,5 @@
 import type { Condition, Element, Op, Scale, Skill, Target } from './engine.ts'
-import type { StatusId } from './statuses.ts'
+import { type StatusId, statusKindNames } from './statuses.ts'
 
 // One hundred allies. Each has exactly one skill, and it never changes between stages,
 // so whatever a player learns about someone stays true all the way to the last boss.
@@ -8,9 +8,9 @@ export const roles = {
   blade: { name: '武器', color: '#ff7a59' },
   spell: { name: '属性', color: '#8f7bff' },
   venom: { name: '仕込み', color: '#7ed957' },
-  boost: { name: '強化', color: '#ffc93c' },
+  boost: { name: statusKindNames.buff, color: '#ffc93c' },
   guard: { name: '守り', color: '#4cc3ff' },
-  trick: { name: '妨害', color: '#ff6fb5' }
+  trick: { name: statusKindNames.debuff, color: '#ff6fb5' }
 } as const
 export type Role = keyof typeof roles
 

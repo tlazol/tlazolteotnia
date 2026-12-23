@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   enemyActText,
   eventText,
+  matchesSkill,
   mentioned,
   remainingText,
   skillText,
@@ -11,6 +12,36 @@ import { FOE, simulate, US } from '#/lib/ichiretsu/engine'
 import { gain, getUnit, heal, hit, inflict } from '#/lib/ichiretsu/units'
 
 describe('ichiretsu descriptions', () => {
+  it('names buffs and debuffs consistently in skills and the battle record', () => {
+    expect(skillText(getUnit('ninja').ops)).toBe('物理 3×2発（敵のデバフ1種類につき＋2）')
+    expect(skillText(getUnit('pirate').ops)).toBe('物理 6（味方のバフ1種類につき＋4）')
+    expect(skillText(getUnit('saint').ops)).toBe('味方のデバフをすべて解除 → 味方のHPを10回復')
+    const act = { name: '夜風', wait: 1, magic: true, ops: [{ do: 'dispel' } as const] }
+    expect(enemyActText(act.ops)).toBe('味方のバフをすべて解除')
+    const { log } = simulate(
+      { hp: 10, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 10, acts: [act] }] },
+      [getUnit('saint')],
+      true
+    )
+    expect(
+      log[0].events.filter((event) => event.type === 'note').map((event) => event.text)
+    ).toEqual(['デバフをすべて解除', 'バフをすべて解除'])
+  })
+
+  it('searches by status kind without matching バフ inside デバフ', () => {
+    const matches = (id: string, query: string) => matchesSkill(getUnit(id).ops, query)
+    expect(matches('priest', 'バフ')).toBe(true)
+    expect(matches('priest', '攻撃力アップ')).toBe(true)
+    expect(matches('wizard', 'デバフ')).toBe(true)
+    expect(matches('wizard', 'バフ')).toBe(false)
+    expect(matches('ninja', 'デバフ')).toBe(true)
+    expect(matches('ninja', 'バフ')).toBe(false)
+    expect(matches('contrarian', 'バフ')).toBe(true)
+    expect(matches('contrarian', 'デバフ')).toBe(true)
+    expect(matches('contrarian', 'バフとデバフ')).toBe(true)
+    expect(matches('changeling', 'バフ・デバフ')).toBe(true)
+  })
+
   it('keeps the player perspective and distinguishes turns, uses and strength', () => {
     const ops = [heal(6), gain('guard', 3), gain('evade', 2), inflict('poison', 5)]
     expect(skillText(ops)).toBe(

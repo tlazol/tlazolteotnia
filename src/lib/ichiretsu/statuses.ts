@@ -2,7 +2,8 @@
 // three things: how many more turns it lasts, how many times it can still be used, or
 // how strong it is. The same table serves the party and the enemy.
 export type Decay = 'turn' | 'use' | 'stack'
-export type StatusKind = 'buff' | 'debuff'
+export const statusKindNames = { buff: 'バフ', debuff: 'デバフ' } as const
+export type StatusKind = keyof typeof statusKindNames
 export type StatusFamily = '攻撃' | '守り' | '継続' | '行動' | '属性' | '仕掛け'
 
 type StatusSpec = {
@@ -79,7 +80,7 @@ const table = {
   cap: s('金剛', '金', 'buff', 'turn', '守り', `攻撃1発で受けるダメージの上限は${HIT_CAP}`),
   endure: s('食いしばり', '耐', 'buff', 'use', '守り', 'HPが0になるとき、1だけ残る'),
   regen: s('再生', '癒', 'buff', 'turn', '守り', '毎ターン、HPを4回復'),
-  immunity: s('加護', '加', 'buff', 'use', '守り', '弱体を1回防ぐ'),
+  immunity: s('加護', '加', 'buff', 'use', '守り', 'デバフを1回防ぐ'),
   rage: s('激怒', '怒', 'buff', 'turn', '守り', '攻撃を1発受けるたびに力が2増える'),
   link: s('道連れ', '縁', 'buff', 'turn', '守り', '受けたダメージを相手にも与える'),
   // ---- Buffs: actions
@@ -99,7 +100,7 @@ const table = {
     'buff',
     'turn',
     '行動',
-    '他の状態の残りターンが減らず、毎ターンの効果も止まる。敵にかかると次の行動までのカウントも止まる'
+    '他のバフ・デバフの残りターン数が減らず、毎ターンの効果も止まる。敵にかかると次の行動までのカウントも止まる'
   ),
   // ---- Debuffs: attack and defence
   weak: s('脱力', '脱', 'debuff', 'turn', '攻撃', '攻撃で与えるダメージが半分'),
@@ -155,7 +156,7 @@ const table = {
     'debuff',
     'stack',
     '継続',
-    '攻撃1発につき出血の強さと同じ追加ダメージ。強さは1発ごとに1減る'
+    '攻撃を1発受けるたびに、出血の強さと同じ追加ダメージを受け、強さが1減る'
   ),
   shock: s(
     '感電',
@@ -173,15 +174,29 @@ const table = {
     '継続',
     `毎ターン${LEECH_DAMAGE}ダメージを受け、相手のHPが${LEECH_DAMAGE}回復`
   ),
-  plague: s('疫病', '疫', 'debuff', 'turn', '継続', '毎ターン、受けている弱体1種類につき3ダメージ'),
-  bomb: s('爆弾', '爆', 'debuff', 'turn', '仕掛け', `残りターンが0になると${BOMB_DAMAGE}ダメージ`),
+  plague: s(
+    '疫病',
+    '疫',
+    'debuff',
+    'turn',
+    '継続',
+    '毎ターン、受けているデバフ1種類につき3ダメージ'
+  ),
+  bomb: s(
+    '爆弾',
+    '爆',
+    'debuff',
+    'turn',
+    '仕掛け',
+    `残りターン数が0になると${BOMB_DAMAGE}ダメージ`
+  ),
   doom: s(
     '死の宣告',
     '死',
     'debuff',
     'turn',
     '仕掛け',
-    '残りターンが0になると、味方はHPをすべて失い、敵は残りHPの半分を失う'
+    '残りターン数が0になると、味方はHPをすべて失い、敵は残りHPの半分を失う'
   ),
   noheal: s('禁癒', '禁', 'debuff', 'turn', '継続', 'HPを回復できない'),
   undead: s(
@@ -223,7 +238,7 @@ const table = {
     '行動',
     `次の行動が体当たり（物理 ${FROG_DAMAGE}）になる`
   ),
-  fear: s('恐怖', '恐', 'debuff', 'turn', '行動', '強化を受けられない')
+  fear: s('恐怖', '恐', 'debuff', 'turn', '行動', 'バフを受けられない')
 }
 
 function s(

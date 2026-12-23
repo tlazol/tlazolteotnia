@@ -211,7 +211,11 @@
   isolation: isolate;
   display: grid;
   height: 100%;
-  grid-template: "bar" auto "caption" auto "field" minmax(0,1fr) "lineup" auto / minmax(0,1fr);
+  grid-template:
+    "bar" auto
+    "caption" auto
+    "field" minmax(calc(var(--headroom) + var(--footroom) + 12dvh), 1fr)
+    "lineup" auto / minmax(0,1fr);
 }
 .hi-battle::after {
   content: "";
@@ -527,6 +531,7 @@
   --card-width: clamp(62px, 12dvh, 102px);
   --line-width: calc(var(--columns) * (var(--card-width) + var(--gap)) - var(--gap));
   grid-area: lineup;
+  min-height: 0;
   display: grid;
   grid-template:
     "label tools" auto
@@ -606,21 +611,28 @@
 }
 .hi-line {
   grid-area: line;
+  align-self: stretch;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, var(--card-width)));
-  grid-auto-rows: var(--card);
+  grid-auto-rows: max-content;
   justify-content: center;
-  gap: var(--gap);
+  gap: max(8px, var(--gap)) var(--gap);
+  overflow-y: auto;
+  /* Leave room for the raised card and focus outline inside the scroll area. */
+  margin: -8px -4px -4px;
+  padding: 8px 4px 4px;
+  scroll-padding-block: 8px 4px;
 }
 .hi-line li {
   position: relative;
   min-width: 0;
-  container-type: size;
+  container-type: inline-size;
 }
-.hi-card, .hi-slot button {
+.hi-card__face, .hi-slot button {
   position: relative;
   width: 100%;
-  height: 100%;
+  height: var(--card);
+  container-type: size;
   display: grid;
   justify-items: center;
   align-items: center;
@@ -633,16 +645,20 @@
   font-size: 18px;
 }
 .hi-line .hi-card {
-  grid-template-rows: 1fr auto;
-  padding: 3px 0 6px;
-  background: linear-gradient(#fffae9, #eedcbe);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 2px #fff6db, inset 0 0 0 3px #83655452, 0 3px #060b1d;
-  touch-action: none;
+  position: relative;
+  display: block;
+  width: 100%;
   cursor: grab;
   transition: translate 0.12s;
 }
-.hi-line .hi-card::after {
+.hi-card:not(.is-foe) .hi-card__face { touch-action: none }
+.hi-card__face {
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: linear-gradient(#fffae9, #eedcbe);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px #fff6db, inset 0 0 0 3px #83655452, 0 3px #060b1d;
+}
+.hi-card__name::after {
   content: "";
   position: absolute;
   inset: auto 3px 2px;
@@ -653,6 +669,7 @@
 .hi-line .hi-card:disabled { opacity: 1; cursor: default }
 .hi-card .hi-sprite {
   pointer-events: none;
+  margin-top: 3px;
   width: min(100cqw, 82cqh);
   max-height: calc(100cqh - 28px);
   object-fit: contain;
@@ -679,18 +696,18 @@
   letter-spacing: -0.045em;
   font-weight: 700;
   line-height: 1.2;
-  padding-bottom: 2px;
+  padding-bottom: 8px;
   white-space: nowrap;
 }
 .hi-card__name[data-long] { font-size: min(18cqw, 13px) }
-.hi-line .hi-card[aria-expanded="true"],
-.hi-line .hi-card[data-state="acting"] {
+.hi-line .hi-card[aria-expanded="true"] .hi-card__face,
+.hi-line .hi-card[data-state="acting"] .hi-card__face {
   background: #fff4c4;
   box-shadow: 0 0 0 3px var(--gold), 0 0 15px #ffbb4488;
 }
 .hi-line .hi-card[data-state="acting"] { translate: 0 -4px }
 .hi-line .hi-card[data-state="dragging"] { cursor: grabbing; opacity: 0.35 }
-.hi-line [data-drop="swap"] .hi-card {
+.hi-line [data-drop="swap"] .hi-card__face {
   background: #d0fff1;
   box-shadow: 0 0 0 3px var(--swap), 0 0 12px #6af5d477;
 }
@@ -709,26 +726,25 @@
   box-shadow: 0 0 0 1px var(--deep), 0 0 8px #ffc65aaa;
 }
 .hi-line [data-drop="after"]::after { left: calc(100% + var(--gap) / 2) }
-.hi-line .hi-card.is-foe {
-  grid-template-rows: minmax(0, 1fr) auto;
+.hi-card.is-foe .hi-card__face {
   background: linear-gradient(#a94542, #641f32);
   box-shadow: inset 0 0 0 2px #ff9781, inset 0 0 0 3px #5b2232, 0 3px #060b1d;
   color: var(--paper);
-  touch-action: manipulation;
-  padding-bottom: 3px;
 }
 .hi-card.is-foe:not(:disabled) { cursor: pointer }
-.hi-card.is-foe::after { display: none }
+.hi-card.is-foe .hi-card__name { padding-bottom: 5px }
+.hi-card.is-foe .hi-card__name::after { display: none }
 .hi-card__name[data-long="6"] { font-size: min(15.5cqw, 13px) }
 .hi-card .hi-foe {
   width: 87%;
-  height: 100%;
+  height: calc(100% - 3px);
+  margin-top: 3px;
   min-height: 0;
   object-fit: contain;
   pointer-events: none;
   filter: drop-shadow(0 2px 0 #451425);
 }
-.hi-card.is-foe[data-state="acting"] {
+.hi-line .hi-card.is-foe[data-state="acting"] .hi-card__face {
   background: linear-gradient(#d55741, #872038);
   box-shadow: 0 0 0 3px var(--gold), 0 0 15px #ffbb4488;
 }
@@ -925,10 +941,10 @@
   .hi-card__number, .hi-card__dealt { padding: 0 1px; font-size: 9px }
 }
 @container (height < 52px) {
-  .hi-line .hi-card { padding: 0 0 3px }
-  .hi-line .hi-card::after { height: 2px; bottom: 1px }
-  .hi-card .hi-sprite { max-height: calc(100cqh - 15px) }
-  .hi-card__name { font-size: min(21cqw,11px); padding: 0 }
+  .hi-card__name::after { height: 2px; bottom: 1px }
+  .hi-card .hi-sprite { max-height: calc(100cqh - 15px); margin-top: 0 }
+  .hi-card .hi-foe { height: 100%; margin-top: 0 }
+  .hi-card .hi-card__name { font-size: min(21cqw,11px); padding-bottom: 3px }
 }
 .hi-glossary dd {
   color: var(--soft);

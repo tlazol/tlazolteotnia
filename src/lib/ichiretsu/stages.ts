@@ -33,10 +33,10 @@ const foe = (
 
 export const chapters = [
   { name: '風の草原', text: '全員の行動順を決めて、1周で敵を倒す。' },
-  { name: '霧の森', text: '敵の行動に合わせて、強化と弱体を組み合わせる。' },
+  { name: '霧の森', text: '敵の行動に合わせて、バフとデバフを組み合わせる。' },
   { name: '地下迷宮', text: '面ごとに戦う味方を選び、行動順を決める。' },
   { name: '竜の砦', text: '最大15人で、HPの高い敵や複数の敵と戦う。' },
-  { name: '星の玉座', text: '1周で5つの姿をすべて倒す。' }
+  { name: '星の玉座', text: '1周で万象王の全5形態を倒す。' }
 ] as const
 
 type Draft = Omit<Stage, 'pick' | 'first' | 'pool' | 'best'> & {
@@ -62,8 +62,8 @@ export const stages: Stage[] = [
   stage({
     id: '1-1',
     chapter: 0,
-    name: 'はじめての列',
-    hint: '強化と弱体は、かけた後の攻撃にだけ効く。',
+    name: 'バフとデバフ',
+    hint: '僧侶のバフと魔法使いのデバフは、どちらもかけた後の攻撃に効く。',
     pool: 'warrior priest wizard',
     battle: { hp: 30, rounds: 1, forms: [foe('スライム', 'slime', 48)] }
   }),
@@ -176,7 +176,7 @@ export const stages: Stage[] = [
     id: '2-5',
     chapter: 1,
     name: '王の号令',
-    hint: '「王の号令」の直後なら、3種類の強化をまとめて奪える。',
+    hint: '「王の号令」の直後なら、敵のバフを3種類まとめて奪える。',
     pool: 'pirate thief warrior bard hero priest',
     battle: {
       hp: 30,
@@ -198,8 +198,8 @@ export const stages: Stage[] = [
   stage({
     id: '2-6',
     chapter: 1,
-    name: '弱体の種類',
-    hint: '同じ弱体を重ねても種類は増えない。複数の弱体が残っている間に忍者で攻撃する。',
+    name: 'デバフの種類',
+    hint: '同じデバフを重ねても種類は増えない。敵に複数のデバフがかかっている間に忍者で攻撃する。',
     pool: 'ninja plaguedoctor witch beekeeper pyromancer torturer twins',
     battle: {
       hp: 30,
@@ -211,7 +211,7 @@ export const stages: Stage[] = [
     id: '2-7',
     chapter: 1,
     name: 'のろい面の呪詛',
-    hint: '呪詛で受けた弱体は敵に移せる。脆弱と鎧くだきで、その後の攻撃のダメージが増える。',
+    hint: '「呪詛」で受けたデバフは敵に移せる。脆弱と鎧くだきで、その後の攻撃のダメージが増える。',
     pool: 'exorcist contrarian warrior swordsman wizard priest',
     battle: {
       hp: 40,
@@ -239,7 +239,7 @@ export const stages: Stage[] = [
     id: '2-8',
     chapter: 1,
     name: '死の宣告',
-    hint: '敵の攻撃を遅らせて、宣告の発動を待つ。威力の高い攻撃は発動後に使う。',
+    hint: '敵の攻撃を遅らせて、死の宣告の発動を待つ。威力の高い攻撃は発動後に使う。',
     pool: 'reaper warrior mentor priest gravitist strategist twins shieldbearer',
     battle: {
       hp: 30,
@@ -281,7 +281,7 @@ export const stages: Stage[] = [
     id: '3-3',
     chapter: 2,
     name: '千年樹の回復',
-    hint: 'ゾンビ状態の敵は回復がダメージに変わり、聖属性の攻撃で受けるダメージも2倍になる。',
+    hint: '敵にゾンビをかけると、回復がダメージに変わり、聖属性の攻撃で受けるダメージも2倍になる。',
     pool: 'warrior necromancer bishop paladin sage priest poisoner wizard torturer librarian',
     pick: 5,
     battle: {
@@ -320,7 +320,7 @@ export const stages: Stage[] = [
     id: '3-5',
     chapter: 2,
     name: '3匹の蜘蛛',
-    hint: '時止めの間は攻撃力アップや狂化の残りターンが減らない。強化を重ねて、続けて攻撃する。',
+    hint: '時止めの間は攻撃力アップや狂化の残りターン数が減らない。バフを重ねて、続けて攻撃する。',
     pool: 'warrior swordsman duelist lancer monk priest beastmaster clockmaker bard wizard knight',
     pick: 7,
     battle: {
@@ -337,7 +337,7 @@ export const stages: Stage[] = [
     id: '3-6',
     chapter: 2,
     name: '属性攻撃の反射',
-    hint: '反射は敵の強化の一つ。奪えば、敵の光線を反射できる。',
+    hint: '反射はバフなので、盗賊が奪える。奪った反射で敵の「光線」を跳ね返せる。',
     pool: 'stormcaller elementalist sage spiritist thief changeling windcaller warlock hydromancer mirrorist bishop',
     pick: 6,
     battle: {
@@ -379,7 +379,7 @@ export const stages: Stage[] = [
     id: '3-8',
     chapter: 2,
     name: '三つ首',
-    hint: '味方の強化は次の首にも使える。連続攻撃は首を倒した時点で終わる。',
+    hint: '味方のバフは次の首に持ち越せる。連続攻撃は首を倒した時点で終わる。',
     pool: 'swordsman monk priest strategist wizard mentor cryomancer pyromancer sage twins knight bard warrior bomber',
     pick: 8,
     battle: {
@@ -399,7 +399,7 @@ export const stages: Stage[] = [
     id: '4-1',
     chapter: 3,
     name: '山の巨人',
-    hint: '発動に数ターンかかる技は前半に使う。後半は攻撃役の直前に強化をまとめる。',
+    hint: '発動に数ターンかかる技は前半に使う。後半は攻撃役の直前にバフを重ねる。',
     pool: 'warrior swordsman monk samurai ninja assassin wizard stormcaller hydromancer sage thundersmith priest strategist mentor twins bard dancer drummer poisoner pharmacist bomber reaper knight shieldbearer',
     pick: 10,
     battle: {
@@ -417,8 +417,8 @@ export const stages: Stage[] = [
   stage({
     id: '4-2',
     chapter: 3,
-    name: '強化の解除',
-    hint: '「夜風」と「夜のとばり」の直後なら、次に強化を消されるまで4ターン使える。',
+    name: 'バフの解除',
+    hint: '「夜風」や「夜のとばり」の直後なら、次にバフを解除されるまで4ターン使える。',
     pool: 'warrior swordsman monk ninja duelist gunner berserker spellblade wizard warlock sage spiritist flamesmith oilman pyromancer priest strategist mentor fortuneteller twins bard dancer beastmaster locksmith plaguedoctor toxicologist gasman bomber pharmacist exorcist friar saint illusionist hypnotist contrarian thief',
     pick: 12,
     battle: {
@@ -481,7 +481,7 @@ export const stages: Stage[] = [
     id: '4-4',
     chapter: 3,
     name: '竜の変身',
-    hint: '種類の違う強化の倍率は掛け合わせる。「ためる」と「会心」なら次の攻撃は3×2で6倍になる。',
+    hint: '種類の違うバフの倍率は掛け合わせる。「ためる」と「会心」なら次の攻撃は3×2で6倍になる。',
     pool: 'warrior swordsman monk berserker samurai ninja pirate lancer assassin gladiator dragoon duelist juggler spellblade executioner gunner hunter wizard pyromancer cryomancer stormcaller hydromancer oilman sage paladin warlock necromancer summoner spiritist elementalist flamesmith thundersmith vampire poisoner pharmacist bomber chronoburner plaguedoctor torturer reaper priest bard dancer strategist mentor fortuneteller twins drummer beastmaster clockmaker hero knight shieldbearer healer friar phoenix hypnotist contrarian petrifier exorcist changeling thief',
     pick: 15,
     battle: {
@@ -516,7 +516,7 @@ export const stages: Stage[] = [
     id: '5-1',
     chapter: 4,
     name: '万象王',
-    hint: '1つの姿を倒す目安は4ターン。味方の強化は次の姿に持ち越せる。敵に消されたり奪われたりする前に攻撃する。',
+    hint: '1形態あたりの目安は4ターン。味方のバフは次の形態に持ち越せる。敵に解除されたり奪われたりする前に攻撃する。',
     pool: units.map((unit) => unit.id).join(' '),
     pick: 20,
     first:

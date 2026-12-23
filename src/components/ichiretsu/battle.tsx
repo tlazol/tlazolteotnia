@@ -374,6 +374,13 @@ export function BattleScreen({
   const best = save.best[stage.id]
   const nextSpeed = save.speed === 4 ? 1 : save.speed * 2
 
+  const activeCard = foeMove ?? acting
+  useEffect(() => {
+    const line = lineRef.current
+    if (activeCard && line && line.scrollHeight > line.clientHeight)
+      line.querySelector('[data-state="acting"]')?.scrollIntoView({ block: 'nearest' })
+  }, [activeCard])
+
   function closeInspector() {
     lineRef.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus()
     setPanel(null)
@@ -596,7 +603,7 @@ export function BattleScreen({
             </>
           )}
         </div>
-        <ol ref={lineRef} className="hi-line" aria-label="行動する順番">
+        <ol ref={lineRef} className="hi-line" aria-label="行動順">
           {cards.map((card) => {
             if (typeof card !== 'number') {
               const { at, move } = card
@@ -621,12 +628,14 @@ export function BattleScreen({
                         : setPanel(enemy?.at === at ? null : card)
                     }
                   >
-                    <FoeSprite art={move.form.art} />
-                    <span
-                      className="hi-card__name"
-                      data-long={move.act.name.length > 4 ? move.act.name.length : undefined}
-                    >
-                      {move.act.name}
+                    <span className="hi-card__face">
+                      <FoeSprite art={move.form.art} />
+                      <span
+                        className="hi-card__name"
+                        data-long={move.act.name.length > 4 ? move.act.name.length : undefined}
+                      >
+                        {move.act.name}
+                      </span>
                     </span>
                     <EffectStrip card={action} selected={selected} showGrant />
                   </button>
@@ -689,12 +698,14 @@ export function BattleScreen({
                     stepBy(i, step)
                   }}
                 >
-                  <span className="hi-card__number">{at}</span>
-                  <Sprite id={id} />
-                  <span className="hi-card__name" data-long={member.name.length > 4 || undefined}>
-                    {member.name}
+                  <span className="hi-card__face">
+                    <span className="hi-card__number">{at}</span>
+                    <Sprite id={id} />
+                    <span className="hi-card__name" data-long={member.name.length > 4 || undefined}>
+                      {member.name}
+                    </span>
+                    {dealt ? <span className="hi-card__dealt">{dealt}</span> : null}
                   </span>
-                  {dealt ? <span className="hi-card__dealt">{dealt}</span> : null}
                   <EffectStrip card={action} selected={selected} showGrant={!dealt} />
                 </button>
               </li>
@@ -834,7 +845,7 @@ export function BattleScreen({
       )}
       {status && (
         <Window
-          title={typeof status === 'string' ? '状態の効果' : markLabel(status)}
+          title={typeof status === 'string' ? 'バフ・デバフ' : markLabel(status)}
           close={() => setStatus(null)}
         >
           <Glossary ids={[typeof status === 'string' ? status : status.id]} />
@@ -897,7 +908,7 @@ export function BattleScreen({
       )}
       {shareUrl && (
         <Window title="編成のリンク" close={() => setShareUrl('')}>
-          <p>リンクを開くと、この面と並び順を再現できます。</p>
+          <p>リンクを開くと、この面の編成と行動順を再現できます。</p>
           <input
             type="text"
             className="hi-share"
