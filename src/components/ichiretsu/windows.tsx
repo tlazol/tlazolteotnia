@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { skillText, turnLines } from '#/lib/ichiretsu/describe'
 import type { Battle, TurnLog } from '#/lib/ichiretsu/engine'
 import { getUnit, type Role, roles } from '#/lib/ichiretsu/units'
@@ -17,7 +17,7 @@ export function Window({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
     return () => dialog?.close()
@@ -159,7 +159,7 @@ export function Roster({
   order: string[]
   limit: number
   selected: string | null
-  change: (order: string[], selected: string | null) => void
+  change: (order: string[]) => void
   close: () => void
 }) {
   const [query, setQuery] = useState('')
@@ -175,18 +175,12 @@ export function Roster({
   const full = order.length === limit
   function toggle(id: string) {
     if (order.includes(id)) {
-      change(
-        order.filter((item) => item !== id),
-        null
-      )
+      change(order.filter((item) => item !== id))
     } else if (full) {
-      change(
-        order.map((item, i) => (i === slot ? id : item)),
-        id
-      )
+      change(order.map((item, i) => (i === slot ? id : item)))
     } else {
       setSlot(order.length)
-      change([...order, id], id)
+      change([...order, id])
     }
   }
   return (

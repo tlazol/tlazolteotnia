@@ -39,7 +39,7 @@
 .hi-lobby::before,
 .hi-codex::before,
 .hi-stages::before,
-.hi-field::before {
+.hi-battle::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -49,9 +49,9 @@
   opacity: 0.4;
 }
 .hi-lobby::before { opacity: 1 }
-.hi-field::before { opacity: 0.65 }
+.hi-battle::before { opacity: 0.9 }
 @media (max-aspect-ratio: 1) {
-  .hi-lobby, .hi-codex, .hi-stages { --valley: url("./ichiretsu-valley-tall.webp") }
+  .hi-lobby, .hi-codex, .hi-stages, .hi-battle { --valley: url("./ichiretsu-valley-tall.webp") }
 }
 @media (min-aspect-ratio: 2) {
   .hi-lobby::before { background-size: cover }
@@ -63,11 +63,11 @@
 .hi [data-chapter="5"] { --scenery: var(--chapters) right bottom / 201% 201% }
 
 /* Crop the sides on narrow screens and the floor on very wide battlefields. */
-.hi-stages, .hi-field {
+.hi-stages, .hi-battle {
   container-type: size;
   overflow: hidden;
 }
-.hi-stages:not([data-chapter="1"])::before, .hi-field::before {
+.hi-stages:not([data-chapter="1"])::before, .hi-battle:not([data-chapter="1"])::before {
   inset: 20% auto auto 50%;
   translate: -50% -20%;
   width: max(100%, 125cqh);
@@ -197,96 +197,136 @@
   font-size: 13px;
 }
 
-/* Battle board. The board and the controls always share one viewport. */
+/* The scenery and the ground run all the way behind the hand of cards. */
 .hi-battle {
   --swap: #6af5d4;
-  display: grid;
-  height: 100%;
-  grid-template: "bar" auto "field" minmax(0,1fr) "deck" auto / minmax(0,1fr);
-}
-.hi-battle .hi-bar h1 { font-size: clamp(14px, 4.3vw, 22px) }
-.hi-field {
+  --inset: clamp(10px, 2.4vw, 32px);
   --headroom: 70px;
-  grid-area: field;
+  --footroom: 48px;
+  --shadow: 0 2px 2px #06122c, 0 0 6px #06122c;
   position: relative;
   isolation: isolate;
+  display: grid;
+  height: 100%;
+  grid-template: "bar" auto "caption" auto "field" minmax(0,1fr) "lineup" auto / minmax(0,1fr);
 }
-.hi-field::after {
+.hi-battle::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(#14183755, transparent 60%, var(--deep));
+  pointer-events: none;
+  background: linear-gradient(#06163399, transparent 32%, transparent 52%, #060f26b3);
 }
-.hi-field > canvas,
-.hi-field__pops {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
+.hi-battle .hi-bar {
+  height: clamp(46px, 8dvh, 80px);
+  padding: 0 var(--inset);
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.hi-battle .hi-bar h1 {
+  padding: 0.25em 2.2em 0.32em;
+  background: linear-gradient(90deg, #09254be0, #164a82, #09254be0);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.7em) 50%, 100% 100%, 0 100%, 0.7em 50%);
+  border-block: 2px solid var(--gold);
+  font-size: clamp(15px, min(3vw, 3dvh), 25px);
+  letter-spacing: 0.05em;
+}
+.hi-caption {
+  grid-area: caption;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0 var(--inset);
+  text-align: center;
+  height: 2.8em;
+  gap: 12px;
+  font-size: clamp(13px, min(3.6vw, 2dvh), 18px);
+  font-weight: 600;
+  text-shadow: var(--shadow);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.hi-caption b { color: var(--gold-pale) }
+.hi-caption p b { margin-right: 0.7em }
+.hi-stage {
+  grid-area: field-start / 1 / -1 / -1;
+  align-self: end;
+  min-height: 0;
   height: calc(100% - var(--headroom));
-  image-rendering: pixelated;
+  width: 100%;
+  z-index: -1;
   pointer-events: none;
 }
-.hi-field__pops { z-index: 1 }
+.hi-field {
+  grid-area: field;
+  position: relative;
+  margin-bottom: var(--footroom);
+  z-index: 1;
+}
+.hi-field__pops {
+  position: absolute;
+  inset: var(--headroom) 0 0;
+  z-index: 1;
+  pointer-events: none;
+}
 .hi-plate {
+  --gauge: clamp(250px, 21vw, 260px);
+  --edge: calc(var(--gauge) / 2 + 6px);
   position: absolute;
-  right: clamp(8px, 3vw, 42px);
-  bottom: clamp(6px, 2dvh, 22px);
-  width: min(292px, 45%);
-  padding: 6px 10px;
-  background: linear-gradient(115deg, #12335be8, #06142eed);
-  border: 1px solid #e7c583;
-  box-shadow: 0 3px 0 #08152fa6, inset 0 0 0 2px #133357;
-  border-radius: 5px;
-}
-.hi-plate__name {
-  font-weight: 700;
-  font-size: clamp(13px, 3.7vw, 17px);
-}
-.hi-foe-hud {
-  --gauge: clamp(210px, 23cqw, 240px);
-  --edge: calc(var(--gauge) / 2 + 5px);
-  position: absolute;
-  left: clamp(var(--edge), var(--foe-x, 66%), 100% - var(--edge));
-  bottom: calc(100% - var(--headroom));
+  width: var(--gauge);
   translate: -50% 0;
   display: grid;
-  grid-template: "chips chips" auto "name hp" auto "track track" auto / 1fr auto;
+  grid-template: "chips chips" auto "name hp" auto "track track" auto / minmax(0, 1fr) auto;
   align-items: center;
-  width: var(--gauge);
   line-height: 1.4;
+  isolation: isolate;
 }
-.hi-foe-hud::before {
+.hi-plate.is-foe {
+  left: clamp(var(--edge), var(--foe-x, 66%), 100% - var(--edge));
+  bottom: var(--foe-y, calc(100% - var(--headroom)));
+}
+.hi-plate.is-party {
+  --anchor: max(var(--edge), 50cqw - min(17vw, 24dvh));
+  left: var(--anchor);
+  top: 100%;
+}
+.hi-plate.is-party .hi-chips {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  translate: 0 -50%;
+  grid-area: auto;
+  max-width: calc(100cqw - var(--anchor) - var(--gauge) / 2 - 18px);
+  margin: 0;
+}
+.hi-plate::before {
   content: "";
   grid-area: name-start / name-start / track-end / track-end;
   align-self: stretch;
-  background: #08182fe6;
-  border-radius: 4px 4px 0 0;
-  box-shadow: 0 2px 3px #08182f88;
+  background: #08182fef;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #efdca5, 0 2px 0 2px #08182f99;
   z-index: -1;
 }
-.hi-foe-hud .hi-plate__name {
+.hi-plate .hi-plate__name {
   grid-area: name;
   text-align: left;
-  padding: 1px 6px;
+  padding: 2px 8px;
   white-space: nowrap;
-  font-size: clamp(12px, 3cqw, 15px);
+  font-size: clamp(12px, 3vw, 15px);
+  font-weight: 700;
 }
-.hi-foe-hud .hi-chips {
+.hi-plate .hi-chips {
   grid-area: chips;
   flex-wrap: nowrap;
   justify-content: safe center;
   overflow-x: auto;
-  margin: 0 0 3px;
+  margin: 5px 0;
 }
-.hi-foe-hud .hi-hp { display: contents }
-.hi-foe-hud .hi-hp__number { grid-area: hp; padding-right: 6px }
-.hi-foe-hud .hi-hp__track {
-  grid-area: track;
-  height: 8px;
-  margin: 1px;
-  box-shadow: 0 0 0 1px #fff5d9;
-}
+.hi-plate .hi-hp { display: contents }
+.hi-plate .hi-hp__number { grid-area: hp; padding-right: 8px }
 .hi-forms {
   display: inline-flex;
   gap: 4px;
@@ -304,18 +344,13 @@
 .hi-forms i[data-state="gone"] {
   opacity: 0.35;
 }
-.hi-hp {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 8px;
-}
 .hi-hp__track {
+  grid-area: track;
+  margin: 1px 4px 4px;
   position: relative;
-  height: 9px;
+  height: 8px;
   overflow: hidden;
-  background: var(--deep);
-  box-shadow: 0 0 0 1.5px rgb(247 243 232 / 0.6);
+  background: #030b1e;
 }
 .hi-hp__track i,
 .hi-hp__track em {
@@ -328,7 +363,7 @@
   background: #58c78b;
   transition: width 0.12s;
 }
-.hi-foe-hud .hi-hp__track em {
+.hi-plate.is-foe .hi-hp__track em {
   background: var(--danger);
 }
 .hi-hp__number {
@@ -460,62 +495,75 @@
     transform: translateY(-34px);
   }
 }
-/* The command deck */
-.hi-deck {
-  --inset: clamp(10px, 3vw, 30px);
-  --space: clamp(8px, 1.6dvh, 16px);
-  --card: clamp(66px, 12dvh, 110px);
-  --card-width: clamp(68px, 12dvh, 100px);
-  --message: clamp(100px, 13dvh, 130px);
-  --action: clamp(44px, 6.6dvh, 62px);
-  --line-width: clamp(360px, var(--wide) * (var(--card-width) + 10px) - 10px, 800px);
-  grid-area: deck;
+/* Turn order. The two groups of commands flank the cards on wide screens. */
+.hi-lineup {
+  --gap: clamp(5px, 1.2vw, 12px);
+  --columns: var(--narrow);
+  --rows: var(--narrow-rows);
+  --card: clamp(40px, min(13dvh, 28dvh / var(--rows)), 116px);
+  --card-width: clamp(62px, 12dvh, 102px);
+  --line-width: calc(var(--columns) * (var(--card-width) + var(--gap)) - var(--gap));
+  grid-area: lineup;
   display: grid;
-  padding: var(--space) var(--inset) calc(var(--space) + 4px);
-  gap: var(--space);
-  border-top: 2px solid #ffda87;
-  background: radial-gradient(ellipse at top, #1d436e, #0a1c39 78%);
-  box-shadow: 0 -3px #091734, inset 0 2px #966636;
+  grid-template:
+    "label tools" auto
+    "line line" auto
+    "actions actions" auto / 1fr auto;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(9px, 1.6dvh, 16px);
+  width: min(100%, 640px);
+  justify-self: center;
+  padding: clamp(12px, 2dvh, 24px) var(--inset) clamp(14px, 2.8dvh, 34px);
+  position: relative;
+  isolation: isolate;
 }
-.hi-battle[data-crowd] .hi-deck {
-  --card: clamp(48px, 8dvh, 78px);
+.hi-lineup::before {
+  content: "";
+  position: absolute;
+  inset: -80px -100vw 0;
+  background: linear-gradient(transparent, #06143188 45%, #061431b3);
+  z-index: -1;
+  pointer-events: none;
 }
-.hi-lineup,
-.hi-command {
-  display: grid;
-  gap: var(--space);
-  align-content: center;
-  min-width: 0;
-}
-.hi-linebar {
+.hi-linebar, .hi-tools, .hi-actions {
   display: flex;
   align-items: center;
-  gap: 7px;
-  width: 100%;
-  margin: 0 auto;
-  height: 36px;
+  gap: 8px;
+}
+.hi-linebar {
+  grid-area: label;
+  white-space: nowrap;
+  text-shadow: var(--shadow);
+  font-size: 13px;
 }
 .hi-linebar h2 {
   color: var(--gold-pale);
-  font-weight: 700;
-  font-size: 15px;
+  font-weight: 800;
+  font-size: clamp(15px, 2.2dvh, 19px);
 }
 .hi-linebar h2::before {
   content: "";
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin: 0 9px 2px 2px;
-  background: var(--gold);
-  transform: rotate(45deg);
-  box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px #987852;
+  margin: 0 9px 2px 3px;
+  background: var(--gilt);
+  rotate: 45deg;
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px #daac5c;
 }
-.hi-linebar > span {
-  color: var(--soft);
-  white-space: nowrap;
-  font-size: 13px;
+.hi-tools { grid-area: tools }
+.hi-tools .hi-reserves { border-color: var(--gold); color: var(--gold-pale) }
+.hi-damage-key::before {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  background: #bd3f3d;
+  border: 1px solid #ffa286;
+  border-radius: 2px;
+  margin-right: 0.4em;
 }
-.hi-linebar > :is(button:first-of-type, b) { margin-left: auto }
 .hi-rounds {
   display: flex;
   font-size: 12px;
@@ -533,13 +581,8 @@
   border-color: var(--gold);
   opacity: 1;
 }
-.hi-linebar .hi-reserves {
-  border-color: var(--gold);
-  color: var(--gold-pale);
-}
 .hi-line {
-  --columns: var(--narrow);
-  --gap: clamp(5px, 1.4vw, 10px);
+  grid-area: line;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, var(--card-width)));
   grid-auto-rows: var(--card);
@@ -561,15 +604,15 @@
   border-radius: 5px;
 }
 .hi-slot button {
-  border: 1px dashed var(--line);
+  border: 1px dashed var(--soft);
   color: var(--soft);
-  background: #060b2144;
+  background: #061631aa;
   font-size: 18px;
 }
 .hi-line .hi-card {
   grid-template-rows: 1fr auto;
   padding: 3px 0 6px;
-  background: linear-gradient(#fff6db, #e5d4ba);
+  background: linear-gradient(#fffae9, #eedcbe);
   color: var(--ink);
   box-shadow: inset 0 0 0 2px #fff6db, inset 0 0 0 3px #83655452, 0 3px #060b1d;
   touch-action: none;
@@ -586,6 +629,7 @@
 }
 .hi-line .hi-card:disabled { opacity: 1; cursor: default }
 .hi-card .hi-sprite {
+  pointer-events: none;
   width: min(100cqw, 82cqh);
   max-height: calc(100cqh - 28px);
   object-fit: contain;
@@ -595,8 +639,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  padding: 1px 4px;
-  background: #283256;
+  padding: 1px 5px;
+  background: #152d54;
   border-radius: 4px 0;
   font: 700 clamp(10px, 17cqw, 14px)/1.3 var(--font-ui);
   color: var(--paper);
@@ -616,12 +660,12 @@
   white-space: nowrap;
 }
 .hi-card__name[data-long] { font-size: min(18cqw, 13px) }
-.hi-card:is([data-state~="selected"], [data-state~="acting"]) {
+.hi-line .hi-card[data-state="acting"] {
   translate: 0 -4px;
   box-shadow: 0 0 0 3px var(--gold), 0 0 15px #ffbb4488;
   background: #fff4c4;
 }
-.hi-line .hi-card[data-state~="dragging"] { cursor: grabbing; opacity: 0.35 }
+.hi-line .hi-card[data-state="dragging"] { cursor: grabbing; opacity: 0.35 }
 .hi-line [data-drop="swap"] .hi-card {
   background: #d0fff1;
   box-shadow: 0 0 0 3px var(--swap), 0 0 12px #6af5d477;
@@ -678,67 +722,115 @@
 }
 .hi-card[data-blocked] .hi-foe { filter: grayscale(1); opacity: 0.65 }
 .hi-card[data-blocked] .hi-card__name { text-decoration: line-through }
-.hi-message {
-  min-height: var(--message);
-  display: grid;
-  align-content: center;
-  gap: 6px;
-  background: #051732eb;
-  border: 1px solid #7d9fc6;
-  border-radius: 5px;
-  box-shadow: inset 0 0 0 3px #102c52;
-  padding: 6px 14px;
-  font-size: clamp(14px, 1.85dvh, 17px);
+@media (hover: hover) {
+  .hi-card:hover:not(:disabled) {
+    translate: 0 -3px;
+    filter: brightness(1.08);
+  }
 }
-.hi-message b, .hi-linebar b { color: var(--gold-pale) }
-.hi-damage-key {
-  margin-left: 1em;
+@media (prefers-reduced-motion: reduce) {
+  .hi-line .hi-card { transition: none }
 }
-.hi-damage-key::before {
-  content: "";
-  display: inline-block;
-  width: 0.8em;
-  height: 0.8em;
-  background: #bd3f3d;
-  border-radius: 2px;
-  margin-right: 0.4em;
-}
-.hi-edits, .hi-actions {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-}
-.hi-edits .hi-tool { flex: 1; padding: 0 4px }
+.hi-actions { grid-area: actions }
 .hi-actions .hi-button {
-  min-height: var(--action);
+  min-height: clamp(40px, 6dvh, 54px);
   padding: 0 6px;
   flex: 1;
-  font-size: clamp(14px, 2dvh, 17px);
 }
-.hi-actions .hi-button:last-child {
+.hi-actions .hi-fight {
+  --cut: 11px;
+  --edge: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
   flex: 1.6;
-  font-size: clamp(18px, 2.45dvh, 24px);
+  position: relative;
+  isolation: isolate;
+  background: var(--gilt);
+  clip-path: var(--edge);
+  border: 0;
+  color: white;
+  text-shadow: 0 2px 1px #502024;
+  font: 800 clamp(18px, 2.7dvh, 24px) / 1 var(--display);
+  letter-spacing: 0.06em;
 }
-@media (min-width: 670px) {
-  .hi-line { --columns: var(--wide) }
+.hi-fight::before {
+  content: "";
+  position: absolute;
+  inset: 3px 4px;
+  z-index: -1;
+  clip-path: var(--edge);
+  background: linear-gradient(#f57151, #d63633 48%, #ad1d32 50%, #d73a34);
+}
+.hi-fight:focus-visible::before { background: #5c1823; inset: 5px 6px }
+.hi-edits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 13px;
+}
+.hi-edits span { text-align: center; min-width: 7em }
+.hi-edits b { color: var(--gold-pale); font-size: 17px }
+.hi-edits__party { display: flex; gap: 8px; flex: 2 1 130px }
+.hi-edits .hi-tool { flex: 1; min-width: 5em; padding: 0 6px; min-height: 38px }
+.hi-detail__art.is-foe { background: #6c2234; text-align: center }
+.hi-detail__art.is-foe .hi-foe { height: 68px; object-fit: contain }
+
+@media (min-width: 560px) {
+  .hi-lineup { --columns: var(--wide); --rows: var(--wide-rows) }
+}
+@media (min-width: 920px), (min-width: 560px) and (max-height: 620px) {
   .hi-lineup {
-    justify-self: center;
-    width: min(100%, var(--line-width));
+    --side: clamp(138px, 15vw, 184px);
+    --card: clamp(46px, min(13dvh, 22dvh / var(--rows)), 120px);
+    --gap: clamp(6px, 1dvh, 12px);
+    width: 100%;
+    grid-template:
+      "label label label" auto
+      "tools line actions" auto / var(--side) minmax(0, var(--line-width)) var(--side);
+    column-gap: clamp(12px, 2vw, 32px);
   }
-}
-@media (min-width: 930px) {
-  .hi-deck {
-    grid-template-columns: minmax(0, var(--line-width)) minmax(360px, min(32vw, 510px));
-    justify-content: center;
-    column-gap: clamp(20px, 3vw, 60px);
-    --message: clamp(100px, 13.5dvh, 144px);
-    --card: clamp(82px, 13dvh, 122px);
+  .hi-linebar { justify-content: center; font-size: 14px }
+  .hi-linebar::before, .hi-linebar::after {
+    content: "";
+    margin-inline: 6px;
+    height: 2px;
+    width: clamp(50px, 10vw, 180px);
+    background: linear-gradient(90deg, transparent, var(--gold));
   }
+  .hi-linebar::after { scale: -1 1 }
+  .hi-tools, .hi-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 6px;
+  }
+  .hi-tools .hi-tool, .hi-actions .hi-button { padding: 0 3px; min-height: 38px; font-size: 13px }
+  .hi-tools .hi-tool { min-height: 42px }
+  .hi-tools .hi-tool:disabled { opacity: 0.7; color: var(--soft) }
+  .hi-tools:not(:has(.hi-reserves)) .hi-tool, .hi-tools .hi-reserves, .hi-actions .hi-fight { grid-column: 1 / -1 }
+  .hi-actions .hi-fight { min-height: clamp(48px, 7dvh, 62px); font-size: clamp(20px, 2.8dvh, 26px) }
 }
-@media (max-width: 669px), (orientation: landscape) and (max-height: 620px) {
-  .hi-field { --headroom: 59px }
-  .hi-foe-hud { --gauge: 188px }
-  .hi-plate { padding: 5px 6px; width: max(36%, 120px); right: 8px }
+@media (max-width: 559px), (max-width: 919px) and (min-height: 621px) {
+  .hi-linebar .hi-guide, .hi-linebar .hi-damage-key {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    translate: -50% 0;
+    font-size: 12px;
+  }
+  .hi-lineup:has(.hi-guide, .hi-damage-key) { margin-top: 24px }
+  .hi-tools { min-height: 34px }
+  .hi-linebar:has(.hi-rounds) > span:not(.hi-damage-key) { display: none }
+}
+@media (max-width: 669px), (max-height: 620px) {
+  .hi-battle { --headroom: 60px; --footroom: 38px; --inset: 10px }
+  .hi-battle .hi-bar { grid-template-columns: auto 1fr auto; text-align: center; height: 48px }
+  .hi-battle .hi-bar h1 { padding-inline: 0; background: none; border: none; clip-path: none; text-shadow: var(--shadow); letter-spacing: 0 }
+  .hi-battle .hi-tool { font-size: 12px; padding-inline: 7px }
+  .hi-plate { --gauge: 204px }
+  .hi-plate .hi-plate__name { font-size: 12px; padding-inline: 6px }
+  .hi-plate.is-party { --gauge: 158px }
   .hi-forms { gap: 3px; margin-left: 6px }
   .hi-forms i { height: 6px; width: 6px }
   .hi-chips { gap: 3px }
@@ -747,101 +839,73 @@
   .hi-field .hi-chip > b { padding: 0 3px }
   .hi-hp__number { font-size: 11px }
   .hi-hp__number b { font-size: 14px }
-  .hi-bar__tools .hi-tool { padding: 0 7px }
-}
-@media (max-width: 470px), (orientation: landscape) and (max-height: 620px) {
-  .hi-linebar:has(.hi-rounds) > span { display: none }
+  .hi-linebar, .hi-tools { gap: 5px }
+  .hi-linebar h2 { font-size: 14px }
   .hi-linebar:has(.hi-rounds) h2::before { display: none }
 }
 @media (max-width: 380px), (max-height: 620px) {
-  .hi-linebar, .hi-edits { gap: 5px }
-  .hi-linebar h2 { white-space: nowrap; font-size: 13px }
-  .hi-linebar h2::before { display: none }
-  .hi-linebar span { font-size: 11px }
-  .hi-battle .hi-tool { font-size: 12px; padding: 0 7px }
-  .hi-battle .hi-bar { grid-template-columns: auto 1fr auto; text-align: center }
-  .hi-bar__tools { gap: 4px }
+  .hi-linebar h2::before, .hi-bar__tools button:first-child .hi-icon, .hi-tools .hi-icon { display: none }
   .hi-battle .hi-bar h1 { font-size: 14px }
-  .hi-bar__tools button:first-child .hi-icon { display: none }
-  .hi-message { gap: 4px; font-size: 13px; line-height: 1.4; padding: 5px 10px }
-  .hi-message .hi-note { font-size: 12px }
-  .hi-deck {
-    --inset: 10px;
-    --message: 86px;
-    --space: 8px;
+  .hi-linebar, .hi-rounds { font-size: 11px }
+  .hi-tools .hi-tool { padding-inline: 4px }
+  .hi-lineup { --gap: 4px; gap: 8px; padding-block: 8px 12px }
+  .hi-rounds button { padding: 5px 3px }
+  .hi-actions .hi-button { font-size: 12px; padding-inline: 2px }
+  .hi-actions .hi-fight { font-size: 17px }
+}
+@media (min-width: 560px) and (max-height: 620px) {
+  .hi-battle .hi-bar { height: 40px }
+  .hi-caption { height: 32px; font-size: 12px }
+  .hi-lineup {
+    --side: clamp(108px, 18vw, 148px);
+    --card: clamp(30px, min(16dvh, 29dvh / var(--rows)), 76px);
+    --card-width: 72px;
+    padding-block: 4px 8px;
+    row-gap: 5px;
+  }
+  .hi-linebar { font-size: 12px }
+  .hi-tools, .hi-actions { gap: 6px 4px }
+  .hi-tools .hi-tool, .hi-actions .hi-button { min-height: 29px; padding: 0; font-size: 11px }
+  .hi-actions .hi-fight { min-height: 36px; font-size: 16px }
+  .hi-actions .is-quiet .hi-icon { display: none }
+}
+@media (min-width: 560px) and (max-height: 620px) and (min-aspect-ratio: 3/2) {
+  .hi-battle { --headroom: 4px; --footroom: 0px }
+  .hi-fallback .hi-foe { left: 55%; width: 26% }
+  .hi-fallback > div { left: 28%; width: min(30%, 25dvh) }
+  .hi-plate.is-foe, .hi-plate.is-party {
+    top: 20%;
+    left: auto;
+    bottom: auto;
+    translate: 0;
+    grid-template-areas: "name hp" "track track" "chips chips";
+  }
+  .hi-plate.is-foe { right: var(--inset) }
+  .hi-plate.is-party { left: var(--inset) }
+  .hi-plate.is-party .hi-chips {
+    grid-area: chips;
+    position: static;
+    translate: none;
+    margin: 5px 0;
+    max-width: 100%;
   }
 }
-@media (max-width: 669px) and (max-height: 700px) {
-  .hi-deck { --card: 10dvh }
-  .hi-battle[data-crowd] .hi-deck { --card: max(43px, 7.6dvh) }
+@media (min-width: 560px) and (max-width: 679px) and (max-height: 620px) {
+  .hi-lineup { --columns: var(--narrow); --rows: var(--narrow-rows) }
 }
-@media (orientation: portrait) and (max-width: 669px) {
-  .hi-battle[data-crowd] .hi-deck {
-    --card: clamp(39px, 25.6dvh / var(--narrow-rows), 9dvh);
-  }
+@media (max-width: 559px) and (max-height: 660px) {
+  .hi-lineup { --card: clamp(36px, min(11dvh, 26dvh / var(--rows)), 68px) }
 }
-@media (orientation: portrait) and (max-height: 620px) {
-  .hi-battle[data-crowd] .hi-deck { --space: 5px; --message: 80px }
-  .hi-battle[data-crowd] .hi-line { --gap: 4px }
-  .hi-battle[data-crowd] .hi-plate { padding-block: 3px }
-}
-@media (orientation: portrait) and (max-height: 540px) {
-  .hi-deck {
-    --space: 5px;
-    --card: 48px;
-    --message: 72px;
-    --action: 36px;
-  }
-  .hi-battle[data-crowd] .hi-deck { --card: clamp(34px, 25.6dvh / var(--narrow-rows), 43px) }
-  .hi-linebar, .hi-deck .hi-tool { height: 30px; min-height: 30px }
-  .hi-message { font-size: 12px; line-height: 1.25 }
-  .hi-plate { padding: 3px 5px; bottom: 3px }
-}
-@media (orientation: landscape) and (max-height: 620px) {
-  .hi-battle {
-    grid-template: "bar bar" auto "field deck" minmax(0, 1fr) / minmax(0,1fr) minmax(300px, 50%);
-  }
-  .hi-deck {
-    --inset: 10px;
-    --space: clamp(5px, 1.6dvh, 9px);
-    --card: clamp(44px, 14dvh, 72px);
-    --message: clamp(70px, 21dvh, 92px);
-    --action: clamp(34px, 10dvh, 48px);
-    grid-template-columns: minmax(0,1fr);
-    align-content: space-evenly;
-    border-top: none;
-    border-left: 1px solid var(--line);
-    box-shadow: none;
-  }
-  .hi-battle[data-crowd] .hi-deck {
-    /* Split the space below the two toolbars between all rows, with 4px gaps. */
-    --card: clamp(28px, (100dvh - 72px - 5 * var(--space) - var(--action) - var(--message)) / var(--narrow-rows) - 4px, 65px);
-  }
-  .hi-lineup { justify-self: center; width: 100% }
-  .hi-linebar { height: 30px }
-  .hi-linebar .hi-tool { padding-inline: 5px }
-  .hi-line { --columns: var(--narrow); --gap: 4px }
-  .hi-deck .hi-tool { min-height: 28px }
-  .hi-plate { padding: 3px 6px; width: max(38%, 112px); right: 5px }
-  .hi-message { font-size: 12px; line-height: 1.3; gap: 3px }
-  .hi-message .hi-note { font-size: 11px }
-}
-@media (orientation: landscape) and (max-height: 350px) {
-  .hi-battle[data-crowd] .hi-deck { --space: 4px; --message: 60px }
-}
-@container (height < 260px) {
-  .hi-plate {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: 6px;
-    align-items: center;
-    width: clamp(124px, 35cqw, 175px);
-    bottom: 5px;
-    right: 5px;
-    padding: 3px 5px;
-  }
-  .hi-plate .hi-plate__name { font-size: 12px }
-  .hi-plate .hi-chips { grid-column: 1 / -1 }
+@media (max-width: 559px) and (max-height: 540px) {
+  .hi-battle { --footroom: 0px }
+  .hi-battle .hi-bar { height: 40px }
+  .hi-plate.is-party { --gauge: 98px; left: 6px; top: 0; translate: none }
+  .hi-plate.is-party .hi-chips { position: static; grid-area: chips; margin: 5px 0; translate: none }
+  .hi-plate.is-foe { --gauge: min(204px, 100cqw - 116px); left: auto; right: 6px; translate: none; bottom: calc(100% - var(--headroom)) }
+  .hi-plate .hi-hp__number { padding-right: 4px }
+  .hi-plate .hi-plate__name { padding-inline: 4px }
+  .hi-lineup { --card: clamp(31px, 24dvh / var(--rows), 56px) }
+  .hi-lineup:has(.hi-guide, .hi-damage-key) { margin-top: 16px }
 }
 @container (width < 52px) {
   .hi-card__number, .hi-card__dealt { padding: 0 1px; font-size: 9px }
@@ -851,7 +915,6 @@
   .hi-line .hi-card::after { height: 2px; bottom: 1px }
   .hi-card .hi-sprite { max-height: calc(100cqh - 15px) }
   .hi-card__name { font-size: min(21cqw,11px); padding: 0 }
-
 }
 .hi-glossary dd {
   color: var(--soft);

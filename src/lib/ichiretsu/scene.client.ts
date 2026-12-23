@@ -286,27 +286,32 @@ export function createBattleScene(
   const pictures = new Map<string, Promise<HTMLImageElement>>()
   const actors = new Map<string, Actor>()
 
+  const partyRows = () => Math.max(1, Math.ceil(ids.length / COLUMNS))
+
   const slotPosition = (i: number, count: number) => {
     const rows = Math.ceil(count / COLUMNS)
     const row = Math.floor(i / COLUMNS)
     const inRow = row === rows - 1 ? count - row * COLUMNS : COLUMNS
-    return [((i % COLUMNS) - (inRow - 1) / 2) * 1.55, 1.2 + row * 1.55] as const
+    const offset = (i % COLUMNS) - (inRow - 1) / 2
+    // Fan out a single row to show the weapons and faces on the larger stage.
+    if (rows === 1) return [offset * Math.min(2.4, 8 / count), 1.8 - offset * 0.4] as const
+    return [offset * 1.55, 1.2 + row * 1.55] as const
   }
 
-  /**
-   * A crowd stands a little smaller, so that faces stay visible. One pixel of an ally is
-   * always a whole number of device pixels.
-   */
+  // Shrink a crowd to keep faces visible. Snap to device pixels when there's room.
   const allySize = () => {
     const wanted = ids.length > 12 ? 1.5 : ids.length > 8 ? 1.75 : UNIT_PIXEL
-    return Math.ceil(wanted * texelOnDevice - 0.25) / texelOnDevice / UNIT_PIXEL
+    const pixels = wanted * texelOnDevice
+    return (pixels < 1 ? pixels : Math.ceil(pixels - 0.25)) / texelOnDevice / UNIT_PIXEL
   }
 
   /** Keep whoever stays; the rest walk on or leave. */
   function setLine(next: Unit[]) {
     const wanted = next.map((unit) => unit.id)
     if (wanted.join() === ids.join()) return
+    const rows = partyRows()
     ids = wanted
+    if (rows !== partyRows()) resize()
     for (const [id, actor] of actors)
       if (!wanted.includes(id)) {
         actor.dispose()
@@ -344,20 +349,22 @@ export function createBattleScene(
   }
 
   /**
-   * Whole device pixels per pixel, as many as fit under the top edge. A tall enemy also moves
+   * Prefer whole device pixels and fit under the top edge. A tall enemy also moves
    * the view up, as far as the line at the front stays in sight.
    */
   function frameFoe() {
     let lift = VIEW_LIFT
     if (foe) {
       const feet = foe.home.clone().sub(target).dot(up)
-      // Reserve enough room below the camera for the front row of a full party.
-      // If a single device pixel per texel would crop the boss, scale it down.
-      const limit = Math.min(MAX_LIFT, halfHeight - 3.65)
+      // Leave space for the front row. Each additional row is 1.55 tiles closer.
+      const front = 2.1 + (partyRows() - 1) * 1.55 * -up.z
+      const limit = Math.min(MAX_LIFT, halfHeight - front)
       const available = halfHeight + limit - feet - 0.4
       const fit = (available * texelOnDevice) / (foe.height / foe.size)
-      const wanted = Math.max(1, Math.round(FOE_PIXEL * texelOnDevice))
-      foe.size = Math.min(wanted, fit >= 1 ? Math.floor(fit) : fit) / texelOnDevice
+      const wanted = Math.max(1, Math.ceil(FOE_PIXEL * texelOnDevice - 0.25))
+      // Keep tall bosses legible when rounding down would halve their size.
+      const fitted = Math.floor(fit) < fit * 0.75 ? fit : Math.floor(fit)
+      foe.size = Math.min(wanted, fitted) / texelOnDevice
       lift = Math.max(VIEW_LIFT, feet + foe.height + 0.4 - halfHeight)
     }
     wantedLift = lift
@@ -476,6 +483,7 @@ export function createBattleScene(
   const spot = new Vector3()
   let width = 1
   let height = 1
+  let canvasHeight = 1
   function pop(actor: Actor, text: string, className: string, lift = 0.65) {
     spot.copy(actor.group.position)
     spot.y += actor.height * lift
@@ -484,7 +492,7 @@ export function createBattleScene(
     label.className = `hi-pop ${className}`
     label.textContent = text
     label.style.left = `${((spot.x + 1) / 2) * width + (Math.random() - 0.5) * 26}px`
-    label.style.top = `${((1 - spot.y) / 2) * height + (Math.random() - 0.5) * 14}px`
+    label.style.top = `${((1 - spot.y) / 2) * canvasHeight + (Math.random() - 0.5) * 14}px`
     label.addEventListener('animationend', () => label.remove())
     overlay.appendChild(label)
     if (overlay.childElementCount > 40) overlay.firstElementChild?.remove()
@@ -690,29 +698,31 @@ export function createBattleScene(
     const scale = height / (2 * halfHeight)
     const top = home.dot(up) + foe.height + 0.3
     foeHud.style.setProperty('--foe-x', `${width / 2 + home.dot(right) * scale}px`)
-    foeHud.style.bottom = `${Math.min(height, height / 2 + (top - lift) * scale)}px`
+    foeHud.style.setProperty('--foe-y', `${Math.min(height, height / 2 + (top - lift) * scale)}px`)
   }
 
   function look() {
     camera.top = halfHeight + lift
-    camera.bottom = lift - halfHeight
+    // Frame the actors above the lineup, but draw the ground behind it.
+    camera.bottom = camera.top - 2 * halfHeight * (canvasHeight / height)
     camera.updateProjectionMatrix()
     placeHud()
   }
   function resize() {
-    const box = canvas.getBoundingClientRect()
+    const box = overlay.getBoundingClientRect()
     if (!box.width || !box.height) return
     width = box.width
     height = box.height
+    canvasHeight = canvas.getBoundingClientRect().height
     const ratio = Math.min(window.devicePixelRatio || 1, 3)
     renderer.setPixelRatio(ratio)
-    renderer.setSize(width, height, false)
-    // Whole device pixels per sprite pixel keep the art crisp.
-    const wanted = Math.min(width / 15.5, height / 12.4) / TEXELS
-    texelOnDevice = Math.floor(wanted * ratio) || wanted * ratio
-    const texel = texelOnDevice / ratio
+    renderer.setSize(width, canvasHeight, false)
+    // Crop the outer tiles on phones. The sprites still snap to whole device pixels.
+    const rows = partyRows()
+    const perTile = Math.min(width / (rows === 4 ? 16.5 : 13.5), height / (8.6 + rows * 0.6))
+    const texel = perTile / TEXELS
+    texelOnDevice = texel * ratio
     for (const actor of line) actor.size = allySize()
-    const perTile = texel * TEXELS
     halfHeight = height / 2 / perTile
     frameFoe()
     lift = wantedLift
@@ -723,6 +733,7 @@ export function createBattleScene(
   }
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
+  observer.observe(overlay)
   resize()
 
   let disposed = false
