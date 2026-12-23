@@ -179,6 +179,7 @@
 }
 .hi-codex__detail p {
   margin-top: 0.3em;
+  text-wrap: balance;
 }
 .hi-codex__detail .hi-status-icon {
   --badge: clamp(48px, 8dvh, 88px);

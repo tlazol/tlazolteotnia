@@ -12,12 +12,40 @@ import { FOE, simulate, US } from '#/lib/ichiretsu/engine'
 import { gain, getUnit, heal, hit, inflict } from '#/lib/ichiretsu/units'
 
 describe('ichiretsu descriptions', () => {
+  const skill = (id: string) => skillText(getUnit(id).ops)
+
+  it('explains the strength of each effect in the order it is applied', () => {
+    expect(skill('beekeeper')).toBe('敵の毒と出血の強さを順に3ずつ上げる')
+    expect(skillText([inflict('bleed', 5), inflict('poison', 3)])).toBe(
+      '敵の出血の強さを5上げる。敵の毒の強さを3上げる'
+    )
+    expect(enemyActText([inflict('weak', 4), inflict('vulnerable', 4), inflict('sunder', 6)])).toBe(
+      '味方に「脱力」と「脆弱」を順にかける（各4ターン）。味方の鎧くだきの値を6上げる'
+    )
+    expect(skill('pharmacist')).toBe(
+      '敵の毒、猛毒、出血の強さを2倍にする（増加量はそれぞれ最大12）'
+    )
+    expect(skill('gasman')).toBe('敵の毒をすべて消費し、強さ1につき4ダメージを与える')
+  })
+
+  it('distinguishes attack power, hit count, elements and conditional bonuses', () => {
+    expect(skill('swordsman')).toBe('敵に威力5の物理攻撃を3発放つ')
+    expect(skill('spellblade')).toBe('敵に威力10の物理攻撃を放つ（炎属性）')
+    expect(skill('elementalist')).toBe('敵に炎、氷、雷の順で、威力5の属性攻撃を1発ずつ放つ')
+    expect(skill('samurai')).toBe('敵に物理攻撃を放つ。敵のHPが最大なら威力は26、それ以外は9になる')
+    expect(
+      enemyActText([hit(8, { element: 'fire' }), hit(8, { element: 'ice', sure: true })])
+    ).toBe('味方に威力8の炎属性攻撃を放つ。味方に威力8の氷属性攻撃を放つ（必中）')
+  })
+
   it('names buffs and debuffs consistently in skills and the battle record', () => {
-    expect(skillText(getUnit('ninja').ops)).toBe('物理 3×2発（敵のデバフ1種類につき＋2）')
-    expect(skillText(getUnit('pirate').ops)).toBe('物理 6（味方のバフ1種類につき＋4）')
-    expect(skillText(getUnit('saint').ops)).toBe('味方のデバフをすべて解除 → 味方のHPを10回復')
+    expect(skill('ninja')).toBe(
+      '敵に威力3の物理攻撃を2発放つ。敵のデバフ1種類につき、1発の威力が2上がる'
+    )
+    expect(skill('pirate')).toBe('敵に威力6の物理攻撃を放つ。味方のバフ1種類につき、威力が4上がる')
+    expect(skill('saint')).toBe('味方のデバフをすべて解除する。味方のHPを10回復する')
     const act = { name: '夜風', wait: 1, magic: true, ops: [{ do: 'dispel' } as const] }
-    expect(enemyActText(act.ops)).toBe('味方のバフをすべて解除')
+    expect(enemyActText(act.ops)).toBe('味方のバフをすべて解除する')
     const { log } = simulate(
       { hp: 10, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 10, acts: [act] }] },
       [getUnit('saint')],
@@ -45,21 +73,22 @@ describe('ichiretsu descriptions', () => {
   it('keeps the player perspective and distinguishes turns, uses and strength', () => {
     const ops = [heal(6), gain('guard', 3), gain('evade', 2), inflict('poison', 5)]
     expect(skillText(ops)).toBe(
-      '味方のHPを6回復 → 味方に守備アップ（次の3人まで） → 味方に回避 2回 → 敵の毒＋5'
+      '味方のHPを6回復する。味方に「守備アップ」をかける（次の3人まで）。味方に「回避」を2回分付与する。敵の毒の強さを5上げる'
     )
     expect(enemyActText(ops)).toBe(
-      '敵のHPを6回復 → 敵に守備アップ 3ターン → 敵に回避 2回 → 味方の毒＋5'
+      '敵のHPを6回復する。敵に3ターンの「守備アップ」をかける。敵に「回避」を2回分付与する。味方の毒の強さを5上げる'
     )
   })
 
   it('counts the next allies for boosts and the next attack for charge', () => {
-    const skill = (id: string) => skillText(getUnit(id).ops)
-    expect(skill('priest')).toBe('次の3人は物理攻撃のダメージが2倍')
-    expect(skill('falconer')).toBe('物理 5（必中） → 次の4人の攻撃が必中')
-    expect(skill('mentor')).toBe('次の攻撃のダメージが3倍')
-    expect(skill('hydromancer')).toBe('味方のHPを6回復 → 敵に水ぬれ 4ターン')
-    expect(skill('mercenary')).toBe('物理 22 → 味方に脱力 2ターン')
-    expect(enemyActText([inflict('weak', 3)])).toBe('味方に脱力 3ターン')
+    expect(skill('priest')).toBe('次の3人は物理攻撃のダメージが2倍になる')
+    expect(skill('falconer')).toBe(
+      '敵に威力5の物理攻撃を放つ（必中）。次の4人の攻撃に「必中」を付ける'
+    )
+    expect(skill('mentor')).toBe('次の攻撃のダメージが3倍になる')
+    expect(skill('hydromancer')).toBe('味方のHPを6回復する。敵に4ターンの「水ぬれ」をかける')
+    expect(skill('mercenary')).toBe('敵に威力22の物理攻撃を放つ。味方に2ターンの「脱力」をかける')
+    expect(enemyActText([inflict('weak', 3)])).toBe('味方に3ターンの「脱力」をかける')
   })
 
   it('includes the current ally in remaining counts and preserves uses and stacks', () => {

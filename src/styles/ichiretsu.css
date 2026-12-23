@@ -848,10 +848,10 @@
   .hi-actions .hi-fight { font-size: 17px }
 }
 /* Reserve the same space for short and long skills so the field stays still. */
-@media (max-width: 419px) {
+@media (max-width: 559px), (max-width: 599px) and (min-height: 621px) {
   .hi-battle[data-phase="play"] .hi-caption {
     height: 4.1em;
-    font-size: clamp(12px, 3.5vw, 13px);
+    font-size: clamp(12px, 3.5vw, 15px);
     line-height: 1.35;
   }
   .hi-caption p b { display: block; margin-right: 0 }
@@ -953,6 +953,7 @@
   font-size: 16px;
   font-weight: 700;
   line-height: 1.6;
+  text-wrap: balance;
 }
 .hi-glossary {
   display: grid;
