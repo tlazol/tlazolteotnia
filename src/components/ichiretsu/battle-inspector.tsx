@@ -117,7 +117,11 @@ export function Inspector({
             </UnitDetail>
             {picking && (
               <div className="hi-edits">
-                <button type="button" className="hi-tool" onClick={() => remove(card.unit.id)}>
+                <button
+                  type="button"
+                  className="hi-tool is-remove"
+                  onClick={() => remove(card.unit.id)}
+                >
                   外す
                 </button>
               </div>

@@ -19,6 +19,7 @@
   --gilt: linear-gradient(#ffedb7, #bb8956 37%, #82552e 65%, #f3d296);
   --steel-face: linear-gradient(170deg, #39353d, #211f29 48%, #15141c);
   --gold-face: linear-gradient(#f9e1ac, #dec08b 60%, #ce9f61);
+  --patina-face: linear-gradient(#43877f, #2b6a67 60%, #1f504f);
   --banner: linear-gradient(105deg, #45131e, #8b2933 47%, #5c1523 86%, #3b1018);
   --display: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
   --valley: url("./ichiretsu-valley.webp");
@@ -159,6 +160,14 @@
   padding: 0 10px;
   font-size: 13px;
   font-weight: 600;
+}
+/* The counterpart of the gold "add" button. Red means the enemy or the fight. */
+.hi-tool.is-remove {
+  background: var(--patina-face);
+  border-color: #86c4ba;
+  box-shadow: inset 0 -2px #0f3534, 0 2px var(--deep);
+  color: #f1fbf4;
+  font-weight: 700;
 }
 .hi-button:active:not(:disabled),
 .hi-tool:active:not(:disabled) {

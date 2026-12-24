@@ -210,7 +210,7 @@ export function Roster({
         </span>
         <button
           type="button"
-          className="hi-tool"
+          className="hi-tool is-remove"
           disabled={!order.length}
           onClick={() => change([])}
         >
@@ -239,7 +239,7 @@ export function Roster({
               {inLine ? (
                 <button
                   type="button"
-                  className="hi-tool"
+                  className="hi-tool is-remove"
                   aria-label={`${unit.name}を編成から外す`}
                   onClick={() => change(order.filter((item) => item !== id))}
                 >
