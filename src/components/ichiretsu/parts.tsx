@@ -18,6 +18,7 @@ import {
   type Team,
   US
 } from '#/lib/ichiretsu/engine'
+import { foeLore } from '#/lib/ichiretsu/foe-lore'
 import type { FoeTiming, FoeTurn } from '#/lib/ichiretsu/lineup'
 import { amountText, type StatusId, statuses, statusIds } from '#/lib/ichiretsu/statuses'
 import { roles, type Unit } from '#/lib/ichiretsu/units'
@@ -214,6 +215,7 @@ export function FormInfo({ form }: { form: EnemyForm }) {
           ))}
         </fieldset>
       ) : null}
+      <p className="hi-lore">{foeLore[form.art]}</p>
     </div>
   )
 }

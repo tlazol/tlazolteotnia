@@ -12,6 +12,7 @@ import {
   simulate,
   US
 } from '#/lib/ichiretsu/engine'
+import { foeLore } from '#/lib/ichiretsu/foe-lore'
 import { dropTarget, foeTurns, reorder } from '#/lib/ichiretsu/lineup'
 import { decodeLine, encodeLine, stageProgress } from '#/lib/ichiretsu/save'
 import { chapters, stages } from '#/lib/ichiretsu/stages'
@@ -155,6 +156,14 @@ describe('ichiretsu cast', () => {
     expect(new Set(sprites).size).toBe(forms.length)
     expect(art.sort()).toEqual([...enemyArts].sort())
     expect(new Set(art.map(enemyUrl)).size).toBe(forms.length)
+  })
+
+  it('tells a short tale of every enemy, including each transformation', () => {
+    expect(Object.keys(foeLore).sort()).toEqual([...enemyArts].sort())
+    const tales = Object.values(foeLore)
+    expect(new Set(tales).size).toBe(tales.length)
+    // They share a small window with the numbers, so each stays within a few lines.
+    for (const tale of tales) expect(tale.length).toBeLessThanOrEqual(60)
   })
 
   it('offers 62 buffs and 58 debuffs, all obtainable in battle', () => {
