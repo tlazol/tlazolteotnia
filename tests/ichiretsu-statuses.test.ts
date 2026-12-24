@@ -138,6 +138,14 @@ describe('ichiretsu timers and healing', () => {
     expect(fight({}, { ...target, venom: 5, antidote: 1 }, [], []).dealt).toBe(0)
   })
 
+  it('cures poison before it strikes on the very turn the antidote is given', () => {
+    const { log } = fight({ poison: 5, venom: 8 }, {}, [gain('antidote', 1)], [])
+    expect(log[0].after.hp[US]).toBe(100)
+    // The first turn is not counted, as with every other buff.
+    expect(log[0].after.statuses[US]).toEqual({ antidote: 1 })
+    expect(log[1].after.statuses[US]).toEqual({})
+  })
+
   it('scales recurring damage with remaining turns and current buffs', () => {
     const start = { blight: 3, chill: 3, truesight: 1, strength: 2 }
     expect(fight({}, start, [], [], []).dealt).toBe(8 + 9 + 4 + 6 + 4 + 3)

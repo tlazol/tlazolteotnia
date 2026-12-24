@@ -25,7 +25,9 @@ export function advanceStatuses(state: BattleState, team: Team) {
   }
   const here = state.form
   const gone = () => state.over || state.form !== here
-  if (live(I.antidote) && (own[I.poison] || own[I.venom])) {
+  // Works from the turn it is given, unlike other recurring effects. Waiting a turn would let
+  // the poison it was meant to cure strike once more.
+  if (state.active(team, I.antidote) && (own[I.poison] || own[I.venom])) {
     own[I.poison] = own[I.venom] = 0
     state.record?.say({ type: 'note', team, by: 'antidote', text: '解毒で毒と猛毒を解除' })
   }

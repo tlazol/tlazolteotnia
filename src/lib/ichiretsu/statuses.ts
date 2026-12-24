@@ -276,7 +276,13 @@ const table = {
   grace: s('祝福', 'buff', 'turn', '守り', 'HPの回復量が2倍'),
   mending: s('癒やしの刃', 'buff', 'turn', '守り', '攻撃が1発当たるたびにHPを3回復'),
   rampart: s('城壁', 'buff', 'turn', '守り', '毎ターン、障壁が5増える'),
-  antidote: s('解毒', 'buff', 'turn', '守り', '毎ターン、ダメージを受ける前に毒と猛毒を解除'),
+  antidote: s(
+    '解毒',
+    'buff',
+    'turn',
+    '守り',
+    'かかったターンから毎ターン、ダメージを受ける前に毒と猛毒を解除'
+  ),
   focus: s('集中', 'buff', 'turn', '仕掛け', '残りターン数が0になると「ためる」を1回分得る'),
   spring: s('命の泉', 'buff', 'turn', '仕掛け', `残りターン数が0になるとHPを${SPRING_HEAL}回復`),
   // ---- Weak points and traps
