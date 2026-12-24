@@ -146,6 +146,16 @@ describe('ichiretsu timers and healing', () => {
     expect(log[1].after.statuses[US]).toEqual({})
   })
 
+  it('stops time on the very turn it is given, then for the turns it lasts', () => {
+    const own = { venom: 8, burn: 2 }
+    const { log } = fight(own, {}, [gain('stop', 1), gain('regen', 1)], [], [])
+    expect(log.map(({ after }) => after.hp[US]).slice(0, 2)).toEqual([100, 100])
+    expect(log[0].after.statuses[US]).toEqual({ ...own, regen: 1, stop: 1 })
+    expect(log[1].after.statuses[US]).toEqual({ ...own, regen: 1 })
+    // Everything resumes at once, including what was given together with the stop.
+    expect(log[2].after.statuses[US]).toEqual({ venom: 9, burn: 1 })
+  })
+
   it('scales recurring damage with remaining turns and current buffs', () => {
     const start = { blight: 3, chill: 3, truesight: 1, strength: 2 }
     expect(fight({}, start, [], [], []).dealt).toBe(8 + 9 + 4 + 6 + 4 + 3)

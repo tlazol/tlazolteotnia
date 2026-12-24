@@ -146,6 +146,7 @@ describe('ichiretsu descriptions', () => {
 
   it('counts the next allies for boosts and the next attack for charge', () => {
     expect(skill('priest')).toBe('次の3人は物理攻撃のダメージが2倍になる')
+    expect(skill('clockmaker')).toBe('味方に「時止め」をかける（次の3人まで）')
     expect(skill('falconer')).toBe('5ダメージ（物理・必中）。次の4人の攻撃に「必中」を付ける')
     expect(skill('mentor')).toBe('次の攻撃のダメージが3倍になる')
     expect(skill('hydromancer')).toBe('味方のHPを6回復する。敵に4ターンの「水ぬれ」をかける')

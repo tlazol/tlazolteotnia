@@ -19,13 +19,16 @@ export function advanceStatuses(state: BattleState, team: Team) {
     state.record?.use(team, i, own[i])
     return true
   }
-  if (live(I.stop)) {
-    own[I.stop]--
+  // Time stops from the turn it is given, which is not counted. That turn still ends the
+  // first-turn protection of whatever else was given with it.
+  if (state.active(team, I.stop)) {
+    if (side.fresh.has(I.stop)) side.fresh.clear()
+    else own[I.stop]--
     return
   }
   const here = state.form
   const gone = () => state.over || state.form !== here
-  // Works from the turn it is given, unlike other recurring effects. Waiting a turn would let
+  // Works from the turn it is given too, unlike the effects below. Waiting a turn would let
   // the poison it was meant to cure strike once more.
   if (state.active(team, I.antidote) && (own[I.poison] || own[I.venom])) {
     own[I.poison] = own[I.venom] = 0

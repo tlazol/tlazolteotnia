@@ -67,8 +67,10 @@ function grantText(recipient: string, id: StatusId, n: number) {
       if (id === 'might' || id === 'arcana') return `${next}は${status.text}になる`
       if (status.family === '属性') return `${next}が使う${status.text}する`
       if (id === 'truesight' || id === 'pierce') return `${next}の攻撃に「${status.name}」を付ける`
-      // Defences already apply if the enemy strikes right after this skill.
-      if (status.family === '守り') return `味方に「${status.name}」をかける（${next}まで）`
+      // Defences already apply if the enemy strikes right after this skill, and time is
+      // already stopped at the end of the turn.
+      if (status.family === '守り' || id === 'stop')
+        return `味方に「${status.name}」をかける（${next}まで）`
       return `${next}に「${status.name}」をかける`
     }
   }
@@ -254,8 +256,9 @@ const textBySide: Partial<Record<StatusId, Record<Team, string>>> = {
     [FOE]: '残りターン数が0になると、残りHPの半分を失う'
   },
   stop: {
-    [US]: '他のバフ・デバフの残りターン数が減らず、毎ターンの効果も止まる',
-    [FOE]: '他のバフ・デバフの残りターン数が減らず、毎ターンの効果と次の行動までのカウントも止まる'
+    [US]: 'かかったターンから、他のバフ・デバフの残りターン数が減らず、毎ターンの効果も止まる',
+    [FOE]:
+      'かかったターンから、他のバフ・デバフの残りターン数が減らず、毎ターンの効果と次の行動までのカウントも止まる'
   }
 }
 
