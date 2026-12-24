@@ -252,18 +252,24 @@
   background: none;
   box-shadow: none;
 }
-/* Without frames, the outermost glyphs line up with the cards. */
+/* Without frames, the outermost glyphs line up with the cards. Their tap areas
+   touch each other and reach into the margin, so the glyphs can sit close. */
+.hi-battle .hi-bar__tools { gap: 0 }
+.hi-battle .hi-bar .hi-tool { min-width: 40px; min-height: 44px }
 .hi-battle .hi-bar > .hi-tool {
-  min-width: 40px;
-  padding: 0;
+  min-width: calc(var(--inset) + 34px);
+  margin-left: calc(-1 * var(--inset));
+  padding: 0 0 0 var(--inset);
   justify-content: start;
   font-size: 15px;
 }
 .hi-battle .hi-bar__tools .hi-tool:last-child {
-  min-width: 40px;
-  padding-right: 0;
+  min-width: calc(var(--inset) + 30px);
   justify-content: end;
+  margin-right: calc(-1 * var(--inset));
+  padding-right: var(--inset);
 }
+.hi-battle :is(.hi-bar, .hi-tools) .hi-tool:focus-visible { outline-offset: -2px }
 .hi-battle .hi-bar h1 {
   padding: 0.25em 2.2em 0.32em;
   background: var(--banner);
@@ -293,6 +299,9 @@
   line-height: 1.4;
   text-wrap: balance;
 }
+.hi-caption:has(button) { gap: 0 }
+.hi-caption:has(button) > b { margin-right: 10px }
+.hi-caption .hi-tool { min-height: 40px }
 .hi-caption:empty { height: 0 }
 .hi-caption b { color: var(--gold-pale) }
 .hi-caption p b { margin-right: 0.7em }
@@ -588,7 +597,7 @@
   rotate: 45deg;
   box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px #daac5c;
 }
-.hi-tools { grid-area: tools }
+.hi-tools { grid-area: tools; gap: 0 }
 .hi-tools .hi-reserves { color: var(--gold-pale) }
 .hi-damage-key::before {
   content: "";
@@ -698,15 +707,16 @@
   background: #bd3f3d;
   border-radius: 0 4px;
 }
+/* The length sets the share of the card's width, the card's height only the upper limit. */
 .hi-card__name {
-  font-size: clamp(9px, 21cqw, 14px);
+  font-size: min(var(--fit, 21cqw), var(--cap, 14px));
   letter-spacing: -0.045em;
   font-weight: 700;
   line-height: 1.2;
   padding-bottom: 8px;
   white-space: nowrap;
 }
-.hi-card__name[data-long] { font-size: min(18cqw, 13px) }
+.hi-card__name[data-long] { --fit: 18cqw; --cap: 13px }
 .hi-line .hi-card:is([aria-expanded="true"], [data-state="acting"]) .hi-card__face {
   background: var(--highlight-face, #fff4c4);
   box-shadow: var(--highlight-shadow, 0 0 0 3px var(--gold), 0 0 15px #ffbb4488);
@@ -742,7 +752,7 @@
 .hi-card.is-foe:not(:disabled) { cursor: pointer }
 .hi-card.is-foe .hi-card__name { padding-bottom: 5px }
 .hi-card.is-foe .hi-card__name::after { display: none }
-.hi-card__name[data-long="6"] { font-size: min(15.5cqw, 13px) }
+.hi-card__name[data-long="6"] { --fit: 16.4cqw; letter-spacing: -0.08em }
 .hi-card .hi-foe {
   width: 87%;
   height: calc(100% - 3px);
@@ -800,14 +810,14 @@
 }
 @media (min-width: 920px), (min-width: 560px) and (max-height: 620px) {
   .hi-lineup {
-    --side: clamp(138px, 15vw, 184px);
+    --side: clamp(112px, 12vw, 152px);
     --card: clamp(46px, min(13dvh, 22dvh / var(--rows)), 120px);
     --gap: clamp(6px, 1dvh, 12px);
     width: 100%;
     grid-template:
       "label label label" auto
       "tools line actions" auto / var(--side) minmax(0, var(--line-width)) var(--side);
-    column-gap: clamp(12px, 2vw, 32px);
+    column-gap: clamp(12px, 1.6vw, 24px);
   }
   .hi-linebar { justify-content: center; font-size: 14px }
   .hi-linebar::before, .hi-linebar::after {
@@ -821,12 +831,10 @@
   .hi-tools, .hi-actions {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
   }
-  .hi-tools { gap: 0; justify-self: center }
+  .hi-tools { justify-self: end }
   .hi-tools .hi-tool { justify-content: start }
   .hi-tools .hi-tool, .hi-actions .hi-button { padding: 0 3px; min-height: 38px; font-size: 13px }
-  .hi-tools .hi-tool { min-height: 42px }
   .hi-tools .hi-tool:disabled { opacity: 0.7; color: var(--soft) }
   .hi-actions .hi-button { flex: none }
   .hi-actions .hi-fight { min-height: clamp(48px, 7dvh, 62px); font-size: clamp(20px, 2.8dvh, 26px) }
@@ -840,8 +848,9 @@
     font-size: 12px;
   }
   .hi-lineup:has(.hi-damage-key) { margin-top: 24px }
-  .hi-tools { min-height: 34px }
-  .hi-tools .hi-tool:last-child { padding-right: 0 }
+  .hi-tools { height: 34px }
+  .hi-tools .hi-tool { min-height: 42px }
+  .hi-tools .hi-tool:last-child { margin-right: calc(-1 * var(--inset)); padding-right: var(--inset) }
   .hi-linebar:has(.hi-rounds) > span:not(.hi-damage-key) { display: none }
 }
 @media (max-width: 669px), (max-height: 620px) {
@@ -867,7 +876,6 @@
   .hi-linebar h2::before, .hi-bar__tools button:first-child .hi-icon { display: none }
   .hi-battle .hi-bar h1 { font-size: 14px }
   .hi-linebar, .hi-rounds { font-size: 11px }
-  .hi-tools .hi-tool { padding-inline: 4px }
   .hi-lineup { --gap: 4px; gap: 8px; padding-block: 8px 12px }
   .hi-rounds button { padding: 5px 3px }
   .hi-actions .hi-button { font-size: 12px; padding-inline: 2px }
@@ -887,9 +895,11 @@
 }
 @media (min-width: 560px) and (max-height: 620px) {
   .hi-battle .hi-bar { height: 40px }
+  .hi-battle .hi-bar .hi-tool { min-height: 40px }
   .hi-caption { height: 32px; font-size: 12px }
+  .hi-caption .hi-tool { min-height: 32px }
   .hi-lineup {
-    --side: clamp(108px, 18vw, 148px);
+    --side: clamp(92px, 13vw, 116px);
     --card: clamp(30px, min(16dvh, 29dvh / var(--rows)), 76px);
     --card-width: 72px;
     padding-block: 4px 8px;
@@ -945,7 +955,7 @@
   .hi-card__name::after { height: 2px; bottom: 1px }
   .hi-card .hi-sprite { max-height: calc(100cqh - 15px); margin-top: 0 }
   .hi-card .hi-foe { height: 100%; margin-top: 0 }
-  .hi-card .hi-card__name { font-size: min(21cqw,11px); padding-bottom: 3px }
+  .hi-card .hi-card__name { --cap: 11px; padding-bottom: 3px }
 }
 .hi-glossary dd {
   color: var(--soft);
