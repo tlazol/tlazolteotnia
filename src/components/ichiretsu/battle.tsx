@@ -80,7 +80,7 @@ function applyEvent(hud: Snapshot, event: BattleEvent, stage: Stage): Snapshot {
       ...hud,
       form: event.form,
       hp: [hud.hp[0], form.hp],
-      statuses: [hud.statuses[0], { ...form.start }],
+      statuses: event.statuses,
       wait: form.acts[0]?.wait ?? 0,
       act: 0
     }
@@ -88,14 +88,9 @@ function applyEvent(hud: Snapshot, event: BattleEvent, stage: Stage): Snapshot {
   if (event.type === 'hit' || event.type === 'hurt' || event.type === 'heal') {
     const hp: [number, number] = [...hud.hp]
     hp[event.team] = event.hp
-    return { ...hud, hp }
+    return { ...hud, hp, statuses: event.statuses }
   }
-  if (event.type === 'status') {
-    const next: Snapshot['statuses'] = [...hud.statuses]
-    next[event.team] = { ...next[event.team], [event.status]: event.n }
-    return { ...hud, statuses: next }
-  }
-  return hud
+  return { ...hud, statuses: event.statuses }
 }
 
 const damageIn = (turn: TurnLog) =>
@@ -261,7 +256,7 @@ export function BattleScreen({
       if (item.slot === 0 && i) scene?.newRound()
       scene?.startTurn(result.won && i === result.log.length - 1)
       let chain = 0
-      for (const event of item.events) {
+      for (const [j, event] of item.events.entries()) {
         if (token.current !== mine) return
         const land = () => {
           if (token.current !== mine) return
@@ -272,7 +267,7 @@ export function BattleScreen({
             setFoeActing(event.final ? 'final' : i + 1)
           setHud((before) => applyEvent(before, event, stage))
         }
-        if (scene) await scene.show(event, artOf, land)
+        if (scene) await scene.show(event, artOf, land, item.events[j + 1])
         else {
           land()
           await new Promise((resolve) => setTimeout(resolve, 120 / speed.current.value))

@@ -8,10 +8,10 @@ type Pen = CanvasRenderingContext2D
 export type Painting = (pen: Pen, t: number) => void
 export const PIXELS = 32
 export type Ink = readonly [shadow: string, face: string, light: string]
-const white = '#fffef1'
-const tau = Math.PI * 2
-const ease = (t: number) => 1 - (1 - t) ** 3
-const pulse = (t: number) => Math.sin(Math.PI * t)
+export const white = '#fffef1'
+export const tau = Math.PI * 2
+export const ease = (t: number) => 1 - (1 - t) ** 3
+export const pulse = (t: number) => Math.sin(Math.PI * t)
 
 export const inks = {
   blade: ['#cf4815', '#ffae19', '#ffff98'],
@@ -24,10 +24,16 @@ export const inks = {
   buff: ['#006462', '#16f7b5', '#e2ff88'],
   debuff: ['#3a095d', '#ae33ff', '#ff98fb'],
   heal: ['#038855', '#5af460', '#d4ff97'],
-  poison: ['#560c84', '#c637f1', '#cfff40']
+  poison: ['#560c84', '#c637f1', '#eda9ff'],
+  venom: ['#282451', '#7acc1a', '#e3ff66'],
+  steel: ['#25345a', '#7da2cf', '#e2faff'],
+  rose: ['#811749', '#ff529d', '#ffd6de'],
+  dusk: ['#332850', '#826cdd', '#ffe58e'],
+  earth: ['#552630', '#ca703d', '#ffda76'],
+  tide: ['#052b82', '#008fe7', '#7fffdc']
 } as const satisfies Record<string, Ink>
 
-function polygon(c: Pen, fill: string, ...points: number[]) {
+export function polygon(c: Pen, fill: string, ...points: number[]) {
   c.fillStyle = fill
   c.beginPath()
   c.moveTo(points[0], points[1])
@@ -35,7 +41,7 @@ function polygon(c: Pen, fill: string, ...points: number[]) {
   c.fill()
 }
 
-function ring(c: Pen, radius: number, color: string, width: number, start = 0, span = tau) {
+export function ring(c: Pen, radius: number, color: string, width: number, start = 0, span = tau) {
   c.beginPath()
   c.arc(0, 0, radius, start, start + span)
   c.strokeStyle = color
@@ -43,7 +49,7 @@ function ring(c: Pen, radius: number, color: string, width: number, start = 0, s
   c.stroke()
 }
 
-function glow(c: Pen, color: string, radius: number) {
+export function glow(c: Pen, color: string, radius: number) {
   const gradient = c.createRadialGradient(0, 0, 0, 0, 0, radius)
   gradient.addColorStop(0, color)
   gradient.addColorStop(0.46, `${color}88`)
@@ -52,7 +58,7 @@ function glow(c: Pen, color: string, radius: number) {
   c.fillRect(-radius, -radius, 2 * radius, 2 * radius)
 }
 
-function glint(c: Pen, x: number, y: number, r: number, color: string) {
+export function glint(c: Pen, x: number, y: number, r: number, color: string) {
   c.save()
   c.translate(x, y)
   c.scale(r, r)
@@ -392,12 +398,68 @@ export function shield(c: Pen, t: number, ink: Ink) {
 export function statusInk(id: StatusId) {
   switch (id) {
     case 'poison':
-    case 'venom':
     case 'plague':
-    case 'infection':
-    case 'rot':
     case 'toxic':
       return inks.poison
+    case 'venom':
+    case 'infection':
+    case 'rot':
+    case 'frog':
+    case 'undead':
+      return inks.venom
+    case 'petrify':
+    case 'armor':
+    case 'guard':
+    case 'parry':
+    case 'rampart':
+    case 'sunder':
+    case 'shred':
+    case 'pierce':
+    case 'disarm':
+    case 'fracture':
+      return inks.steel
+    case 'charm':
+    case 'arcana':
+    case 'drain':
+    case 'link':
+    case 'echo':
+    case 'grace':
+    case 'cadence':
+      return inks.rose
+    case 'sleep':
+    case 'stop':
+    case 'confuse':
+    case 'fear':
+    case 'ward':
+    case 'veil':
+    case 'haze':
+      return inks.dusk
+    case 'mire':
+    case 'oil':
+    case 'rust':
+    case 'thirst':
+    case 'attrition':
+      return inks.earth
+    case 'might':
+    case 'strength':
+    case 'charge':
+    case 'crit':
+    case 'multi':
+    case 'combo':
+    case 'stun':
+    case 'hunt':
+    case 'barrage':
+    case 'momentum':
+    case 'fervor':
+      return inks.blade
+    case 'wet':
+    case 'spring':
+    case 'evade':
+    case 'barrier':
+    case 'reflect':
+    case 'shelter':
+    case 'haste':
+      return inks.tide
     case 'fireblade':
     case 'ember':
     case 'kindling':
@@ -411,7 +473,6 @@ export function statusInk(id: StatusId) {
     case 'frostbite':
     case 'chill':
     case 'freeze':
-    case 'wet':
       return inks.ice
     case 'boltblade':
     case 'spark':
@@ -422,7 +483,9 @@ export function statusInk(id: StatusId) {
       return inks.bolt
     case 'bleed':
     case 'serration':
-    case 'fervor':
+    case 'vulnerable':
+    case 'mark':
+    case 'backfire':
     case 'debt':
     case 'rage':
     case 'berserk':
@@ -434,15 +497,17 @@ export function statusInk(id: StatusId) {
     case 'curse':
     case 'blight':
     case 'blind':
-    case 'undead':
       return inks.dark
     case 'holyblade':
     case 'radiance':
+    case 'immunity':
+    case 'cap':
+    case 'truesight':
+    case 'ambition':
+    case 'vigor':
     case 'judgment':
       return inks.holy
     case 'regen':
-    case 'spring':
-    case 'grace':
     case 'antidote':
     case 'mending':
     case 'leech':
@@ -452,123 +517,27 @@ export function statusInk(id: StatusId) {
   }
 }
 
-// Buffs rise from the floor. Curses close down on the target from above.
-// Keep a clear window in the middle so the character is still visible.
-export function aura(c: Pen, t: number, id: StatusId | 'heal', floor: number) {
-  const heal = id === 'heal'
-  const down = !heal && statuses[id].kind === 'debuff'
-  const guard = !heal && !down && statuses[id].family === '守り'
-  const ink = heal ? inks.heal : statusInk(id)
-  const dir = down ? -1 : 1
-  const radius = 65 + floor * 0.34
-  // A curtain of light with a hollow core. Only its edges cross the sprite.
-  const reach = 94 + floor
-  const rays = c.createLinearGradient(0, dir * floor, 0, -dir * reach)
-  rays.addColorStop(0, ink[1])
-  rays.addColorStop(0.5, `${ink[1]}77`)
-  rays.addColorStop(1, `${ink[1]}00`)
+// Direct healing. Recovery caused by a status uses that status's own painting.
+export function recovery(c: Pen, t: number, floor: number) {
+  const ink = inks.heal
   c.save()
-  c.fillStyle = rays
-  c.globalAlpha *= pulse(t)
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
-      const x = side * (radius - i * 7)
-      c.fillRect(x - 3, dir * floor, 5, -dir * (reach + floor))
-    }
-  }
+  c.translate(0, floor)
+  seal(c, t, ink, 56 * (0.55 + 0.45 * ease(t)))
   c.restore()
-  c.save()
-  c.translate(0, down ? floor - (floor * 2 + 25) * (1 - ease(t)) : floor)
-  seal(c, t * dir, ink, radius * (down ? 1.26 - 0.32 * ease(t) : 0.55 + 0.45 * ease(t)))
-  c.restore()
-  for (let i = 0; i < 24; i++) {
-    const x = Math.cos(i * 2.4) * radius
-    const y = dir * (floor - (floor * 2 + 45) * (0.72 * t + (i % 6) * 0.056))
-    if (i % 2 === 0) {
-      glint(c, x, y, (5 + (i % 8)) * pulse(t), ink[2])
-      continue
-    }
-    c.fillStyle = `${ink[1]}88`
-    c.fillRect(x - 3, y, 6, dir * 54 * pulse(t))
-    c.fillStyle = ink[2]
-    c.fillRect(x - 1, y, 2, dir * 24 * pulse(t))
-  }
-  if (guard) {
+  for (let i = 0; i < 8; i++) {
+    const u = Math.max(0, t * 1.35 - (i % 4) * 0.12)
+    if (!u || u >= 1) continue
     c.save()
-    c.translate(0, 12)
-    shield(c, t, ink)
+    c.translate((i % 2 ? 1 : -1) * (31 + ((i * 19) % 37)), floor - (floor * 2 + 46) * u)
+    c.scale(pulse(u), pulse(u))
+    c.fillStyle = ink[0]
+    c.fillRect(-5, -13, 10, 26)
+    c.fillRect(-13, -5, 26, 10)
+    c.fillStyle = white
+    c.fillRect(-3, -11, 6, 22)
+    c.fillRect(-11, -3, 22, 6)
     c.restore()
   }
-  for (const side of [-1, 1]) {
-    c.save()
-    c.translate(side * radius * 0.72, dir * (floor + 8 - (floor * 2 + 46) * t))
-    c.scale(1, dir)
-    for (let i = 0; i < 2; i++) {
-      if (heal) {
-        c.fillStyle = ink[0]
-        c.fillRect(-5, -13, 10, 26)
-        c.fillRect(-13, -5, 26, 10)
-        c.fillStyle = white
-        c.fillRect(-3, -11, 6, 22)
-        c.fillRect(-11, -3, 22, 6)
-        c.translate(-side * 30, -37)
-      } else {
-        polygon(c, ink[0], -16, 0, 0, -15, 16, 0, 16, 12, 0, 0, -16, 12)
-        polygon(c, ink[1], -14, 1, 0, -12, 14, 1, 14, 8, 0, -4, -14, 8)
-        polygon(c, white, -14, 1, 0, -12, 14, 1, 14, 5, 0, -7, -14, 5)
-        c.translate(0, 17)
-      }
-    }
-    c.restore()
-  }
-}
-
-export function lock(c: Pen, t: number) {
-  glow(c, inks.debuff[0], 81)
-  c.rotate(Math.PI / 4)
-  for (let i = 0; i < 2; i++) {
-    c.rotate(Math.PI / 2)
-    for (let j = -4; j <= 4; j++) {
-      c.save()
-      c.translate(j * 16 + (i ? 1 : -1) * 60 * (1 - ease(t)), 0)
-      c.lineWidth = 5
-      c.strokeStyle = inks.debuff[0]
-      c.strokeRect(-10, -4, 20, 8)
-      c.lineWidth = 2
-      c.strokeStyle = inks.debuff[2]
-      c.strokeRect(-10, -4, 20, 8)
-      c.restore()
-    }
-  }
-}
-
-export function tick(c: Pen, t: number, id: StatusId | 'pay') {
-  const ink = id === 'pay' ? inks.foe : statusInk(id)
-  if (id === 'bomb' || id === 'doom') {
-    spell(c, t, id === 'bomb' ? 'fire' : 'dark')
-    impact(c, t, ink, true)
-  } else if (id === 'burn' || id === 'shock') {
-    c.scale(0.58, 0.58)
-    spell(c, t, id === 'burn' ? 'fire' : 'bolt')
-  } else if (id === 'poison' || id === 'venom' || id === 'plague') {
-    glow(c, ink[0], 70)
-    for (let i = 0; i < 11; i++) {
-      c.save()
-      c.translate(Math.sin(2.4 * i) * 43, 36 - 87 * t - (i % 3) * 15)
-      const r = (6 + (i % 6)) * pulse(t)
-      c.fillStyle = ink[1]
-      c.beginPath()
-      c.arc(0, 0, r, 0, tau)
-      c.fill()
-      ring(c, r, ink[0], 2)
-      ring(c, r * 0.72, white, 2, 3.5, 1)
-      c.restore()
-    }
-  } else {
-    c.scale(0.6, 0.6)
-    impact(c, t, ink)
-  }
-  sparks(c, t, ink, 12, 72)
 }
 
 export function finale(c: Pen, t: number, ink: Ink) {

@@ -1,4 +1,4 @@
-import type { OrthographicCamera, Vector3 } from 'three'
+import { type OrthographicCamera, Vector3 } from 'three'
 import { type Painting, PIXELS } from './battle-art.ts'
 import { drawStatus } from './status-art.ts'
 import { type StatusId, statuses } from './statuses.ts'
@@ -40,9 +40,24 @@ export function createBattleLayer(
     dirty = false
   }
 
-  function paint(at: Vector3, span: number, draw: Painting, scale = 1) {
+  const point = new Vector3()
+
+  /** A single frame, also used for steady marks in reduced motion mode. */
+  function drawAt(at: Vector3, draw: Painting, t: number, scale = 1, opacity = 1) {
+    if (!pen) return
+    dirty = true
+    point.copy(at).project(camera)
+    const unit = tile / (pixel * PIXELS)
+    pen.save()
+    pen.translate(((point.x + 1) * canvas.width) / 2, (top + ((1 - point.y) * height) / 2) / pixel)
+    pen.scale(unit * scale, unit * scale)
+    pen.globalAlpha = opacity
+    draw(pen, t)
+    pen.restore()
+  }
+
+  function paint(at: Vector3 | (() => Vector3), span: number, draw: Painting, scale = 1) {
     if (!pen || calm) return tween(span, () => {})
-    const point = at.clone()
     let first = true
     return tween(span, (progress) => {
       // At 4× a frame can outlast an entire projectile. Show the flight at
@@ -50,18 +65,7 @@ export function createBattleLayer(
       const t = first ? Math.min(0.4, progress) : progress
       first = false
       if (t >= 1) return
-      dirty = true
-      point.copy(at).project(camera)
-      const unit = tile / (pixel * PIXELS)
-      pen.save()
-      pen.translate(
-        ((point.x + 1) * canvas.width) / 2,
-        (top + ((1 - point.y) * height) / 2) / pixel
-      )
-      pen.scale(unit * scale, unit * scale)
-      pen.globalAlpha = Math.min(1, (1 - t) * 2.6)
-      draw(pen, t)
-      pen.restore()
+      drawAt(typeof at === 'function' ? at() : at, draw, t, scale, Math.min(1, (1 - t) * 2.6))
     })
   }
 
@@ -130,5 +134,5 @@ export function createBattleLayer(
     labels.length = 0
   }
 
-  return { resize, clear, paint, pop, reset }
+  return { resize, clear, drawAt, paint, pop, reset }
 }

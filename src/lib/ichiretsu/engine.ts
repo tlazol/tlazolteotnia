@@ -102,7 +102,7 @@ export type Snapshot = {
   wait: number
   act: number
 }
-export type BattleEvent =
+type Outcome =
   | { type: 'act'; team: Team; slot: number; name?: string; final?: boolean }
   | { type: 'blocked'; team: Team; by: StatusId }
   | {
@@ -113,14 +113,19 @@ export type BattleEvent =
       element?: Element
       physical: boolean
       terms: string[]
+      by?: StatusId
       result: 'hit' | 'miss' | 'reflected'
     }
   | { type: 'hurt'; team: Team; amount: number; hp: number; by: StatusId | 'pay' }
-  | { type: 'heal'; team: Team; amount: number; hp: number }
-  | { type: 'status'; team: Team; status: StatusId; n: number }
+  | { type: 'heal'; team: Team; amount: number; hp: number; by?: StatusId }
+  | { type: 'status'; team: Team; status: StatusId; n: number; by?: StatusId }
   | { type: 'resist'; team: Team; status: StatusId; by: StatusId }
-  | { type: 'note'; team: Team; text: string }
+  | { type: 'note'; team: Team; text: string; by?: StatusId }
   | { type: 'form'; form: number }
+/** A hit can wake a sleeper, spend a charge or break a barrier before the next hit.
+ * Record both sides at contact so playback never has to simulate those rules again. */
+export type BattleEvent = Outcome & { statuses: Snapshot['statuses'] }
+
 /** Each pair is indexed by the side carrying the status, even when the other side acts. */
 export type ActionEffects = {
   form: number
@@ -226,7 +231,9 @@ function resolveBattle(
   const total = order.length * battle.rounds
   const log: TurnLog[] = []
   let events: BattleEvent[] = []
-  const say = withLog ? (event: BattleEvent) => events.push(event) : null
+  const say = withLog
+    ? (event: Outcome) => events.push({ ...event, statuses: [read(US), read(FOE)] })
+    : null
   const maxHp = (team: Team) => (team === US ? battle.hp : battle.forms[form].hp)
   let action: ActionEffects | undefined
 
@@ -301,7 +308,7 @@ function resolveBattle(
       if (active(team, I.endure)) {
         amounts[team][I.endure]--
         taken = hp[team] - 1
-        say?.({ type: 'note', team, text: '食いしばりでHP1' })
+        say?.({ type: 'note', team, by: 'endure', text: '食いしばりでHP1' })
       } else if (preview && (team === US || form + 1 === battle.forms.length)) {
         taken = hp[team] - 1
       } else taken = hp[team]
@@ -343,7 +350,7 @@ function resolveBattle(
     settle(other)
   }
 
-  function heal(team: Team, n: number) {
+  function heal(team: Team, n: number, by?: StatusId) {
     if (over || n <= 0) return
     if (active(team, I.grace)) n *= 2
     if (active(team, I.thirst)) n = Math.floor(n / 2)
@@ -352,15 +359,15 @@ function resolveBattle(
       return
     }
     if (active(team, I.noheal)) {
-      say?.({ type: 'note', team, text: '禁癒で回復不可' })
+      say?.({ type: 'note', team, by: 'noheal', text: '禁癒で回復不可' })
       return
     }
     const amount = Math.min(n, maxHp(team) - hp[team])
     hp[team] += amount
-    say?.({ type: 'heal', team, amount, hp: hp[team] })
+    say?.({ type: 'heal', team, amount, hp: hp[team], by })
     if (amount && active(team, I.debt)) {
       amounts[team][I.debt] = 0
-      say?.({ type: 'note', team, text: '血の契約を解除' })
+      say?.({ type: 'note', team, by: 'debt', text: '血の契約を解除' })
     }
   }
 
@@ -405,7 +412,7 @@ function resolveBattle(
     if (active(team, I.confuse)) {
       own[I.confuse]--
       target = (1 - target) as Team
-      say?.({ type: 'note', team, text: '混乱で自分を攻撃' })
+      say?.({ type: 'note', team, by: 'confuse', text: '混乱で自分を攻撃' })
     }
     const physical = !op.element || !!op.blade
     let element = op.element
@@ -445,7 +452,7 @@ function resolveBattle(
       const it = amounts[target]
       const spec = battle.forms[form]
       const terms: string[] = []
-      const miss = (text: string) =>
+      const miss = (by: StatusId) =>
         say?.({
           type: 'hit',
           team: target,
@@ -453,21 +460,22 @@ function resolveBattle(
           hp: hp[target],
           element,
           physical,
-          terms: [text],
+          by,
+          terms: [statuses[by].name],
           result: 'miss'
         })
       if (blocked) {
-        miss(statuses[blocked].name)
+        miss(blocked)
         continue
       }
       if (!sure) {
         if (physical && active(team, I.blind)) {
-          miss('暗闇')
+          miss('blind')
           continue
         }
         if (active(target, I.evade)) {
           it[I.evade]--
-          miss('回避')
+          miss('evade')
           continue
         }
       }
@@ -479,7 +487,7 @@ function resolveBattle(
             : undefined
       if (defended) {
         it[I[defended]]--
-        miss(statuses[defended].name)
+        miss(defended)
         continue
       }
       let damage = power + active(team, I.strength) + active(target, I.sunder)
@@ -575,7 +583,8 @@ function resolveBattle(
         damage -= reduced
         if (say) terms.push(`装甲－${reduced}`)
       }
-      if (!pierce && active(victim, I.barrier)) {
+      const guarded = !pierce && active(victim, I.barrier)
+      if (guarded) {
         const blocked = Math.min(damage, hurtOnes[I.barrier])
         hurtOnes[I.barrier] -= blocked
         damage -= blocked
@@ -590,6 +599,7 @@ function resolveBattle(
         element,
         physical,
         terms,
+        by: guarded ? 'barrier' : undefined,
         result
       })
       const linked = active(victim, I.link) > 0
@@ -599,9 +609,9 @@ function resolveBattle(
       // defeats an attacking enemy, its successor gets none of those rewards.
       if (victim !== team) {
         if (team === FOE && form !== formBefore) return
-        if (active(team, I.drain)) heal(team, Math.floor(taken / 2))
+        if (active(team, I.drain)) heal(team, Math.floor(taken / 2), 'drain')
         if (team === FOE && form !== formBefore) return
-        if (active(team, I.mending)) heal(team, 3)
+        if (active(team, I.mending)) heal(team, 3, 'mending')
         if (team === FOE && form !== formBefore) return
         if (active(team, I.bolster)) give(team, I.barrier, 3)
         if (team === FOE && form !== formBefore) return
@@ -804,13 +814,13 @@ function resolveBattle(
     if (own[I.haste]) own[I.haste]--
     for (let r = 0; r < repeat && !over; r++) {
       if (team === FOE && actorForm !== form) return
-      if (r && say) say({ type: 'note', team, text: '加速で再行動' })
+      if (r && say) say({ type: 'note', team, by: 'haste', text: '加速で再行動' })
       const mine = amounts[team]
       let ops = skill.ops
       if (active(team, I.frog)) {
         mine[I.frog]--
         ops = FROG
-        say?.({ type: 'note', team, text: 'カエルの体当たり' })
+        say?.({ type: 'note', team, by: 'frog', text: 'カエルの体当たり' })
       } else if (skill.magic && active(team, I.silence)) {
         say?.({ type: 'blocked', team, by: 'silence' })
         continue
@@ -823,7 +833,7 @@ function resolveBattle(
       if (active(team, I.charm)) {
         mine[I.charm]--
         as = (1 - team) as Team
-        say?.({ type: 'note', team, text: '魅了で相手の技として発動' })
+        say?.({ type: 'note', team, by: 'charm', text: '魅了で相手の技として発動' })
       }
       run(as, ops)
       if (team === US) {
@@ -852,7 +862,7 @@ function resolveBattle(
     const gone = () => over || form !== here
     if (live(I.antidote) && (own[I.poison] || own[I.venom])) {
       own[I.poison] = own[I.venom] = 0
-      say?.({ type: 'note', team, text: '解毒で毒と猛毒を解除' })
+      say?.({ type: 'note', team, by: 'antidote', text: '解毒で毒と猛毒を解除' })
     }
     if (live(I.poison)) {
       if (live(I.infection)) {
@@ -881,10 +891,10 @@ function resolveBattle(
     if (live(I.leech)) {
       hurt(team, LEECH_DAMAGE, 'leech')
       if (gone()) return
-      heal((1 - team) as Team, LEECH_DAMAGE)
+      heal((1 - team) as Team, LEECH_DAMAGE, 'leech')
       if (gone()) return
     }
-    if (live(I.regen)) heal(team, 4)
+    if (live(I.regen)) heal(team, 4, 'regen')
     if (gone()) return
     if (live(I.momentum)) give(team, I.strength, 1)
     if (gone()) return
@@ -892,16 +902,16 @@ function resolveBattle(
     if (gone()) return
     if (live(I.mire) && own[I.strength]) {
       set(team, I.strength, own[I.strength] - 2)
-      say?.({ type: 'status', team, status: 'strength', n: own[I.strength] })
+      say?.({ type: 'status', team, status: 'strength', by: 'mire', n: own[I.strength] })
     }
     if (live(I.rust) && own[I.barrier]) {
       set(team, I.barrier, own[I.barrier] - 5)
-      say?.({ type: 'status', team, status: 'barrier', n: own[I.barrier] })
+      say?.({ type: 'status', team, status: 'barrier', by: 'rust', n: own[I.barrier] })
     }
     if (live(I.rot)) give(team, I.sunder, 2)
     if (live(I.focus) && own[I.focus] === 1) give(team, I.charge, 1)
     if (gone()) return
-    if (live(I.spring) && own[I.spring] === 1) heal(team, SPRING_HEAL)
+    if (live(I.spring) && own[I.spring] === 1) heal(team, SPRING_HEAL, 'spring')
     if (gone()) return
     if (live(I.countdown) && own[I.countdown] === 1) give(team, I.stun, 1)
     const bomb = live(I.bomb) && own[I.bomb] === 1

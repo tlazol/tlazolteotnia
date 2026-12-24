@@ -14,22 +14,19 @@ import {
   WebGLRenderer
 } from 'three'
 import {
-  aura,
   enemyWeapon,
   finale,
   type Ink,
   impact,
   inks,
-  lock,
   PIXELS,
   prepare,
-  shield,
+  recovery,
   shockwave,
   sparks,
   spell,
   statusInk,
   strike,
-  tick,
   trail,
   weapon
 } from './battle-art.ts'
@@ -43,7 +40,6 @@ import {
   type Element,
   FOE,
   type Snapshot,
-  type StatusAmounts,
   type Team,
   US
 } from './engine.ts'
@@ -53,7 +49,10 @@ import { createLens } from './lens.client.ts'
 import { textureOf } from './pixel-texture.client.ts'
 import { Pixels, rgb } from './pixels.ts'
 import { SHATTER, shatter } from './shatter.client.ts'
-import { type StatusId, statuses, statusIds } from './statuses.ts'
+import { skillArt } from './skill-art.ts'
+import { statusArt, statusLook } from './status-effects.ts'
+import { emblem } from './status-motion.ts'
+import { type StatusId, statuses } from './statuses.ts'
 import { createTally } from './tally.client.ts'
 import { paintUnit, readLook, UNIT_PIXEL } from './unit-art.ts'
 import type { Unit } from './units.ts'
@@ -78,6 +77,7 @@ void main() {
 const fragmentShader = `
 uniform sampler2D map;
 uniform vec3 tint;
+uniform vec4 condition;
 uniform float flash;
 uniform float dim;
 uniform float melt;
@@ -95,7 +95,9 @@ void main() {
     c.rgb = vec3(1.0, 0.84, 0.3);
   }
   if (melt > 0.0 && hash(floor(vUv * 64.0)) < melt) discard;
-  vec3 color = mix(c.rgb, tint, flash);
+  float brightness = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+  vec3 dyed = mix(c.rgb, condition.rgb * brightness, condition.a);
+  vec3 color = mix(dyed, tint, flash);
   gl_FragColor = vec4(mix(color, vec3(0.09, 0.16, 0.16), dim), 1.0);
   #include <colorspace_fragment>
 }`
@@ -121,14 +123,15 @@ const ease = (t: number) => 1 - (1 - t) ** 3
 
 type ActorPicture = Texture<{ width: number; height: number }>
 
-const countKind = (amounts: StatusAmounts, kind: 'buff' | 'debuff') =>
-  statusIds.filter((id) => amounts[id] && statuses[id].kind === kind).length
+const clearLook = statusLook({})
 
 class Actor {
   readonly group = new Group()
   readonly body: Mesh<PlaneGeometry, ShaderMaterial>
   readonly shadow: Mesh<PlaneGeometry, MeshBasicMaterial>
   private readonly fullHeight: number
+  look = clearLook
+  readonly applying = new Map<StatusId, number>()
   private zoom = 1
   readonly phase = Math.random() * 6
   home = new Vector3()
@@ -159,6 +162,7 @@ class Actor {
         uniforms: {
           map: { value: picture },
           tint: { value: [1, 1, 1] },
+          condition: { value: clearLook.tint },
           flash: { value: 0 },
           dim: { value: 0 },
           melt: { value: 0 },
@@ -211,7 +215,13 @@ class Actor {
     this.body.position.copy(right).multiplyScalar(this.kick / this.zoom)
     this.body.position.y += this.hop / this.zoom
     this.shadow.position.y = 0.02 + this.hop / this.zoom
-    this.body.scale.set(1 + this.squash * 0.35, breath * (1 - this.squash * 0.3), 1)
+    const { tint, scale, still } = this.look
+    this.body.material.uniforms.condition.value = tint
+    this.body.scale.set(
+      scale * (1 + this.squash * 0.35),
+      scale * (still ? 1 : breath) * (1 - this.squash * 0.3),
+      1
+    )
   }
   place(x: number, z: number) {
     this.home.set(x, 0, z)
@@ -453,14 +463,21 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
   /** Whether this turn wins the battle. */
   let deciding = false
   let chain = 0
-  /** Buffs on us and debuffs on the enemy keep smoldering. */
-  let heat: [number, number] = [0, 0]
-  let smolder = 0
+  // The party shares its conditions. Dye the whole line, but draw the moving
+  // signs only once, on the ally at the front.
+  function carry(amounts?: Snapshot['statuses']) {
+    const allies = amounts ? statusLook(amounts[US]) : clearLook
+    const caster = line[acting]
+    if (caster && allies.combo > 1 && allies.combo > caster.look.combo)
+      showStatus(caster, 'combo', 0.32, 0.58)
+    for (const actor of line) actor.look = allies
+    if (foe) foe.look = amounts ? statusLook(amounts[FOE]) : clearLook
+  }
   let blast: ReturnType<typeof shatter> | null = null
   const actorOf = (team: Team) => (team === 0 ? line[acting] : foe)
   // The bodies are billboards. Measure along the camera's up axis, not world Y.
-  const middle = (actor: Actor) =>
-    actor.group.position.clone().addScaledVector(up, actor.height * 0.42)
+  const torso = (actor: Actor) => actor.height * actor.look.scale * 0.42
+  const middle = (actor: Actor) => actor.group.position.clone().addScaledVector(up, torso(actor))
   const sizeOf = (actor: Actor) => Math.min(1.4, Math.max(1.1, actor.height / 3.5))
 
   function reset() {
@@ -478,7 +495,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     blast = null
     hold = slow = dark = dusk = chain = 0
     closing = deciding = false
-    heat = [0, 0]
+    carry()
     screen.style.transform = ''
     foeHud.style.transform = partyHud.style.transform = ''
     for (const actor of [...line, foe]) {
@@ -572,12 +589,31 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     return true
   }
 
-  function fly(from: Actor, to: Actor, ink: Ink, arc: number) {
+  function fly(from: Actor, to: Actor, ink: Ink, arc: number, id?: StatusId) {
     const start = middle(from)
     const delta = middle(to).sub(start)
     const dx = delta.dot(right) * PIXELS
     const dy = -delta.dot(up) * PIXELS
-    return paint(start, 0.14, (c, t) => trail(c, t, ink, dx, dy, arc))
+    return paint(start, 0.14, (c, t) => {
+      trail(c, t, ink, dx, dy, arc)
+      if (id) emblem(c, id, dx * t, dy * t - arc * Math.sin(t * Math.PI), 36)
+    })
+  }
+
+  function showStatus(actor: Actor, id: StatusId, span: number, scale = sizeOf(actor)) {
+    const floor = (torso(actor) * PIXELS) / scale
+    const draw = statusArt[id]
+    const ink = statusInk(id)
+    void paint(
+      () => middle(actor),
+      span,
+      (c, t) => {
+        // Crossfade into the resting mark instead of stacking two ice cages, etc.
+        actor.applying.set(id, Math.max(0, 1 - (1 - t) * 2.6))
+        draw(c, t, ink, floor)
+      },
+      scale
+    )
   }
 
   async function attack(
@@ -604,7 +640,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
       if (caster && caster !== mirror) await fly(caster, mirror, ink, 26)
       if (mine !== generation) return
       pop(mirror, '反射', 'is-word', 'reflect')
-      void paint(middle(mirror), 0.44, (c, t) => shield(c, t, inks.ice))
+      showStatus(mirror, 'reflect', 0.44)
       await fly(mirror, target, ink, -18)
     } else if (caster && caster !== target) {
       if (!event.physical || style === 'shot')
@@ -625,9 +661,11 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     if (mine !== generation) return
     land()
     if (event.result === 'miss') {
-      pop(target, event.terms[0] === '暗闇' ? 'ミス' : event.terms[0], 'is-word')
-      void paint(at, 0.23, (c, t) => strike(c, t, inks.ice, 'thrust', reverse), 0.6)
-      if (calm) return wait(0.2)
+      const by = event.by
+      const affected = by && statuses[by].kind === 'debuff' && caster ? caster : target
+      if (by) showStatus(affected, by, 0.36, sizeOf(affected) * 0.8)
+      pop(affected, by === 'blind' ? 'ミス' : event.terms[0], 'is-word', by)
+      if (calm || by !== 'evade') return wait(0.22)
       const origin = target.group.position.clone()
       return tween(0.22, (t) =>
         target.group.position
@@ -635,9 +673,9 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
           .addScaledVector(right, Math.sin(t * Math.PI) * (target === foe ? 1 : -1))
       )
     }
-    const guarded = event.terms.some((term) => term.startsWith('障壁－'))
+    const guarded = event.by === 'barrier'
     const element = event.element
-    if (guarded) void paint(at, 0.38, (c, t) => shield(c, t, inks.ice), scale)
+    if (guarded) showStatus(target, 'barrier', 0.38)
     let lit = false
     if (lethal) decide()
     if (event.amount) {
@@ -688,21 +726,31 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
   }
 
   /** Resolve when the next event may start. HP and sound follow contact. */
-  async function show(event: BattleEvent, art: (form: number) => string, land: () => void) {
+  async function show(
+    event: BattleEvent,
+    art: (form: number) => string,
+    contact: () => void,
+    following?: BattleEvent
+  ) {
+    const land = () => {
+      if (event.type !== 'form') carry(event.statuses)
+      contact()
+    }
     const mine = generation
     await arrival
     if (mine !== generation) return
     if (event.type === 'hit') return attack(event, land, mine)
     if (
-      (event.type === 'status' || event.type === 'resist') &&
+      event.type === 'status' &&
+      !event.by &&
       event.team !== side &&
       statuses[event.status].kind === 'debuff'
     ) {
       const caster = actorOf(side)
       const victim = actorOf(event.team)
-      if (caster && victim) await fly(caster, victim, statusInk(event.status), 22)
+      if (caster && victim) await fly(caster, victim, statusInk(event.status), 22, event.status)
       if (mine !== generation) return
-      if (victim) burst.gather(toScreen(middle(victim)), statusInk(event.status), 34)
+      if (victim) burst.gather(toScreen(middle(victim)), statusInk(event.status), 12)
     }
     land()
     if (event.type === 'form') {
@@ -715,6 +763,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
       await setFoe(art(event.form))
       const next = foe as Actor | null
       if (!next || mine !== generation) return
+      carry(event.statuses)
       await tween(0.35, (t) => {
         next.group.position.y = calm ? 0 : (1 - t * t) * 7
       })
@@ -743,14 +792,28 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
         if (!enemy) actor.active = true
         const from = actor.home
         const to = enemy ? from.clone().add(new Vector3(0, 0, 1.1)) : new Vector3(-1.55, 0, -0.85)
-        void paint(to, enemy ? 0.49 : 0.38, (c, t) => prepare(c, t, enemy), scale)
-        await tween(enemy ? 0.25 : 0.2, (t) => {
+        const interrupted =
+          following?.type === 'blocked' || (following?.type === 'note' && following.by === 'frog')
+        const move = tween(enemy ? 0.25 : 0.2, (t) => {
           actor.group.position.lerpVectors(from, to, calm ? 1 : ease(t))
-          if (!calm) actor.group.position.y = Math.sin(t * Math.PI) * (enemy ? 0.32 : 0.95)
+          if (!calm && !interrupted)
+            actor.group.position.y = Math.sin(t * Math.PI) * (enemy ? 0.32 : 0.95)
         })
+        if (!interrupted) {
+          const skill = enemy ? event.name : party[acting].id
+          const floor = (torso(actor) * PIXELS) / scale
+          if (skill)
+            void paint(
+              () => middle(actor),
+              enemy ? 0.55 : 0.45,
+              (c, t) => skillArt(c, t, skill, enemy, floor),
+              scale
+            )
+        }
+        await move
         if (mine !== generation) return
         if (enemy && event.name) pop(actor, event.name, 'is-name')
-        if (enemy) flash(actor, inks.foe, 0.36)
+        if (enemy && !interrupted) flash(actor, inks.foe, 0.24)
         return wait(enemy ? 0.18 : 0.1)
       }
       case 'hurt': {
@@ -761,12 +824,18 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
           : Math.min(1, forceOf(event.amount, most[event.team]) * (blown ? 1.3 : 0.8))
         const heavy = blown || force >= BIG
         const ink = event.by === 'pay' ? inks.foe : statusInk(event.by)
-        void paint(
-          at,
-          heavy ? 0.65 : 0.4,
-          (c, t) => tick(c, t, event.by),
-          scale * (1 + force * 0.6)
-        )
+        if (event.by !== 'pay')
+          showStatus(actor, event.by, heavy ? 0.65 : 0.42, scale * (heavy ? 1 : 0.74))
+        if (blown || event.by === 'pay')
+          void paint(
+            at,
+            blown ? 0.56 : 0.35,
+            (c, t) => {
+              if (blown) spell(c, t, event.by === 'bomb' ? 'fire' : 'dark')
+              sparks(c, t, ink, blown ? 28 : 10, blown ? 105 : 50)
+            },
+            scale
+          )
         flash(actor, ink, 0.5, 0.07 + force * 0.4)
         if (lethal) decide()
         crash(actor, ink, force, {
@@ -784,49 +853,42 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
       }
       case 'heal':
       case 'status': {
-        const id = event.type === 'heal' ? 'heal' : event.status
-        const ink = id === 'heal' ? inks.heal : statusInk(id)
-        const floor = (actor.height * 0.42 * PIXELS) / scale
-        void paint(at, 0.61, (c, t) => aura(c, t, id, floor), scale)
-        flash(actor, ink, 0.36)
-        const curse = event.type === 'status' && statuses[event.status].kind === 'debuff'
-        const foot = toScreen(actor.group.position)
-        if (curse) lensHit(at, 0.22, true)
+        const id = event.by ?? (event.type === 'status' ? event.status : undefined)
+        const ink = id ? statusInk(id) : inks.heal
+        if (id) showStatus(actor, id, 0.59)
         else {
-          const spread = Math.max(14, width * 0.035)
-          burst.rise(foot, ink, 46, spread, 0.55)
-          ground.strike(actor.group.position, 0.16)
-          if (flashes(clock)) {
-            burst.paint(foot, 0.5, (c, t, reach) => halo(c, t, ink, reach * 0.2))
-            burst.rim(ink[1], 0.3)
+          const floor = (torso(actor) * PIXELS) / scale
+          void paint(at, 0.59, (c, t) => recovery(c, t, floor), scale)
+        }
+        if (!calm) {
+          flash(actor, ink, 0.22)
+          if (id && statuses[id].kind === 'debuff') lensHit(at, 0.15, true)
+          else {
+            const foot = toScreen(actor.group.position)
+            burst.rise(foot, ink, 16, Math.max(14, width * 0.035), 0.32)
+            ground.strike(actor.group.position, 0.1)
           }
         }
-        if (event.type === 'heal') pop(actor, `+${event.amount}`, 'is-heal')
+        if (event.type === 'heal') pop(actor, `+${event.amount}`, 'is-heal', event.by)
         else {
           const spec = statuses[event.status]
-          pop(actor, spec.name, `is-mark is-${spec.kind}`, event.status)
+          const text = event.by ? `${spec.name}減少` : spec.name
+          pop(actor, text, `is-mark is-${event.by ? 'debuff' : spec.kind}`, id)
         }
         return wait(0.3)
       }
       case 'resist':
-        void paint(at, 0.46, (c, t) => shield(c, t, inks.ice), scale)
+        showStatus(actor, event.by, 0.46)
         pop(actor, `${statuses[event.by].name}で無効`, 'is-word', event.by)
         return wait(0.28)
       case 'blocked':
-        void paint(at, 0.56, lock, scale)
+        showStatus(actor, event.by, 0.56)
         pop(actor, `${statuses[event.by].name}で行動不可`, 'is-word', event.by)
         return wait(0.4)
       case 'note':
-        void paint(
-          at,
-          0.48,
-          (c, t) => {
-            strike(c, t, inks.ice, 'smash', false)
-            sparks(c, t, inks.holy, 18, 82)
-          },
-          scale
-        )
-        pop(actor, event.text, 'is-word')
+        if (event.by) showStatus(actor, event.by, 0.48)
+        else void paint(at, 0.48, (c, t) => sparks(c, t, inks.holy, 18, 82), scale)
+        pop(actor, event.text, 'is-word', event.by)
         return wait(0.32)
     }
   }
@@ -874,7 +936,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
 
   /** Whoever has acted steps back into the line. */
   async function endTurn(slot: number, after: Snapshot) {
-    heat = [countKind(after.statuses[US], 'buff'), countKind(after.statuses[FOE], 'debuff')]
+    carry(after.statuses)
     burst.alarm = after.hp[US] > 0 && after.hp[US] <= most[US] * 0.3
     const moves: Promise<void>[] = []
     for (const [who, dim] of [
@@ -910,7 +972,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
       return
     }
     burst.alarm = false
-    heat = [0, 0]
+    carry()
     if (won && foe) {
       const fallen = foe
       const at = middle(fallen)
@@ -1047,6 +1109,8 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     camera.updateMatrixWorld()
     layer.clear()
     burst.clear()
+    foe?.applying.clear()
+    for (const actor of line) actor.applying.clear()
     const live = tweens
     tweens = []
     for (const item of live) {
@@ -1061,7 +1125,6 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
       const drift = fast * Math.max(pace, 0.12)
       ground.step(drift)
       lens.step(dt * Math.max(1, speed.value * 0.6))
-      simmer(drift)
       burst.step(drift, dt)
     }
     for (const actor of line) {
@@ -1073,6 +1136,8 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
       if (!calm) foe.hop = ground.liftAt(foe.group.position.x, foe.group.position.z) * 0.6
       foe.pose(right, 1 + (calm ? 0 : Math.sin(now / 520) * 0.018))
     }
+    showSigns(foe)
+    showSigns(line[acting])
     lens.render(scene, camera)
     placeFoeTarget()
   }
@@ -1110,30 +1175,23 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     }
   }
 
-  /** The more buffs we hold and the more curses the enemy carries, the more it all burns. */
-  function simmer(dt: number) {
-    if (!heat[0] && !heat[1]) return
-    smolder += dt
-    if (smolder < 0.05) return
-    const parts = smolder
-    smolder = 0
-    const some = (rate: number) => Math.floor(rate * parts + Math.random())
-    const center = line[Math.floor(line.length / 2)]
-    if (center && heat[0])
-      burst.rise(
-        toScreen(center.group.position),
-        heat[0] > 4 ? inks.blade : inks.buff,
-        some(Math.min(9, heat[0]) * 9),
-        width * 0.06
-      )
-    if (foe && foe.melt < 1 && heat[1])
-      burst.rise(
-        toScreen(foe.group.position),
-        inks.debuff,
-        some(Math.min(9, heat[1]) * 8),
-        width * 0.05
-      )
+  // Stay attached during a lunge, knockback, ground wave or camera move. The
+  // resting pose is also legible without motion or light.
+  function showSigns(actor: Actor | null) {
+    if (!actor?.look.visible || actor.melt) return
+    const floor = torso(actor) * PIXELS
+    const radius =
+      actor.body.geometry.parameters.width * actor.size * actor.look.scale * PIXELS * 0.42
+    spot.copy(actor.body.position)
+    actor.group.localToWorld(spot).addScaledVector(up, torso(actor))
+    layer.drawAt(
+      spot,
+      (c, time) => actor.look.draw(c, time, floor, radius, actor === foe, actor.applying),
+      calm ? 0 : clock,
+      camera.zoom
+    )
   }
+
   function loop(now: number) {
     if (disposed) return
     frame = requestAnimationFrame(loop)
