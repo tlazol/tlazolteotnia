@@ -23,7 +23,7 @@
   border-radius: 1px 1px 26% 26%;
 }
 
-/* Flags show the status a skill gives. The row below shows what is active. */
+/* Flags show the statuses the skill itself gives. The row below shows what is active. */
 .hi-lineup .hi-line {
   --track: clamp(19px, min(3.3dvh, 10dvh / var(--rows)), 30px);
 }

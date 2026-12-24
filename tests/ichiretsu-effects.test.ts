@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { Flow } from '#/components/ichiretsu/flow'
 import { EffectStrip, effectsText } from '#/components/ichiretsu/lineup-effects'
 import { type Battle, FOE, previewEffects, simulate, US } from '#/lib/ichiretsu/engine'
-import { lineupEffects, position } from '#/lib/ichiretsu/lineup-effects'
+import { lineupEffects, ownStatuses, position } from '#/lib/ichiretsu/lineup-effects'
 import { stages } from '#/lib/ichiretsu/stages'
 import { battleTimeline, lineupCards } from '#/lib/ichiretsu/timeline'
 import { gain, getUnit, hit, inflict } from '#/lib/ichiretsu/units'
@@ -113,7 +113,7 @@ describe('effects on order cards', () => {
     expect(final.marks).toEqual([{ team: FOE, id: 'vulnerable', n: 1, used: false }])
     expect(effectsText(final)).toContain('敵の脆弱')
     const strip = renderToStaticMarkup(
-      createElement(EffectStrip, { card: final, selected: wizard, showGrant: true })
+      createElement(EffectStrip, { card: final, selected: wizard })
     )
     expect(strip).toContain('data-link="end"')
     expect(strip).toContain('hi-status-icon')
@@ -154,7 +154,7 @@ describe('effects on order cards', () => {
         targets: [ninja]
       })
       const strip = renderToStaticMarkup(
-        createElement(EffectStrip, { card: card(7), selected: card(at), showGrant: true })
+        createElement(EffectStrip, { card: card(7), selected: card(at) })
       )
       expect(strip).toContain('data-link="mid"')
       expect(strip).not.toContain('hi-status-icon')
@@ -225,9 +225,7 @@ describe('effects on order cards', () => {
         { team: FOE, id: 'might', n: 3, used: true },
         { team: FOE, id: 'vulnerable', n: 3, used: false }
       ])
-      const strip = renderToStaticMarkup(
-        createElement(EffectStrip, { card: first, showGrant: true })
-      )
+      const strip = renderToStaticMarkup(createElement(EffectStrip, { card: first }))
       expect(strip).toContain('data-kind="buff"')
       expect(strip).toContain('data-kind="debuff"')
       expect(cards[position(2, FOE)].marks.map(({ id }) => id)).toEqual(['vulnerable'])
@@ -251,12 +249,30 @@ describe('effects on order cards', () => {
     const enemy = card(1, FOE)
     for (const selected of [enemy, card(1)]) {
       const strip = renderToStaticMarkup(
-        createElement(EffectStrip, { card: enemy, selected, showGrant: true })
+        createElement(EffectStrip, { card: enemy, selected, ops: act.ops })
       )
       expect(strip).toContain(selected === enemy ? 'data-link="start"' : 'data-link="mid"')
       expect(strip.match(/data-kind="buff"/g)).toHaveLength(1)
     }
     expect(card(2, 'final').marks).toContainEqual({ team: FOE, id: 'guard', n: 3, used: false })
+  })
+
+  it('flags only the statuses in the skill itself, not others the action raised', () => {
+    const order = ['architect', 'bard', 'poisoner', 'pharmacist', 'mime']
+    const card = line(order)
+    const raised = order.map((_, i) => card(i + 1).grants.map(({ id }) => id))
+    expect(raised).toEqual([['rampart'], ['rampart'], ['poison'], ['poison'], ['poison']])
+    const flagged = order.map((id, i) =>
+      renderToStaticMarkup(
+        createElement(EffectStrip, { card: card(i + 1), ops: getUnit(id).ops })
+      ).includes('hi-grant')
+    )
+    expect(flagged).toEqual([true, false, true, true, false])
+  })
+
+  it('finds the statuses a skill gives in either branch of a condition', () => {
+    expect(ownStatuses(getUnit('surgeon').ops)).toEqual(['barrier'])
+    expect(ownStatuses(getUnit('tailor').ops)).toEqual(['barrier', 'armor'])
   })
 
   it('tracks a repeated charge across the round boundary in order of casting', () => {

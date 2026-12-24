@@ -4,8 +4,14 @@ import {
   type StatusValue,
   statusText
 } from '#/lib/ichiretsu/describe'
-import { sideNames } from '#/lib/ichiretsu/engine'
-import { type CardEffects, isEnemyBuff, type Mark, onlyOnUse } from '#/lib/ichiretsu/lineup-effects'
+import { type Op, sideNames } from '#/lib/ichiretsu/engine'
+import {
+  type CardEffects,
+  isEnemyBuff,
+  type Mark,
+  onlyOnUse,
+  ownStatuses
+} from '#/lib/ichiretsu/lineup-effects'
 import { statuses } from '#/lib/ichiretsu/statuses'
 import { StatusIcon } from './icon'
 
@@ -27,17 +33,20 @@ export function effectsText(card?: CardEffects) {
 export function EffectStrip({
   card,
   selected,
-  showGrant
+  ops
 }: {
   card?: CardEffects
   selected?: CardEffects
-  showGrant: boolean
+  /** The skill of whoever acts. Omit it to leave out the flags. */
+  ops?: Op[]
 }) {
   if (!card) return null
   const { index, grants } = card
   const start = selected?.index ?? -1
   const end = Math.max(...(selected?.grants.map(({ through }) => through) ?? []))
   const tracing = end > start
+  const own = ops ? ownStatuses(ops) : []
+  const flags = grants.filter(({ id }) => own.includes(id))
   const linked = tracing && start <= index && index <= end
   const buffsBelowLink = linked ? card.marks.filter(({ team, id }) => isEnemyBuff(team, id)) : []
   const marks =
@@ -54,9 +63,9 @@ export function EffectStrip({
 
   return (
     <>
-      {showGrant && grants.length > 0 && (
+      {flags.length > 0 && (
         <span className="hi-grant" aria-hidden="true">
-          {grants.slice(0, 2).map(({ id, team }) => (
+          {flags.slice(0, 2).map(({ id, team }) => (
             <StatusIcon key={team + id} id={id} />
           ))}
         </span>
