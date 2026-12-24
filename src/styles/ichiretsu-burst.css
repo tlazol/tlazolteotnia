@@ -27,47 +27,47 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  font-family: var(--display);
 }
 
+/* Opposite the band of whoever strikes. */
 .hi-tally {
   position: absolute;
-  left: var(--inset);
-  top: 4px;
+  right: var(--gutter);
+  top: 6cqh;
   display: grid;
-  justify-items: start;
-  rotate: -5deg;
-  color: #fff;
-  font-weight: 1000;
-  font-style: italic;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  justify-items: end;
+  color: var(--bone);
+  font-family: var(--number);
+  line-height: 0.86;
   paint-order: stroke fill;
-  -webkit-text-stroke: 0.16em #160f27;
+  -webkit-text-stroke: 0.12em var(--ink);
 }
 .hi-tally__count {
-  font-size: clamp(38px, min(12vw, 9dvh), 84px);
-  transform-origin: 30% 60%;
+  font-size: clamp(5.6rem, min(15.5cqh, 8.6cqw), 15rem);
+  transform-origin: 70% 60%;
 }
 .hi-tally__count::after {
   content: "HIT";
-  margin-left: 0.14em;
-  font-size: 0.42em;
+  margin-left: 0.1em;
+  font-size: 0.4em;
 }
-.hi-tally__total { font-size: clamp(14px, min(4.4vw, 3dvh), 26px); color: #ffe9a4 }
-.hi-tally__total::before { content: "合計 "; font-size: 0.78em; color: #fff }
-.hi-tally[data-rank="1"] { color: var(--gold-pale) }
-.hi-tally[data-rank="2"] { color: #ffad51 }
-.hi-tally[data-rank="3"] { color: #ff7664 }
-.hi-tally[data-rank="4"] { color: #ffde87; text-shadow: 0 0 0.3em #ff4d19 }
-
-/* The party's gauge takes this corner on a phone held sideways. */
-@media (min-width: 560px) and (max-height: 620px) and (min-aspect-ratio: 3/2) {
-  .hi-tally { top: auto; bottom: 4% }
+.hi-tally__total { font-size: clamp(2.2rem, min(4.8cqh, 2.7cqw), 4.6rem); margin-top: 0.16em }
+.hi-tally__total::before { content: "合計"; margin-right: 0.4em; font: 700 0.5em/1 "Noto Sans JP", sans-serif; vertical-align: 0.2em }
+.hi-tally[data-rank="1"] .hi-tally__count { color: #ffe08a }
+.hi-tally[data-rank="2"] .hi-tally__count { color: #ffb13d }
+.hi-tally[data-rank="3"] .hi-tally__count { color: #ff7f3f }
+.hi-tally[data-rank="4"] .hi-tally__count { color: #ff5a35 }
+@media (max-aspect-ratio: 1/1) {
+  .hi-tally { left: var(--gutter); right: auto; top: calc(3cqh - var(--rise)); justify-items: start }
+  .hi-tally__count { font-size: clamp(4.8rem, 8.6cqh, 10rem) }
+  .hi-tally__total { font-size: clamp(2rem, 3cqh, 3.6rem) }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .hi-tally { top: 1rem }
 }
 
 .hi-pop.is-damage { gap: 0 }
-.hi-pop.is-damage .hi-status-icon { margin-right: 6px }
+.hi-pop.is-damage .hi-status-icon { margin-right: 0.6rem }
 .hi-pop.is-damage b { display: inline-block }
 
 @media (prefers-reduced-motion: no-preference) {

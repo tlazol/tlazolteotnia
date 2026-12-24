@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef } from 'react'
 import { enemyUrl } from '#/lib/ichiretsu/enemy-art'
+import { foeFaces } from '#/lib/ichiretsu/foe-faces'
 import type { Pixels } from '#/lib/ichiretsu/pixels'
 import { paintUnit, UNIT_HEIGHT, UNIT_WIDTH } from '#/lib/ichiretsu/unit-art'
 import { getUnit } from '#/lib/ichiretsu/units'
@@ -41,4 +42,30 @@ export const Sprite = memo(function Sprite({ id }: { id: string }) {
 /** An enemy's pixel art, decorative too. */
 export function FoeSprite({ art }: { art: string }) {
   return <img className="hi-foe" src={enemyUrl(art)} alt="" loading="lazy" decoding="async" />
+}
+
+/** Only the face, for tiles too small to tell a dragon from its wings. */
+export function FoeFace({ art }: { art: string }) {
+  const [x, y, zoom] = foeFaces[art]
+  return (
+    <span className="hi-face" style={{ '--x': x, '--y': y, '--zoom': zoom } as React.CSSProperties}>
+      <FoeSprite art={art} />
+    </span>
+  )
+}
+
+/** The same picture on its own, as large as whole pixels allow within its room. */
+export function FoePortrait({ art }: { art: string }) {
+  return (
+    <img
+      className="hi-portrait"
+      src={enemyUrl(art)}
+      alt=""
+      draggable={false}
+      onLoad={({ currentTarget: image }) => {
+        image.style.setProperty('--w', String(image.naturalWidth))
+        image.style.setProperty('--h', String(image.naturalHeight))
+      }}
+    />
+  )
 }

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { Result } from '#/lib/ichiretsu/engine'
 import type { ActionCard, LineupCard } from '#/lib/ichiretsu/timeline'
 import type { Panel } from './battle'
+import { Icon } from './icon'
 import { EffectIcons, type StatusList } from './lineup-effects'
 import { FoeTurnDetail, UnitDetail } from './parts'
 
@@ -71,46 +72,50 @@ export function Inspector({
     <EffectIcons title="かかっているバフ・デバフ" marks={effects.marks} onOpen={onOpenStatuses} />
   )
   return (
-    <div className="hi-inspector">
-      <dialog open id="hi-unit-panel" className="hi-window hi-unit-panel" aria-label="技の詳細">
-        <button
-          type="button"
-          className="hi-tool hi-unit-panel__close"
-          onClick={() => leave(null)}
-          aria-label="閉じる"
-        >
-          ✕
-        </button>
-        {card.kind === 'foe' ? (
-          <FoeTurnDetail key={card.at} at={card.at} move={card.move} icons={icons} />
-        ) : (
-          <UnitDetail key={card.unit.id} unit={card.unit} icons={icons}>
-            {!!effects?.usedFoeDebuffs.length && (
-              <div className="hi-detail__debuffs hi-note">
-                技に影響する敵のデバフ
-                <EffectIcons
-                  title="技に影響する敵のデバフ"
-                  marks={effects.usedFoeDebuffs}
-                  onOpen={onOpenStatuses}
-                />
-              </div>
-            )}
-            {result?.log.map(
-              (item, i) =>
-                item.slot === card.slot && (
-                  <button
-                    type="button"
-                    key={i}
-                    className="hi-tool"
-                    onClick={() => leave({ record: i })}
-                  >
-                    {i + 1}ターン目の記録
-                  </button>
-                )
-            )}
-          </UnitDetail>
-        )}
-      </dialog>
-    </div>
+    <dialog
+      open
+      id="hi-unit-panel"
+      className="hi-inspector"
+      data-side={card.kind}
+      aria-label="技の詳細"
+    >
+      <button
+        type="button"
+        className="hi-tool hi-close"
+        onClick={() => leave(null)}
+        aria-label="閉じる"
+      >
+        <Icon name="close" />
+      </button>
+      {card.kind === 'foe' ? (
+        <FoeTurnDetail key={card.at} at={card.at} move={card.move} icons={icons} />
+      ) : (
+        <UnitDetail key={card.unit.id} unit={card.unit} icons={icons}>
+          {!!effects?.usedFoeDebuffs.length && (
+            <div className="hi-detail__debuffs hi-note">
+              技に影響する敵のデバフ
+              <EffectIcons
+                title="技に影響する敵のデバフ"
+                marks={effects.usedFoeDebuffs}
+                onOpen={onOpenStatuses}
+              />
+            </div>
+          )}
+          {result?.log.map(
+            (item, i) =>
+              item.slot === card.slot && (
+                <button
+                  type="button"
+                  key={i}
+                  className="hi-tool"
+                  onClick={() => leave({ record: i })}
+                >
+                  {i + 1}ターン目の記録
+                </button>
+              )
+          )}
+        </UnitDetail>
+      )}
+    </dialog>
   )
 }

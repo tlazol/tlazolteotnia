@@ -42,7 +42,8 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
   function loop(now: number) {
     if (disposed) return
     frame = requestAnimationFrame(loop)
-    const time = clock.tick(Math.min(0.05, (now - before) / 1000), speed.value)
+    // The first frame can carry a time from before the scene was made.
+    const time = clock.tick(Math.min(0.05, Math.max(0, now - before) / 1000), speed.value)
     before = now
     stage.aim(time.real)
     effects.prepareFrame(time)

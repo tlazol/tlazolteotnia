@@ -1,75 +1,118 @@
-/* The whole battle in one column. Enemy rows share the red of the enemy cards. */
+/* The whole battle from top to bottom: the party on one side of the line, the enemy on the other. */
+.hi-course::before { filter: brightness(0.24) saturate(0.7) }
 .hi-flow {
-  /* Hold the visually hidden text, which would otherwise make the window scroll. */
+  --badge: 2.6rem;
   position: relative;
-  container-type: inline-size;
   display: grid;
-  gap: 4px;
-  /* Leave room for the focus outline inside the scroll area. */
-  margin: -4px;
-  padding: 4px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.8rem 0;
+  align-content: start;
+  align-items: start;
+  background: linear-gradient(#f4f0e652 0 0) 50% 0 / 0.3rem 100% no-repeat local;
+  padding: 1.4rem var(--gutter) 6rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #4a4552 transparent;
+  scrollbar-width: thin;
 }
 .hi-flow > li {
-  padding-bottom: 6px;
-  border-left: 4px solid var(--role);
-  background: linear-gradient(90deg, #383039, var(--deep));
+  position: relative;
+  isolation: isolate;
+  grid-column: 1;
+  margin-right: 2.6rem;
+  padding: 0 2.6rem 0 0.8rem;
 }
-.hi-flow > .is-foe {
-  --role: var(--danger);
-  background: linear-gradient(90deg, #742531, #381720);
+.hi-flow > .is-foe { grid-column: 2; margin: 0 0 0 2.6rem }
+.hi-flow > li:not(.hi-flow__mark)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0.7rem;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: #1d1a24;
 }
-.hi-flow > li:has(> .hi-row:hover) { background: #493e3e }
-.hi-flow > .is-foe:has(> .hi-row:hover) { background: #852f36 }
-.hi-flow > [data-idle] { opacity: 0.5 }
-.hi-flow .hi-row {
+.hi-flow > li.is-foe:not(.hi-flow__mark)::before { background: #7d150b }
+/* The slab behind the picture is as high as the row, effects included. */
+.hi-flow .hi-bust { position: absolute; inset: 0 auto 0 0.7rem }
+/* Each action hangs from the line between the two sides. */
+.hi-flow > li:not(.hi-flow__mark)::after {
+  content: "";
+  position: absolute;
+  top: 3.4rem;
+  left: 100%;
+  width: 2.6rem;
+  height: 0.3rem;
+  background: var(--role, var(--fire));
+}
+.hi-flow > li.is-foe:not(.hi-flow__mark)::after { left: auto; right: 100%; background: var(--fire) }
+.hi-flow > [data-idle] { opacity: 0.36 }
+.hi-row {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
   width: 100%;
-  padding-bottom: 0;
+  min-height: 6.6rem;
+  padding-left: 10.6rem;
+  text-align: left;
 }
-.hi-flow .hi-row:hover { background: none }
-.hi-flow .hi-row > :nth-child(2) { flex: 1; min-width: 0 }
-.hi-flow .is-foe .hi-row { color: #ffdcd3 }
+.hi-row .hi-bust { width: 9.2rem }
+.hi-row .hi-sprite { width: 7.8rem }
+.hi-row > span:not(.hi-grant, .hi-bust) { flex: 1; min-width: 0; padding: 0.9rem 0 1.1rem; font-size: 1.3rem; line-height: 1.5; color: #d3cdc6; text-wrap: pretty }
+.hi-row b { display: block; font: 2rem/1.35 var(--display); color: var(--bone) }
+.hi-row__turn { margin-right: 0.25em; font: 1.25em/1 var(--number); color: var(--role) }
+.hi-flow .is-foe .hi-row > span:not(.hi-grant, .hi-bust) { color: #ffd9cf }
 .hi-flow [data-blocked] b { text-decoration: line-through }
-.hi-flow .hi-foe {
-  flex: none;
-  width: 52px;
-  height: 46px;
-  object-fit: contain;
-}
 .hi-flow .hi-grant {
-  --badge: 20px;
+  --badge: 2.8rem;
   position: static;
   align-self: start;
+  gap: 0.3rem;
+  margin-top: 0.9rem;
+}
+@media (hover: hover) {
+  .hi-flow .hi-row:hover b { text-decoration: underline 2px; text-underline-offset: 0.5rem }
 }
 /* Line the effects up with the text beside the art. */
 .hi-flow__effects {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
-  margin: 5px 6px 0 58px;
+  gap: 0.6rem 1rem;
+  margin: -2px 0 0 10.6rem;
+  padding-bottom: 1.1rem;
 }
-.hi-flow__effects .hi-chips { margin: 0 }
-.hi-flow__effects .hi-chips:not(:empty) + .hi-note { margin-left: 6px }
-.hi-flow__effects .hi-chip { --badge: 20px; font-size: 12px }
+.hi-flow__effects .hi-note { font-size: 1.2rem; font-weight: 700 }
+.hi-flow__effects .hi-chips:not(:empty) + .hi-note { margin-left: 0.8rem }
+.hi-flow .hi-chip { --badge: 2.3rem }
+.hi-flow .hi-chip > b { font: 1.8rem/1 var(--number) }
+
 .hi-flow > .hi-flow__mark {
-  display: flex;
-  align-items: center;
-  gap: 0.8em;
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  color: var(--gold-pale);
-  font: 800 1.1em / 1.5 var(--display);
-  text-align: center;
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 1.4rem 0 1rem;
+  padding: 0.7rem 4rem 0.9rem;
+  color: var(--ink);
+  font: 2.4rem/1.2 var(--display);
 }
-.hi-flow__mark::before, .hi-flow__mark::after {
+.hi-flow__mark::before {
   content: "";
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--line));
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--bone);
 }
-.hi-flow__mark::after { scale: -1 1 }
-@container (width < 315px) {
-  .hi-flow .hi-foe { width: 38px; height: 38px }
-  .hi-flow__effects { margin-left: 44px }
+
+@media (max-aspect-ratio: 1/1) {
+  .hi-flow { grid-template-columns: minmax(0, 1fr); background: none; padding-inline: calc(var(--gutter) - 0.6rem); gap: 0.7rem }
+  .hi-flow > li { margin-right: 9cqw; padding: 0 1.8rem 0 0.8rem }
+  .hi-flow > .is-foe { grid-column: 1; margin: 0 0 0 9cqw }
+  .hi-flow > li:not(.hi-flow__mark)::after { display: none }
+  .hi-flow > .hi-flow__mark { margin: 1.2rem 0 0.8rem; font-size: 2.1rem }
+  .hi-row { gap: 1rem; min-height: 5.8rem; padding-left: 8.6rem }
+  .hi-row .hi-bust { width: 7.6rem }
+  .hi-row .hi-sprite { width: 6.5rem }
+  .hi-row b { font-size: 1.8rem }
+  .hi-row > span:not(.hi-grant, .hi-bust) { font-size: 1.25rem }
+  .hi-flow__effects { margin-left: 8.6rem }
 }

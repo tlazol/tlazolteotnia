@@ -145,3 +145,5 @@ export const elementNames: Record<Element, string> = {
   holy: '聖',
   dark: '闇'
 }
+
+export const natureNames: Record<Nature, string> = { physical: '物理', ...elementNames }

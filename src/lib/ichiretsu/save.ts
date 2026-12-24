@@ -20,6 +20,14 @@ export function stageProgress(best: Save['best']) {
   return { cleared, upNext, canPlay }
 }
 
+/** Where the list of stages opens: on the one just left, or on the next once that is won. */
+export function stageToShow(best: Save['best'], left?: string) {
+  const { upNext } = stageProgress(best)
+  const index = stages.findIndex((stage) => stage.id === left)
+  const beaten = !!left && !!best[left] && !!upNext && stages[index + 1] === upNext
+  return (beaten ? upNext : stages[index]) ?? upNext ?? stages[0]
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

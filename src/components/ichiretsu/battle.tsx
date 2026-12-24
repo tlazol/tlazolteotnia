@@ -1,17 +1,12 @@
-import { useCallback, useState } from 'react'
-import {
-  actionName,
-  foeSkill,
-  foeTiming,
-  type StatusValue,
-  skillText,
-  statusText
-} from '#/lib/ichiretsu/describe'
+import { useCallback, useEffect, useState } from 'react'
+import { type StatusValue, statusText } from '#/lib/ichiretsu/describe'
 import type { FoeTiming } from '#/lib/ichiretsu/lineup'
 import { BattleBar, BattleField } from './battle-field'
 import { Inspector, useInspector } from './battle-inspector'
 import { BattleLineup } from './battle-lineup'
 import { Defeat, Victory } from './battle-result'
+import { Caption } from './caption'
+import { Encounter } from './encounter'
 import { Flow } from './flow'
 import { markLabel, type StatusList } from './lineup-effects'
 import { Glossary } from './parts'
@@ -33,8 +28,10 @@ export type Panel =
 export function BattleScreen(props: BattleProps) {
   const { stage, save, update, leave, go } = props
   const { step, finish } = useTutorial(stage.id, !!save.best[stage.id])
-  // Let the player open the enemy's details when that is what the tutorial teaches.
-  const [panel, setPanel] = useState<Panel>(step?.id === 'foe' ? null : 'foe')
+  const [arriving, setArriving] = useState(
+    () => !matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+  const [panel, setPanel] = useState<Panel>(null)
   const [statusList, setStatusList] = useState<StatusList | null>(null)
   const openStatus = (status: StatusValue) =>
     setStatusList({
@@ -75,6 +72,17 @@ export function BattleScreen(props: BattleProps) {
     model.fight()
   }
 
+  // As on the other screens, Enter takes the main command while nothing is focused.
+  useEffect(() => {
+    function start(event: KeyboardEvent) {
+      if (event.key !== 'Enter' || event.repeat || document.activeElement !== document.body) return
+      if (document.querySelector('.hi dialog[open]')) return
+      refs.screen.current?.querySelector<HTMLElement>('.hi-go')?.click()
+    }
+    addEventListener('keydown', start)
+    return () => removeEventListener('keydown', start)
+  }, [refs.screen])
+
   return (
     <main
       ref={refs.screen}
@@ -90,31 +98,9 @@ export function BattleScreen(props: BattleProps) {
           leaveInspector(null)
       }}
     >
+      <div className="hi-scenery" />
       <BattleBar stage={stage} save={save} update={update} leave={leave} />
-      <div className="hi-caption" aria-live="polite">
-        {active ? (
-          <p>
-            <b>
-              {active.kind === 'foe'
-                ? `${foeTiming(active.at)}　${active.move.form.name}「${actionName(active.move.act)}」`
-                : `${active.turn}番目　${actionName(active.unit)}`}
-            </b>
-            {active.kind === 'foe' ? foeSkill(active.move) : skillText(active.unit.ops)}
-          </p>
-        ) : result && !result.won ? (
-          <>
-            <b>敗北　{result.turns}ターン</b>
-            <button type="button" className="hi-tool" onClick={() => setPanel({ record: 0 })}>
-              戦闘記録
-            </button>
-            <button type="button" className="hi-tool" onClick={() => setPanel('result')}>
-              戦闘結果
-            </button>
-          </>
-        ) : !order.length ? (
-          <p>「編成」か空き枠の「＋」で味方を追加してください。</p>
-        ) : null}
-      </div>
+      <Caption active={active} />
 
       <BattleField
         refs={refs}
@@ -134,7 +120,8 @@ export function BattleScreen(props: BattleProps) {
         setPanel={openPanel}
         fight={fight}
       />
-      {step && step.id !== 'members' && !panel && phase !== 'play' && (
+      {arriving && <Encounter stage={stage} done={() => setArriving(false)} />}
+      {step && step.id !== 'members' && !panel && !arriving && phase !== 'play' && (
         <Coach spot={step.id} text={step.text} close={() => finish(step.id)} />
       )}
 
@@ -194,6 +181,7 @@ export function BattleScreen(props: BattleProps) {
             save={save}
             go={go}
             leave={leave}
+            close={close}
             turns={state.result.turns}
             record={state.record}
           />
@@ -204,6 +192,7 @@ export function BattleScreen(props: BattleProps) {
             finalMove={final?.move}
             close={close}
             openRecord={() => setPanel({ record: 0 })}
+            openHint={() => setPanel('hint')}
           />
         ))}
     </main>

@@ -26,21 +26,26 @@ export function Bubble({ text, close }: BubbleProps) {
   )
 }
 
-const spots = {
-  foe: { target: '.hi-field__enemy button', side: 'left' },
-  unit: { target: '[data-slot] .hi-card', side: 'above' },
-  move: { target: '.hi-line', side: 'above' },
-  roster: { target: '.hi-reserves', side: 'above' }
-} as const
+const targets = {
+  foe: '.hi-field__enemy button',
+  unit: '[data-slot] .hi-card',
+  move: '.hi-line',
+  roster: '.hi-reserves'
+}
+/** How much room a bubble needs to stand beside its control instead of above it. */
+const BESIDE = 340
+/** Above the enemy it covers part of the picture rather than the HP it talks about. */
+const GAP = 26
 
 /** A bubble beside a control on the battle screen. CSS keeps it inside the screen. */
-export function Coach({ spot, ...bubble }: BubbleProps & { spot: keyof typeof spots }) {
+export function Coach({ spot, ...bubble }: BubbleProps & { spot: keyof typeof targets }) {
   const ref = useRef<HTMLDivElement>(null)
-  const { target, side } = spots[spot]
+  const target = targets[spot]
   useLayoutEffect(() => {
     const coach = ref.current
     const screen = coach?.offsetParent
     if (!coach || !screen) return
+    const gauge = screen.querySelector('.hi-gauge.is-foe')
     let frame = 0
     // The scene places the enemy with a transform, which no observer reports.
     function follow() {
@@ -51,16 +56,25 @@ export function Coach({ spot, ...bubble }: BubbleProps & { spot: keyof typeof sp
       if (!screen || !control || !visible) return
       const from = screen.getBoundingClientRect()
       const box = control.getBoundingClientRect()
-      const x = side === 'left' ? box.left : box.left + box.width / 2
-      const y = side === 'left' ? box.top + box.height / 2 : box.top
+      // On a wide screen the enemy stands in the middle, and the commands climb the right edge.
+      const beside =
+        target === targets.foe
+          ? box.left - from.left > BESIDE
+          : target === targets.roster && from.width > from.height
+      const x = beside ? box.left : box.left + box.width / 2
+      const roof = target === targets.foe ? (gauge?.getBoundingClientRect().bottom ?? 0) : 0
+      const y = beside
+        ? box.top + box.height / 2
+        : Math.max(box.top, roof + (coach?.offsetHeight ?? 0) + GAP)
+      coach?.setAttribute('data-side', beside ? 'left' : 'above')
       coach?.style.setProperty('--x', `${x - from.left}px`)
       coach?.style.setProperty('--y', `${y - from.top}px`)
     }
     follow()
     return () => cancelAnimationFrame(frame)
-  }, [target, side])
+  }, [target])
   return (
-    <div className="hi-coach" data-side={side} ref={ref}>
+    <div className="hi-coach" ref={ref}>
       <Bubble {...bubble} />
     </div>
   )

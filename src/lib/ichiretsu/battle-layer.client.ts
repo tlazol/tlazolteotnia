@@ -104,7 +104,7 @@ export function createBattleLayer(
     }
     labels.push(entry)
     const big = label.classList.contains('is-big')
-    const duration = big ? 0.9 + force * 0.4 : kind === 'is-name' ? 0.43 : 0.66
+    const duration = big ? 0.9 + force * 0.4 : 0.66
     const tilt = calm ? 0 : (Math.random() - 0.5) * 14 * force
     let rise = 0
     void tween(duration, (t) => {

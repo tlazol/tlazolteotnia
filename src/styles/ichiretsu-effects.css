@@ -1,117 +1,90 @@
-/* The rounded end of the frame points up for buffs and down for debuffs. */
+/* Statuses. The frame points up for a buff and down for a debuff. */
 .hi-status-icon,
 .hi-effects {
-  --tint: #64efbc;
+  --tint: var(--buff);
 }
 .hi-status-icon[data-kind="debuff"],
 .hi-effects[data-kind="debuff"] {
-  --tint: #e2a1ff;
+  --tint: var(--debuff);
 }
 .hi-status-icon {
+  --badge-edge: max(1.5px, calc(var(--badge, 2.2rem) * 0.08));
+  --badge-tip: calc(var(--badge, 2.2rem) * 0.17);
   display: block;
   flex: none;
+  box-sizing: border-box;
   pointer-events: none;
-  width: var(--badge, 22px);
-  height: var(--badge, 22px);
+  width: var(--badge, 2.2rem);
+  height: calc(var(--badge, 2.2rem) + var(--badge-tip));
+  padding: calc(var(--badge-tip) + var(--badge-edge)) var(--badge-edge) var(--badge-edge);
   image-rendering: pixelated;
-  background: var(--deep);
-  border: 1px solid var(--tint);
-  border-radius: 26% 26% 1px 1px;
-  box-shadow: 0 0 0 1px var(--deep), 0 2px 0 var(--deep);
+  background: linear-gradient(var(--ink) 0 0) content-box, linear-gradient(var(--tint) 0 0);
+  clip-path: polygon(50% 0, 100% var(--badge-tip), 100% 100%, 0 100%, 0 var(--badge-tip));
 }
 .hi-status-icon[data-kind="debuff"] {
-  border-radius: 1px 1px 26% 26%;
+  padding: var(--badge-edge) var(--badge-edge) calc(var(--badge-tip) + var(--badge-edge));
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--badge-tip)), 50% 100%, 0 calc(100% - var(--badge-tip)));
 }
 
 /* Flags show the statuses the skill itself gives. The row below shows what is active. */
-.hi-lineup .hi-line {
-  --track: clamp(19px, min(3.3dvh, 10dvh / var(--rows)), 30px);
-}
+.hi-line { --track: clamp(1.9rem, min(3.6dvh, 10dvh / var(--rows)), 3.2rem) }
 .hi-line li { min-height: calc(var(--card) + var(--track)) }
 .hi-grant {
-  --badge: clamp(14px, min(24cqw, 2.8dvh), 22px);
+  --badge: clamp(1.4rem, min(25cqw, 3dvh), 2.5rem);
   position: absolute;
+  z-index: 1;
   pointer-events: none;
-  top: 0;
-  right: 0;
+  top: -0.5rem;
+  right: calc(-1 * var(--cut) - 1px);
   display: flex;
-  filter: drop-shadow(0 1px 0 #0d0a11bb);
-}
-.hi-grant .hi-status-icon {
-  width: calc(var(--badge) + 5px);
-  border-right-width: 6px;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 0 100%);
+  filter: drop-shadow(0 0 0 var(--ink)) drop-shadow(0 1px 2px var(--ink));
 }
 .hi-effects {
-  --badge: clamp(14px, min(22cqw, 2.8dvh), 22px);
+  --between: min(2px, 2cqw);
+  --badge: min(var(--most, clamp(1.4rem, min(22cqw, 2.8dvh), 2.4rem)), 100cqw / var(--abreast) - var(--between));
   position: relative;
-  margin-top: 5px;
-  min-height: calc(var(--track) - 5px);
+  margin-top: 0.5rem;
+  min-height: calc(var(--track) - 0.5rem);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 3px 2px;
-  color: var(--paper);
+  gap: 0.3rem var(--between);
   isolation: isolate;
 }
+.hi-effects:has(> :nth-child(5)) { --most: clamp(1.3rem, 18cqw, 1.7rem) }
 .hi-line .hi-card:has([data-link]):hover:not(:disabled) { translate: none }
-.hi-effects[data-dim] { opacity: 0.35 }
+.hi-effects[data-dim] { opacity: 0.3 }
 .hi-effects[data-link]::before {
   content: "";
   position: absolute;
   inset-inline: calc(var(--gap) / -2 - 0.5px);
-  height: 3px;
+  height: 0.5rem;
   background: var(--tint);
-  box-shadow: 0 1px 1px var(--deep);
   z-index: -1;
 }
 .hi-effects[data-link="start"]::before { left: 50% }
 .hi-effects[data-link="end"]::before { right: 50% }
 .hi-effects__arrow {
-  padding: 0 2px;
-  color: var(--ink);
+  width: calc(var(--badge) * 1.1);
+  height: calc(var(--badge) * 0.9);
   background: var(--tint);
-  font-size: var(--badge);
-  line-height: 1;
-  border-radius: 2px;
+  clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%, 40% 50%);
 }
 .hi-effect {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 0.4rem;
 }
-.hi-effects:has(> :nth-child(5)) { --badge: clamp(13px, (100cqw - 8px) / 5, 16px) }
-@container (width < 56px) {
-  .hi-effects { column-gap: 1px }
-  .hi-effects:has(> :nth-child(3)) { --badge: clamp(11px, (100cqw - 2px) / 3, 15px) }
-  .hi-effects:has(> :nth-child(4):last-child) { --badge: clamp(10px, (100cqw - 3px) / 4, 13px) }
+@container (width < 5.6rem) {
   .hi-grant > :nth-child(2) { display: none }
 }
-@container (width < 62px) {
-  .hi-grant:has(> :nth-child(2)) { --badge: 13px }
+@container (width < 6.2rem) {
+  .hi-grant:has(> :nth-child(2)) { --badge: 1.3rem }
 }
 @media (max-height: 560px) {
-  .hi-lineup .hi-line { --track: 16px }
-  .hi-line .hi-effects { --badge: min(13px, 32cqw) }
-}
-.hi-detail__name,
-.hi-detail__debuffs {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.hi-detail__name h3 { margin-right: 3px; white-space: nowrap }
-.hi-detail .hi-effect {
-  --badge: 21px;
-  min-height: 24px;
-}
-@container inspector (height < 220px) and (width >= 560px) {
-  .hi-detail__name, .hi-detail__debuffs, .hi-detail .hi-effect { gap: 2px }
-  .hi-detail .hi-effect { --badge: 17px; min-height: 21px }
+  .hi-line { --track: 1.7rem }
+  .hi-line .hi-effects { --most: 1.3rem }
 }
 .hi-line .is-foe .hi-grant > :nth-child(2) { display: none }

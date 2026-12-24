@@ -1,0 +1,699 @@
+/* Lengths measured against the screen. Each card is a container of its own, and without a type
+   it would measure them again against itself. */
+@property --pitch { syntax: "<length>"; inherits: true; initial-value: 0px }
+@property --card { syntax: "<length>"; inherits: true; initial-value: 0px }
+@property --cut { syntax: "<length>"; inherits: true; initial-value: 0px }
+@property --gap { syntax: "<length>"; inherits: true; initial-value: 0px }
+@property --track { syntax: "<length>"; inherits: true; initial-value: 0px }
+
+/* The field fills the screen. Gauges hang from the top edge, the line and its commands rest on
+   the bottom one, and the main command is always the red slab in the lower right corner. */
+.hi-battle {
+  overflow: clip;
+  display: grid;
+  grid-template:
+    "top" auto
+    "field" minmax(0, 1fr)
+    "lineup" auto / minmax(0, 1fr);
+}
+.hi-battle > .hi-scenery { filter: brightness(0.82) saturate(0.92) }
+.hi-battle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(#08070bd0, transparent 26%),
+    linear-gradient(transparent 50%, #08070bb8 78%, #08070bf2);
+}
+.hi-battle > .hi-top { grid-area: top; align-items: center; justify-content: start; gap: 2px }
+.hi-battle h1 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  font: clamp(1.5rem, 2.6cqh, 2.2rem)/1.2 var(--display);
+  white-space: nowrap;
+  text-shadow: var(--shade);
+}
+.hi-battle h1 > :first-child { font: 1.35em/1 var(--number); color: var(--corona) }
+.hi-battle .hi-top__tools { margin-left: auto }
+.hi-battle .hi-top .hi-tool { padding: 0 1rem }
+.hi-battle .hi-top .hi-icon { width: 1.8rem; height: 1.8rem }
+.hi-top b { font: 1.9rem/1 var(--number); margin-right: 1px }
+.hi-top__tools .hi-tool[aria-pressed="true"]:not(:hover, :focus-visible) { --fill: 0%; color: var(--bone); text-shadow: var(--shade) }
+
+/* The canvas starts level with the frame of the actors, and draws the ground below them. */
+.hi-battle { --rise: 0px }
+.hi-stage {
+  grid-area: field-start / 1 / -1 / -1;
+  align-self: end;
+  min-height: 0;
+  height: calc(100% + var(--rise));
+  width: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+/* The field and the gauges lie over the commands and over each other. Only what can be pressed
+   catches the pointer. */
+.hi-field {
+  grid-area: field;
+  position: relative;
+  z-index: 1;
+}
+.hi-field, .hi-gauge { pointer-events: none }
+.hi-field button, .hi-gauge button { pointer-events: auto }
+.hi-field__enemy,
+.hi-field__pops {
+  position: absolute;
+  inset: calc(-1 * var(--rise)) 0 var(--dip, 0px);
+}
+.hi-field__enemy { clip-path: inset(0 0 calc(-1 * var(--dip, 0px)) 0) }
+.hi-field__enemy button {
+  position: absolute;
+  min-width: 4.4rem;
+  min-height: 4.4rem;
+}
+.hi-field__enemy button:empty {
+  visibility: hidden;
+  top: 0;
+  left: 0;
+  translate: -50% -100%;
+}
+.hi-field__pops { pointer-events: none }
+/* Reaches higher than the actors, or it would cut off whatever circles over the enemy. */
+.hi-magic {
+  position: absolute;
+  top: -6rem;
+  width: 100%;
+  height: calc(100% + 6rem);
+  image-rendering: pixelated;
+}
+.hi-field__enemy button:not(:empty) {
+  top: 24%;
+  left: 62%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 44%;
+  height: 56%;
+}
+.hi-field__enemy .hi-foe {
+  display: block;
+  height: 100%;
+  object-fit: contain;
+  object-position: center top;
+}
+.hi-fallback {
+  display: grid;
+  grid-template-columns: repeat(var(--across), 1fr);
+  position: absolute;
+  bottom: 16%;
+  left: 25%;
+  width: min(30%, 50cqh);
+}
+
+/* Gauges */
+.hi-gauge {
+  z-index: 2;
+  text-shadow: var(--shade);
+}
+.hi-gauge.is-foe {
+  position: absolute;
+  top: clamp(1rem, 2.6cqh, 2.6rem);
+  left: 50%;
+  width: clamp(30rem, 44cqw, 76rem);
+  margin-left: calc(-0.5 * clamp(30rem, 44cqw, 76rem));
+}
+.hi-gauge.is-party {
+  grid-area: field;
+  align-self: end;
+  justify-self: start;
+  width: clamp(20rem, 25cqw, 38rem);
+  margin: 0 0 clamp(0.6rem, 1.6cqh, 1.6rem) var(--gutter);
+}
+.hi-gauge__head {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  min-height: 3.4rem;
+  padding-right: 6.4em;
+}
+.hi-gauge__name {
+  font: clamp(1.7rem, 3.3cqh, 3rem)/1.2 var(--display);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: inherit;
+}
+.is-party .hi-gauge__name { font-size: clamp(1.4rem, 2.2cqh, 2rem) }
+@media (hover: hover) {
+  button.hi-gauge__name:hover { color: var(--corona) }
+}
+.hi-hp { position: relative }
+.hi-hp__track {
+  position: relative;
+  height: clamp(0.8rem, 1.5cqh, 1.4rem);
+  overflow: hidden;
+  transform: skewX(var(--slant));
+  background: #08070bd9;
+  box-shadow: 0 0 0 1px #f4f0e638, 0 0.3rem 1.4rem #08070b99;
+}
+.hi-hp__track i,
+.hi-hp__track em {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+.hi-hp__track i { background: var(--lost, var(--bone)); transition: width 0.55s 0.3s cubic-bezier(0.5, 0, 0.2, 1) }
+.hi-hp__track em { background: var(--life, var(--fire)); transition: width 0.1s }
+.is-party .hi-hp { --life: var(--bone); --lost: var(--fire) }
+.is-party .hi-hp[data-low] { --life: var(--fire); --lost: var(--bone) }
+.hi-hp__number {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  font: clamp(1.4rem, 2.2cqh, 2rem)/1 var(--number);
+  color: var(--dust);
+  white-space: nowrap;
+}
+.hi-hp__number b {
+  font-size: 2.1em;
+  line-height: 0.8;
+  color: var(--bone);
+}
+.is-party .hi-hp[data-low] .hi-hp__number b { color: #ff6a50 }
+.hi-forms { display: inline-flex; gap: 0.5rem }
+.hi-forms i {
+  width: 1.4rem;
+  height: 1.4rem;
+  transform: skewX(var(--slant));
+  border: 1.5px solid var(--bone);
+  box-shadow: 0 0 0.6rem var(--ink);
+}
+.hi-forms i[data-state="now"] { background: var(--fire); border-color: var(--fire) }
+.hi-forms i[data-state="gone"] { background: #f4f0e659; border-color: transparent }
+.hi-natures { display: inline-flex; gap: 0.6rem; font-size: 1.2rem; font-weight: 700; white-space: nowrap; text-shadow: none }
+.hi-natures > span {
+  position: relative;
+  isolation: isolate;
+  padding: 1px 0.9rem 2px;
+  color: var(--ink);
+}
+.hi-natures > span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--bone);
+}
+.hi-natures b { font-weight: 900; margin-left: 0.5rem }
+.hi-natures .is-resist { color: var(--bone) }
+.hi-natures .is-resist::before { background: #2b2834f2 }
+.hi-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+}
+.hi-chips:empty { display: none }
+.hi .hi-chip {
+  --badge: 2.4rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  line-height: 1;
+}
+.hi-chip > b { font: 2rem/1 var(--number); color: var(--bone) }
+.hi-gauge .hi-chips { margin-top: 0.9rem }
+.is-party .hi-chips {
+  position: absolute;
+  margin: 0;
+  left: calc(100% + 2.2rem);
+  bottom: -0.5rem;
+  width: max-content;
+  max-width: 46cqw;
+}
+.hi-gauge.is-party { position: relative }
+
+/* Who acts, and what it does. It stays above the party, clear of the gauge even with two rows
+   of cards below. */
+.hi-caption {
+  position: absolute;
+  z-index: 2;
+  inset: max(10.4rem, 13cqh) auto auto 0;
+  pointer-events: none;
+}
+.hi-caption[data-side="foe"] { left: auto; right: 0 }
+.hi-cutin {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: min(2.4rem, 1.7cqw);
+  min-height: 10.8rem;
+  padding-right: 4.8rem;
+}
+.hi-cutin::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -8rem;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: #08070be8;
+}
+.hi-cutin .hi-bust { flex: none; width: calc(var(--gutter) + min(11.6rem, 8.4cqw)) }
+.hi-cutin .hi-bust::before { inset: 0 0 0 -8rem }
+.hi-cutin .hi-bust .hi-sprite { width: 13rem; left: auto; right: -0.6rem; translate: none }
+/* As wide as the name, which never wraps, but no narrower than a comfortable line. */
+.hi-cutin p { align-self: center; width: min-content; min-width: min(24rem, 17.5cqw); padding: 1rem 0 1.2rem; font-size: 1.4rem; font-weight: 700; line-height: 1.5; color: var(--dust); text-wrap: pretty }
+.hi-cutin b { display: block; font: min(3.1rem, 2.6cqw)/1.25 var(--display); color: var(--bone); white-space: nowrap }
+.hi-cutin__turn { margin-right: 0.28em; font: 1.3em/0.8 var(--number); color: var(--role) }
+[data-side="foe"] .hi-cutin { padding-right: calc(var(--gutter) - 0.4rem) }
+[data-side="foe"] .hi-cutin::before { inset: 0 -8rem 0 0; background: #98170cf0 }
+[data-side="foe"] .hi-cutin .hi-bust { width: min(15.6rem, 11.4cqw); margin: 0.5rem 0 0.5rem 1px }
+[data-side="foe"] .hi-cutin p { color: #ffd9cf }
+
+/* The line */
+.hi-lineup {
+  --columns: var(--wide);
+  --rows: var(--wide-rows);
+  --gap: clamp(0.4rem, 0.45cqw, 0.8rem);
+  --side: calc(var(--go-w) + 4rem);
+  --pitch: calc((100cqw - var(--gutter) - var(--side)) / var(--columns) - var(--gap));
+  --card: min(14.5dvh, 26dvh / var(--rows), var(--pitch) * 1.12, 13.2rem);
+  --cut: calc(var(--card) * var(--lean));
+  grid-area: lineup;
+  position: relative;
+  isolation: isolate;
+  min-height: 0;
+  padding: 0 var(--side) var(--below) var(--gutter);
+}
+.hi-linebar {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  height: 3.4rem;
+  /* Clear of a card that rises. */
+  margin: -0.5rem 0 0.5rem;
+  white-space: nowrap;
+  text-shadow: var(--shade);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.hi-linebar h2 {
+  font: 1.8rem/1 var(--display);
+  letter-spacing: 0.12em;
+}
+.hi-linebar__count b { font: 2.4rem/1 var(--number); margin-right: 1px }
+.hi-linebar__empty { color: var(--dust); font-weight: 500 }
+.hi-damage-key::before {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.45em;
+  transform: skewX(var(--slant));
+  background: var(--fire);
+  vertical-align: -0.1em;
+}
+.hi-rounds { display: flex }
+.hi-rounds button {
+  position: relative;
+  isolation: isolate;
+  min-height: 3.4rem;
+  padding: 0 1.4rem;
+  color: var(--dust);
+  text-shadow: inherit;
+}
+.hi-rounds b { font: 1.9rem/1 var(--number); margin-right: 1px }
+.hi-rounds button[aria-pressed="true"] { color: var(--ink); text-shadow: none }
+.hi-rounds button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0.4rem 2px;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--bone);
+}
+.hi-line {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, calc(var(--card) * 1.02)));
+  grid-auto-rows: max-content;
+  gap: max(0.9rem, var(--gap)) var(--gap);
+}
+.hi-line li {
+  position: relative;
+  min-width: 0;
+  container-type: inline-size;
+}
+/* Each cell is as wide as the tile's lower edge. The upper one leans over the next cell. */
+.hi-card__face, .hi-slot button {
+  position: relative;
+  display: block;
+  width: calc(100% + var(--cut));
+  height: var(--card);
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+.hi-slot button {
+  background: #1d1a2599;
+  color: var(--dust);
+  font-size: clamp(1.5rem, 3cqh, 2.4rem);
+}
+.hi-slot .hi-icon { display: block; margin: auto; opacity: 0.8 }
+.hi-line .hi-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  cursor: grab;
+  transition: translate 0.14s var(--swift);
+}
+.hi-card__face {
+  overflow: hidden;
+  background: linear-gradient(to top, color-mix(in srgb, var(--role) 50%, #15131b), #201d29 78%);
+  color: var(--bone);
+}
+.hi-card:not(.is-foe) .hi-card__face { touch-action: none }
+.hi-card__face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 58%, #08070bd9 88%);
+  border-bottom: 0.3rem solid var(--role);
+  pointer-events: none;
+}
+.hi-line .hi-card:disabled { opacity: 1; cursor: default }
+.hi-card .hi-sprite {
+  --pixel: calc(var(--card) / 25);
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  translate: -50% 0;
+  width: calc(var(--pixel) * 26);
+  pointer-events: none;
+}
+.hi-card .hi-face { --level: 44%; pointer-events: none }
+.hi-card__number,
+.hi-card__dealt,
+.hi-card__name {
+  position: absolute;
+  z-index: 1;
+}
+.hi-card__number {
+  top: 4%;
+  left: calc(var(--cut) + 1px);
+  font: clamp(1.3rem, calc(var(--card) * 0.23), 2.8rem)/1 var(--number);
+  text-shadow: 0 0 0.3rem var(--ink), 0 0 0.3rem var(--ink);
+}
+.hi-card__name {
+  inset: auto calc(var(--cut) * 0.9) 7% 0;
+  text-align: center;
+  font-size: min(var(--fit, 19cqw), var(--cap, 1.4rem));
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  text-shadow: 0 0 0.3rem var(--ink), 0 0 0.3rem var(--ink);
+}
+.hi-card__name[data-long] { --fit: 16.5cqw; letter-spacing: -0.06em }
+.hi-card__name[data-long="6"] { --fit: 15cqw; letter-spacing: -0.09em }
+.hi-card__dealt {
+  top: 4%;
+  right: 2px;
+  padding: 1px 0.6rem 1px 0.8rem;
+  clip-path: polygon(0.5rem 0, 100% 0, 100% 100%, 0 100%);
+  background: var(--fire);
+  color: var(--ink);
+  font: clamp(1.2rem, calc(var(--card) * 0.2), 2.4rem)/1.05 var(--number);
+}
+.hi-card.is-foe { --role: var(--fire) }
+.hi-card.is-foe .hi-card__face { background: linear-gradient(#c32614, #6b0f08) }
+.hi-card.is-foe:not(:disabled) { cursor: pointer }
+/* The blow that ends the battle is printed in black on red. */
+.hi-card[data-final] .hi-card__face { background: var(--fire) }
+.hi-card[data-final] .hi-foe { filter: grayscale(1) contrast(1.5); mix-blend-mode: multiply }
+.hi-card[data-blocked] .hi-foe { filter: grayscale(1); opacity: 0.6 }
+.hi-card[data-blocked] .hi-card__name { text-decoration: line-through }
+
+.hi-line .hi-card:is([aria-expanded="true"], [data-state="acting"]) .hi-card__face {
+  background: var(--bone);
+}
+.hi-line .hi-card:is([aria-expanded="true"], [data-state="acting"]) .hi-card__face::after {
+  background: linear-gradient(transparent 60%, var(--bone) 86%);
+  border-bottom-width: 0.5rem;
+}
+.hi-line .hi-card:is([aria-expanded="true"], [data-state="acting"]) :is(.hi-card__name, .hi-card__number) {
+  color: var(--ink);
+  text-shadow: 0 0 0.3rem var(--bone), 0 0 0.3rem var(--bone);
+}
+.hi-line .hi-card:is([aria-expanded="true"], [data-state="acting"]) { translate: 0 -0.9rem }
+.hi-line .hi-card[data-state="dragging"] { cursor: grabbing; opacity: 0.25 }
+.hi-line .hi-card[data-spent] > * { filter: grayscale(0.85) brightness(0.5) }
+.hi-line [data-drop="swap"] .hi-card__face { background: var(--buff) }
+.hi-line [data-drop="swap"] .hi-card__face::after { background: none; border-color: var(--bone); border-bottom-width: 0.5rem }
+.hi-line [data-drop="swap"] .hi-card__name { color: var(--ink); text-shadow: none }
+.hi-line :is([data-drop="before"], [data-drop="after"])::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  top: -0.8rem;
+  height: calc(var(--card) + 1.6rem);
+  width: 0.6rem;
+  left: calc(var(--cut) / 2 - var(--gap) / 2);
+  translate: -50% 0;
+  transform: skewX(var(--slant));
+  background: var(--buff);
+  box-shadow: 0 0 0 2px var(--ink), 0 0 1.6rem var(--buff);
+}
+.hi-line [data-drop="after"]::after { left: calc(100% + var(--cut) / 2 + var(--gap) / 2) }
+@media (hover: hover) {
+  .hi-card:hover:not(:disabled, [aria-expanded="true"]) { translate: 0 -0.5rem }
+  .hi-card:hover:not(:disabled) .hi-card__face { filter: brightness(1.18) }
+  .hi-slot button:hover:not(:disabled) { background: var(--bone); color: var(--ink) }
+}
+
+/* Held upright, the commands line up over the cards and the main one spans the screen. While
+   the battle plays, whoever acts takes the place of the main command. */
+@media (max-aspect-ratio: 1/1) {
+  .hi-battle {
+    --bar: calc(clamp(0.4rem, 1.4dvh, 1.6rem) + 4.4rem);
+    --rise: calc(-1 * clamp(5.6rem, 8cqh, 9rem));
+    --sink: 4.2rem;
+  }
+  .hi-battle:has(.hi-rounds) { --sink: -0.6rem; --dip: clamp(3.4rem, 4.6cqh, 5.4rem) }
+  .hi-battle::after {
+    background:
+      linear-gradient(#08070bcc, transparent 24%),
+      linear-gradient(transparent 44%, #08070bb8 62%, #08070bf2 82%);
+  }
+  .hi-gauge.is-foe {
+    top: var(--bar);
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+    margin: 0;
+  }
+  .hi-gauge__head { gap: 0.9rem }
+  .is-foe .hi-gauge__name { font-size: clamp(1.8rem, 2.7cqh, 3.2rem) }
+  .hi-hp__number { font-size: clamp(1.3rem, 1.75cqh, 2rem) }
+  /* The party's gauge stands beside the commands, unless the rounds need that place. */
+  .hi-gauge.is-party { width: 33cqw; margin-bottom: calc(-1 * var(--sink)) }
+  .is-party .hi-gauge__name { font-size: 1.4rem }
+  .is-party .hi-gauge__head { min-height: 2.4rem }
+  .is-party .hi-chips { left: calc(100% + 1.4rem); bottom: calc(var(--sink) + 0.3rem); max-width: 57cqw }
+  /* While the battle plays, the statuses take the place of the commands. */
+  .hi-battle[data-phase="play"]:not(:has(.hi-rounds)) .is-party .hi-chips { bottom: 0.3rem; max-width: 44cqw }
+  .hi-lineup {
+    --columns: var(--narrow);
+    --rows: var(--narrow-rows);
+    --side: calc(var(--gutter) + var(--cut));
+    --card: min(11dvh, 25dvh / var(--rows), var(--pitch) * 1.12, 13.2rem);
+    --pitch: calc((100cqw - 2 * var(--gutter) - 1.4rem) / var(--columns) - var(--gap));
+    display: grid;
+    grid-template: "label commands" auto "line line" auto / minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 0.6rem;
+    padding-bottom: calc(var(--below) + var(--go-h) + 1.2rem);
+  }
+  .hi-linebar { grid-area: label; height: 4.6rem; margin: 0 }
+  .hi-linebar :is(h2, .hi-linebar__count) { position: absolute; clip-path: inset(50%) }
+  .hi-damage-key, .hi-linebar__empty { position: absolute; bottom: calc(100% + 4.6rem - var(--sink)) }
+  .hi-rounds { margin-left: -0.4rem }
+  .hi-rounds button { padding: 0 1rem }
+  .hi-line { grid-area: line }
+  .hi-lineup .hi-commands {
+    grid-area: commands;
+    position: static;
+    margin-right: calc(var(--cut) * -1 - 0.4rem);
+  }
+  .hi-commands:has(> :nth-child(5)) .hi-tool { min-width: 4.4rem; padding: 0 0.1rem }
+  /* Leave the row to whoever acts. */
+  .hi .hi-go.is-quiet {
+    grid-area: commands;
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: max-content;
+    height: 3.8rem;
+    min-height: 3.8rem;
+    margin-right: calc(-1 * var(--cut) - 4rem);
+    padding: 0 5.2rem 0 1.8rem;
+    font-size: 1.5rem;
+  }
+  .hi-caption, .hi-caption[data-side="foe"] {
+    inset: auto 0 0 0;
+    max-width: none;
+    display: flex;
+    align-items: center;
+    height: calc(var(--below) + var(--go-h));
+  }
+  .hi-caption[data-side="foe"] { justify-content: end }
+  .hi-fallback { bottom: 22%; left: 5%; width: 54% }
+  .hi-cutin { gap: 1.4rem; min-height: calc(100% - 1rem); max-width: 100%; box-sizing: border-box; padding-right: 2.6rem }
+  .hi-cutin .hi-bust { width: 10rem }
+  .hi-cutin .hi-bust .hi-sprite { width: 10.4rem; right: -0.4rem }
+  .hi-cutin p { width: auto; min-width: 0; padding: 0.4rem 0 0.5rem; font-size: clamp(1.25rem, 1.6cqh, 1.8rem); line-height: 1.42 }
+  .hi-cutin b { font-size: clamp(2rem, 2.6cqh, 3rem) }
+  .hi-cutin p[data-long] { padding: 0; font-size: clamp(1.1rem, 1.48cqh, 1.7rem); line-height: 1.36 }
+  .hi-cutin p[data-long="2"] { font-size: 1.1rem; word-break: normal }
+  .hi-cutin p[data-long] b { font-size: clamp(1.7rem, 2.4cqh, 2.8rem) }
+  [data-side="foe"] .hi-cutin { padding-right: var(--gutter) }
+  [data-side="foe"] .hi-cutin .hi-bust { width: 10.4rem; margin: 0.4rem 0 0.4rem 1px }
+}
+
+/* A long name and five forms leave a phone no room for these next to the HP. */
+@media (max-aspect-ratio: 1/1) and (max-width: 500px) {
+  .is-foe .hi-gauge__head { position: relative }
+  .is-foe .hi-natures { position: absolute; right: 0; top: calc(100% + 2.2rem) }
+  .is-foe:has(.hi-natures) .hi-chips { max-width: calc(100% - 13.4rem) }
+  .is-party .hi-chips { gap: 0.3rem 0.6rem }
+  .is-party .hi-chip { --badge: 2rem; gap: 0.2rem }
+  .is-party .hi-chip > b { font-size: 1.7rem }
+  .hi .hi-go.is-quiet { padding: 0 5.4rem 0 2rem }
+  .hi-go.is-quiet span { position: absolute; clip-path: inset(50%) }
+}
+
+/* A tablet fits more cards side by side than a phone. */
+@media (max-aspect-ratio: 1/1) and (min-width: 700px) {
+  .hi-lineup { --columns: var(--middle); --rows: var(--middle-rows) }
+}
+
+@media (max-width: 340px) {
+  .hi-cutin p { word-break: normal }
+}
+
+/* On its side a phone only has the strips left and right of the actors. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  /* The actors stand clear of the label, so they may come down beside it. */
+  .hi-battle { --dip: -2.4rem; --band: max(36cqw, 27rem) }
+  /* Over the enemy, and out of the way of the band. */
+  .hi-gauge.is-foe { left: var(--band); width: 43cqw; margin: 0 }
+  .hi-caption { top: 4.9rem }
+  .hi-cutin { gap: 1.4rem; min-height: 6.8rem; padding-right: 2.4rem }
+  .hi-cutin .hi-bust { width: calc(var(--gutter) + 6.6rem) }
+  .hi-cutin .hi-bust .hi-sprite { width: 9.1rem; right: -0.8rem }
+  .hi-cutin p { min-width: min(17rem, 20cqw); padding: 0.5rem 0 0.7rem; font-size: 1.2rem; line-height: 1.42 }
+  .hi-cutin b, .hi-cutin p[data-long] b { font-size: min(2rem, (var(--band) - var(--gutter) - 13rem) / max(var(--length), 4)) }
+  .hi-cutin p[data-long] { padding: 0.2rem 0 0.4rem; font-size: 1.1rem; line-height: 1.34 }
+  [data-side="foe"] .hi-cutin { padding-right: var(--gutter) }
+  [data-side="foe"] .hi-cutin .hi-bust { width: 9.6rem; margin-block: 0.3rem }
+  /* The party stands where its statuses would be, so while the battle plays they take the
+     place of the heading. */
+  [data-phase="play"] .hi-linebar :is(h2, .hi-linebar__count) { display: none }
+  [data-phase="play"] .is-party .hi-chips { left: 0; bottom: auto; top: calc(100% + 0.4rem); max-width: 60cqw }
+  .is-party .hi-chip { --badge: 2.1rem }
+  [data-phase="play"]:has(.hi-rounds) .is-party .hi-chips { left: 12.8rem }
+}
+
+/* A dragged ally hangs above the finger. */
+.hi-ghost {
+  position: fixed;
+  z-index: 50;
+  width: 9.6rem;
+  translate: -50% calc(-100% - 1.4rem);
+  filter: drop-shadow(0 0.8rem 0 #08070b80);
+  pointer-events: none;
+}
+.hi-ghost b {
+  position: absolute;
+  inset: auto -0.6rem calc(100% + 2px);
+  isolation: isolate;
+  padding: 0.3rem 0 0.4rem;
+  color: var(--ink);
+  font: 2rem/1.2 var(--display);
+  text-align: center;
+}
+.hi-ghost b::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--buff);
+}
+.hi-removal {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(#0b5c46e6, #0b5c4673 45%, transparent 68%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hi-cutin { animation: hi-from-left 0.16s var(--swift) }
+  .hi-cutin .hi-bust > * { animation: hi-from-left 0.3s var(--swift) }
+  [data-side="foe"] .hi-cutin, [data-side="foe"] .hi-cutin .hi-foe { animation: hi-from-far-right 0.2s var(--swift) }
+  .hi-commands { animation: hi-from-far-right 0.26s var(--swift) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hi-line .hi-card { transition: none }
+}
+
+/* Floating battle text shares the scene clock, including speed changes and skip. */
+.hi-pop {
+  --badge: clamp(2.2rem, 4dvh, 3.2rem);
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  translate: -50% -50%;
+  white-space: nowrap;
+  color: #fff;
+  font-size: clamp(1.3rem, 2dvh, 1.8rem);
+  font-weight: 900;
+  line-height: 1.2;
+}
+.hi-pop.is-damage,
+.hi-pop.is-heal {
+  /* A bigger blow gets a bigger number. */
+  --swell: calc(1 + 1.35 * var(--force, 0));
+  color: var(--bone);
+  font: calc(clamp(3.8rem, min(9.6vw, 7dvh), 7rem) * var(--swell)) / 0.9 var(--number);
+  letter-spacing: -0.02em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.16em var(--ink);
+}
+.hi-pop.is-damage.is-tick {
+  color: #dcb4ff;
+  font-size: calc(clamp(3rem, 5dvh, 5.2rem) * var(--swell));
+}
+.hi-pop.is-damage.is-big {
+  color: #ffd23e;
+  font-size: calc(clamp(4.4rem, min(11vw, 8.4dvh), 8.4rem) * var(--swell));
+}
+.hi-pop.is-damage.is-ours { color: #ff6a50 }
+.hi-pop.is-heal { color: var(--buff) }
+.hi-pop:is(.is-word, .is-mark) {
+  isolation: isolate;
+  padding: 0.5rem 1.6rem 0.6rem;
+  color: var(--ink);
+}
+.hi-pop:is(.is-word, .is-mark)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--slab, var(--bone));
+}
+.hi-pop.is-mark.is-buff { --slab: var(--buff) }
+.hi-pop.is-mark.is-debuff { --slab: var(--debuff) }
+.hi-pop.is-mark { padding-left: 0.9rem }

@@ -27,18 +27,26 @@ declare module 'virtual:published-posts' {
 declare module 'virtual:loading-art' {
   import type { CSSProperties } from 'react'
   import type { Locale } from '#/lib/locale'
+
   const art: Record<Locale, CSSProperties>
   export default art
 }
 
 declare module 'virtual:title-fonts' {
   import type { Locale } from '#/lib/locale'
+
   const fonts: Record<Locale, string>
+  export default fonts
+}
+
+declare module 'virtual:ichiretsu-fonts' {
+  const fonts: Record<'display' | 'number', string>
   export default fonts
 }
 
 declare module 'virtual:public-pages' {
   import type { PageTemplate } from '#/lib/public-page'
+
   const pages: ReadonlyMap<string, PageTemplate>
   export default pages
 }

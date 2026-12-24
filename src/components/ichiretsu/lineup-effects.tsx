@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import {
   type GlossaryEntry,
   remainingText,
@@ -29,6 +30,10 @@ export function effectsText(card?: CardEffects) {
   const marks = card.marks.concat(card.usedFoeDebuffs)
   return marks.length ? `。${marks.map(label).join('、')}` : ''
 }
+
+/** How many icons stand side by side under a card, so that two rows hold them all. */
+const abreast = (count: number) =>
+  ({ '--abreast': Math.max(3, count < 5 ? count : Math.ceil(count / 2)) }) as CSSProperties
 
 export function EffectStrip({
   card,
@@ -76,15 +81,16 @@ export function EffectStrip({
         data-dim={tracing && !linked ? '' : undefined}
         data-link={linked ? (index === start ? 'start' : index === end ? 'end' : 'mid') : undefined}
         data-kind={linked && selected ? statuses[selected.grants[0].id].kind : undefined}
+        style={abreast(marks.length)}
       >
         {linked && index === start ? (
-          <span className="hi-effects__arrow">➜</span>
+          <span className="hi-effects__arrow" />
         ) : (
           marks.map(({ id }) => <StatusIcon key={id} id={id} />)
         )}
       </span>
       {buffsBelowLink.length > 0 && (
-        <span className="hi-effects" aria-hidden="true">
+        <span className="hi-effects" aria-hidden="true" style={abreast(buffsBelowLink.length)}>
           {buffsBelowLink.map(({ id }) => (
             <StatusIcon key={id} id={id} />
           ))}
