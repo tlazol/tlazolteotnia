@@ -80,7 +80,9 @@
 }
 .hi-effect {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 4px;
 }
 .hi-effects:has(> :nth-child(5)) { --badge: clamp(13px, (100cqw - 8px) / 5, 16px) }
 @container (width < 56px) {
@@ -109,7 +111,7 @@
   min-height: 24px;
 }
 @container inspector (height < 220px) and (width >= 560px) {
-  .hi-detail__name, .hi-detail__debuffs { gap: 2px }
+  .hi-detail__name, .hi-detail__debuffs, .hi-detail .hi-effect { gap: 2px }
   .hi-detail .hi-effect { --badge: 17px; min-height: 21px }
 }
 .hi-line .is-foe .hi-grant > :nth-child(2) { display: none }

@@ -1169,7 +1169,7 @@
   font-size: 16px;
   line-height: 1.8;
 }
-.hi-detail, .hi-info, .hi-roster, .hi-flow {
+.hi-detail, .hi-info, .hi-roster, .hi-flow, .hi-window > .hi-glossary {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-color: var(--line) transparent;

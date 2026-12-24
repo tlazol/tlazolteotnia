@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import type { StatusValue } from '#/lib/ichiretsu/describe'
 import type { Result } from '#/lib/ichiretsu/engine'
 import type { ActionCard, LineupCard } from '#/lib/ichiretsu/timeline'
 import type { Panel } from './battle'
-import { EffectIcons } from './lineup-effects'
+import { EffectIcons, type StatusList } from './lineup-effects'
 import { FoeTurnDetail, UnitDetail } from './parts'
 
 // Store only the identity. The selected unit can move or change effects while
@@ -45,13 +44,13 @@ export function useInspector(cards: LineupCard[], panel: Panel, setPanel: (panel
 export function Inspector({
   card,
   result,
-  onPick,
+  onOpenStatuses,
   statusOpen,
   leave
 }: {
   card: ActionCard
   result?: Result
-  onPick: (status: StatusValue) => void
+  onOpenStatuses: (list: StatusList) => void
   statusOpen: boolean
   leave: (panel: Panel) => void
 }) {
@@ -68,7 +67,9 @@ export function Inspector({
   }, [statusOpen, leave])
 
   const { effects } = card
-  const icons = <EffectIcons marks={effects?.marks} onPick={onPick} />
+  const icons = effects && (
+    <EffectIcons title="かかっているバフ・デバフ" marks={effects.marks} onOpen={onOpenStatuses} />
+  )
   return (
     <div className="hi-inspector">
       <dialog open id="hi-unit-panel" className="hi-window hi-unit-panel" aria-label="技の詳細">
@@ -87,7 +88,11 @@ export function Inspector({
             {!!effects?.usedFoeDebuffs.length && (
               <div className="hi-detail__debuffs hi-note">
                 技に影響する敵のデバフ
-                <EffectIcons marks={effects.usedFoeDebuffs} onPick={onPick} />
+                <EffectIcons
+                  title="技に影響する敵のデバフ"
+                  marks={effects.usedFoeDebuffs}
+                  onOpen={onOpenStatuses}
+                />
               </div>
             )}
             {result?.log.map(
