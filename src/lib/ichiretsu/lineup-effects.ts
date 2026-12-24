@@ -1,6 +1,7 @@
 import {
   type ActionEffects,
   FOE,
+  type Op,
   type StatusAmounts,
   type Team,
   type TurnLog,
@@ -22,6 +23,17 @@ export type CardEffects = {
 // Enemy buffs belong under their holder, outside grant flags and range lines.
 export const isEnemyBuff = (team: Team, id: StatusId) =>
   team === FOE && statuses[id].kind === 'buff'
+
+/** The statuses a skill itself gives or doubles. An action can also raise others, by extending,
+ * copying or stealing whatever is there, and those say nothing about who is acting. */
+export function ownStatuses(ops: Op[]): StatusId[] {
+  return ops.flatMap((op) => {
+    if (op.do === 'give') return op.status
+    if (op.do === 'double') return op.statuses
+    if (op.do === 'if') return [...ownStatuses(op.then), ...ownStatuses(op.else)]
+    return []
+  })
+}
 
 // Only allies reserve combo and one-shot boosts for the action that uses them.
 // The enemy shows everything it holds, including buffs stolen from the party.

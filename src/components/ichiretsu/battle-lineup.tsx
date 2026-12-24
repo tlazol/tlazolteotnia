@@ -17,7 +17,7 @@ import { EffectStrip, effectsText } from './lineup-effects'
 import { FoeSprite, Sprite } from './sprite'
 import type { BattleModel } from './use-battle'
 
-type Drag = { id: string; x: number; y: number; target: DropTarget | null }
+type Drag = { id: string; x: number; y: number; target: DropTarget | null; removing: boolean }
 type LineupModel = Pick<
   BattleModel,
   'order' | 'state' | 'mode' | 'cards' | 'active' | 'setRound' | 'skip'
@@ -37,6 +37,7 @@ type CardsProps = CardControls & {
   cards: LineupCard[]
   active?: ActionCard
   order: string[]
+  picking: boolean
   phase: BattleModel['state']['phase']
 }
 
@@ -150,6 +151,7 @@ export function BattleLineup({
           selected={selected}
           active={active}
           order={order}
+          picking={picking}
           phase={phase}
           change={change}
           setPanel={setPanel}
@@ -178,13 +180,20 @@ export function BattleLineup({
       </section>
       {/* The floating sprite must sit above the inspector, outside the isolated card grid. */}
       {drag ? (
-        <div
-          className="hi-ghost"
-          style={{ left: `clamp(34px, ${drag.x}px, 100% - 34px)`, top: drag.y }}
-          aria-hidden="true"
-        >
-          <Sprite id={drag.id} />
-        </div>
+        <>
+          {drag.removing && <div className="hi-removal" aria-hidden="true" />}
+          <div
+            className="hi-ghost"
+            style={{
+              left: `clamp(34px, ${drag.x}px, 100% - 34px)`,
+              top: `max(130px, ${drag.y}px)`
+            }}
+            aria-hidden="true"
+          >
+            <Sprite id={drag.id} />
+            {drag.removing && <b>外す</b>}
+          </div>
+        </>
       ) : null}
     </>
   )
@@ -202,6 +211,7 @@ const Cards = memo(function Cards({
   selected,
   active,
   order,
+  picking,
   phase,
   change,
   setPanel
@@ -242,11 +252,15 @@ const Cards = memo(function Cards({
     )
     const target = dropTarget(slots, order.length, x, y)
     const moved = target && dropIndex(from, target) !== from
+    // A fixed party has no bench to go to. The heading above the cards absorbs small overshoots.
+    const top = event.currentTarget.closest('.hi-lineup')?.getBoundingClientRect().top ?? 0
+    const removing = picking && !target && y < top
     if (event.type === 'pointerup') {
       setDrag(null)
-      if (moved) change(reorder(order, from, target))
+      if (removing) change(order.filter((member) => member !== id))
+      else if (moved) change(reorder(order, from, target))
     } else {
-      setDrag({ id, x, y, target: moved ? target : null })
+      setDrag({ id, x, y, target: moved ? target : null, removing })
     }
   }
 
@@ -279,7 +293,7 @@ const Cards = memo(function Cards({
               {move.act.name}
             </span>
           </span>
-          <EffectStrip card={action} selected={selected?.effects} showGrant />
+          <EffectStrip card={action} selected={selected?.effects} ops={move.act.ops} />
         </button>
       </li>
     )
@@ -323,7 +337,11 @@ const Cards = memo(function Cards({
             </span>
             {dealt ? <span className="hi-card__dealt">{dealt}</span> : null}
           </span>
-          <EffectStrip card={action} selected={selected?.effects} showGrant={!dealt} />
+          <EffectStrip
+            card={action}
+            selected={selected?.effects}
+            ops={dealt ? undefined : member.ops}
+          />
         </button>
       </li>
     )
