@@ -8,7 +8,7 @@ import { StatusIcon } from './icon'
 import { FoeSprite, Sprite } from './sprite'
 
 const families: StatusFamily[] = ['攻撃', '守り', '属性', '継続', '行動', '仕掛け']
-const meaning = { turn: '残りターン数', use: '残り回数', stack: '強さ' }
+const meaning = { turn: '残りターン数', use: '残り回数' }
 const byFamily = families.map((family) => ({
   name: family,
   entries: statusIds
@@ -66,7 +66,7 @@ const rules = [
   ],
   [
     '印の数字',
-    '数字は残りターン数、残り回数、強さのいずれか。同じバフやデバフを重ねると数字が増える。延長できるのは残りターン数があるものだけ。味方のバフでは1ターンを1人分と数える。'
+    '数字は残りターン数、残り回数、毒や障壁などの数のいずれか。同じバフやデバフを重ねると数字が増える。延長できるのは残りターン数があるものだけ。味方のバフでは1ターンを1人分と数える。'
   ],
   [
     'ダメージ',
@@ -172,7 +172,8 @@ function Index({ groups }: { groups: typeof byFamily | typeof byRole }) {
               <div>
                 <h2>{selected.name}</h2>
                 <small>
-                  {statusKindNames[selected.kind]}　数字は{meaning[selected.decay]}
+                  {statusKindNames[selected.kind]}　数字は
+                  {selected.decay === 'stack' ? `${selected.name}の数` : meaning[selected.decay]}
                 </small>
                 <p>{selected.text}</p>
               </div>
