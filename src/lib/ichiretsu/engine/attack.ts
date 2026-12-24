@@ -15,6 +15,7 @@ import {
   type Op,
   opposite,
   type Scale,
+  sideNames,
   type Team
 } from './model.ts'
 import type { BattleState } from './state.ts'
@@ -213,14 +214,15 @@ function shotDamage(state: BattleState, attack: Attack, terms?: string[]) {
 
   apply(target, I.vulnerable, 2)
   if (target !== team && state.active(target, I.berserk))
-    multiply(2, `相手の${statuses.berserk.name}`)
+    multiply(2, `${sideNames[target]}の${statuses.berserk.name}`)
   if (element) apply(target, I.expose, 2)
   if (element === 'bolt') apply(target, I.wet, 2)
   if (element === 'fire') apply(target, I.wet, 0.5)
   if (weakness && state.spend(target, I[weakness])) multiply(3, statuses[weakness].name)
   if (physical && state.spend(target, I.brittle)) multiply(2, statuses.brittle.name)
   if (element === 'holy') apply(target, I.undead, 2)
-  if (physical && state.active(target, I.mini)) multiply(2, `相手の${statuses.mini.name}`)
+  if (physical && state.active(target, I.mini))
+    multiply(2, `${sideNames[target]}の${statuses.mini.name}`)
   if (physical) apply(target, I.freeze, 2)
   apply(target, I.sleep, 2)
   apply(target, I.petrify, 0.5)

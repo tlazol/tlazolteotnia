@@ -73,6 +73,8 @@ export type Battle = {
 export type Team = 0 | 1
 export const US = 0
 export const FOE = 1
+/** What the battle record calls each side. */
+export const sideNames = ['味方', '敵'] as const
 
 export type StatusAmounts = Partial<Record<StatusId, number>>
 export type Snapshot = {

@@ -11,6 +11,7 @@ import {
   turnLines
 } from '#/lib/ichiretsu/describe'
 import { FOE, simulate, US } from '#/lib/ichiretsu/engine'
+import { stages } from '#/lib/ichiretsu/stages'
 import { gain, getUnit, heal, hit, inflict } from '#/lib/ichiretsu/units'
 
 describe('ichiretsu descriptions', () => {
@@ -23,7 +24,7 @@ describe('ichiretsu descriptions', () => {
     expect(skill('beekeeper')).toBe('敵に毒3と出血3を順に付与')
     expect(skillText([inflict('bleed', 5), inflict('poison', 3)])).toBe('敵に出血5と毒3を順に付与')
     expect(enemyActText([inflict('weak', 4), inflict('vulnerable', 4), inflict('sunder', 6)])).toBe(
-      '味方に「脱力」と「脆弱」を順にかける（各4ターン）。味方に鎧くだき6のデバフを付与'
+      '相手に「脱力」と「脆弱」を順にかける（各4ターン）。相手に鎧くだき6のデバフを付与'
     )
     expect(skill('pharmacist')).toBe('敵の毒、猛毒、出血を2倍にする（増加量はそれぞれ最大12）')
     expect(skill('gasman')).toBe('敵の毒をすべて消費し、1つにつき4ダメージを与える')
@@ -31,7 +32,7 @@ describe('ichiretsu descriptions', () => {
 
   it('keeps ailment grants short and shows turns and uses in the glossary', () => {
     expect(skill('hypnotist')).toBe('敵に眠り3を付与')
-    expect(enemyActText([inflict('sleep', 4)])).toBe('味方に眠り4を付与')
+    expect(enemyActText([inflict('sleep', 4)])).toBe('相手に眠り4を付与')
     expect(skill('clown')).toBe('敵に混乱1を付与')
     expect(skill('witch')).toBe('敵にカエル1と毒2を順に付与')
     expect(skillText([inflict('sleep', 3), inflict('weak', 3)])).toBe(
@@ -59,13 +60,38 @@ describe('ichiretsu descriptions', () => {
     ])
   })
 
-  it('explains doom only for the side that has it', () => {
+  it('explains doom and stop only for the side that has them', () => {
     expect(skillGlossary(getUnit('reaper').ops, US)[0].text).toBe(
-      '残りターン数が0になると、敵は残りHPの半分を失う'
+      '残りターン数が0になると、残りHPの半分を失う'
     )
-    expect(statusText({ id: 'doom', team: US })).toBe(
-      '残りターン数が0になると、味方はHPをすべて失う'
+    expect(statusText({ id: 'doom', team: US })).toBe('残りターン数が0になると、HPをすべて失う')
+    expect(statusText({ id: 'stop', team: FOE })).toContain('次の行動までのカウントも止まる')
+    expect(statusText({ id: 'stop', team: US })).not.toContain('次の行動')
+  })
+
+  it('names the other side in a status the way the skill above it does', () => {
+    const glossary = (id: string) => skillGlossary(getUnit(id).ops, US)[0].text
+    expect(glossary('toxicologist')).toBe('攻撃が1発当たるたびに敵の毒が2増える')
+    expect(glossary('gardener')).toBe('毎ターン、6ダメージを受け、味方のHPが6回復する')
+    expect(skillGlossary([gain('thorns', 3)], FOE)[0].text).toBe(
+      '物理攻撃を1発受けるたび、相手にとげの数と同じダメージ'
     )
+    expect(skillGlossary([inflict('leech', 3)], FOE)[0].text).toBe(
+      '毎ターン、6ダメージを受け、技の使い手のHPが6回復する'
+    )
+    // A status opened from the field is titled 敵 or 味方, so its text uses the same names.
+    expect(statusText({ id: 'thorns', team: FOE })).toBe(
+      '物理攻撃を1発受けるたび、味方にとげの数と同じダメージ'
+    )
+  })
+
+  it("never calls either side 敵 or 味方 on an enemy's page", () => {
+    const acts = stages.flatMap(({ battle }) => battle.forms.flatMap((form) => form.acts))
+    const texts = acts.flatMap(({ ops }) => [
+      enemyActText(ops),
+      ...skillGlossary(ops, FOE).map((entry) => entry.text)
+    ])
+    expect(texts.filter((text) => /敵|味方/.test(text))).toEqual([])
   })
 
   it('shows damage per hit, the repeat count only for multiple hits, and attack types', () => {
@@ -97,7 +123,7 @@ describe('ichiretsu descriptions', () => {
     expect(skill('pirate')).toBe('6ダメージ（物理）。味方のバフ1種類につき＋4ダメージ')
     expect(skill('saint')).toBe('味方のデバフをすべて解除する。味方のHPを10回復する')
     const act = { name: '夜風', wait: 1, magic: true, ops: [{ do: 'dispel' } as const] }
-    expect(enemyActText(act.ops)).toBe('味方のバフをすべて解除する')
+    expect(enemyActText(act.ops)).toBe('相手のバフをすべて解除する')
     const { log } = simulate(
       { hp: 10, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 10, acts: [act] }] },
       [getUnit('saint')],
@@ -108,13 +134,13 @@ describe('ichiretsu descriptions', () => {
     ).toEqual(['デバフをすべて解除', 'バフをすべて解除'])
   })
 
-  it('keeps the player perspective and distinguishes turns, uses and strength', () => {
+  it('tells a skill from its user and distinguishes turns, uses and strength', () => {
     const ops = [heal(6), gain('guard', 3), gain('evade', 2), inflict('poison', 5)]
     expect(skillText(ops)).toBe(
       '味方のHPを6回復する。味方に「守備アップ」をかける（次の3人まで）。味方に「回避」を2回分付与する。敵に毒5を付与'
     )
     expect(enemyActText(ops)).toBe(
-      '敵のHPを6回復する。敵に3ターンの「守備アップ」をかける。敵に「回避」を2回分付与する。味方に毒5を付与'
+      '自分のHPを6回復する。自分に3ターンの「守備アップ」をかける。自分に「回避」を2回分付与する。相手に毒5を付与'
     )
   })
 
@@ -124,7 +150,7 @@ describe('ichiretsu descriptions', () => {
     expect(skill('mentor')).toBe('次の攻撃のダメージが3倍になる')
     expect(skill('hydromancer')).toBe('味方のHPを6回復する。敵に4ターンの「水ぬれ」をかける')
     expect(skill('mercenary')).toBe('22ダメージ（物理）。味方に2ターンの「脱力」をかける')
-    expect(enemyActText([inflict('weak', 3)])).toBe('味方に3ターンの「脱力」をかける')
+    expect(enemyActText([inflict('weak', 3)])).toBe('相手に3ターンの「脱力」をかける')
   })
 
   it('includes the current ally in remaining counts and preserves uses and stacks', () => {
@@ -169,5 +195,17 @@ describe('ichiretsu descriptions', () => {
       '敵に12ダメージ（威力4、ためる×3）',
       '敵に1ダメージ（威力5）'
     ])
+  })
+
+  it("names the target in the battle record when a modifier could be either side's", () => {
+    const act = { name: '体当たり', wait: 1, magic: false, ops: [hit(5)] }
+    const { log } = simulate(
+      { hp: 50, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 50, acts: [act] }] },
+      [{ magic: false, ops: [gain('berserk', 3)] }],
+      true
+    )
+    expect(turnLines(log[0].events, []).map(({ text }) => text)).toContain(
+      '味方に10ダメージ（威力5、味方の狂化×2）'
+    )
   })
 })

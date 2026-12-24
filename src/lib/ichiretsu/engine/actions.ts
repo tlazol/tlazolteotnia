@@ -1,6 +1,15 @@
 import { FROG_DAMAGE, statusIndex as I, opposites, statuses, statusIds } from '../statuses.ts'
 import { attack } from './attack.ts'
-import { type Condition, FOE, type Op, opposite, type Skill, type Team, US } from './model.ts'
+import {
+  type Condition,
+  FOE,
+  type Op,
+  opposite,
+  type Skill,
+  sideNames,
+  type Team,
+  US
+} from './model.ts'
 import type { BattleState } from './state.ts'
 import { BUFFS, DEBUFFS, isDebuff } from './status-set.ts'
 import { advanceStatuses } from './time.ts'
@@ -171,7 +180,12 @@ export function act(state: BattleState, team: Team, skill: Skill) {
     let as = team
     if (state.spend(team, I.charm)) {
       as = opposite(team)
-      state.record?.say({ type: 'note', team, by: 'charm', text: '魅了で相手の技として発動' })
+      state.record?.say({
+        type: 'note',
+        team,
+        by: 'charm',
+        text: `魅了で${sideNames[as]}の技として発動`
+      })
     }
     run(state, as, ops)
     if (team === US) {

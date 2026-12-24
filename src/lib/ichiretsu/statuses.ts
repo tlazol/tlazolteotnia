@@ -11,6 +11,7 @@ type StatusSpec = {
   kind: StatusKind
   decay: Decay
   family: StatusFamily
+  /** Told by the side that has it. 相手 is the other side; `statusText` names it when known. */
   text: string
 }
 
@@ -196,13 +197,13 @@ const table = {
   ),
   paralyze: s('まひ', 'debuff', 'turn', '行動', '行動できない'),
   petrify: s('石化', 'debuff', 'turn', '行動', '行動できない。攻撃で受けるダメージは半分になる'),
-  confuse: s('混乱', 'debuff', 'use', '行動', '次の攻撃で自分を攻撃する'),
+  confuse: s('混乱', 'debuff', 'use', '行動', '次の攻撃で自分自身を攻撃する'),
   charm: s(
     '魅了',
     'debuff',
     'use',
     '行動',
-    '次の技を相手のために使う。攻撃やデバフは自分に、回復やバフは相手にかかる'
+    '次の技を相手のために使う。攻撃やデバフは自分自身に、回復やバフは相手にかかる'
   ),
   silence: s('沈黙', 'debuff', 'turn', '行動', '魔法を使えない'),
   frog: s(

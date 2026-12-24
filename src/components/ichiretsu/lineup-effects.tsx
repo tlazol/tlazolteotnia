@@ -1,11 +1,10 @@
 import { remainingText, type StatusValue } from '#/lib/ichiretsu/describe'
-import { FOE, type Team } from '#/lib/ichiretsu/engine'
+import { sideNames } from '#/lib/ichiretsu/engine'
 import { type CardEffects, isEnemyBuff, type Mark, onlyOnUse } from '#/lib/ichiretsu/lineup-effects'
 import { statuses } from '#/lib/ichiretsu/statuses'
 import { StatusIcon } from './icon'
 
-const side = (team: Team) => (team === FOE ? '敵' : '味方')
-const label = ({ team, id }: StatusValue) => `${side(team)}の${statuses[id].name}`
+const label = ({ team, id }: StatusValue) => `${sideNames[team]}の${statuses[id].name}`
 
 export function markLabel(mark: StatusValue) {
   return `${label(mark)} ${remainingText(mark.team, mark.id, mark.n)}`

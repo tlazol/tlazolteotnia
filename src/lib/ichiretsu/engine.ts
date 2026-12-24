@@ -31,6 +31,7 @@ export {
   type Skill,
   type Snapshot,
   type StatusAmounts,
+  sideNames,
   type Target,
   type Team,
   type TurnLog,

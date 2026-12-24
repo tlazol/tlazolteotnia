@@ -90,6 +90,7 @@ npx wrangler secret put ISLAND_COOKIE_SECRET
 - `playback.ts` が実戦のログを順に再生する。命中時に HP・状態・効果音を同期させ、勝利演出中にスキップしても記録の更新と勝利音は一度ずつにする。WebGL が使えない場合も同じログで進む。
 - `save.ts` がブラウザの保存形式と共有リンクの符号化を扱い、`navigation.ts` が URL と進行状況から画面を決める。面を開くときは共有リンク、保存済みの編成、初期配置の順で使える編成を探す。
 - 状態は `statuses.ts`、200 人の技は `units.ts`、面は `stages.ts`。技の説明文は `describe.ts` がデータから作るので、手で書かない。
+- 説明文では、技の使い手から見た呼び方を使う。味方の技は「味方」と「敵」、敵の技と「敵の情報」は「自分」と「相手」。`statuses.ts` の説明は、その状態にかかっている側を主語とし、主語は書かない。反対側は「相手」と書けば、`statusText` が表示する場所に合わせて言い換える。戦闘記録と、バフ・デバフを選んで開く窓は、どちらの側でも「味方」と「敵」で書く。
 - 味方の絵は `unit-art.ts` が実行時に描く。画像ファイルはない。
 - 敵の絵は `scripts/ichiretsu-foes/` の立体を光で照らし、少ない色数のドット絵に焼いた PNG（`src/lib/ichiretsu/foes/`）。形は `beasts.ts`、`fiends.ts`、`spiders.ts`、`wilds.ts`、`fortress.ts`、`heavens.ts`、質感と体の部品は `kit.ts`、描画は `sculpt.ts` にある。変えたら `npm run ichiretsu:foes -- ogre dragon` のように名前を渡して焼き直し、PNG もコミットする（名前を省くと全部、4 コアで 18 分ほど）。PNG を手で描き直さない。既存ゲームの絵は写さない。
 - 味方は島の住民と同じ描き方にそろえる（2 頭身、点の目、平塗りに影 1 色、暗い縁取り 1 本）。頭と体の比率は `island-residents.ts` に合わせてある。見た目は `units.ts` に「髪型 帽子 持ち物 服 髪色 主色 副色 肌」の順で書く。

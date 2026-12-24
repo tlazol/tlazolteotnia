@@ -5,6 +5,7 @@ import {
   FOE,
   type Op,
   type Scale,
+  sideNames,
   type Team,
   US
 } from './engine.ts'
@@ -14,11 +15,12 @@ import { amountText, type StatusId, statuses } from './statuses.ts'
 // Skill text is generated from the same data the engine runs, so it cannot drift from
 // what a skill really does.
 
-// Everything is told from the player's side, whoever is acting.
-type Voice = { own: string; foe: string }
-const ally: Voice = { own: '味方', foe: '敵' }
-const enemy: Voice = { own: '敵', foe: '味方' }
-const sides = [ally.own, enemy.own]
+// A skill is told by whoever uses it: on an enemy's page, 敵 would read as the enemy's own foe.
+// The party shares its HP and statuses, so an ally says 味方 where an enemy says 自分.
+// `giver` is the user as seen from a debuff it inflicts. There 自分 would mean the victim.
+type Voice = { own: string; foe: string; giver: string }
+const ally: Voice = { own: '味方', foe: '敵', giver: '味方' }
+const enemy: Voice = { own: '自分', foe: '相手', giver: '技の使い手' }
 
 function scaleText(scale: Scale, { own, foe }: Voice, multiple: boolean) {
   const basis = {
@@ -118,7 +120,7 @@ function opText(op: Op, voice: Voice): string {
     case 'flip':
       return `${voice.foe}のバフとデバフを対になるもの同士で入れ替える`
     case 'swap':
-      return '敵と味方のバフ・デバフをすべて入れ替える'
+      return `${voice.foe}と${voice.own}のバフ・デバフをすべて入れ替える`
     case 'extend':
       return op.to === 'own'
         ? `${voice.own}のバフを${op.n}${voice === ally ? '人分' : 'ターン'}延長する`
@@ -207,8 +209,8 @@ function opsText(ops: Op[], voice: Voice): string {
 export const skillText = (ops: Op[]) => opsText(ops, ally)
 export const enemyActText = (ops: Op[]) => opsText(ops, enemy)
 
-export const foeTiming = (at: FoeTiming) =>
-  at === 'final' ? '最終ターン終了時' : `${at}番目の味方の後`
+// Only the party's cards are numbered, so the number needs no side.
+export const foeTiming = (at: FoeTiming) => (at === 'final' ? '最終ターン終了時' : `${at}番目の後`)
 
 export function foeSkill({ act, blocked }: FoeTurn) {
   if (blocked) return `${statuses[blocked].name}で行動できない`
@@ -245,11 +247,25 @@ export function mentioned(ops: Op[]): StatusId[] {
 
 export type StatusValue = { id: StatusId; team: Team; n: number }
 
-/** The amount already appears beside the name or in the skill, so the text only explains it. */
-export function statusText({ id, team }: Omit<StatusValue, 'n'>) {
-  if (id === 'doom')
-    return `残りターン数が0になると、${team === US ? '味方はHPをすべて' : '敵は残りHPの半分を'}失う`
-  return statuses[id].text
+// These work differently on each side. The codex covers both, but a known side needs only its own.
+const textBySide: Partial<Record<StatusId, Record<Team, string>>> = {
+  doom: {
+    [US]: '残りターン数が0になると、HPをすべて失う',
+    [FOE]: '残りターン数が0になると、残りHPの半分を失う'
+  },
+  stop: {
+    [US]: '他のバフ・デバフの残りターン数が減らず、毎ターンの効果も止まる',
+    [FOE]: '他のバフ・デバフの残りターン数が減らず、毎ターンの効果と次の行動までのカウントも止まる'
+  }
+}
+
+/** The amount already appears beside the name or in the skill, so the text only explains it.
+ * The unnamed subject is always the side that has the status. The other side is named as in
+ * the skills of `actor`: the player's own words, except on an enemy's page. */
+export function statusText({ id, team }: Omit<StatusValue, 'n'>, actor: Team = US) {
+  const voice = actor === US ? ally : enemy
+  const text = textBySide[id]?.[team] ?? statuses[id].text
+  return text.replaceAll('相手', team === actor ? voice.foe : voice.giver)
 }
 
 export type GlossaryEntry = { id: StatusId; text: string; amount?: string }
@@ -261,7 +277,7 @@ export function skillGlossary(ops: Op[], actor: Team): GlossaryEntry[] {
     const grant = ops.find((op) => op.do === 'give' && op.status === id)
     if (grant?.do !== 'give') return { id, text: statuses[id].text }
     const team = grant.to === 'own' ? actor : actor === US ? FOE : US
-    const text = statusText({ id, team })
+    const text = statusText({ id, team }, actor)
     if (isAilment(id) && statuses[id].decay !== 'stack')
       return { id, text, amount: amountText(id, grant.n) }
     return { id, text }
@@ -274,9 +290,9 @@ export function eventText(event: BattleEvent, formNames: string[]): string {
     case 'act':
       return event.team === 0 ? '' : `敵の技「${event.name}」`
     case 'blocked':
-      return `${sides[event.team]}は${statuses[event.by].name}で行動できない`
+      return `${sideNames[event.team]}は${statuses[event.by].name}で行動できない`
     case 'hit': {
-      const target = sides[event.team]
+      const target = sideNames[event.team]
       if (event.result === 'miss') {
         const [why] = event.terms
         if (why === '回避') return `${target}が攻撃を回避`
@@ -290,16 +306,16 @@ export function eventText(event: BattleEvent, formNames: string[]): string {
     }
     case 'hurt':
       return event.by === 'pay'
-        ? `${sides[event.team]}のHPを${event.amount}消費`
-        : `${statuses[event.by].name}で${sides[event.team]}に${event.amount}ダメージ`
+        ? `${sideNames[event.team]}のHPを${event.amount}消費`
+        : `${statuses[event.by].name}で${sideNames[event.team]}に${event.amount}ダメージ`
     case 'heal':
-      return `${sides[event.team]}のHPが${event.amount}回復`
+      return `${sideNames[event.team]}のHPが${event.amount}回復`
     case 'status':
-      return `${sides[event.team]}の${statuses[event.status].name}が${amountText(event.status, event.n)}になった`
+      return `${sideNames[event.team]}の${statuses[event.status].name}が${amountText(event.status, event.n)}になった`
     case 'resist':
-      return `${sides[event.team]}は${statuses[event.by].name}で${statuses[event.status].name}を無効化`
+      return `${sideNames[event.team]}は${statuses[event.by].name}で${statuses[event.status].name}を無効化`
     case 'note':
-      return `${sides[event.team]}　${event.text}`
+      return `${sideNames[event.team]}　${event.text}`
     case 'form':
       return `${formNames[event.form]}が出現`
   }
