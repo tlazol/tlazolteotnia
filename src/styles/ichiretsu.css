@@ -1162,6 +1162,12 @@
   overscroll-behavior: contain;
   scrollbar-color: var(--line) transparent;
 }
+/* Tight lines are shorter than their glyph boxes. Hold the overhang of the last
+   line inside the scroll area, or text that fits still scrolls by a pixel. */
+.hi-detail, .hi-info {
+  margin-bottom: -2px;
+  padding-bottom: 2px;
+}
 .hi-detail .hi-tool { margin: 0 0 10px 3px }
 .hi-opening {
   margin-bottom: 12px;
