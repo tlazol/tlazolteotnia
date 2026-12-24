@@ -185,7 +185,11 @@ function StatusPage({ id, open }: { id: StatusId; open: (unit: string) => void }
   const { name, kind, decay, text } = statuses[id]
   const users = units.filter((unit) => ownStatuses(unit.ops).includes(id))
   return (
-    <section className="hi-detail" data-kind={kind}>
+    <section
+      className="hi-detail"
+      data-kind={kind}
+      style={{ '--length': name.length } as React.CSSProperties}
+    >
       <div className="hi-detail__head">
         <div className="hi-detail__art">
           <StatusIcon id={id} />

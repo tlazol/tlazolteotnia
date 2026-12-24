@@ -220,6 +220,9 @@ export function RecordBook({
   )
 }
 
+/** So many fit on a wide screen at once, in three columns. */
+const FEW = 18
+
 export function Roster({
   pool,
   order,
@@ -278,7 +281,12 @@ export function Roster({
         ))}
       </fieldset>
       {guide}
-      <ul className="hi-draft__list" ref={list}>
+      <ul
+        className="hi-draft__list"
+        ref={list}
+        data-few={pool.length <= FEW || undefined}
+        style={{ '--rows': Math.ceil(pool.length / 3) } as React.CSSProperties}
+      >
         {pool.map((id) => {
           const unit = getUnit(id)
           if (role !== 'all' && role !== unit.role) return null

@@ -244,15 +244,13 @@ function Lobby({ save, update }: { save: Save; update: (change: Partial<Save>) =
       </div>
       <nav ref={menu} aria-label="メインメニュー">
         <a className="hi-button hi-go" href={`#${start.id}`}>
-          {cleared && upNext ? (
+          {cleared ? (
             <>
-              続きから
+              {upNext ? '続きから' : '最初の面'}
               <small>
                 <b>{start.id}</b> {start.name}
               </small>
             </>
-          ) : cleared ? (
-            '最初の面へ'
           ) : (
             'はじめる'
           )}

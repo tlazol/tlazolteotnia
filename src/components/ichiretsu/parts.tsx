@@ -130,7 +130,9 @@ export function UnitDetail({
     <section
       className="hi-detail"
       aria-live="polite"
-      style={{ '--role': roles[unit.role].color } as React.CSSProperties}
+      style={
+        { '--role': roles[unit.role].color, '--length': unit.name.length } as React.CSSProperties
+      }
     >
       <div className="hi-detail__head">
         <div className="hi-detail__art">

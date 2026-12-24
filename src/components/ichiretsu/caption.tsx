@@ -8,6 +8,7 @@ const LONG = [30, 42]
 
 /** Whoever acts cuts in from their own side of the screen: the party from the left. */
 export function Caption({ active }: { active?: ActionCard }) {
+  const name = active && actionName(active.kind === 'foe' ? active.move.act : active.unit)
   const text = active?.kind === 'foe' ? foeSkill(active.move) : active && skillText(active.unit.ops)
   const long = LONG.filter((limit) => (text?.length ?? 0) > limit).length || undefined
   return (
@@ -17,9 +18,10 @@ export function Caption({ active }: { active?: ActionCard }) {
           className="hi-cutin"
           key={`${active.kind}-${active.kind === 'foe' ? active.at : active.turn}`}
           style={
-            active.kind === 'ally'
-              ? ({ '--role': roles[active.unit.role].color } as React.CSSProperties)
-              : undefined
+            {
+              '--length': name?.length,
+              '--role': active.kind === 'ally' ? roles[active.unit.role].color : undefined
+            } as React.CSSProperties
           }
         >
           {active.kind === 'foe' ? (
@@ -31,7 +33,7 @@ export function Caption({ active }: { active?: ActionCard }) {
                 <span className="sr-only">
                   {foeTiming(active.at)}　{active.move.form.name}
                 </span>
-                <b>{actionName(active.move.act)}</b>
+                <b>{name}</b>
                 {text}
               </p>
             </>
@@ -46,7 +48,7 @@ export function Caption({ active }: { active?: ActionCard }) {
                     {active.turn}
                     <span className="sr-only">番目</span>
                   </span>
-                  {actionName(active.unit)}
+                  {name}
                 </b>
                 {text}
               </p>

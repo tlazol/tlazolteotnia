@@ -99,6 +99,8 @@
   .hi-codex__page .hi-detail__art .hi-sprite { width: round(down, var(--art, 53cqh), 26px) }
 }
 .hi-codex__page .hi-detail__art > .hi-status-icon { --badge: 31cqh; margin-bottom: -3cqh }
+/* Its frame has the color of the slab, so it hangs there as a black pennant. */
+.hi-codex__page .hi-detail[data-kind] .hi-detail__art > .hi-status-icon { --tint: var(--ink) }
 .hi-codex__page h3 { font-size: clamp(3.4rem, 9.4cqh, 10.4rem) }
 .hi-codex__page .hi-role { font-size: clamp(1.3rem, 2cqh, 1.7rem) }
 .hi-codex__page .hi-detail__skill { margin-top: 2.2cqh; font-size: clamp(1.5rem, 2.5cqh, 2.3rem) }
@@ -138,7 +140,7 @@
 @keyframes hi-slab { from { clip-path: inset(0 0 0 100%) } to { clip-path: inset(0) } }
 
 @media (max-aspect-ratio: 1/1) {
-  .hi-codex { grid-template: "top" auto "nav" 5.4rem "page" 40% "tabs" auto "list" minmax(0, 1fr) / minmax(0, 1fr) }
+  .hi-codex { grid-template: "top" auto "nav" 5.4rem "page" 43% "tabs" auto "list" minmax(0, 1fr) / minmax(0, 1fr) }
   .hi-codex > .hi-top { padding-bottom: 0 }
   .hi-codex__page { padding: 0 var(--gutter) 1rem }
   .hi-codex__page .hi-detail__head {
@@ -156,7 +158,8 @@
   }
   .hi-codex__page .hi-detail__art::before { inset: 1.4rem -100cqw 0 -6rem }
   .hi-codex__page .hi-detail__art > .hi-status-icon { --badge: 13cqh; margin: 0 1.4rem -1.4cqh 1.2rem }
-  .hi-codex__page h3 { font-size: min(5.4cqh, 11.5cqw) }
+  .hi-codex__page h3 { font-size: min(5.4cqh, 11.5cqw, var(--beside, 40cqw) / max(var(--length, 1), 3)) }
+  .hi-codex__page [data-kind] { --beside: 52cqw }
   .hi-codex__page .hi-role { color: inherit; font-size: 1.25rem }
   .hi-codex__page .hi-detail__skill { margin-top: 1.7cqh; font-size: clamp(1.4rem, 1.95cqh, 2.1rem) }
   .hi-codex__page .hi-glossary { margin-top: 1.5cqh }
@@ -174,4 +177,13 @@
   .hi-codex[data-book="rules"] .hi-codex__list { grid-template-columns: 1fr 1fr }
   [data-book="statuses"] .hi-codex__list { grid-template-columns: repeat(auto-fill, minmax(16.8rem, 1fr)) }
   [data-book="units"] .hi-codex__list { grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)) }
+}
+
+/* Low screens give the words more of the page. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .hi-codex .hi-tabs { gap: 0.4rem }
+  .hi-codex .hi-tabs button { padding: 0 1.1rem }
+  .hi-codex__page .hi-detail__art:not(.is-still) { --art: 42cqh; height: 40cqh }
+  .hi-codex__page .hi-detail__art:not(.is-still)::before { top: 13cqh }
+  .hi-codex__page .hi-detail[data-kind] .hi-detail__art > .hi-status-icon { --badge: 24cqh }
 }

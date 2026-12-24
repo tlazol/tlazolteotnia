@@ -578,15 +578,15 @@
 /* On its side a phone only has the strips left and right of the actors. */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
   /* The actors stand clear of the label, so they may come down beside it. */
-  .hi-battle { --dip: -2.4rem }
+  .hi-battle { --dip: -2.4rem; --band: max(36cqw, 27rem) }
   /* Over the enemy, and out of the way of the band. */
-  .hi-gauge.is-foe { left: 36cqw; width: 43cqw; margin: 0 }
+  .hi-gauge.is-foe { left: var(--band); width: 43cqw; margin: 0 }
   .hi-caption { top: 4.9rem }
   .hi-cutin { gap: 1.4rem; min-height: 6.8rem; padding-right: 2.4rem }
   .hi-cutin .hi-bust { width: calc(var(--gutter) + 6.6rem) }
   .hi-cutin .hi-bust .hi-sprite { width: 9.1rem; right: -0.8rem }
   .hi-cutin p { min-width: min(17rem, 20cqw); padding: 0.5rem 0 0.7rem; font-size: 1.2rem; line-height: 1.42 }
-  .hi-cutin b { font-size: 2rem }
+  .hi-cutin b, .hi-cutin p[data-long] b { font-size: min(2rem, (var(--band) - var(--gutter) - 13rem) / max(var(--length), 4)) }
   .hi-cutin p[data-long] { padding: 0.2rem 0 0.4rem; font-size: 1.1rem; line-height: 1.34 }
   [data-side="foe"] .hi-cutin { padding-right: var(--gutter) }
   [data-side="foe"] .hi-cutin .hi-bust { width: 9.6rem; margin-block: 0.3rem }

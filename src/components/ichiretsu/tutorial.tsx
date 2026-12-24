@@ -56,8 +56,11 @@ export function Coach({ spot, ...bubble }: BubbleProps & { spot: keyof typeof ta
       if (!screen || !control || !visible) return
       const from = screen.getBoundingClientRect()
       const box = control.getBoundingClientRect()
-      // The enemy stands in the middle of a wide screen, and at the edge of a narrow one.
-      const beside = target === targets.foe && box.left - from.left > BESIDE
+      // On a wide screen the enemy stands in the middle, and the commands climb the right edge.
+      const beside =
+        target === targets.foe
+          ? box.left - from.left > BESIDE
+          : target === targets.roster && from.width > from.height
       const x = beside ? box.left : box.left + box.width / 2
       const roof = target === targets.foe ? (gauge?.getBoundingClientRect().bottom ?? 0) : 0
       const y = beside
