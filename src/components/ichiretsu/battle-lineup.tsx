@@ -159,7 +159,7 @@ export function BattleLineup({
             敵の情報
           </button>
           <button type="button" className="hi-button is-quiet" onClick={() => setPanel('hint')}>
-            <Icon name="bulb" />
+            <Icon name="lantern" />
             ヒント
           </button>
           {phase === 'play' ? (

@@ -56,33 +56,32 @@
 }
 .hi-tally__total { font-size: clamp(14px, min(4.4vw, 3dvh), 26px); color: #ffe9a4 }
 .hi-tally__total::before { content: "合計 "; font-size: 0.78em; color: #fff }
-.hi-tally[data-rank="1"] { color: #ffe14f }
-.hi-tally[data-rank="2"] { color: #ffa02e }
-.hi-tally[data-rank="3"] { color: #ff5c7d }
-.hi-tally[data-rank="4"] .hi-tally__count { animation: hi-rainbow 0.9s linear infinite }
+.hi-tally[data-rank="1"] { color: var(--gold-pale) }
+.hi-tally[data-rank="2"] { color: #ffad51 }
+.hi-tally[data-rank="3"] { color: #ff7664 }
+.hi-tally[data-rank="4"] { color: #ffde87; text-shadow: 0 0 0.3em #ff4d19 }
 
 /* The party's gauge takes this corner on a phone held sideways. */
 @media (min-width: 560px) and (max-height: 620px) and (min-aspect-ratio: 3/2) {
   .hi-tally { top: auto; bottom: 4% }
 }
 
-.hi-pop.is-damage.is-huge:not(.is-ours) b {
-  animation: hi-rainbow 0.8s linear infinite;
-  animation-delay: calc(var(--i) * -0.1s);
-}
 .hi-pop.is-damage { gap: 0 }
 .hi-pop.is-damage .hi-status-icon { margin-right: 6px }
 .hi-pop.is-damage b { display: inline-block }
-@keyframes hi-rainbow {
-  0%, 100% { color: #fff36b }
-  20% { color: #ffa53d }
-  40% { color: #ff7097 }
-  60% { color: #c08bff }
-  80% { color: #7be0ff }
-}
 
-/* The card whose turn it is comes forward. */
 @media (prefers-reduced-motion: no-preference) {
+  .hi-tally[data-rank="4"] .hi-tally__count,
+  .hi-pop.is-damage.is-huge:not(.is-ours) b {
+    animation: hi-embers 1.2s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * -0.1s);
+  }
+  @keyframes hi-embers {
+    0%, 100% { color: #fff3ca }
+    30%, 70% { color: #ffbf5d }
+    50% { color: #ff8263 }
+  }
+  /* The card whose turn it is comes forward. */
   .hi-line .hi-card[data-state="acting"] {
     z-index: 1;
     animation: hi-card-up 0.34s ease-out;

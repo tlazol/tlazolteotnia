@@ -44,6 +44,7 @@ export function Victory({
   return (
     <>
       <Window title="勝利">
+        {!following && <p className="hi-dawn">万象王が倒れ、王国に朝の鐘が鳴り響いた。</p>}
         <dl className="hi-result">
           <div>
             <dt>今回</dt>

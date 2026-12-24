@@ -10,16 +10,16 @@ import {
   type Vector3
 } from 'three'
 import { textureOf } from './pixel-texture.client.ts'
-import { mix, Pixels, type Rgb, ramp, rgb } from './pixels.ts'
+import { mix, Pixels, ramp, rgb } from './pixels.ts'
 
 type Tile = { top: string; side: string; accent: string; edge: string }
-// Meadow, mossy forest, underground labyrinth, dragon keep, celestial throne.
+// Castle road at dusk, misty forest, candlelit crypt, dragon keep, star throne.
 const themes: Tile[] = [
-  { top: '7fae56', side: '8a6440', accent: '96c264', edge: '5f8f48' },
-  { top: '8a917c', side: '5d6358', accent: '74805f', edge: '667a50' },
-  { top: '54799b', side: '29405b', accent: '6b9ec3', edge: '345779' },
-  { top: '746782', side: '393156', accent: '967785', edge: '594062' },
-  { top: '957ec6', side: '4b4181', accent: 'd9cbfc', edge: 'd9ac55' }
+  { top: '686681', side: '413d53', accent: 'd98b5e', edge: '555169' },
+  { top: '4d726e', side: '30434c', accent: '98b989', edge: '435e58' },
+  { top: '786e69', side: '463d43', accent: 'e3a85d', edge: '5e5354' },
+  { top: '805963', side: '4b313a', accent: 'ee7044', edge: '643f49' },
+  { top: '736690', side: '42375b', accent: 'e7bc81', edge: '60517c' }
 ]
 
 const RUBBLE = 150
@@ -226,16 +226,27 @@ function noise(x: number, y: number) {
 function paintTile(top: string, accent: string, theme: number, variant: number) {
   const p = new Pixels(16, 16)
   const r = ramp(top)
-  const a = ramp(accent)
+  const light = rgb(accent)
+  const stone = variant ? mix(r[2], r[1], 0.45) : r[2]
   for (let y = 0; y < 16; y++)
     for (let x = 0; x < 16; x++) {
       const n = noise(x + variant * 31, y + theme * 17)
-      let c: Rgb = n > 0.86 ? a[2] : n < 0.1 ? mix(r[2], r[1], 0.5) : r[2]
-      if (theme === 0 && variant && n > 0.94) c = rgb('f7e27a')
-      if (theme === 4) c = mix(r[2], a[3], n * 0.35)
-      if (theme !== 0 && (x === 0 || y === 0)) c = mix(r[1], r[2], 0.35)
+      // Chipped flagstones catch the chapter's light along their raised edges.
+      let c = n < 0.12 ? r[1] : n > 0.88 ? mix(stone, r[3], 0.23) : stone
+      if (x === 0 || y === 0 || (x === 1 && y === 1)) c = r[0]
+      else if (x === 1 || y === 1) c = mix(stone, light, n * (variant ? 0.62 : 0.36))
+      else if (theme === 1 && Math.min(x, y) < 5 && n > 0.72) c = mix(stone, light, 0.55)
       p.set(x, y, c)
     }
+  if (variant && theme === 4) {
+    const gold = mix(stone, light, 0.65)
+    p.stamp(5, 5, ['   +', '   +', '  + +', '++   ++', '  + +', '   +', '   +'], { '+': gold })
+  } else if (variant) {
+    const crack = theme === 3 ? mix(stone, light, 0.8) : r[0]
+    p.line(10, 1, 7, 4, crack)
+    p.line(7, 4, 9, 5, crack)
+    p.line(9, 5, 7, 8, crack)
+  }
   return p
 }
 
@@ -246,9 +257,9 @@ function paintSide(color: string, shade: number) {
     for (let x = 0; x < 16; x++) {
       const n = noise(x, y + 5)
       const depth = Math.min(1, (y / 44) ** 1.5)
-      const base =
-        n > 0.82 ? r[3] : (x + Math.floor(y / 6) * 5) % 16 === 0 || y % 6 === 5 ? r[1] : r[2]
-      p.set(x, y, mix(mix(base, [16, 30, 44], shade), [15, 46, 39], depth))
+      const joint = (x + Math.floor(y / 6) * 5) % 16 === 0 || y % 6 === 5
+      const base = joint ? r[0] : n > 0.86 ? mix(r[2], r[3], 0.28) : r[2]
+      p.set(x, y, mix(mix(base, [20, 17, 35], shade), [12, 12, 24], depth))
     }
   return p
 }

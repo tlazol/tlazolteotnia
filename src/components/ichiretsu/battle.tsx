@@ -133,7 +133,7 @@ export function BattleScreen(props: BattleProps) {
         <Coach spot={step.id} text={step.text} close={() => finish(step.id)} />
       )}
 
-      {panel === 'foe' && <FoeInfo battle={stage.battle} initial={hud.form} close={close} />}
+      {panel === 'foe' && <FoeInfo stage={stage} initial={hud.form} close={close} />}
       {panel === 'hint' && (
         <Window title="ヒント" close={close}>
           <p>{stage.hint}</p>

@@ -3,7 +3,7 @@
   display: grid;
   justify-items: center;
   align-items: center;
-  grid-template-rows: 10fr auto 5fr auto 19fr;
+  grid-template-rows: 9fr auto 5fr auto 19fr;
   text-align: center;
   --road: clamp(30px, 7.5dvh, 68px);
 }
@@ -13,70 +13,47 @@
   left: max(12px, env(safe-area-inset-left));
   padding: 5px 12px;
   font-size: 13px;
-  color: white;
-  background: #062455c9;
-  border: 1px solid #ffe7a0;
-  border-radius: 3px;
+  color: var(--paper);
+  background: #120f17d9;
+  border: 1px solid var(--line);
 }
-.hi .hi-home:hover { background: var(--panel) }
+.hi .hi-home:hover { background: var(--panel); border-color: var(--gold) }
 .hi-title {
   grid-row: 2;
-  width: min(62vw, 98dvh, 1040px);
-  filter: drop-shadow(0 4px 0 #061c4d55) drop-shadow(0 5px 7px #09285754);
+  width: min(47.5vw, 98dvh, 1040px);
+  filter: drop-shadow(0 3px 0 #0b060bcc) drop-shadow(0 3px 8px #08060c);
 }
 .hi-title h1 {
-  aspect-ratio: 900 / 276;
+  aspect-ratio: 940 / 306;
   background: url("./ichiretsu-logo.svg") no-repeat center / contain;
 }
 .hi-title p {
-  position: relative;
-  width: max-content;
-  max-width: 100%;
-  margin: 0.15em auto 0;
-  padding: 0.28em 2.75em 0.35em;
-  font-size: clamp(12px, min(3.4vw, 2.3dvh), 22px);
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-shadow: 0 2px 1px #091944;
-  background: linear-gradient(90deg, #102855, #175091, #102855);
-  border-block: 2px solid var(--gold);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 1em) 50%, 100% 100%, 0 100%, 1em 50%);
+  margin: 0.22em auto 0;
+  font: 700 clamp(12px, min(3.6vw, 2.3dvh), 22px) / 1.6 var(--display);
+  letter-spacing: 0.14em;
+  color: var(--paper);
+  text-shadow: 0 0 4px #0e080a, 0 0 12px #190c10;
 }
-.hi-title p::before, .hi-title p::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 1.5em;
-  width: 0.55em;
-  height: 0.55em;
-  translate: 0 -50%;
-  rotate: 45deg;
-  background: var(--gilt);
-}
-.hi-title p::after { left: auto; right: 1.5em }
-
 .hi-menu {
   grid-row: 4;
   display: grid;
   container-type: inline-size;
-  gap: clamp(8px, 1.35dvh, 15px);
-  width: min(67vw, clamp(235px, 39dvh, 350px));
-  filter: drop-shadow(0 2px 0 #132341) drop-shadow(0 0 2px #0d1b3c) drop-shadow(0 4px 4px #0d1b3c77);
+  gap: clamp(9px, 1.5dvh, 16px);
+  width: min(67vw, clamp(235px, 40dvh, 360px));
+  filter: drop-shadow(0 2px 1px #0e090e) drop-shadow(0 4px 7px #0a060c99);
 }
 .hi-menu a {
-  --cut: 12px;
-  --face: linear-gradient(#2d6493, #143765 48%, #102855 50%, #1e497a);
-  --edge: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
+  --face: var(--steel-face);
+  --edge: polygon(0 50%, 4% 18%, 5% 18%, 6.5% 0, 93.5% 0, 95% 18%, 96% 18%, 100% 50%, 96% 82%, 95% 82%, 93.5% 100%, 6.5% 100%, 5% 82%, 4% 82%);
   isolation: isolate;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: clamp(42px, 7dvh, 67px);
-  font-size: clamp(16px, min(2.45dvh, 8cqw), 23px);
-  font-weight: 700;
-  color: white;
-  text-shadow: 0 2px 1px #101434;
+  font: 800 clamp(16px, min(2.5dvh, 8cqw), 23px) / 1.2 var(--display);
+  color: var(--paper);
+  text-shadow: 0 2px 2px #100810;
   padding-left: 0.8em;
   letter-spacing: 0.08em;
   background: var(--gilt);
@@ -86,47 +63,50 @@
 .hi-menu a::before {
   content: "";
   position: absolute;
-  inset: 3px 4px;
+  inset: 2px 3px;
   z-index: -1;
   clip-path: var(--edge);
   background: var(--face);
-  border-block: 1px solid #fffbca77;
+  border-block: 1px solid #100910;
+  box-shadow: inset 0 0 0 2px #161018, inset 0 0 0 3px #d3ac6a66;
 }
 .hi-menu a::after {
   content: "";
   position: absolute;
-  right: 10%;
-  width: 0.42em;
-  aspect-ratio: 1;
-  rotate: 45deg;
+  right: 8%;
+  width: 9%;
+  height: 38%;
   background: var(--gilt);
-  box-shadow: 0 0 0 2px #09183166;
+  clip-path: polygon(0 50%, 48% 43%, 65% 20%, 73% 37%, 80% 0, 100% 50%, 80% 100%, 73% 63%, 65% 80%, 48% 57%);
 }
 .hi-menu .hi-icon {
   position: absolute;
-  left: 13%;
-  width: 1.4em;
-  height: 1.4em;
-  filter: drop-shadow(1px 2px #291e38);
+  left: 12%;
+  width: 1.35em;
+  height: 1.35em;
+  filter: drop-shadow(1px 2px #130d15);
 }
 .hi-menu small {
   font-size: 0.78em;
   margin-left: 0.45em;
 }
 .hi-menu a:first-child {
-  --face: linear-gradient(#f57151, #d63633 48%, #ad1d32 50%, #d73a34);
-  font-size: clamp(18px, min(2.8dvh, 8.8cqw), 26px);
+  --face: var(--banner);
+  font-size: clamp(18px, min(2.85dvh, 8.8cqw), 26px);
 }
-.hi-menu a:is(:focus-visible, :hover) {
-  background: #fffde1;
-  --face: linear-gradient(#fffdb5, #ffce56 48%, #ffb43a 50%, #ffdc66);
+.hi-menu a:hover {
+  background: var(--gold-pale);
+  --face: linear-gradient(95deg, #412024, #a33331, #521826);
+  color: #fff9dc;
+}
+.hi-menu a:focus-visible {
+  --face: var(--gold-face);
   color: var(--ink);
-  text-shadow: 0 1px white;
+  text-shadow: none;
+  background: var(--paper);
 }
-.hi-menu a:is(:focus-visible, :hover)::after {
-  background: var(--ink);
-  box-shadow: none;
-}
+.hi-menu a:focus-visible::after { background: var(--ink) }
+.hi-menu a:is(:focus-visible, :hover)::before { inset: 3px 5px }
 .hi-menu a:active { translate: 0 2px }
 
 /* Their shoes land one sprite pixel above the bottom of the canvas. */
@@ -165,9 +145,11 @@
   gap: 0.4em;
   padding-top: 3px;
   z-index: -1;
-  background: linear-gradient(#254570, #091f42 70%);
-  border-top: 3px solid #ffdc81;
-  box-shadow: inset 0 3px #574535, inset 0 5px #8295a5;
+  background: linear-gradient(#251e24f5, #0b0911);
+  border-top: 2px solid var(--gold);
+  box-shadow: inset 0 3px var(--deep), inset 0 4px #8b724e;
+  font-family: var(--display);
+  font-weight: 700;
   font-size: clamp(12px, 1.95dvh, 18px);
   letter-spacing: 0.075em;
   color: var(--paper);
@@ -183,12 +165,12 @@
 }
 .hi-progress::after { scale: -1 1 }
 
-@media (max-aspect-ratio: 1) {
-  .hi-title { width: 92vw }
-  .hi-lobby { grid-template-rows: 14fr auto 11fr auto 21fr }
+@media (max-aspect-ratio: 5/4) {
+  .hi-title { width: min(94vw, 70dvh) }
+  .hi-lobby { grid-template-rows: 16fr auto 5fr auto 19fr }
 }
 @media (max-aspect-ratio: 2/3) {
-  .hi-lobby { grid-template-rows: 14fr auto 15fr auto 23fr }
+  .hi-lobby { grid-template-rows: 19fr auto 8fr auto 21fr }
   .hi-menu { width: min(66vw, 310px) }
 }
 @media (max-width: 380px) {

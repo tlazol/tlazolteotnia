@@ -14,7 +14,7 @@
   width: var(--badge, 22px);
   height: var(--badge, 22px);
   image-rendering: pixelated;
-  background: #09152c;
+  background: var(--deep);
   border: 1px solid var(--tint);
   border-radius: 26% 26% 1px 1px;
   box-shadow: 0 0 0 1px var(--deep), 0 2px 0 var(--deep);
@@ -35,7 +35,7 @@
   top: 0;
   right: 0;
   display: flex;
-  filter: drop-shadow(0 1px 0 #07132dbb);
+  filter: drop-shadow(0 1px 0 #0d0a11bb);
 }
 .hi-grant .hi-status-icon {
   width: calc(var(--badge) + 5px);

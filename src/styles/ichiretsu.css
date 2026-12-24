@@ -6,22 +6,23 @@
 @import "./ichiretsu-burst.css";
 
 .hi {
-  --deep: #08182f;
-  --panel: #112e54;
-  --lift: #215885;
-  --line: #6084a9;
-  --paper: #fff9e6;
-  --gold: #ffca5e;
-  --gold-pale: #ffeaa8;
-  --soft: #c3d9ee;
-  --ink: #14203b;
-  --danger: #ff7162;
-  --gilt: linear-gradient(#fffbd9, #ffcf65 45%, #b66526 60%, #ffdc7a);
-  --blue-face: linear-gradient(#285581, #143863 50%, #102a50 51%, #1a3e68);
-  --gold-face: linear-gradient(#ffefaa, #ffd76b 50%, #ffbf45 51%, #ffcf66);
+  --deep: #0e0e16;
+  --panel: #1c1b24;
+  --lift: #36313b;
+  --line: #857056;
+  --paper: #f8edd6;
+  --gold: #dab477;
+  --gold-pale: #ffe2a6;
+  --soft: #d3c7b9;
+  --ink: #221811;
+  --danger: #ff9384;
+  --gilt: linear-gradient(#ffedb7, #bb8956 37%, #82552e 65%, #f3d296);
+  --steel-face: linear-gradient(170deg, #39353d, #211f29 48%, #15141c);
+  --gold-face: linear-gradient(#f9e1ac, #dec08b 60%, #ce9f61);
+  --banner: linear-gradient(105deg, #45131e, #8b2933 47%, #5c1523 86%, #3b1018);
+  --display: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
   --valley: url("./ichiretsu-valley.webp");
   --chapters: url("./ichiretsu-chapters.webp");
-  --display: "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
   position: relative;
   isolation: isolate;
   height: 100vh;
@@ -45,24 +46,26 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--scenery, var(--valley) center / 100% 100%) no-repeat;
+  background: var(--scenery, var(--valley) center / cover) no-repeat;
   pointer-events: none;
   z-index: -2;
-  opacity: 0.4;
+  opacity: 0.65;
 }
 .hi-lobby::before { opacity: 1 }
 .hi-battle::before { opacity: 0.9 }
-@media (max-aspect-ratio: 1) {
+/* Fit the eclipse between the frame and the title, including on tablets. */
+@media (max-aspect-ratio: 5/4) {
   .hi-lobby, .hi-codex, .hi-stages, .hi-battle { --valley: url("./ichiretsu-valley-tall.webp") }
+  .hi-lobby::before, .hi-battle[data-chapter="1"]::before { background-position: center 11% }
 }
 @media (min-aspect-ratio: 2) {
-  .hi-lobby::before { background-size: cover }
+  .hi-lobby::before, .hi-battle[data-chapter="1"]::before { background-position: center 25% }
 }
 /* A single 2 x 2 sheet. Crop just inside each scene to keep the seam offscreen. */
-.hi [data-chapter="2"] { --scenery: var(--chapters) left top / 201% 201% }
-.hi [data-chapter="3"] { --scenery: var(--chapters) right top / 201% 201% }
-.hi [data-chapter="4"] { --scenery: var(--chapters) left bottom / 201% 201% }
-.hi [data-chapter="5"] { --scenery: var(--chapters) right bottom / 201% 201% }
+.hi [data-chapter="2"] { --scenery: var(--chapters) left top / 203% 203% }
+.hi [data-chapter="3"] { --scenery: var(--chapters) right top / 203% 203% }
+.hi [data-chapter="4"] { --scenery: var(--chapters) left bottom / 203% 203% }
+.hi [data-chapter="5"] { --scenery: var(--chapters) right bottom / 203% 203% }
 
 /* Crop the sides on narrow screens and the floor on very wide battlefields. */
 .hi-stages, .hi-battle {
@@ -126,7 +129,7 @@
   width: 1.2em;
   height: 1.2em;
   flex: none;
-  filter: drop-shadow(0 2px 0 #080d2477);
+  filter: drop-shadow(0 2px 0 #0c090c88);
 }
 .hi-button,
 .hi-tool {
@@ -136,19 +139,19 @@
   gap: 0.38em;
   min-height: 40px;
   padding: 0 14px;
-  border-radius: 5px;
+  border-radius: 2px;
   background: var(--gold-face);
-  border: 1px solid #ffefa6;
-  box-shadow: inset 0 -3px #de7b27, 0 3px #070f26;
-  color: #371c19;
+  border: 1px solid var(--gold-pale);
+  box-shadow: inset 0 -2px #956637, 0 2px var(--deep);
+  color: var(--ink);
   font-weight: 700;
   white-space: nowrap;
 }
 .hi-button.is-quiet,
 .hi-tool {
-  background: var(--blue-face);
-  border-color: #88acce;
-  box-shadow: inset 0 -3px #192446, 0 3px #080f24;
+  background: var(--steel-face);
+  border-color: var(--line);
+  box-shadow: inset 0 1px #ffefc31f, inset 0 -2px #0005, 0 2px var(--deep);
   color: var(--paper);
 }
 .hi-tool {
@@ -174,9 +177,9 @@
   align-items: center;
   height: clamp(42px, 7dvh, 62px);
   padding: 0 clamp(8px, 2vw, 32px);
-  background: linear-gradient(90deg, #071935ed, #123a67f5, #071935ed);
-  border-bottom: 2px solid #ddb66c;
-  box-shadow: inset 0 -3px #122240;
+  background: linear-gradient(90deg, #111017f5, #34252af5, #111017f5);
+  border-bottom: 1px solid var(--gold);
+  box-shadow: inset 0 -3px var(--deep), inset 0 -4px #bd90544a;
 }
 .hi-bar > .hi-tool {
   justify-self: start;
@@ -207,7 +210,7 @@
   --inset: clamp(10px, 2.4vw, 32px);
   --headroom: 70px;
   --footroom: 48px;
-  --shadow: 0 2px 2px #06122c, 0 0 6px #06122c;
+  --shadow: 0 2px 2px #0b080e, 0 0 6px #0b080e;
   position: relative;
   isolation: isolate;
   display: grid;
@@ -224,7 +227,7 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(#06163399, transparent 32%, transparent 52%, #060f26b3);
+  background: linear-gradient(#08050dd9, transparent 32% 52%, #0e0b15bd);
 }
 .hi-battle .hi-bar {
   height: clamp(46px, 8dvh, 80px);
@@ -235,9 +238,9 @@
 }
 .hi-battle .hi-bar h1 {
   padding: 0.25em 2.2em 0.32em;
-  background: linear-gradient(90deg, #09254be0, #164a82, #09254be0);
+  background: var(--banner);
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.7em) 50%, 100% 100%, 0 100%, 0.7em 50%);
-  border-block: 2px solid var(--gold);
+  border-block: 1px solid var(--gold);
   font-size: clamp(15px, min(3vw, 3dvh), 25px);
   letter-spacing: 0.05em;
 }
@@ -334,9 +337,9 @@
   content: "";
   grid-area: name-start / name-start / track-end / track-end;
   align-self: stretch;
-  background: #08182fef;
-  border-radius: 5px;
-  box-shadow: 0 0 0 1px #efdca5, 0 2px 0 2px #08182f99;
+  background: #131119f2;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--gold), 0 2px 0 2px #09080c99;
   z-index: -1;
 }
 .hi-plate .hi-plate__name {
@@ -379,7 +382,7 @@
   position: relative;
   height: 8px;
   overflow: hidden;
-  background: #030b1e;
+  background: #08070c;
 }
 .hi-hp__track i,
 .hi-hp__track em {
@@ -389,11 +392,11 @@
   transition: width 0.6s 0.25s;
 }
 .hi-hp__track em {
-  background: #58c78b;
+  background: linear-gradient(#97d9a4, #38977d);
   transition: width 0.12s;
 }
 .hi-plate.is-foe .hi-hp__track em {
-  background: var(--danger);
+  background: linear-gradient(var(--danger), #bd3545);
 }
 .hi-hp__number {
   font-size: 12px;
@@ -463,7 +466,7 @@
   font-weight: 900;
   line-height: 1.2;
   paint-order: stroke fill;
-  text-shadow: 0 2px 0 #040c20;
+  text-shadow: 0 2px 0 #100a0f;
 }
 .hi-pop.is-damage,
 .hi-pop.is-heal {
@@ -491,11 +494,11 @@
 }
 .hi-pop.is-name, .hi-pop.is-word, .hi-pop.is-mark {
   padding: 5px 10px;
-  background: linear-gradient(105deg, #08142df2, #152041ef);
+  background: var(--steel-face);
   border-block: 2px solid currentColor;
-  filter: drop-shadow(0 2px 1px #050b20a8);
+  filter: drop-shadow(0 2px 1px #0d070ea8);
 }
-.hi-pop.is-name { color: #ffddd3; background: #961534; padding-inline: 16px }
+.hi-pop.is-name { color: #ffddd3; background: var(--banner); padding-inline: 16px }
 .hi-pop.is-word { color: #fff3c6 }
 .hi-pop.is-mark.is-buff { color: #73ffcd }
 .hi-pop.is-mark.is-debuff { color: #efaeff }
@@ -528,7 +531,7 @@
   content: "";
   position: absolute;
   inset: -80px -100vw 0;
-  background: linear-gradient(transparent, #06143188 45%, #061431b3);
+  background: linear-gradient(transparent, #0e0c14ab 45%, #0b0910e6);
   z-index: -1;
   pointer-events: none;
 }
@@ -544,6 +547,7 @@
   font-size: 13px;
 }
 .hi-linebar h2 {
+  font-family: var(--display);
   color: var(--gold-pale);
   font-weight: 800;
   font-size: clamp(15px, 2.2dvh, 19px);
@@ -614,12 +618,12 @@
   display: grid;
   justify-items: center;
   align-items: center;
-  border-radius: 5px;
+  border-radius: 2px;
 }
 .hi-slot button {
   border: 1px dashed var(--soft);
   color: var(--soft);
-  background: #061631aa;
+  background: #121019aa;
   font-size: 18px;
 }
 .hi-line .hi-card {
@@ -632,9 +636,9 @@
 .hi-card:not(.is-foe) .hi-card__face { touch-action: none }
 .hi-card__face {
   grid-template-rows: minmax(0, 1fr) auto;
-  background: linear-gradient(#fffae9, #eedcbe);
+  background: radial-gradient(ellipse at 50% 55%, #fff4cf, #e5cfaa 61%, #b7966d);
   color: var(--ink);
-  box-shadow: inset 0 0 0 2px #fff6db, inset 0 0 0 3px #83655452, 0 3px #060b1d;
+  box-shadow: inset 0 0 0 1px var(--gold-pale), inset 0 0 0 3px #846344, 0 3px var(--deep);
 }
 .hi-card__name::after {
   content: "";
@@ -658,7 +662,7 @@
   top: 0;
   left: 0;
   padding: 1px 5px;
-  background: #152d54;
+  background: #32232b;
   border-radius: 4px 0;
   font: 700 clamp(10px, 17cqw, 14px)/1.3 var(--font-ui);
   color: var(--paper);
@@ -707,7 +711,7 @@
   --highlight-face: linear-gradient(#d55741, #872038);
   --highlight-shadow: inset 0 0 0 1px #ffdfce, 0 0 0 3px var(--danger), 0 0 15px #ff7162b3;
   background: linear-gradient(#a94542, #641f32);
-  box-shadow: inset 0 0 0 2px #ff9781, inset 0 0 0 3px #5b2232, 0 3px #060b1d;
+  box-shadow: inset 0 0 0 2px #ff9781, inset 0 0 0 3px #5b2232, 0 3px var(--deep);
   color: var(--paper);
 }
 .hi-card.is-foe:not(:disabled) { cursor: pointer }
@@ -757,10 +761,10 @@
 .hi-fight::before {
   content: "";
   position: absolute;
-  inset: 3px 4px;
+  inset: 2px 3px;
   z-index: -1;
   clip-path: var(--edge);
-  background: linear-gradient(#f57151, #d63633 48%, #ad1d32 50%, #d73a34);
+  background: var(--banner);
 }
 .hi-fight:focus-visible::before { background: #5c1823; inset: 5px 6px }
 .hi-edits {
@@ -935,7 +939,7 @@
 .hi-detail__art {
   width: 84px;
   padding: 6px 8px 4px;
-  border-radius: 5px;
+  border-radius: 2px;
   background: var(--paper);
 }
 .hi-role {
@@ -1011,10 +1015,10 @@
   max-width: min(22em, 84vw);
   padding: 6px 10px;
   border: 1px solid var(--gold);
-  border-radius: 5px;
+  border-radius: 2px;
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 2px 6px #06122c99;
+  box-shadow: 0 2px 6px #0b080e99;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -1040,10 +1044,10 @@
   justify-content: flex-end;
   gap: 6px 10px;
   padding: 8px 10px 10px 12px;
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--paper);
   border: 2px solid var(--gold);
-  box-shadow: 0 4px 14px #060b20b3;
+  box-shadow: 0 4px 14px #0e0a12bf;
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
@@ -1067,8 +1071,8 @@
   flex: none;
   min-height: 36px;
   padding: 0 12px;
-  border-radius: 5px;
-  background: var(--blue-face);
+  border-radius: 2px;
+  background: var(--steel-face);
   color: var(--paper);
   font-size: 13px;
 }
@@ -1098,12 +1102,21 @@
   translate: calc(-50% + 1px) -50%;
   rotate: -45deg;
 }
+@media (max-width: 559px) {
+  .hi-coach[data-side="left"] .hi-bubble {
+    flex-wrap: nowrap;
+    padding: 6px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .hi-coach[data-side="left"] .hi-bubble button { padding-inline: 8px }
+}
 .hi-ghost {
   position: fixed;
   z-index: 50;
   width: 62px;
   translate: -50% calc(-100% - 28px);
-  filter: drop-shadow(0 3px 3px #060b21aa);
+  filter: drop-shadow(0 3px 3px #09070baa);
   pointer-events: none;
 }
 
@@ -1113,12 +1126,12 @@
   max-width: none;
   max-height: calc(100dvh - 28px);
   margin: auto;
-  background: linear-gradient(135deg,#1b416e,#0b1b37);
+  background: linear-gradient(130deg, #36272b, #191720 50%, #221d23);
   color: var(--paper);
   padding: clamp(12px, 3.5vw, 22px);
-  border-radius: 6px;
-  border: 2px solid #f6d896;
-  box-shadow: 0 0 0 3px var(--deep), inset 0 0 0 2px #6f594f, 0 5px 32px #080f26;
+  border-radius: 2px;
+  border: 1px solid var(--gold);
+  box-shadow: 0 0 0 2px var(--deep), inset 0 0 0 3px var(--deep), inset 0 0 0 4px var(--line), 0 5px 32px #09070b;
   overscroll-behavior: contain;
 }
 .hi-window[open] {
@@ -1126,7 +1139,7 @@
   flex-direction: column;
   gap: 12px;
 }
-.hi-window::backdrop { background: #060b20b8 }
+.hi-window::backdrop { background: #09070db8 }
 .hi-window > header {
   display: flex;
   gap: 8px;
@@ -1150,6 +1163,17 @@
   scrollbar-color: var(--line) transparent;
 }
 .hi-detail .hi-tool { margin: 0 0 10px 3px }
+.hi-opening {
+  margin-bottom: 12px;
+  color: var(--paper);
+  font: 600 14px / 1.7 var(--display);
+  text-wrap: pretty;
+}
+.hi-opening b {
+  display: block;
+  color: var(--gold-pale);
+  letter-spacing: 0.12em;
+}
 .hi-info .hi-foe {
   float: right;
   width: 25%;
@@ -1167,7 +1191,7 @@
   clear: both;
   margin: 10px 0;
   padding: 8px 12px;
-  background: #10173299;
+  background: #0c0a1299;
   line-height: 1.7;
 }
 .hi-info > ul b { color: var(--gold-pale); white-space: nowrap }
@@ -1181,6 +1205,11 @@
 }
 .hi-pager span { min-width: 7em; text-align: center; font-size: clamp(12px, 3.5vw, 14px) }
 .hi-pager .hi-tool { min-width: min(17vw, 68px) }
+.hi-dawn {
+  font-family: var(--display);
+  text-align: center;
+  color: var(--gold-pale);
+}
 .hi-result {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1253,7 +1282,7 @@
   display: flex;
   align-items: center;
   border-left: 4px solid var(--role);
-  background: #0e1733ab;
+  background: #0c0a12ab;
 }
 .hi-row {
   display: flex;
@@ -1268,7 +1297,7 @@
   text-align: left;
   color: var(--soft);
 }
-.hi-row:hover { background: #354975 }
+.hi-row:hover { background: var(--lift) }
 .hi-row b { display: block; color: var(--paper); font-size: 14px }
 .hi-row .hi-sprite { flex: none; width: 52px }
 .hi-roster .hi-tool, .hi-roster .hi-button { padding: 0 10px; font-size: 13px; min-height: 40px }

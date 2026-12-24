@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { actionName, skillText, turnLines } from '#/lib/ichiretsu/describe'
 import type { Battle, TurnLog } from '#/lib/ichiretsu/engine'
+import { chapters, type Stage } from '#/lib/ichiretsu/stages'
 import { getUnit, type Role, roles } from '#/lib/ichiretsu/units'
 import { FormInfo, UnitDetail } from './parts'
 import { Sprite } from './sprite'
@@ -89,20 +90,28 @@ function Pager({
 }
 
 export function FoeInfo({
-  battle,
+  stage,
   initial,
   close
 }: {
-  battle: Battle
+  stage: Stage
   initial: number
   close: () => void
 }) {
   const [index, setIndex] = useState(initial)
+  const { battle } = stage
+  const chapter = chapters[stage.chapter]
   const form = battle.forms[index]
   return (
     <Window title="敵の情報" close={close}>
       <Pager unit="形態" at={index} count={battle.forms.length} change={setIndex} />
       <section className="hi-info" key={form.name}>
+        {stage.id.endsWith('-1') && index === 0 && (
+          <p className="hi-opening">
+            <b>{chapter.name}</b>
+            {chapter.opening}
+          </p>
+        )}
         <FormInfo form={form} />
       </section>
     </Window>

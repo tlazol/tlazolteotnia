@@ -45,29 +45,31 @@
   cursor: pointer;
 }
 .hi-codex label:has(:focus-visible) {
-  outline: 2px solid white;
+  outline: 2px solid var(--gold-pale);
   outline-offset: 1px;
 }
 .hi-codex__tabs label {
   height: clamp(34px, 6dvh, 52px);
   font: 800 clamp(15px, min(4.6vw, 2.5dvh), 21px) / 1.2 var(--display);
-  background: var(--blue-face);
+  background: var(--steel-face);
   border: 1px solid var(--line);
-  box-shadow: inset 0 -3px #101732, 0 2px var(--deep);
+  text-shadow: 0 1px 2px var(--deep);
+  box-shadow: inset 0 2px #fff0ce20, inset 0 -3px #0004, 0 2px var(--deep);
 }
 .hi-codex__tabs label:has(:checked) {
-  color: var(--deep);
-  background: var(--gold-face);
-  border-color: var(--gold-pale);
-  box-shadow: inset 0 -3px #ce7f30, 0 2px var(--deep);
+  background: var(--banner);
+  color: var(--paper);
+  border-color: var(--gold);
+  box-shadow: inset 0 2px #ffdfaa33, inset 0 -2px var(--gold), 0 2px var(--deep);
 }
 .hi-codex__groups label {
   height: clamp(32px, 5.5dvh, 44px);
   font-size: clamp(12px, 3.6vw, 15px);
   text-shadow: 0 1px 2px var(--deep);
+  background: #100f16bd;
 }
 .hi-codex__groups label:has(:checked) {
-  background: var(--lift);
+  background: linear-gradient(transparent, #a677393d), var(--panel);
   box-shadow: inset 0 -2px var(--gold);
   color: var(--gold-pale);
 }
@@ -97,17 +99,21 @@
 .hi-codex__book label {
   container-type: size;
   gap: 3px;
-  background: linear-gradient(#1b426bde, #081c3aeb);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: radial-gradient(ellipse at 50% 42%, #41363af0, #14131af0 80%);
+  box-shadow: inset 0 0 0 1px #98836780;
+}
+.hi-codex__book label:has(:focus-visible) {
+  outline-offset: -5px;
 }
 @media (hover: hover) {
-  .hi-codex label:hover {
+  .hi-codex label:hover:not(:has(:checked)) {
     border-color: var(--gold-pale);
-    filter: brightness(1.2);
+    box-shadow: inset 0 0 0 1px var(--gold-pale);
+    color: var(--paper);
   }
 }
 .hi-codex__book label:has(:checked) {
-  background: var(--lift);
+  background: radial-gradient(ellipse at 50% 42%, #b8854557, transparent 65%), var(--banner);
   color: var(--paper);
   box-shadow: inset 0 0 0 2px var(--gold);
 }
@@ -153,9 +159,9 @@
 .hi-rules {
   overflow: auto;
   scrollbar-color: var(--line) transparent;
-  background: linear-gradient(120deg, #1a3c63f7, #081832f7);
+  background: linear-gradient(120deg, #2d2324f7, #14131af7 62%, #211b1ef7);
   border: 1px solid var(--gold);
-  box-shadow: inset 0 0 0 3px var(--deep), inset 0 0 0 4px var(--line);
+  box-shadow: inset 0 0 0 3px var(--deep), inset 0 0 0 4px var(--line), 0 4px 12px #09070b99;
 }
 .hi-codex__detail {
   display: flex;
@@ -204,7 +210,10 @@
   align-items: end;
   width: 100%;
   flex: 0 0 clamp(60px, 12dvh, 132px);
-  background: radial-gradient(ellipse at 50% 100%, var(--lift), transparent 70%);
+  background:
+    linear-gradient(90deg, var(--panel), transparent 25% 75%, var(--panel)),
+    linear-gradient(#100e1780, #100e1740),
+    var(--valley) center 48% / cover;
   border-bottom: 2px solid var(--line);
 }
 .hi-rules__scene .hi-sprite {
@@ -233,7 +242,7 @@
 }
 .hi-rules dt {
   color: var(--gold-pale);
-  font-weight: 700;
+  font: 800 1em / 1.55 var(--display);
 }
 .hi-rules .hi-status-icon {
   display: inline-block;

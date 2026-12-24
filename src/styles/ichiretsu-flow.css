@@ -12,14 +12,14 @@
 .hi-flow > li {
   padding-bottom: 6px;
   border-left: 4px solid var(--role);
-  background: #0e1733ab;
+  background: linear-gradient(90deg, #383039, var(--deep));
 }
 .hi-flow > .is-foe {
   --role: var(--danger);
-  background: linear-gradient(90deg, #7a2a3a, #641f32aa);
+  background: linear-gradient(90deg, #742531, #381720);
 }
-.hi-flow > li:has(> .hi-row:hover) { background: #354975 }
-.hi-flow > .is-foe:has(> .hi-row:hover) { background: #a94542 }
+.hi-flow > li:has(> .hi-row:hover) { background: #493e3e }
+.hi-flow > .is-foe:has(> .hi-row:hover) { background: #852f36 }
 .hi-flow > [data-idle] { opacity: 0.5 }
 .hi-flow .hi-row {
   width: 100%;
@@ -52,13 +52,23 @@
 .hi-flow__effects .hi-chips:not(:empty) + .hi-note { margin-left: 6px }
 .hi-flow__effects .hi-chip { --badge: 20px; font-size: 12px }
 .hi-flow > .hi-flow__mark {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
   padding: 4px 0;
   border: 0;
   background: none;
   color: var(--gold-pale);
-  font-weight: 700;
+  font: 800 1.1em / 1.5 var(--display);
   text-align: center;
 }
+.hi-flow__mark::before, .hi-flow__mark::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line));
+}
+.hi-flow__mark::after { scale: -1 1 }
 @container (width < 315px) {
   .hi-flow .hi-foe { width: 38px; height: 38px }
   .hi-flow__effects { margin-left: 44px }
