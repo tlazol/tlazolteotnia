@@ -120,13 +120,6 @@ export function Inspector({
                 <button type="button" className="hi-tool" onClick={() => remove(card.unit.id)}>
                   外す
                 </button>
-                <button
-                  type="button"
-                  className="hi-tool"
-                  onClick={() => leave({ bench: card.unit.id })}
-                >
-                  編成
-                </button>
               </div>
             )}
           </>

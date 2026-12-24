@@ -765,11 +765,11 @@
 .hi-fight:focus-visible::before { background: #5c1823; inset: 5px 6px }
 .hi-edits {
   display: flex;
-  gap: 8px;
+  justify-content: flex-end;
   border-top: 1px solid var(--line);
   padding-top: 10px;
 }
-.hi-edits .hi-tool { flex: 1; min-width: 5em; padding: 0 6px; min-height: 38px }
+.hi-edits .hi-tool { min-width: 7em; min-height: 38px }
 .hi-detail__art.is-foe { background: #6c2234; text-align: center }
 .hi-detail__art.is-foe .hi-foe { height: 68px; object-fit: contain }
 
@@ -808,14 +808,14 @@
   .hi-actions .hi-fight { min-height: clamp(48px, 7dvh, 62px); font-size: clamp(20px, 2.8dvh, 26px) }
 }
 @media (max-width: 559px), (max-width: 919px) and (min-height: 621px) {
-  .hi-linebar .hi-guide, .hi-linebar .hi-damage-key {
+  .hi-linebar .hi-damage-key {
     position: absolute;
     bottom: 100%;
     left: 50%;
     translate: -50% 0;
     font-size: 12px;
   }
-  .hi-lineup:has(.hi-guide, .hi-damage-key) { margin-top: 24px }
+  .hi-lineup:has(.hi-damage-key) { margin-top: 24px }
   .hi-tools { min-height: 34px }
   .hi-linebar:has(.hi-rounds) > span:not(.hi-damage-key) { display: none }
 }
@@ -909,7 +909,7 @@
   .hi-plate .hi-hp__number { padding-right: 4px }
   .hi-plate .hi-plate__name { padding-inline: 4px }
   .hi-lineup { --card: clamp(31px, 24dvh / var(--rows), 56px) }
-  .hi-lineup:has(.hi-guide, .hi-damage-key) { margin-top: 16px }
+  .hi-lineup:has(.hi-damage-key) { margin-top: 16px }
 }
 @container (width < 52px) {
   .hi-card__number, .hi-card__dealt { padding: 0 1px; font-size: 9px }
@@ -1030,6 +1030,74 @@
 @position-try --hi-tip-start {
   left: anchor(--hi-initial left);
 }
+
+/* The tutorial. The script measures the control at --x and --y. */
+.hi-bubble {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+  padding: 8px 10px 10px 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 2px solid var(--gold);
+  box-shadow: 0 4px 14px #060b20b3;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.hi-bubble::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--tail, calc(100% - 28px));
+  width: 12px;
+  height: 12px;
+  translate: -50% calc(-50% + 1px);
+  rotate: 45deg;
+  background: var(--paper);
+  border: solid var(--gold);
+  border-width: 0 2px 2px 0;
+}
+.hi-bubble p { flex: 1 1 135px; word-break: auto-phrase; text-wrap: pretty }
+.hi-bubble button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 5px;
+  background: var(--blue-face);
+  color: var(--paper);
+  font-size: 13px;
+}
+.hi-coach {
+  --reach: 12px;
+  position: absolute;
+  z-index: 3;
+}
+.hi-coach[data-side="above"] {
+  --width: min(300px, 100cqw - 20px);
+  --left: clamp(10px, var(--x) - var(--width) / 2, 100cqw - var(--width) - 10px);
+  --tail: calc(var(--x) - var(--left) - 2px);
+  left: var(--left);
+  bottom: calc(100% - var(--y) + var(--reach));
+  width: var(--width);
+}
+.hi-coach[data-side="left"] {
+  right: calc(100% - var(--x) + var(--reach));
+  top: var(--y);
+  width: max-content;
+  max-width: min(260px, var(--x) - var(--reach) - 10px);
+  translate: 0 -50%;
+}
+.hi-coach[data-side="left"] .hi-bubble::after {
+  left: 100%;
+  top: 50%;
+  translate: calc(-50% + 1px) -50%;
+  rotate: -45deg;
+}
 .hi-ghost {
   position: fixed;
   z-index: 50;
@@ -1144,12 +1212,13 @@
   width: min(95vw, 840px);
   max-height: min(92dvh, 770px);
 }
+/* Filtering must not move the window under the pointer. */
 .hi-window:has(> .hi-pool) { height: 92dvh }
 .hi-pool {
-  display: grid;
-  grid-template-columns: auto minmax(0,1fr) auto;
-  gap: 8px;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   font-size: 13px;
 }
 .hi-pool label {
@@ -1158,7 +1227,6 @@
   gap: 6px;
 }
 .hi-pool select,
-.hi-pool input,
 .hi-share {
   border-radius: 4px;
   min-width: 0;
@@ -1169,7 +1237,6 @@
   border: 1px solid var(--line);
   font-size: 16px;
 }
-.hi-pool input::placeholder { color: var(--soft); font-size: 13px }
 .hi-roster {
   container-type: inline-size;
   min-height: 70px;
@@ -1201,7 +1268,6 @@
   text-align: left;
   color: var(--soft);
 }
-.hi-roster .hi-empty { grid-column: 1 / -1; border: 0; padding: 12px }
 .hi-row:hover { background: #354975 }
 .hi-row b { display: block; color: var(--paper); font-size: 14px }
 .hi-row .hi-sprite { flex: none; width: 52px }
@@ -1210,20 +1276,10 @@
   .hi-row .hi-sprite { width: 38px }
   .hi-roster .hi-button, .hi-roster .hi-tool { padding: 0 6px }
 }
-@media (max-width: 640px) {
-  .hi-pool { grid-template-columns: auto minmax(0,1fr) }
-  .hi-pool > :last-child { grid-column: 1 / -1; justify-content: center; text-align: center; height: 36px }
-}
 @media (max-height: 520px) {
   .hi-window[open] { gap: 6px; padding: 10px 12px }
   .hi-window > header { padding-bottom: 5px }
-
-  .hi-pool input, .hi-pool select { height: 32px }
   .hi-window.is-wide { max-height: calc(100dvh - 28px) }
-}
-@media (max-height: 520px) and (min-width: 560px) {
-  .hi-pool { grid-template-columns: auto minmax(0,1fr) auto }
-  .hi-pool > :last-child { grid-column: auto }
 }
 .hi-share { user-select: text; -webkit-user-select: text }
 @media (max-height: 600px) {
@@ -1296,7 +1352,7 @@
   .hi-unit-panel .hi-detail__art { width: 46px }
   .hi-unit-panel .hi-detail__head h3 { font-size: 16px }
   .hi-unit-panel .hi-detail__skill { font-size: 14px; margin-top: 5px; line-height: 1.35 }
-  .hi-unit-panel .hi-edits { padding-top: 5px; gap: 5px }
+  .hi-unit-panel .hi-edits { padding-top: 5px }
   .hi-unit-panel .hi-tool { min-height: 30px }
 }
 @container inspector (height < 310px) and (560px <= width < 920px) {

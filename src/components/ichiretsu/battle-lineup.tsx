@@ -100,9 +100,6 @@ export function BattleLineup({
               ))}
             </div>
           )}
-          {phase === 'plan' && stage.id === '1-1' && (
-            <span className="hi-guide">選んで技と範囲を確認。ドラッグで並べ替え。</span>
-          )}
           {state.phase === 'done' && state.result.dealt > 0 && (
             <span className="hi-damage-key">
               敵へのダメージ{stage.battle.rounds > 1 && '（全周合計）'}
@@ -134,7 +131,7 @@ export function BattleLineup({
                 <button
                   type="button"
                   className="hi-tool hi-reserves"
-                  onClick={() => setPanel({ bench: null })}
+                  onClick={() => setPanel('roster')}
                 >
                   編成
                 </button>
@@ -345,7 +342,7 @@ const Cards = memo(function Cards({
               type="button"
               disabled={phase === 'play'}
               aria-label="味方を追加"
-              onClick={() => setPanel({ bench: null })}
+              onClick={() => setPanel('roster')}
             >
               ＋
             </button>

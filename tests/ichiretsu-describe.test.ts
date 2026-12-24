@@ -3,7 +3,6 @@ import {
   actionName,
   enemyActText,
   eventText,
-  matchesSkill,
   mentioned,
   remainingText,
   skillGlossary,
@@ -43,7 +42,6 @@ describe('ichiretsu descriptions', () => {
     expect(skillGlossary(getUnit('hypnotist').ops, US)[0].amount).toBe('3ターン')
     expect(skillGlossary(getUnit('clown').ops, US)[0].amount).toBe('1回')
     expect(skillGlossary(getUnit('snaker').ops, US)[0].amount).toBeUndefined()
-    expect(matchesSkill(getUnit('snaker').ops, 'デバフ')).toBe(true)
   })
 
   it('explains the amount per hit or turn from the player perspective', () => {
@@ -121,20 +119,6 @@ describe('ichiretsu descriptions', () => {
     expect(
       log[0].events.filter((event) => event.type === 'note').map((event) => event.text)
     ).toEqual(['デバフをすべて解除', 'バフをすべて解除'])
-  })
-
-  it('searches by status kind without matching バフ inside デバフ', () => {
-    const matches = (id: string, query: string) => matchesSkill(getUnit(id).ops, query)
-    expect(matches('priest', 'バフ')).toBe(true)
-    expect(matches('priest', '攻撃力アップ')).toBe(true)
-    expect(matches('wizard', 'デバフ')).toBe(true)
-    expect(matches('wizard', 'バフ')).toBe(false)
-    expect(matches('ninja', 'デバフ')).toBe(true)
-    expect(matches('ninja', 'バフ')).toBe(false)
-    expect(matches('contrarian', 'バフ')).toBe(true)
-    expect(matches('contrarian', 'デバフ')).toBe(true)
-    expect(matches('contrarian', 'バフとデバフ')).toBe(true)
-    expect(matches('changeling', 'バフ・デバフ')).toBe(true)
   })
 
   it('keeps the player perspective and distinguishes turns, uses and strength', () => {

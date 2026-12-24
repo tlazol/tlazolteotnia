@@ -86,6 +86,7 @@ npx wrangler secret put ISLAND_COOKIE_SECRET
 - 戦闘計算の入口は `src/lib/ichiretsu/engine.ts`。`simulate`（実戦・ソルバー）と `previewEffects`（編成時の予測）は同じ手順でターンを進める。どちらも乱数や時計を使わず、戦闘ごとに状態を作る。ソルバーではログを作らない。
 - `engine/` の `model.ts` に戦闘データの型、`state.ts` に HP・変身・ログ記録、`status-set.ts` に状態の値と残り時間、`time.ts` に時間経過時の効果、`actions.ts` に技の実行、`attack.ts` に攻撃の判定とダメージ計算がある。
 - `src/components/ichiretsu/battle.tsx` が戦闘画面を組み立て、`use-battle.ts` が編成・再生・結果の切り替えと描画の準備・後始末を行う。`src/lib/ichiretsu/timeline.ts` が行動順のカードと「戦闘の流れ」に共通の表示データを作る。再生中は決着するターンが先にわからないように予測を表示し、終了時に実戦のログへ切り替える。
+- 1-1 と 3-1 では、クリアするまで操作説明の吹き出しを出す。文と順番は `src/lib/ichiretsu/tutorial.ts`、指す場所と表示は `src/components/ichiretsu/tutorial.tsx` にある。説明した操作をすると次へ進み、進み具合は保存しない。
 - `playback.ts` が実戦のログを順に再生する。命中時に HP・状態・効果音を同期させ、勝利演出中にスキップしても記録の更新と勝利音は一度ずつにする。WebGL が使えない場合も同じログで進む。
 - `save.ts` がブラウザの保存形式と共有リンクの符号化を扱い、`navigation.ts` が URL と進行状況から画面を決める。面を開くときは共有リンク、保存済みの編成、初期配置の順で使える編成を探す。
 - 状態は `statuses.ts`、200 人の技は `units.ts`、面は `stages.ts`。技の説明文は `describe.ts` がデータから作るので、手で書かない。

@@ -15,6 +15,7 @@ import { Defeat, Victory } from './battle-result'
 import { Flow } from './flow'
 import { markLabel } from './lineup-effects'
 import { Glossary } from './parts'
+import { Bubble, Coach, useTutorial } from './tutorial'
 import { type BattleProps, useBattle } from './use-battle'
 import { FoeInfo, RecordBook, Roster, Window } from './windows'
 
@@ -24,14 +25,16 @@ export type Panel =
   | 'foe'
   | 'hint'
   | 'result'
+  | 'roster'
   | { unit: string }
   | { enemy: FoeTiming }
   | { record: number }
-  | { bench: string | null }
 
 export function BattleScreen(props: BattleProps) {
   const { stage, save, update, leave, go } = props
-  const [panel, setPanel] = useState<Panel>('foe')
+  const { step, finish } = useTutorial(stage.id, !!save.best[stage.id])
+  // Let the player open the enemy's details when that is what the tutorial teaches.
+  const [panel, setPanel] = useState<Panel>(step?.id === 'foe' ? null : 'foe')
   const [status, setStatus] = useState<StatusValue | null>(null)
   const model = useBattle(props, () => {
     setStatus(null)
@@ -41,15 +44,24 @@ export function BattleScreen(props: BattleProps) {
   const { phase, round } = state
   const { result, final } = timeline
   const detail = typeof panel === 'object' ? panel : null
-  const { selected, lineRef, leaveInspector } = useInspector(model.cards, panel, setPanel)
+  const openPanel = useCallback(
+    (next: Panel) => {
+      setPanel(next)
+      if (next === 'foe' || next === 'roster') finish(next)
+      else if (next && typeof next === 'object' && 'unit' in next) finish('unit')
+    },
+    [finish]
+  )
+  const { selected, lineRef, leaveInspector } = useInspector(model.cards, panel, openPanel)
   const close = () => setPanel(null)
 
   const change = useCallback(
     (next: string[]) => {
       if (selected && (selected.kind === 'foe' || !next.includes(selected.unit.id))) setPanel(null)
+      finish('move')
       changeOrder(next)
     },
-    [changeOrder, selected]
+    [changeOrder, finish, selected]
   )
 
   function fight() {
@@ -105,7 +117,7 @@ export function BattleScreen(props: BattleProps) {
         hud={hud}
         order={order}
         fallback={mode === 'fallback'}
-        onFoe={() => setPanel('foe')}
+        onFoe={() => openPanel('foe')}
         onPick={setStatus}
       />
       <BattleLineup
@@ -114,9 +126,12 @@ export function BattleScreen(props: BattleProps) {
         selected={selected}
         lineRef={lineRef}
         change={change}
-        setPanel={setPanel}
+        setPanel={openPanel}
         fight={fight}
       />
+      {step && step.id !== 'members' && !panel && phase !== 'play' && (
+        <Coach spot={step.id} text={step.text} close={() => finish(step.id)} />
+      )}
 
       {panel === 'foe' && <FoeInfo battle={stage.battle} initial={hud.form} close={close} />}
       {panel === 'hint' && (
@@ -150,14 +165,19 @@ export function BattleScreen(props: BattleProps) {
       {panel === 'flow' && (
         <Flow timeline={timeline} round={round} onPick={setStatus} close={close} />
       )}
-      {detail && 'bench' in detail && (
+      {panel === 'roster' && (
         <Roster
           pool={stage.pool}
           order={order}
           limit={stage.pick}
-          selected={detail.bench}
+          guide={
+            step?.id === 'members' && <Bubble text={step.text} close={() => finish('members')} />
+          }
           change={change}
-          close={close}
+          close={() => {
+            finish('members')
+            close()
+          }}
         />
       )}
       {status && (
