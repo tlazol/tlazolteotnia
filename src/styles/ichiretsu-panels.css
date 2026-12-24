@@ -47,7 +47,8 @@
   transform: skewX(var(--slant));
   background: var(--corona);
 }
-.hi .hi-close { position: absolute }
+/* The fading mask lifts scrolling text into a layer of its own, which would swallow the taps. */
+.hi .hi-close { position: absolute; z-index: 1 }
 .hi-close .hi-icon { width: 1.8rem; height: 1.8rem }
 .hi-band .hi-close { top: 0.6rem; right: calc(var(--gutter) - 1.4rem) }
 .hi-band__body {
