@@ -115,7 +115,7 @@ export const stages: Stage[] = [
     id: '1-5',
     chapter: 0,
     name: '毒と猛毒',
-    hint: '毒の強さは毎ターン1ずつ減るので、早めに倍にする。脆弱で毒のダメージも2倍になる。',
+    hint: '毒の数は毎ターン1ずつ減るので、早めに倍にする。脆弱で毒のダメージも2倍になる。',
     pool: 'warrior wizard poisoner pharmacist snaker',
     battle: { hp: 30, rounds: 1, forms: [foe('大きのこ', 'mushroom', 130)] }
   }),

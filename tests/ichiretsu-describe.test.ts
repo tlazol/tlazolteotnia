@@ -25,10 +25,8 @@ describe('ichiretsu descriptions', () => {
     expect(enemyActText([inflict('weak', 4), inflict('vulnerable', 4), inflict('sunder', 6)])).toBe(
       '味方に「脱力」と「脆弱」を順にかける（各4ターン）。味方に鎧くだき6のデバフを付与'
     )
-    expect(skill('pharmacist')).toBe(
-      '敵の毒、猛毒、出血の強さを2倍にする（増加量はそれぞれ最大12）'
-    )
-    expect(skill('gasman')).toBe('敵の毒をすべて消費し、強さ1につき4ダメージを与える')
+    expect(skill('pharmacist')).toBe('敵の毒、猛毒、出血を2倍にする（増加量はそれぞれ最大12）')
+    expect(skill('gasman')).toBe('敵の毒をすべて消費し、1つにつき4ダメージを与える')
   })
 
   it('keeps ailment grants short and shows turns and uses in the glossary', () => {
@@ -44,41 +42,30 @@ describe('ichiretsu descriptions', () => {
     expect(skillGlossary(getUnit('snaker').ops, US)[0].amount).toBeUndefined()
   })
 
-  it('explains the amount per hit or turn from the player perspective', () => {
+  it('explains when an ailment triggers and how its amount changes', () => {
     const glossary = (id: string) => skillGlossary(getUnit(id).ops, US).map((entry) => entry.text)
-    expect(glossary('armorsmith')).toEqual(['敵が受けるダメージが攻撃1発ごとに4上がる'])
-    expect(glossary('brawler')).toEqual(['味方が受けるダメージが攻撃1発ごとに2上がる'])
-    expect(glossary('bailiff')).toEqual(['敵が与えるダメージが攻撃1発ごとに7下がる'])
-    expect(glossary('lender')).toEqual(['敵は毎ターン8ダメージを受ける。HPが回復すると解除'])
-    expect(glossary('poisoner')).toEqual(['敵が受けるダメージは8から毎ターン1ずつ減る'])
-    expect(glossary('snaker')).toEqual(['敵が受けるダメージは3から毎ターン1ずつ増える'])
-    expect(glossary('beekeeper')).toEqual([
-      '敵が受けるダメージは3から毎ターン1ずつ減る',
-      '敵が受ける追加ダメージは3から攻撃1発ごとに1ずつ減る'
-    ])
-    expect(skillGlossary([inflict('poison', 6), inflict('venom', 3)], FOE)).toEqual([
-      { id: 'poison', text: '味方が受けるダメージは6から毎ターン1ずつ減る' },
-      { id: 'venom', text: '味方が受けるダメージは3から毎ターン1ずつ増える' }
+    const poison = '毎ターン、毒の数のダメージを受け、毒の数が1減る'
+    const venom = '毎ターン、猛毒の数のダメージを受け、猛毒の数が1増える'
+    const bleed = '物理・属性攻撃を1発受けるたびに、出血の数のダメージも受け、出血の数が1減る'
+    expect(glossary('beekeeper')).toEqual([poison, bleed])
+    expect(glossary('snaker')).toEqual([venom])
+    expect(glossary('pharmacist')).toEqual([poison, venom, bleed])
+    expect(glossary('gasman')).toEqual([poison])
+    expect(skillGlossary([inflict('poison', 6)], FOE)).toEqual([{ id: 'poison', text: poison }])
+    expect(glossary('armorsmith')).toEqual(['受ける攻撃1発ごとの威力が、鎧くだきの数だけ上がる'])
+    expect(glossary('bailiff')).toEqual(['攻撃1発ごとの威力が、消耗の数だけ下がる'])
+    expect(glossary('lender')).toEqual([
+      '毎ターン、血の契約の数のダメージを受ける。HPが回復すると解除される'
     ])
   })
 
-  it('uses the current amount for active effects and no fixed amount for indirect references', () => {
+  it('explains doom only for the side that has it', () => {
     expect(skillGlossary(getUnit('reaper').ops, US)[0].text).toBe(
       '残りターン数が0になると、敵は残りHPの半分を失う'
     )
-    expect(statusText({ id: 'doom', team: US, n: 5 })).toBe(
+    expect(statusText({ id: 'doom', team: US })).toBe(
       '残りターン数が0になると、味方はHPをすべて失う'
     )
-    expect(statusText({ id: 'sunder', team: FOE, n: 9 })).toBe(
-      '敵が受けるダメージが攻撃1発ごとに9上がる'
-    )
-    const effects = skillGlossary(getUnit('pharmacist').ops, US)
-    expect(effects.map(({ text }) => text)).toEqual([
-      '毎ターン、毒の強さのダメージを受ける。その後、強さが1減る。',
-      '毎ターン、猛毒の強さのダメージを受ける。その後、強さが1増える。',
-      '攻撃を1発受けるたびに、出血の強さの追加ダメージを受ける。その後、強さが1減る。'
-    ])
-    expect(skillGlossary(getUnit('gasman').ops, US)[0]).toEqual(effects[0])
   })
 
   it('shows damage per hit, the repeat count only for multiple hits, and attack types', () => {

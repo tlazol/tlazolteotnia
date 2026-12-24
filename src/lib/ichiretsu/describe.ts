@@ -43,12 +43,6 @@ export function remainingText(team: Team, id: StatusId, n: number) {
     : `残り${n}ターン`
 }
 
-function stackText(ids: StatusId[]) {
-  const names = ids.map((id) => statuses[id].name).join('、')
-  if (ids.length === 1 && ids[0] === 'strength') return names
-  return `${names}の強さ`
-}
-
 function isAilment(id: StatusId) {
   const { kind, family } = statuses[id]
   return (
@@ -61,7 +55,7 @@ function grantText(recipient: string, id: StatusId, n: number) {
   if (isAilment(id)) return `${recipient}に${status.name}${n}を付与`
   if (status.decay === 'stack') {
     if (status.kind === 'debuff') return `${recipient}に${status.name}${n}のデバフを付与`
-    return `${recipient}の${stackText([id])}を${n}上げる`
+    return `${recipient}の${status.name}を${n}増やす`
   }
   if (id === 'bomb') return `${n}ターン後に爆発する爆弾を${recipient}に仕掛ける`
   if (recipient === '味方' && status.kind === 'buff' && status.family !== '仕掛け') {
@@ -130,9 +124,9 @@ function opText(op: Op, voice: Voice): string {
         ? `${voice.own}のバフを${op.n}${voice === ally ? '人分' : 'ターン'}延長する`
         : `${voice.foe}のデバフを${op.n}ターン延長する`
     case 'double':
-      return `${voice[op.to]}の${stackText(op.statuses)}を2倍にする（増加量は${op.statuses.length > 1 ? 'それぞれ' : ''}最大${op.most}）`
+      return `${voice[op.to]}の${op.statuses.map((id) => statuses[id].name).join('、')}を2倍にする（増加量は${op.statuses.length > 1 ? 'それぞれ' : ''}最大${op.most}）`
     case 'burst':
-      return `${voice.foe}の${statuses[op.status].name}をすべて消費し、強さ1につき${op.power}ダメージを与える`
+      return `${voice.foe}の${statuses[op.status].name}をすべて消費し、1つにつき${op.power}ダメージを与える`
     case 'forward':
       return `${voice.foe}のバフ・デバフだけを${op.n}ターン進める`
     case 'delay':
@@ -193,7 +187,7 @@ function pairedGrants(first: Op, second: Op, voice: Voice) {
   }
   if (first.n !== second.n) return
   if (a.decay === 'stack') {
-    return `${to}の${a.name}と${b.name}の強さを順に${first.n}ずつ上げる`
+    return `${to}の${a.name}と${b.name}を順に${first.n}ずつ増やす`
   }
   if (a.decay === 'turn' && a.kind === 'debuff') {
     return `${to}に「${a.name}」と「${b.name}」を順にかける（各${first.n}ターン）`
@@ -251,37 +245,23 @@ export function mentioned(ops: Op[]): StatusId[] {
 
 export type StatusValue = { id: StatusId; team: Team; n: number }
 
-export function statusText({ id, team, n }: StatusValue) {
-  const who = sides[team]
-  switch (id) {
-    case 'sunder':
-      return `${who}が受けるダメージが攻撃1発ごとに${n}上がる`
-    case 'attrition':
-      return `${who}が与えるダメージが攻撃1発ごとに${n}下がる`
-    case 'poison':
-    case 'venom':
-      return `${who}が受けるダメージは${n}から毎ターン1ずつ${id === 'poison' ? '減る' : '増える'}`
-    case 'bleed':
-      return `${who}が受ける追加ダメージは${n}から攻撃1発ごとに1ずつ減る`
-    case 'debt':
-      return `${who}は毎ターン${n}ダメージを受ける。HPが回復すると解除`
-    case 'doom':
-      return `残りターン数が0になると、${team === US ? '味方はHPをすべて' : '敵は残りHPの半分を'}失う`
-    default:
-      return statuses[id].text
-  }
+/** The amount already appears beside the name or in the skill, so the text only explains it. */
+export function statusText({ id, team }: Omit<StatusValue, 'n'>) {
+  if (id === 'doom')
+    return `残りターン数が0になると、${team === US ? '味方はHPをすべて' : '敵は残りHPの半分を'}失う`
+  return statuses[id].text
 }
 
 export type GlossaryEntry = { id: StatusId; text: string; amount?: string }
 
-/** Only direct grants have a known amount. Conditions and skills that consume or double
- * an existing effect use the general description. */
+/** Only direct grants have a known side and amount. Conditions and skills that consume or
+ * double an existing effect use the general description. */
 export function skillGlossary(ops: Op[], actor: Team): GlossaryEntry[] {
   return mentioned(ops).map((id) => {
     const grant = ops.find((op) => op.do === 'give' && op.status === id)
     if (grant?.do !== 'give') return { id, text: statuses[id].text }
     const team = grant.to === 'own' ? actor : actor === US ? FOE : US
-    const text = statusText({ id, team, n: grant.n })
+    const text = statusText({ id, team })
     if (isAilment(id) && statuses[id].decay !== 'stack')
       return { id, text, amount: amountText(id, grant.n) }
     return { id, text }
