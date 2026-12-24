@@ -34,7 +34,7 @@ import {
   weapon
 } from './battle-art.ts'
 import { createBattleLayer } from './battle-layer.client.ts'
-import { cleave, glory, halo, nova, rainbow, rush, storm } from './burst-art.ts'
+import { cleave, glory, halo, nova, rush, storm } from './burst-art.ts'
 import { createBurstLayer } from './burst-layer.client.ts'
 import { enemyUrl } from './enemy-art.ts'
 import {
@@ -48,13 +48,13 @@ import {
   US
 } from './engine.ts'
 import { createGround } from './ground.client.ts'
-import { BIG, createFlashGate, createShaker, forceOf, HUGE, type Omen } from './juice.ts'
+import { BIG, createFlashGate, createShaker, forceOf, HUGE } from './juice.ts'
 import { createLens } from './lens.client.ts'
 import { textureOf } from './pixel-texture.client.ts'
 import { Pixels, rgb } from './pixels.ts'
 import { SHATTER, shatter } from './shatter.client.ts'
-import { createShow } from './show.client.ts'
 import { type StatusId, statuses, statusIds } from './statuses.ts'
+import { createTally } from './tally.client.ts'
 import { paintUnit, readLook, UNIT_PIXEL } from './unit-art.ts'
 import type { Unit } from './units.ts'
 
@@ -120,15 +120,6 @@ function textureOfImage(image: HTMLImageElement) {
 const ease = (t: number) => 1 - (1 - t) ** 3
 
 type ActorPicture = Texture<{ width: number; height: number }>
-
-function portrait(unit: Unit) {
-  const { width, height, data } = paintUnit(unit)
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  canvas.getContext('2d')?.putImageData(new ImageData(data, width, height), 0, 0)
-  return canvas
-}
 
 const countKind = (amounts: StatusAmounts, kind: 'buff' | 'debuff') =>
   statusIds.filter((id) => amounts[id] && statuses[id].kind === kind).length
@@ -444,7 +435,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
   gloom.className = 'hi-gloom'
   fx.appendChild(gloom)
   const burst = createBurstLayer(fx, tween, calm)
-  const announcer = createShow(fx, tween, calm)
+  const tally = createTally(fx, calm)
   const lens = createLens(renderer)
   const shaker = createShaker()
   const flashes = createFlashGate()
@@ -452,14 +443,15 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
   /** Seconds left of a freeze frame, and of slow motion. */
   let hold = 0
   let slow = 0
-  /** The deciding blow and what follows play at 1.5× at most, however fast the rest goes. */
-  let grand = false
+  /** The winning blow and what follows play at 2× at most, so their lights stay apart. */
+  let closing = false
   /** How dark the world behind the fighters is, and where that is heading. */
   let dark = 0
   let dusk = 0
   let most: [number, number] = [1, 1]
   let formHp: number[] = []
-  let omens: [Omen?, Omen?] = []
+  /** Whether this turn wins the battle. */
+  let deciding = false
   let chain = 0
   /** Buffs on us and debuffs on the enemy keep smoldering. */
   let heat: [number, number] = [0, 0]
@@ -478,16 +470,15 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     tweens = []
     layer.reset()
     burst.reset()
-    announcer.reset()
+    tally.reset()
     lens.reset()
     shaker.reset()
     ground.reset()
     blast?.dispose()
     blast = null
     hold = slow = dark = dusk = chain = 0
-    grand = false
+    closing = deciding = false
     heat = [0, 0]
-    omens = []
     screen.style.transform = ''
     foeHud.style.transform = partyHud.style.transform = ''
     for (const actor of [...line, foe]) {
@@ -560,8 +551,8 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     jolt(ours ? US : FOE, force)
     if (chain) burst.feed(point, ink, Math.min(0.85, 0.22 + chain * 0.07 + force * 0.4))
     // Nothing may use up the light just before the winning blow.
-    const saving = omens[US] === 'sure' && side === US && !ours && force < 1
-    if (saving || !flashes(clock)) return false
+    const saving = deciding && side === US && !ours && force < 1
+    if (saving || !flashes(clock, closing)) return false
     burst.paint(point, 0.4, (c, t, reach) => halo(c, t, ink, reach * (0.1 + 0.42 * force)))
     if (ours) burst.rim('#ff1230', 0.25 + force * 0.75)
     else burst.rim(ink[1], force * 0.7)
@@ -648,6 +639,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     const element = event.element
     if (guarded) void paint(at, 0.38, (c, t) => shield(c, t, inks.ice), scale)
     let lit = false
+    if (lethal) decide()
     if (event.amount) {
       lit = crash(target, ink, force, {
         element,
@@ -676,8 +668,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
           scale * (element ? 0.62 : 0.82)
         )
       flash(target, ink, lit ? 0.54 + force * 0.4 : 0.2, 0.16 + force * 0.5)
-      if (event.team === FOE) announcer.hit(event.amount)
-      if (lethal && omens[US] === 'sure') slow = calm ? 0 : 0.28
+      if (event.team === FOE) tally.hit(event.amount)
     }
     void paint(
       at,
@@ -758,11 +749,6 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
           if (!calm) actor.group.position.y = Math.sin(t * Math.PI) * (enemy ? 0.32 : 0.95)
         })
         if (mine !== generation) return
-        const omen = omens[event.team]
-        if (omen && !calm) {
-          await announce(omen, actor, event.name ?? '')
-          if (mine !== generation) return
-        }
         if (enemy && event.name) pop(actor, event.name, 'is-name')
         if (enemy) flash(actor, inks.foe, 0.36)
         return wait(enemy ? 0.18 : 0.1)
@@ -782,11 +768,11 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
           scale * (1 + force * 0.6)
         )
         flash(actor, ink, 0.5, 0.07 + force * 0.4)
+        if (lethal) decide()
         crash(actor, ink, force, {
           element: ink === inks.fire ? 'fire' : ink === inks.dark ? 'dark' : undefined
         })
-        if (event.team === FOE) announcer.hit(event.amount)
-        if (lethal && omens[US] === 'sure') slow = calm ? 0 : 0.28
+        if (event.team === FOE) tally.hit(event.amount)
         pop(
           actor,
           String(event.amount),
@@ -845,27 +831,6 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     }
   }
 
-  /** A cut-in over a darkened field, then all the light gathers on the actor. */
-  async function announce(omen: Omen, actor: Actor, name: string) {
-    const ink = omen === 'doom' ? inks.foe : inks.blade
-    dusk = 1.6
-    grand = omen !== 'strong'
-    // No flash here: the blow that follows needs the light.
-    shaker.hit(0.35, omen === 'doom' ? -1 : 1)
-    const mine = generation
-    const { image } = actor.picture
-    const face =
-      image instanceof HTMLImageElement
-        ? (image.cloneNode() as HTMLImageElement)
-        : portrait(party[acting])
-    await announcer.cutIn(omen, name, face)
-    if (mine !== generation) return
-    dusk = 1.2
-    burst.gather(toScreen(middle(actor)), ink, 36, 0.2)
-    // A held breath before the blow that decides it.
-    if (grand) await wait(0.16)
-  }
-
   /** Burst a beaten enemy into its own pixels. */
   function explode(actor: Actor, ink: Ink, force: number) {
     if (calm)
@@ -897,8 +862,14 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     formHp = battle.forms.map((form) => form.hp)
     most = [battle.hp, formHp[0]]
   }
-  function startTurn(coming: [Omen?, Omen?]) {
-    omens = coming
+  function startTurn(wins: boolean) {
+    deciding = wins
+  }
+  /** Slow motion for the blow that wins, but not for one that only ends a form. */
+  function decide() {
+    if (!deciding || calm) return
+    slow = 0.28
+    closing = true
   }
 
   /** Whoever has acted steps back into the line. */
@@ -958,23 +929,16 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
       }
       land()
       void paint(at, 0.45, (c, t) => finale(c, t, inks.holy), 1.2)
-      const gone = explode(fallen, inks.holy, 1)
-      burst.paint(toScreen(at), 2.2, (c, t, reach) => glory(c, t, rainbow, reach))
-      burst.confetti()
-      await gone
+      await explode(fallen, inks.holy, 1)
       if (mine !== generation) return
       for (const [i, actor] of line.entries()) {
         actor.dim = 0
         if (!calm)
-          void tween(1.2, (t) => {
-            actor.group.position.y = Math.abs(Math.sin(t * Math.PI * 4 + i)) * 1.1 * (1 - t)
+          void tween(0.9, (t) => {
+            actor.group.position.y = Math.abs(Math.sin(t * Math.PI * 3 + i)) * 0.8 * (1 - t)
           })
       }
-      await announcer.banner('撃破', (i) => {
-        if (calm) return
-        shaker.hit(0.55, i ? 1 : -1, 1)
-        ground.strike(new Vector3(0, 0, i ? 3 : -3), 0.5)
-      })
+      await wait(0.6)
     } else {
       land()
       for (const actor of line) actor.dim = 0.6
@@ -1066,7 +1030,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
   let frame = 0
   let before = performance.now()
   function step(dt: number, now: number) {
-    const fast = dt * (grand ? Math.min(1.5, speed.value) : speed.value)
+    const fast = dt * (closing ? Math.min(2, speed.value) : speed.value)
     clock += dt
     // A freeze frame stops the fighters but never the shaking.
     hold = Math.max(0, hold - fast)
@@ -1092,7 +1056,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
       if (t < 1) tweens.push(item)
       else item.done()
     }
-    announcer.step(fast)
+    tally.step(fast)
     if (!calm) {
       const drift = fast * Math.max(pace, 0.12)
       ground.step(drift)
@@ -1193,8 +1157,6 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     endTurn,
     newRound,
     finish,
-    /** Whether cut-ins and other big moves are shown. */
-    lively: !calm,
     dispose() {
       disposed = true
       cancelAnimationFrame(frame)

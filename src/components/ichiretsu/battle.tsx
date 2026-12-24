@@ -18,7 +18,6 @@ import {
   type TurnLog,
   US
 } from '#/lib/ichiretsu/engine'
-import { omensOf } from '#/lib/ichiretsu/juice'
 import {
   type DropTarget,
   dropTarget,
@@ -30,7 +29,7 @@ import {
 import { lineupEffects, position } from '#/lib/ichiretsu/lineup-effects'
 import { encodeLine, type Save, stageProgress } from '#/lib/ichiretsu/save'
 import type { BattleScene } from '#/lib/ichiretsu/scene.client'
-import { muteSound, playEnd, playEvent, playOmen, wakeSound } from '#/lib/ichiretsu/sound'
+import { muteSound, playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import { getUnit, roles } from '#/lib/ichiretsu/units'
 import { Flow } from './flow'
@@ -260,19 +259,14 @@ export function BattleScreen({
       setRound(Math.floor(i / order.length))
       setFoeActing(null)
       if (item.slot === 0 && i) scene?.newRound()
-      const omens = omensOf(item, stage.battle, result.won && i === result.log.length - 1)
-      scene?.startTurn(omens)
+      scene?.startTurn(result.won && i === result.log.length - 1)
       let chain = 0
       for (const event of item.events) {
         if (token.current !== mine) return
         const land = () => {
           if (token.current !== mine) return
           if (event.type === 'act') chain = 0
-          if (sound.current) {
-            playEvent(event, speed.current.value, chain)
-            const omen = event.type === 'act' && omens[event.team]
-            if (omen && scene?.lively) playOmen(omen, speed.current.value)
-          }
+          if (sound.current) playEvent(event, speed.current.value, chain)
           if (event.type === 'hit') chain++
           if (event.type === 'act' && event.team === FOE)
             setFoeActing(event.final ? 'final' : i + 1)

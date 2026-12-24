@@ -1,5 +1,4 @@
 import type { BattleEvent } from './engine.ts'
-import type { Omen } from './juice.ts'
 import { statuses } from './statuses.ts'
 
 let context: AudioContext | null = null
@@ -152,20 +151,6 @@ export function playEvent(event: BattleEvent, speed = 1, chain = 0) {
       sound('triangle', 110, 880, 0.4, 0.059, 0.27)
       return sound('sine', 150, 38, 0.34, 0.1, 0.8)
   }
-}
-
-/** The cut-in, timed to follow the step forward. */
-export function playOmen(omen: Omen, speed = 1) {
-  if (!context || !noise || !output) return
-  const { sound } = cue(context, output, noise, speed)
-  if (omen === 'doom') {
-    sound('sawtooth', 58, 41, 0.75, 0.09, 0.2)
-    return sound('noise', 240, 70, 0.7, 0.14, 0.2)
-  }
-  sound('noise', 700, 6500, 0.34, 0.12, 0.2)
-  const steps = omen === 'sure' ? [784, 988, 1175, 1568, 1976, 2349, 3136] : [784, 1175, 1568]
-  for (const [i, pitch] of steps.entries())
-    sound('square', pitch, pitch * 1.01, 0.22, 0.022, 0.26 + i * 0.055)
 }
 
 export function playEnd(won: boolean, speed = 1) {

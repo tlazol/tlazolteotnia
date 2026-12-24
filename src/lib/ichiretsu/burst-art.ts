@@ -11,8 +11,6 @@ const chance = (n: number) => {
   return v - Math.floor(v)
 }
 
-export const rainbow = ['#ff3d6e', '#ff9d1f', '#ffee3d', '#3dff83', '#35c4ff', '#b461ff'] as const
-
 function wedge(c: Pen, color: string, near: number, far: number, tip: number, base: number) {
   c.fillStyle = color
   c.beginPath()

@@ -1,44 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOE, simulate, US } from '#/lib/ichiretsu/engine'
-import { createFlashGate, createShaker, forceOf, omensOf } from '#/lib/ichiretsu/juice'
-import { stages } from '#/lib/ichiretsu/stages'
-import { getUnit } from '#/lib/ichiretsu/units'
-import solutions from './fixtures/ichiretsu-solutions.json'
-
-function omensIn(id: string, order: string[]) {
-  const stage = stages.find((item) => item.id === id)
-  if (!stage) throw new Error(`Missing stage ${id}`)
-  const result = simulate(stage.battle, order.map(getUnit), true)
-  const omens = result.log.map((turn, i) =>
-    omensOf(turn, stage.battle, result.won && i === result.log.length - 1)
-  )
-  return { omens, result }
-}
-
-describe('ichiretsu cut-ins', () => {
-  it('promises a win only for the move that wins', () => {
-    for (const [id, order] of Object.entries(solutions)) {
-      const { omens, result } = omensIn(id, order)
-      expect(result.won).toBe(true)
-      expect(omens.map((omen) => omen[US] === 'sure')).toEqual(
-        omens.map((_, i) => i === omens.length - 1)
-      )
-      expect(omens.some((omen) => omen[FOE] === 'doom')).toBe(false)
-    }
-  })
-
-  it('announces the final strike instead when the line falls short', () => {
-    const { omens, result } = omensIn('1-1', ['warrior', 'priest', 'wizard'])
-    expect(result.won).toBe(false)
-    expect(omens.at(-1)?.[FOE]).toBe('doom')
-    expect(omens.flat()).not.toContain('sure')
-  })
-
-  it('saves the cut-in for heavy blows', () => {
-    const { omens } = omensIn('1-1', ['priest', 'wizard', 'warrior'])
-    expect(omens.slice(0, 2)).toEqual([[], []])
-  })
-})
+import { createFlashGate, createShaker, forceOf } from '#/lib/ichiretsu/juice'
 
 describe('ichiretsu screen effects', () => {
   it('measures a blow by its number or its share of the HP', () => {
@@ -56,6 +17,17 @@ describe('ichiretsu screen effects', () => {
     expect(shown[0]).toBe(0)
     for (const from of shown)
       expect(shown.filter((at) => at >= from && at < from + 1).length).toBeLessThanOrEqual(3)
+  })
+
+  it('always lights the winning blow, then holds the light back again', () => {
+    const gate = createFlashGate()
+    expect([gate(0), gate(0.3), gate(0.3, true), gate(0.8), gate(1)]).toEqual([
+      true,
+      false,
+      true,
+      false,
+      true
+    ])
   })
 
   it.each([1 / 144, 1 / 60, 0.05])('shakes within bounds and comes to rest at %f s', (dt) => {

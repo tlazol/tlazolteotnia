@@ -1,5 +1,4 @@
 // How strongly the screen answers a blow. Pure, so the pacing and the safety limits can be tested.
-import { type Battle, FOE, type Team, type TurnLog, US } from './engine.ts'
 
 export const BIG = 0.3
 export const HUGE = 0.65
@@ -9,43 +8,16 @@ export function forceOf(amount: number, max: number) {
   return Math.min(1, Math.max(amount / 300, amount / max))
 }
 
-/** What the coming action deserves: a heavy blow, the winning move, or our own end. */
-export type Omen = 'strong' | 'sure' | 'doom'
-
-/**
- * The battle is already decided when it starts to play, so a cut-in can announce the
- * outcome of an action before it happens. One omen for each side acting in the turn.
- */
-export function omensOf(turn: TurnLog, battle: Battle, wins: boolean): [Omen?, Omen?] {
-  const max = battle.forms[turn.effects[US].form].hp
-  let side: Team = US
-  let dealt = 0
-  const omens: [Omen?, Omen?] = []
-  for (const event of turn.events) {
-    if (event.type === 'act') {
-      side = event.team
-      if (event.final) omens[FOE] = 'doom'
-    }
-    if (event.type !== 'hit' && event.type !== 'hurt') continue
-    if (side === US && event.team === FOE) {
-      dealt += event.amount
-      if (event.hp === 0 || dealt >= max * 0.4 || dealt >= 200) omens[US] = 'strong'
-    }
-    if (side === FOE && event.team === US && event.hp === 0) omens[FOE] = 'doom'
-  }
-  if (wins) omens[US] = 'sure'
-  return omens
-}
-
 /**
  * Lets a big burst of light through at most every `gap` seconds of real time, also at 4× and
  * in a ten-hit combo. Three flashes a second is the limit for photosensitive viewers (WCAG
  * 2.3.1), and the small sparks and slashes that skip this gate already use up some of it.
+ * The blow that wins and the explosion after it may not go dark: `sure` opens the gate early.
  */
 export function createFlashGate(gap = 0.7) {
   let ready = 0
-  return (now: number) => {
-    if (now < ready) return false
+  return (now: number, sure = false) => {
+    if (now < ready && !sure) return false
     ready = now + gap
     return true
   }

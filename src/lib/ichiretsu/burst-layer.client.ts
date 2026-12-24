@@ -1,5 +1,4 @@
 import type { Ink } from './battle-art.ts'
-import { rainbow } from './burst-art.ts'
 import type { Element } from './engine.ts'
 
 type Pen = CanvasRenderingContext2D
@@ -8,7 +7,7 @@ type Tween = (span: number, run: (t: number) => void) => Promise<void>
 export type Point = { x: number; y: number }
 
 type Mote = {
-  shape: 'streak' | 'ember' | 'shard' | 'paper' | 'star'
+  shape: 'streak' | 'ember' | 'shard' | 'star'
   color: string
   x: number
   y: number
@@ -24,7 +23,6 @@ type Mote = {
 }
 const MOST = 1000
 const some = (from: number, to: number) => from + Math.random() * (to - from)
-const oneOf = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
 
 /**
  * One coarse sheet of light over the whole battle screen. CSS adds it to the picture, so it
@@ -170,27 +168,6 @@ export function createBurstLayer(holder: HTMLElement, tween: Tween, calm: boolea
     }
   }
 
-  function confetti() {
-    if (blank()) return
-    for (let i = 0; i < 150; i++) {
-      const left = i % 2 === 0
-      add({
-        shape: 'paper',
-        color: oneOf(rainbow),
-        x: left ? 0 : canvas.width,
-        y: canvas.height * some(0.45, 0.75),
-        vx: (left ? 1 : -1) * canvas.width * some(0.15, 1.5),
-        vy: -canvas.height * some(0.5, 2.1),
-        fall: canvas.height * 0.95,
-        drag: 1.7,
-        spin: some(5, 16) * (left ? 1 : -1),
-        size: some(2, 4.5),
-        age: 0,
-        life: some(1.7, 3.6)
-      })
-    }
-  }
-
   function feed(at: Point, ink: Ink, light: number) {
     if (blank()) return
     core = { x: at.x / pixel, y: at.y / pixel, ink, light: core.light, wanted: light }
@@ -248,10 +225,6 @@ export function createBurstLayer(holder: HTMLElement, tween: Tween, calm: boolea
         c.lineTo(m.x - cos, m.y - sin)
         c.fill()
         return
-      }
-      case 'paper': {
-        const wide = m.size * Math.abs(Math.cos(m.spin * m.age))
-        c.fillRect(m.x - wide / 2, m.y, wide + 0.5, m.size * 0.7)
       }
     }
   }
@@ -331,7 +304,6 @@ export function createBurstLayer(holder: HTMLElement, tween: Tween, calm: boolea
     splash,
     rise,
     gather,
-    confetti,
     feed,
     flash,
     rim,
