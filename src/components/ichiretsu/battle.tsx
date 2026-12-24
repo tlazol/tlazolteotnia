@@ -18,6 +18,7 @@ import {
   type TurnLog,
   US
 } from '#/lib/ichiretsu/engine'
+import { omensOf } from '#/lib/ichiretsu/juice'
 import {
   type DropTarget,
   dropTarget,
@@ -29,7 +30,7 @@ import {
 import { lineupEffects, position } from '#/lib/ichiretsu/lineup-effects'
 import { encodeLine, type Save, stageProgress } from '#/lib/ichiretsu/save'
 import type { BattleScene } from '#/lib/ichiretsu/scene.client'
-import { muteSound, playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
+import { muteSound, playEnd, playEvent, playOmen, wakeSound } from '#/lib/ichiretsu/sound'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import { getUnit, roles } from '#/lib/ichiretsu/units'
 import { Flow } from './flow'
@@ -140,7 +141,10 @@ export function BattleScreen({
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
+  const screenRef = useRef<HTMLElement>(null)
+  const fxRef = useRef<HTMLDivElement>(null)
   const foeRef = useRef<HTMLDivElement>(null)
+  const partyRef = useRef<HTMLDivElement>(null)
   const foeTargetRef = useRef<HTMLButtonElement>(null)
   const lineRef = useRef<HTMLOListElement>(null)
   const press = useRef({ x: 0, y: 0, moved: false })
@@ -149,6 +153,7 @@ export function BattleScreen({
   const speed = useRef({ value: save.speed })
   const token = useRef(0)
   const finishing = useRef(false)
+  const cheered = useRef(false)
   const sound = useRef(save.sound)
   speed.current.value = save.speed
   sound.current = save.sound
@@ -162,19 +167,17 @@ export function BattleScreen({
     let gone = false
     void loadScene()
       .then(({ createBattleScene }) => {
-        if (
-          gone ||
-          !canvasRef.current ||
-          !overlayRef.current ||
-          !foeRef.current ||
-          !foeTargetRef.current
-        )
+        const screen = screenRef.current
+        const canvas = canvasRef.current
+        const fx = fxRef.current
+        const overlay = overlayRef.current
+        const foeHud = foeRef.current
+        const partyHud = partyRef.current
+        const foeTarget = foeTargetRef.current
+        if (gone || !screen || !canvas || !fx || !overlay || !foeHud || !partyHud || !foeTarget)
           return
         const scene = createBattleScene(
-          canvasRef.current,
-          overlayRef.current,
-          foeRef.current,
-          foeTargetRef.current,
+          { screen, canvas, fx, overlay, foeHud, partyHud, foeTarget },
           speed.current
         )
         sceneRef.current = scene
@@ -240,7 +243,7 @@ export function BattleScreen({
       units.map((unit) => unit.name)
     )
     const mine = ++token.current
-    finishing.current = false
+    finishing.current = cheered.current = false
     setPhase('play')
     setPanel(null)
     setStatus(null)
@@ -249,6 +252,7 @@ export function BattleScreen({
     const scene = sceneRef.current
     void scene?.setFoe(stage.battle.forms[0].art)
     scene?.reset()
+    scene?.begin(stage.battle)
     const artOf = (form: number) => stage.battle.forms[form].art
     for (const [i, item] of result.log.entries()) {
       if (token.current !== mine) return
@@ -256,11 +260,20 @@ export function BattleScreen({
       setRound(Math.floor(i / order.length))
       setFoeActing(null)
       if (item.slot === 0 && i) scene?.newRound()
+      const omens = omensOf(item, stage.battle, result.won && i === result.log.length - 1)
+      scene?.startTurn(omens)
+      let chain = 0
       for (const event of item.events) {
         if (token.current !== mine) return
         const land = () => {
           if (token.current !== mine) return
-          if (sound.current) playEvent(event, speed.current.value)
+          if (event.type === 'act') chain = 0
+          if (sound.current) {
+            playEvent(event, speed.current.value, chain)
+            const omen = event.type === 'act' && omens[event.team]
+            if (omen && scene?.lively) playOmen(omen, speed.current.value)
+          }
+          if (event.type === 'hit') chain++
           if (event.type === 'act' && event.team === FOE)
             setFoeActing(event.final ? 'final' : i + 1)
           setHud((before) => applyEvent(before, event, stage))
@@ -273,7 +286,7 @@ export function BattleScreen({
       }
       if (token.current !== mine) return
       setHud(item.after)
-      await scene?.endTurn(item.slot)
+      await scene?.endTurn(item.slot, item.after)
     }
     if (token.current === mine) void conclude({ order, result }, mine)
   }
@@ -288,13 +301,6 @@ export function BattleScreen({
     // overwrite a new record with the same score.
     if (!finishing.current) {
       finishing.current = true
-      if (sound.current) {
-        if (skipped) {
-          muteSound()
-          wakeSound()
-        }
-        playEnd(result.won, speed.current.value)
-      }
       if (result.won) {
         const best = save.best[stage.id]
         const better = !best || result.turns < best
@@ -302,9 +308,20 @@ export function BattleScreen({
         if (better) update({ best: { ...save.best, [stage.id]: result.turns } })
       }
     }
+    const cheer = () => {
+      if (cheered.current || token.current !== mine) return
+      cheered.current = true
+      if (!sound.current) return
+      if (skipped) {
+        muteSound()
+        wakeSound()
+      }
+      playEnd(result.won, speed.current.value)
+    }
     const scene = sceneRef.current
     void scene?.setFoe(stage.battle.forms[final.after.form].art)
-    await scene?.finish(result.won, skipped)
+    if (scene) await scene.finish(result.won, skipped, cheer)
+    else cheer()
     if (token.current !== mine) return
     setStatus(null)
     setPhase('done')
@@ -442,6 +459,7 @@ export function BattleScreen({
 
   return (
     <main
+      ref={screenRef}
       className="hi-battle"
       data-chapter={stage.chapter + 1}
       data-phase={phase}
@@ -512,6 +530,7 @@ export function BattleScreen({
         ) : null}
       </div>
 
+      <div className="hi-fx" ref={fxRef} aria-hidden="true" />
       <canvas className="hi-stage" ref={canvasRef} aria-hidden="true" tabIndex={-1} />
       <div className="hi-field">
         <div className="hi-field__enemy">
@@ -559,7 +578,7 @@ export function BattleScreen({
           </button>
           <HealthBar value={hud.hp[1]} max={current.hp} label="敵のHP" />
         </div>
-        <div className="hi-plate is-party">
+        <div className="hi-plate is-party" ref={partyRef}>
           <span className="hi-plate__name">味方</span>
           <HealthBar value={hud.hp[0]} max={stage.battle.hp} label="味方のHP" />
           <StatusChips active={activeStatuses(US, hud.statuses[US])} onPick={setStatus} />
