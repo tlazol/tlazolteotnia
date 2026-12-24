@@ -9,7 +9,7 @@ import {
   US
 } from './engine.ts'
 import type { FoeTiming, FoeTurn } from './lineup.ts'
-import { amountText, type StatusId, statuses, statusKindNames } from './statuses.ts'
+import { amountText, type StatusId, statuses } from './statuses.ts'
 
 // Skill text is generated from the same data the engine runs, so it cannot drift from
 // what a skill really does.
@@ -247,20 +247,6 @@ export function mentioned(ops: Op[]): StatusId[] {
   }
   visit(ops)
   return [...found]
-}
-
-export function matchesSkill(ops: Op[], query: string) {
-  const text = skillText(ops)
-  // バフ is also the last two characters of デバフ.
-  const searchable =
-    query === statusKindNames.buff ? text.replaceAll(statusKindNames.debuff, '') : text
-  return (
-    searchable.includes(query) ||
-    mentioned(ops).some((id) => {
-      const { name, kind } = statuses[id]
-      return name.includes(query) || statusKindNames[kind] === query
-    })
-  )
 }
 
 export type StatusValue = { id: StatusId; team: Team; n: number }
