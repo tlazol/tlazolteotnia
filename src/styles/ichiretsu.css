@@ -1212,6 +1212,21 @@
   width: min(95vw, 840px);
   max-height: min(92dvh, 770px);
 }
+/* Filtering must not move the window under the pointer. */
+.hi-window:has(> .hi-pool) { height: 92dvh }
+.hi-pool {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.hi-pool label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hi-pool select,
 .hi-share {
   border-radius: 4px;
   min-width: 0;

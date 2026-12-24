@@ -1,7 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { actionName, skillText, turnLines } from '#/lib/ichiretsu/describe'
 import type { Battle, TurnLog } from '#/lib/ichiretsu/engine'
-import { getUnit, roles } from '#/lib/ichiretsu/units'
+import { getUnit, type Role, roles } from '#/lib/ichiretsu/units'
 import { FormInfo, UnitDetail } from './parts'
 import { Sprite } from './sprite'
 
@@ -168,17 +168,43 @@ export function Roster({
   change: (order: string[]) => void
   close: () => void
 }) {
+  const [role, setRole] = useState('all')
   const [detail, setDetail] = useState<string | null>(null)
+  const list = useRef<HTMLUListElement>(null)
   const full = order.length === limit
+  const inPool = new Set(pool.map((id) => getUnit(id).role))
   return (
     <Window title="編成" close={close} wide>
-      <span className="hi-note" role="status">
-        {order.length} / {limit}人　{full ? '外すと追加できる' : '行動順の最後に追加'}
-      </span>
+      <div className="hi-pool">
+        <label>
+          役割
+          <select
+            value={role}
+            onChange={(event) => {
+              setRole(event.target.value)
+              list.current?.scrollTo(0, 0)
+            }}
+          >
+            <option value="all">全員</option>
+            {(Object.keys(roles) as Role[]).map(
+              (key) =>
+                inPool.has(key) && (
+                  <option key={key} value={key}>
+                    {roles[key].name}
+                  </option>
+                )
+            )}
+          </select>
+        </label>
+        <span className="hi-note" role="status">
+          {order.length} / {limit}人　{full ? '外すと追加できる' : '行動順の最後に追加'}
+        </span>
+      </div>
       {guide}
-      <ul className="hi-roster">
+      <ul className="hi-roster" ref={list}>
         {pool.map((id) => {
           const unit = getUnit(id)
+          if (role !== 'all' && role !== unit.role) return null
           const position = order.indexOf(id)
           const inLine = position >= 0
           return (
