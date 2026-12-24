@@ -69,7 +69,8 @@ describe('ichiretsu rules', () => {
   it('freezes everything a stopped side carries', () => {
     const swing = skill(hit(10))
     const order = [gain('might', 2), gain('stop', 2)].map((op) => skill(op))
-    expect(dealt([...order, swing, swing, swing, swing])).toBe(70)
+    // The buff keeps both of its turns: one is not lost on the turn time stops.
+    expect(dealt([...order, swing, swing, swing, swing, swing])).toBe(90)
   })
 
   it('reflects spells, not blades', () => {
