@@ -1250,6 +1250,7 @@
   gap: 12px;
   font-size: 13px;
 }
+.hi-pool .hi-note { margin-left: auto }
 .hi-pool label {
   display: flex;
   align-items: center;
