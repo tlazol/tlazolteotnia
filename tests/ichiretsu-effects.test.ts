@@ -332,7 +332,7 @@ describe('the whole battle in one list', () => {
     ])
     expect(knight).toMatch(/^1\. /)
     expect(wizard).toMatch(/^2\. .*\[味方の/)
-    expect(foe).toMatch(/^的の棒8ダメージ.*\[敵の.*味方\[味方の/)
+    expect(foe).toMatch(/^的の棒8ダメージ.*\[敵の.*相手\[味方の/)
     expect(warrior).toMatch(/^3\. .*敵\[敵の脆弱/)
     expect(final).toMatch(/^的のとどめの一撃/)
     expect(rest).toEqual([])

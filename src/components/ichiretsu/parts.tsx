@@ -208,7 +208,7 @@ export function FormInfo({ form }: { form: EnemyForm }) {
                 {statuses[status.id].name} {amountText(status.id, status.n)}
               </button>
               <span className="hi-initial-tip" id={`${prefix}-${status.id}`} popover="auto">
-                {statusText(status)}
+                {statusText(status, FOE)}
               </span>
             </Fragment>
           ))}

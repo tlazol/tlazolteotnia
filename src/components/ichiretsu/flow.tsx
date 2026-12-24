@@ -61,7 +61,7 @@ export function Flow({
           </span>
           <Grants card={card} />
         </button>
-        {effectRow(card, '味方', activeStatuses(US, partyEffects))}
+        {effectRow(card, '相手', activeStatuses(US, partyEffects))}
       </li>
     )
   }
