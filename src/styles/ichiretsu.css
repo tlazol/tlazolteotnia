@@ -245,6 +245,10 @@
   background: none;
   box-shadow: none;
 }
+.hi-battle .hi-bar > .hi-tool {
+  min-width: 40px;
+  font-size: 22px;
+}
 .hi-battle .hi-bar h1 {
   padding: 0.25em 2.2em 0.32em;
   background: var(--banner);
@@ -776,13 +780,6 @@
   background: var(--banner);
 }
 .hi-fight:focus-visible::before { background: #5c1823; inset: 5px 6px }
-.hi-edits {
-  display: flex;
-  justify-content: flex-end;
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
-}
-.hi-edits .hi-tool { min-width: 7em; min-height: 38px }
 .hi-detail__art.is-foe { background: #6c2234; text-align: center }
 .hi-detail__art.is-foe .hi-foe { height: 68px; object-fit: contain }
 
@@ -817,7 +814,7 @@
   .hi-tools .hi-tool, .hi-actions .hi-button { padding: 0 3px; min-height: 38px; font-size: 13px }
   .hi-tools .hi-tool { min-height: 42px }
   .hi-tools .hi-tool:disabled { opacity: 0.7; color: var(--soft) }
-  .hi-tools:not(:has(.hi-reserves)) .hi-tool, .hi-tools .hi-reserves, .hi-actions .hi-fight { grid-column: 1 / -1 }
+  .hi-tools:not(:has(.hi-reserves)) .hi-tool, .hi-tools .hi-reserves, .hi-actions .hi-button { grid-column: 1 / -1 }
   .hi-actions .hi-fight { min-height: clamp(48px, 7dvh, 62px); font-size: clamp(20px, 2.8dvh, 26px) }
 }
 @media (max-width: 559px), (max-width: 919px) and (min-height: 621px) {
@@ -834,7 +831,7 @@
 }
 @media (max-width: 669px), (max-height: 620px) {
   .hi-battle { --headroom: 60px; --footroom: 38px; --inset: 10px }
-  .hi-battle .hi-bar { grid-template-columns: auto 1fr auto; text-align: center; height: 48px }
+  .hi-battle .hi-bar { height: 48px }
   .hi-battle .hi-bar h1 { padding-inline: 0; background: none; border: none; clip-path: none; text-shadow: var(--shadow); letter-spacing: 0 }
   .hi-battle .hi-tool { font-size: 12px; padding-inline: 7px }
   .hi-plate { --gauge: 204px }
@@ -884,7 +881,6 @@
   .hi-tools, .hi-actions { gap: 6px 4px }
   .hi-tools .hi-tool, .hi-actions .hi-button { min-height: 29px; padding: 0; font-size: 11px }
   .hi-actions .hi-fight { min-height: 36px; font-size: 16px }
-  .hi-actions .is-quiet .hi-icon { display: none }
 }
 @media (min-width: 560px) and (max-height: 620px) and (min-aspect-ratio: 3/2) {
   .hi-battle { --headroom: 4px; --footroom: 0px }
@@ -1404,7 +1400,6 @@
   .hi-unit-panel .hi-detail__art { width: 46px }
   .hi-unit-panel .hi-detail__head h3 { font-size: 16px }
   .hi-unit-panel .hi-detail__skill { font-size: 14px; margin-top: 5px; line-height: 1.35 }
-  .hi-unit-panel .hi-edits { padding-top: 5px }
   .hi-unit-panel .hi-tool { min-height: 30px }
 }
 @container inspector (height < 310px) and (560px <= width < 920px) {

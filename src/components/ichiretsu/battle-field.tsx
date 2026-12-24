@@ -16,8 +16,8 @@ export function BattleBar({
   const nextSpeed = save.speed === 4 ? 1 : save.speed * 2
   return (
     <header className="hi-bar">
-      <button type="button" className="hi-tool" onClick={leave}>
-        ‹ 面を選ぶ
+      <button type="button" className="hi-tool" aria-label="面を選ぶ" onClick={leave}>
+        ‹
       </button>
       <h1>
         <small>{stage.id}</small> {stage.name}

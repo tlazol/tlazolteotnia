@@ -155,9 +155,6 @@ export function BattleLineup({
           setPanel={setPanel}
         />
         <div className="hi-actions">
-          <button type="button" className="hi-button is-quiet" onClick={() => setPanel('foe')}>
-            敵の情報
-          </button>
           <button type="button" className="hi-button is-quiet" onClick={() => setPanel('hint')}>
             <Icon name="lantern" />
             ヒント
