@@ -1,8 +1,16 @@
-import { remainingText, type StatusValue } from '#/lib/ichiretsu/describe'
+import {
+  type GlossaryEntry,
+  remainingText,
+  type StatusValue,
+  statusText
+} from '#/lib/ichiretsu/describe'
 import { sideNames } from '#/lib/ichiretsu/engine'
 import { type CardEffects, isEnemyBuff, type Mark, onlyOnUse } from '#/lib/ichiretsu/lineup-effects'
 import { statuses } from '#/lib/ichiretsu/statuses'
 import { StatusIcon } from './icon'
+
+/** The window that explains effects: one picked on its own, or all of a card's. */
+export type StatusList = { title: string; entries: GlossaryEntry[] }
 
 const label = ({ team, id }: StatusValue) => `${sideNames[team]}の${statuses[id].name}`
 
@@ -77,18 +85,39 @@ export function EffectStrip({
   )
 }
 
-export function EffectIcons({ marks, onPick }: { marks?: Mark[]; onPick: (mark: Mark) => void }) {
-  return marks?.map((mark) => (
+/** Icons for every effect on one side. A tap explains all of them in one window. */
+export function EffectIcons({
+  title,
+  marks,
+  onOpen
+}: {
+  title: string
+  marks: Mark[]
+  onOpen: (list: StatusList) => void
+}) {
+  if (!marks.length) return null
+  const labels = marks.map(markLabel).join('、')
+  return (
     <button
-      key={mark.id}
       type="button"
       className="hi-effect"
-      aria-label={markLabel(mark)}
-      title={markLabel(mark)}
+      aria-label={`${title}　${labels}`}
+      title={labels}
       aria-haspopup="dialog"
-      onClick={() => onPick(mark)}
+      onClick={() =>
+        onOpen({
+          title,
+          entries: marks.map(({ team, id, n }) => ({
+            id,
+            text: statusText({ team, id }),
+            amount: remainingText(team, id, n)
+          }))
+        })
+      }
     >
-      <StatusIcon id={mark.id} />
+      {marks.map(({ id }) => (
+        <StatusIcon key={id} id={id} />
+      ))}
     </button>
-  ))
+  )
 }

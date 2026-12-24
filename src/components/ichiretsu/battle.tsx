@@ -13,7 +13,7 @@ import { Inspector, useInspector } from './battle-inspector'
 import { BattleLineup } from './battle-lineup'
 import { Defeat, Victory } from './battle-result'
 import { Flow } from './flow'
-import { markLabel } from './lineup-effects'
+import { markLabel, type StatusList } from './lineup-effects'
 import { Glossary } from './parts'
 import { Bubble, Coach, useTutorial } from './tutorial'
 import { type BattleProps, useBattle } from './use-battle'
@@ -35,9 +35,14 @@ export function BattleScreen(props: BattleProps) {
   const { step, finish } = useTutorial(stage.id, !!save.best[stage.id])
   // Let the player open the enemy's details when that is what the tutorial teaches.
   const [panel, setPanel] = useState<Panel>(step?.id === 'foe' ? null : 'foe')
-  const [status, setStatus] = useState<StatusValue | null>(null)
+  const [statusList, setStatusList] = useState<StatusList | null>(null)
+  const openStatus = (status: StatusValue) =>
+    setStatusList({
+      title: markLabel(status),
+      entries: [{ id: status.id, text: statusText(status) }]
+    })
   const model = useBattle(props, () => {
-    setStatus(null)
+    setStatusList(null)
     setPanel('result')
   })
   const { state, hud, refs, mode, order, timeline, active, change: changeOrder } = model
@@ -66,7 +71,7 @@ export function BattleScreen(props: BattleProps) {
 
   function fight() {
     setPanel(null)
-    setStatus(null)
+    setStatusList(null)
     model.fight()
   }
 
@@ -118,7 +123,7 @@ export function BattleScreen(props: BattleProps) {
         order={order}
         fallback={mode === 'fallback'}
         onFoe={() => openPanel('foe')}
-        onPick={setStatus}
+        onPick={openStatus}
       />
       <BattleLineup
         stage={stage}
@@ -143,8 +148,8 @@ export function BattleScreen(props: BattleProps) {
         <Inspector
           card={selected}
           result={result}
-          onPick={setStatus}
-          statusOpen={!!status}
+          onOpenStatuses={setStatusList}
+          statusOpen={!!statusList}
           leave={leaveInspector}
         />
       )}
@@ -158,7 +163,7 @@ export function BattleScreen(props: BattleProps) {
         />
       )}
       {panel === 'flow' && (
-        <Flow timeline={timeline} round={round} onPick={setStatus} close={close} />
+        <Flow timeline={timeline} round={round} onPick={openStatus} close={close} />
       )}
       {panel === 'roster' && (
         <Roster
@@ -175,9 +180,9 @@ export function BattleScreen(props: BattleProps) {
           }}
         />
       )}
-      {status && (
-        <Window title={markLabel(status)} close={() => setStatus(null)}>
-          <Glossary entries={[{ id: status.id, text: statusText(status) }]} />
+      {statusList && (
+        <Window title={statusList.title} close={() => setStatusList(null)}>
+          <Glossary entries={statusList.entries} />
         </Window>
       )}
       {panel === 'result' &&
