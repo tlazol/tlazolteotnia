@@ -43,7 +43,9 @@
   width: calc(44cqw + 20cqh);
   background: #08070be0;
   transform: skewX(var(--slant));
-  border-right: 2px solid color-mix(in srgb, var(--corona) 70%, transparent);
+  /* The line begins under the names of the chapters. */
+  border-right: 2px solid;
+  border-image: linear-gradient(transparent 5.6rem, color-mix(in srgb, var(--corona) 70%, transparent) 15rem) 1;
 }
 .hi-select__foe {
   --room-h: 70cqh;
@@ -262,6 +264,7 @@
     transform: skewY(var(--slant));
     transform-origin: left bottom;
     border-right: 0;
+    border-image: none;
     border-top: 2px solid color-mix(in srgb, var(--corona) 70%, transparent);
     box-shadow: 0 30cqh 0 #08070be0;
   }

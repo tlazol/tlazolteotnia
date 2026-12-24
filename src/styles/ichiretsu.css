@@ -55,6 +55,8 @@ html:has(.hi) { font-size: max(62.5%, min(100svh / 81, 100vw / 120)) }
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
+  /* Lines end between phrases, never inside a word. */
+  word-break: auto-phrase;
 }
 .hi > main {
   position: relative;
