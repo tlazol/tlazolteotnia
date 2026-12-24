@@ -134,7 +134,7 @@ export function run(state: BattleState, team: Team, ops: Op[]) {
         break
       }
       case 'forward':
-        state.record?.say({ type: 'note', team: other, text: `バフ・デバフを${op.n}ターン進めた` })
+        state.record?.say({ type: 'note', team: other, text: `バフ・デバフが${op.n}ターン分発動` })
         for (let i = 0; i < op.n && !state.over; i++) advanceStatuses(state, other)
         break
       case 'delay':

@@ -130,7 +130,7 @@ function opText(op: Op, voice: Voice): string {
     case 'burst':
       return `${voice.foe}の${statuses[op.status].name}をすべて消費し、1つにつき${op.power}ダメージを与える`
     case 'forward':
-      return `${voice.foe}のバフ・デバフだけを${op.n}ターン進める`
+      return `${voice.foe}のバフ・デバフの効果を、すぐに${op.n}ターン分発動させる`
     case 'delay':
       return `${voice.foe}の次の行動を${op.n}ターン遅らせる`
     case 'finish':
