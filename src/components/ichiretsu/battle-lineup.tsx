@@ -274,11 +274,7 @@ const Cards = memo(function Cards({
           aria-controls={expanded ? 'hi-unit-panel' : undefined}
           title={label}
           disabled={phase === 'play'}
-          onClick={() =>
-            phase === 'done'
-              ? setPanel({ record: card.turn - 1 })
-              : setPanel(expanded ? null : { enemy: at })
-          }
+          onClick={() => setPanel(expanded ? null : { enemy: at })}
         >
           <span className="hi-card__face">
             <FoeSprite art={move.form.art} />
