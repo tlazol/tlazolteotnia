@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { ichiretsuFonts } from './scripts/ichiretsu-fonts.ts'
 import { islandThumbnails } from './scripts/island-thumbnails.ts'
 import { pageModule } from './scripts/page-module.ts'
 import { publishedContent } from './scripts/published-content.ts'
@@ -13,6 +14,7 @@ export default defineConfig({
     pageModule(),
     publishedContent(),
     islandThumbnails(),
+    ichiretsuFonts(),
     tailwindcss(),
     tanstackStart(),
     viteReact()

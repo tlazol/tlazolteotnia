@@ -1,0 +1,59 @@
+import { actionName, foeSkill, foeTiming, skillText } from '#/lib/ichiretsu/describe'
+import type { ActionCard } from '#/lib/ichiretsu/timeline'
+import { roles } from '#/lib/ichiretsu/units'
+import { FoeFace, Sprite } from './sprite'
+
+/** Texts longer than this have to shrink, in two steps, to fit the three lines a phone has. */
+const LONG = [30, 42]
+
+/** Whoever acts cuts in from their own side of the screen: the party from the left. */
+export function Caption({ active }: { active?: ActionCard }) {
+  const text = active?.kind === 'foe' ? foeSkill(active.move) : active && skillText(active.unit.ops)
+  const long = LONG.filter((limit) => (text?.length ?? 0) > limit).length || undefined
+  return (
+    <div className="hi-caption" aria-live="polite" data-side={active?.kind}>
+      {active && (
+        <div
+          className="hi-cutin"
+          key={`${active.kind}-${active.kind === 'foe' ? active.at : active.turn}`}
+          style={
+            active.kind === 'ally'
+              ? ({ '--role': roles[active.unit.role].color } as React.CSSProperties)
+              : undefined
+          }
+        >
+          {active.kind === 'foe' ? (
+            <>
+              <span className="hi-bust is-foe">
+                <FoeFace art={active.move.form.art} />
+              </span>
+              <p data-long={long}>
+                <span className="sr-only">
+                  {foeTiming(active.at)}　{active.move.form.name}
+                </span>
+                <b>{actionName(active.move.act)}</b>
+                {text}
+              </p>
+            </>
+          ) : (
+            <>
+              <span className="hi-bust">
+                <Sprite id={active.unit.id} />
+              </span>
+              <p data-long={long}>
+                <b>
+                  <span className="hi-cutin__turn">
+                    {active.turn}
+                    <span className="sr-only">番目</span>
+                  </span>
+                  {actionName(active.unit)}
+                </b>
+                {text}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

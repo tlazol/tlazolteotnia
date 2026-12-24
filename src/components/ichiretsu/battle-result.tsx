@@ -3,8 +3,9 @@ import type { Result } from '#/lib/ichiretsu/engine'
 import type { FoeTurn } from '#/lib/ichiretsu/lineup'
 import { encodeLine, stageProgress } from '#/lib/ichiretsu/save'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
+import { Icon } from './icon'
 import type { BattleProps } from './use-battle'
-import { Window } from './windows'
+import { Modal, Window } from './windows'
 
 export function Victory({
   stage,
@@ -12,12 +13,14 @@ export function Victory({
   save,
   go,
   leave,
+  close,
   turns,
   record
 }: Pick<BattleProps, 'stage' | 'save' | 'go' | 'leave'> & {
   order: string[]
   turns: number
   record: boolean
+  close: () => void
 }) {
   const [shareUrl, setShareUrl] = useState('')
   const [copied, setCopied] = useState(false)
@@ -43,36 +46,41 @@ export function Victory({
 
   return (
     <>
-      <Window title="勝利">
-        {!following && <p className="hi-dawn">万象王が倒れ、王国に朝の鐘が鳴り響いた。</p>}
-        <dl className="hi-result">
-          <div>
-            <dt>今回</dt>
-            <dd>{turns}ターン</dd>
-          </div>
-          <div>
-            <dt>{record ? '自己ベスト更新' : '自己ベスト'}</dt>
-            <dd>{best}ターン</dd>
-          </div>
-        </dl>
-        <div className="hi-result__actions">
-          {next && (
-            <button type="button" className="hi-button" onClick={() => go(next)}>
-              次の面へ
-            </button>
-          )}
-          <button
-            type="button"
-            className={next ? 'hi-button is-quiet' : 'hi-button'}
-            onClick={leave}
-          >
-            面を選ぶ
-          </button>
-          <button type="button" className="hi-button is-quiet" onClick={share} aria-live="polite">
+      <Modal title="勝利" close={close} className="hi-result is-won">
+        <h2>勝利</h2>
+        <div className="hi-result__score">
+          {!following && <p className="hi-dawn">万象王が倒れ、王国に朝の鐘が鳴り響いた。</p>}
+          <p className="hi-result__turns">
+            <b>{turns}</b>ターン
+          </p>
+          <p className="hi-result__best" data-record={record || undefined}>
+            {record ? '自己ベスト更新' : `自己ベスト ${best}ターン`}
+          </p>
+        </div>
+        <div className="hi-commands">
+          <button type="button" className="hi-tool" onClick={share} aria-live="polite">
+            <Icon name={copied ? 'check' : 'link'} />
             {copied ? 'コピーしました' : 'リンクをコピー'}
           </button>
+          <button type="button" className="hi-tool" onClick={close}>
+            <Icon name="reset" /> 並べ直す
+          </button>
+          {next && (
+            <button type="button" className="hi-tool" onClick={leave}>
+              <Icon name="flow" /> 面を選ぶ
+            </button>
+          )}
         </div>
-      </Window>
+        {next ? (
+          <button type="button" className="hi-button hi-go" onClick={() => go(next)}>
+            次の面へ
+          </button>
+        ) : (
+          <button type="button" className="hi-button hi-go" onClick={leave}>
+            面を選ぶ
+          </button>
+        )}
+      </Modal>
       {shareUrl && (
         <Window title="編成のリンク" close={() => setShareUrl('')}>
           <p>この面を解放した人は、リンクから編成と行動順を再現できます。</p>
@@ -95,38 +103,48 @@ export function Defeat({
   result,
   finalMove,
   close,
-  openRecord
+  openRecord,
+  openHint
 }: {
   stage: Stage
   result: Result
   finalMove?: FoeTurn
   close: () => void
   openRecord: () => void
+  openHint: () => void
 }) {
   const whole = stage.battle.forms.reduce((sum, form) => sum + form.hp, 0)
+  const left = Math.round(whole * (1 - result.progress))
   return (
-    <Window title="敗北" close={close}>
-      <div className="hi-defeat">
-        <p>
+    <Modal title="敗北" close={close} className="hi-result is-lost">
+      <h2>敗北</h2>
+      <div className="hi-result__score">
+        <p className="hi-result__cause">
           {finalMove
             ? `${finalMove.form.name}の「${finalMove.act.name}」で味方が全滅した。`
             : `${result.turns}ターン目に味方のHPが0になった。`}
         </p>
-        <p>
-          敵の残りHP{stage.battle.forms.length > 1 && '（全形態）'}{' '}
+        <p className="hi-result__left">
+          敵の残りHP{stage.battle.forms.length > 1 && '（全形態）'}
           <span>
-            <b>{Math.round(whole * (1 - result.progress))}</b> / {whole}
+            <b>{left}</b>/{whole}
           </span>
         </p>
+        <div className="hi-hp__track" aria-hidden="true">
+          <em style={{ width: `${(100 * left) / whole}%` }} />
+        </div>
       </div>
-      <div className="hi-result__actions">
-        <button type="button" className="hi-button" onClick={close}>
-          並べ替える
+      <div className="hi-commands">
+        <button type="button" className="hi-tool" onClick={openRecord}>
+          <Icon name="record" /> 戦闘記録
         </button>
-        <button type="button" className="hi-button is-quiet" onClick={openRecord}>
-          戦闘記録
+        <button type="button" className="hi-tool" onClick={openHint}>
+          <Icon name="hint" /> ヒント
         </button>
       </div>
-    </Window>
+      <button type="button" className="hi-button hi-go" onClick={close}>
+        並べ直す
+      </button>
+    </Modal>
   )
 }

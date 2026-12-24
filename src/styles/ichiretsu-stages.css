@@ -1,279 +1,314 @@
-.hi-stages {
-  position: relative;
-  height: 100%;
-  display: grid;
-  grid-template: "bar" auto "chapters" auto "locked" auto "list" minmax(0, 1fr) / minmax(0, 1fr);
-  justify-items: center;
-  padding-bottom: clamp(6px, 3dvh, 32px);
-  --gutter: clamp(8px, 3vw, 36px);
+/* One enemy at a time, as large as the screen allows, in front of its black sun. */
+.hi-portrait {
+  display: block;
+  image-rendering: pixelated;
+  max-width: none;
+  --texel: min(var(--room-h) / var(--h, 999), var(--room-w) / var(--w, 999));
+  width: calc(var(--w, 0) * var(--texel));
+  height: calc(var(--h, 0) * var(--texel));
 }
-.hi-stages .hi-bar {
-  width: 100%;
-}
-.hi-stages__score {
-  color: var(--soft);
-  font-size: clamp(11px, 3vw, 14px);
-  font-variant-numeric: tabular-nums;
-}
-.hi-stages__score b {
-  color: var(--gold-pale);
-  font-size: 1.25em;
+@supports (width: round(down, 1px, 1px)) {
+  /* Whole and half pixels keep the picture even. Below one pixel, size matters more. */
+  .hi-portrait {
+    --fit: min(var(--room-h) / var(--h, 999), var(--room-w) / var(--w, 999));
+    --texel: max(round(down, var(--fit), 0.5px), min(var(--fit), 0.99px));
+  }
 }
 
-/* Five chapter banners on a single rail. */
-.hi-stages .hi-chapters {
-  grid-area: chapters;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: clamp(3px, 0.7vw, 8px);
-  width: min(790px, 100% - 2 * var(--gutter));
-  margin-block: clamp(8px, 2.5dvh, 32px);
+.hi-select {
+  --strip: var(--go-h);
+  --floor: calc(var(--strip) + 7cqh);
 }
-.hi .hi-chapters button {
-  position: relative;
-  display: grid;
-  place-content: center;
-  gap: 3px;
-  height: clamp(46px, 8dvh, 72px);
-  border: 1px solid var(--line);
-  background: var(--steel-face);
-  white-space: nowrap;
-  color: var(--paper);
-  font: 800 clamp(12px, 3.75vw, 23px) / 1.15 var(--display);
-  text-shadow: 0 1px 2px var(--deep);
-  box-shadow: inset 0 2px #fff0ce20, inset 0 -3px #0004, 0 2px var(--deep);
+.hi-select > .hi-scenery { filter: brightness(0.6) saturate(0.85) }
+.hi-select__art {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
 }
-.hi-chapters small {
-  font: 600 clamp(10px, 2.75vw, 12px) / 1 sans-serif;
-  color: var(--soft);
-}
-.hi .hi-chapters button:hover {
-  border-color: var(--gold-pale);
-}
-.hi .hi-chapters button[aria-pressed="true"] {
-  background: var(--banner);
-  border-color: var(--gold);
-  box-shadow: inset 0 2px #ffdfaa33, inset 0 -2px var(--gold), 0 2px var(--deep);
-}
-.hi-chapters button[aria-pressed="true"]::after {
+.hi-select__art::before {
   content: "";
   position: absolute;
-  bottom: -6px;
-  left: calc(50% - 8px);
-  border: 8px solid transparent;
-  border-top: 6px solid var(--gold);
-  border-bottom: 0;
+  inset: 0;
+  background: linear-gradient(transparent 52%, #08070be8 86%), linear-gradient(#08070bb0, transparent 24%);
 }
-.hi-chapters [aria-pressed="true"] small {
-  color: var(--gold-pale);
+.hi-select .hi-sun {
+  height: min(82cqh, 52cqw);
+  left: 69%;
+  top: 41%;
+  translate: -50% -50%;
 }
-.hi-stages .hi-stages__locked {
-  grid-area: locked;
-  text-align: center;
-  text-shadow: 0 1px 2px var(--deep), 0 0 5px var(--deep);
-  font-size: clamp(12px, 3.5vw, 16px);
-  line-height: 1.4;
-  padding: 0 4px clamp(8px, 1.9dvh, 24px);
+.hi-select__slab {
+  position: absolute;
+  inset: 0 auto 0 -20cqh;
+  width: calc(44cqw + 20cqh);
+  background: #08070be0;
+  transform: skewX(var(--slant));
+  border-right: 2px solid color-mix(in srgb, var(--corona) 70%, transparent);
 }
+.hi-select__foe {
+  --room-h: 70cqh;
+  --room-w: 47cqw;
+  position: absolute;
+  left: 69%;
+  bottom: calc(var(--floor) + 1cqh);
+  translate: -50% 0;
+  filter: drop-shadow(1.4cqh 1.2cqh 0 #08070b99);
+}
+.hi-select__foe[data-locked] { filter: brightness(0) drop-shadow(2px 0 0 var(--corona)) drop-shadow(-2px 0 0 var(--corona)) }
 
-.hi-encounters {
-  grid-area: list;
-  display: grid;
-  width: min(720px, 100% - 2 * var(--gutter));
-  height: 100%;
-  align-self: center;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(clamp(106px, 18dvh, 160px), 1fr);
-  overflow-y: auto;
-  scrollbar-color: var(--line) transparent;
-  padding: 4px;
-  gap: clamp(6px, 1.4dvh, 16px) clamp(6px, 1.6vw, 20px);
-}
-.hi .hi-encounter {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  height: 100%;
-  padding: 4px 0 clamp(3px, 1dvh, 10px);
-  color: var(--paper);
-  text-decoration: none;
-  line-height: 1.4;
-  background:
-    radial-gradient(ellipse at 50% 40%, #d4844f54, transparent 62%),
-    linear-gradient(#241c2399, #1c171cf2 72%, var(--deep));
-  border-radius: 50% 50% 0 0 / 12% 12% 0 0;
-  border: 1px solid var(--line);
-  border-bottom: 2px solid var(--gold);
-  box-shadow: inset 0 0 0 3px #0a070866, 0 3px 4px #09070b88;
-}
-.hi-encounter__art {
-  display: grid;
-  place-items: end center;
-  grid-template-rows: minmax(0, 1fr);
-  position: relative;
-  width: 100%;
-  padding-bottom: clamp(4px, 1dvh, 10px);
-}
-/* A foreshortened magic seal beneath the enemy's feet. */
-.hi-encounter__art::before {
-  content: "";
+.hi-select__score { padding-right: 1.4rem; font-size: 1.3rem; font-weight: 700; text-shadow: var(--shade) }
+.hi-select__score b { font: 2.6rem/1 var(--number); margin-right: 2px }
+.hi-nav {
   position: absolute;
-  inset: auto 11% 0;
-  height: 26%;
-  max-height: 50px;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse closest-side, #1f1018 52%, #efa565 55%, #652628 59% 70%, transparent 72% 91%, #f7c281 94%, #893a2b 98%),
-    repeating-conic-gradient(#edbb7c 0 2deg, #632126 2deg 9deg);
-  box-shadow: 0 1px 8px #e24922a3;
-}
-.hi-encounter .hi-foe {
-  position: relative;
-  width: 79%;
-  height: 94%;
-  object-fit: contain;
-  object-position: center bottom;
-  filter: drop-shadow(0 3px 0 #0b070999);
-}
-.hi-encounter b {
+  z-index: 3;
+  top: clamp(0.4rem, 1.4dvh, 1.6rem);
+  left: 50%;
+  translate: -50% 0;
   display: flex;
-  gap: 0.4em;
   align-items: baseline;
-  font: 800 clamp(13px, 3.8vw, 20px) / 1.45 var(--display);
+  gap: clamp(0.8rem, 1.5cqw, 2.6rem);
+}
+.hi-nav button {
+  position: relative;
+  min-height: 4.4rem;
+  padding: 0 0.4rem;
+  font: 1.7rem/1 var(--display);
+  color: #f4f0e69c;
+  text-shadow: var(--shade);
+  white-space: nowrap;
+  transition: font-size 0.18s var(--swift), color 0.18s;
+}
+.hi-nav button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0.4rem;
+  height: 0.4rem;
+  transform: skewX(var(--slant)) scaleX(var(--on, 0));
+  transform-origin: left;
+  background: var(--corona);
+  transition: transform 0.2s var(--swift);
+}
+.hi-nav button[aria-pressed="true"] { --on: 1; font-size: 2.6rem; color: var(--bone) }
+@media (hover: hover) {
+  .hi-nav button:hover { color: var(--bone) }
+}
+
+.hi-brief {
+  position: absolute;
+  z-index: 2;
+  left: var(--gutter);
+  top: 21cqh;
+  width: min(46cqw, 72rem);
+  pointer-events: none;
+}
+.hi-brief__id {
+  font: clamp(5.6rem, 13.5cqh, 13.2rem)/0.8 var(--number);
+  letter-spacing: -0.02em;
+  color: var(--corona);
+}
+.hi-brief h2 {
+  margin: 0.24em 0 0.2em -0.03em;
+  font: min(11.4cqh, calc(44cqw / max(var(--length), 5)))/1.1 var(--display);
   white-space: nowrap;
 }
-.hi-encounter b span {
-  color: var(--gold-pale);
-  font-size: 0.85em;
+.hi-brief__foes, .hi-brief__opening {
+  margin: 0 0 1.1em;
+  font: clamp(1.3rem, 2.1cqh, 1.9rem)/1.7 var(--display);
+  color: var(--dust);
 }
-.hi-encounter small {
-  color: var(--soft);
-  font-size: clamp(11px, 3.25vw, 14px);
-}
-.hi-encounter__record {
-  position: absolute;
-  right: 4px;
-  top: 4px;
-  padding: 1px 5px;
-  background: var(--gold-face);
-  border: 1px solid var(--gold-pale);
-  color: var(--ink);
-  box-shadow: 0 2px 3px #09070b88;
-  font-size: clamp(11px, 3vw, 14px);
+.hi-brief dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 2.6rem;
+  font-size: clamp(1.3rem, 2cqh, 1.7rem);
   font-weight: 700;
 }
-.hi .hi-encounter.is-locked {
-  background: linear-gradient(#1c1b2480, #101016ef 85%);
-  border-color: #aa95805e;
-  color: var(--soft);
+.hi-brief dl > div { display: flex; align-items: baseline; gap: 0.9rem }
+.hi-brief dt { font-size: 0.84em; font-weight: 500; color: var(--dust) }
+.hi-brief dd b { font: 1.7em/1 var(--number); margin-right: 2px }
+.hi-select__notice {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 11cqh;
+  translate: -50% 0;
+  isolation: isolate;
+  padding: 0.9rem 3rem 1rem;
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
 }
-.hi-encounter.is-locked .hi-encounter__art {
-  filter: grayscale(1);
-  opacity: 0.45;
+.hi-select__notice::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bone);
+  transform: skewX(var(--slant));
 }
-.hi-encounter.is-locked b span {
-  color: inherit;
+
+/* The chapter as a strip of film. */
+.hi-strip {
+  --tile: calc(var(--strip) * 0.8);
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--gutter) + var(--strip) * 0.1);
+  right: calc(var(--go-w) + 2.4rem);
+  bottom: var(--below);
+  height: var(--strip);
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
 }
-.hi-encounter.is-locked small {
-  text-align: center;
-  word-break: keep-all;
+.hi-strip li {
+  flex: 1;
+  max-width: 15rem;
+  transition: flex-grow 0.22s var(--swift);
 }
-.hi-encounter.is-locked .hi-icon {
-  vertical-align: -0.2em;
-  margin-right: 0.25em;
+.hi-strip li:has([aria-pressed="true"]) { flex-grow: 1.7; max-width: 21rem }
+.hi-strip button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--tile);
+  overflow: hidden;
+  transform: skewX(var(--slant));
+  background: #1d1a25e8;
+  transition: height 0.22s var(--swift), background 0.12s;
 }
-.hi .hi-encounter[aria-current="step"] {
-  border-color: var(--gold);
-  box-shadow: inset 0 0 0 3px var(--deep), inset 0 0 0 4px var(--gold), 0 0 8px #f6954d45;
+.hi-strip button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.3rem;
+  background: var(--rule, #f4f0e647);
 }
-.hi a.hi-encounter:is(:hover, :focus-visible) {
-  background: radial-gradient(ellipse at 50% 35%, #b9663a88, transparent 64%), var(--banner);
-  border-color: var(--gold-pale);
-  box-shadow: inset 0 0 0 1px var(--gold-pale);
+.hi-strip :is(.hi-face, .hi-strip__number) {
+  position: absolute;
+  transform: skewX(calc(-1 * var(--slant)));
 }
+.hi-strip .hi-face { --level: 46%; inset: 0 -14% }
+.hi-strip__number {
+  left: 13%;
+  bottom: 0.5rem;
+  font: clamp(1.6rem, 2.6cqh, 2.4rem)/1 var(--number);
+  text-shadow: 0 0 0.3rem var(--ink), 0 0 0.3rem var(--ink), 0 1px 0 var(--ink);
+}
+.hi-strip [data-state="locked"] { background: #383343b8; color: #f4f0e6a6 }
+.hi-strip [data-state="locked"] .hi-foe { filter: brightness(0) }
+.hi-strip [data-state="next"] { --rule: var(--corona) }
+.hi-strip button[aria-pressed="true"] {
+  --rule: var(--corona);
+  height: var(--strip);
+  background: var(--bone);
+  color: var(--ink);
+}
+.hi-strip button[aria-pressed="true"] .hi-strip__number {
+  font-size: clamp(2.4rem, 4cqh, 3.6rem);
+  left: 8%;
+  text-shadow: 0 0 0.4rem var(--bone), 0 0 0.4rem var(--bone);
+}
+@media (hover: hover) {
+  .hi-strip button:not([aria-pressed="true"]):hover { background: #474152 }
+}
+
+.hi .hi-go.is-locked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  isolation: isolate;
+  font: 700 clamp(1.3rem, 2.1cqh, 1.7rem)/1 "Noto Sans JP", sans-serif;
+  letter-spacing: 0;
+  text-indent: 0;
+  color: var(--dust);
+}
+.hi-go.is-locked::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: #1d1a25e8;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  a.hi-encounter:is(:hover, :focus-visible) .hi-foe {
-    transform: translateY(-3px);
+  .hi-select__foe { animation: hi-foe-right 0.42s var(--swift) }
+  .hi-select__foe[data-from="left"] { animation-name: hi-foe-left }
+  .hi-brief > * { animation: hi-from-left 0.36s var(--swift) backwards }
+  .hi-brief > :nth-child(2) { animation-delay: 0.04s }
+  .hi-brief > :nth-child(3) { animation-delay: 0.08s }
+  .hi-brief > :nth-child(4) { animation-delay: 0.12s }
+  .hi-strip [data-state="next"]::after { animation: hi-beacon 1.6s ease-in-out infinite }
+}
+@keyframes hi-foe-left { from { opacity: 0; translate: calc(-50% - 9rem) 0 } }
+@keyframes hi-foe-right { from { opacity: 0; translate: calc(-50% + 9rem) 0 } }
+@keyframes hi-beacon { 50% { opacity: 0.35 } }
+
+/* Held upright, the slab comes up from below and the commands stack under the enemy. */
+@media (max-aspect-ratio: 1/1) {
+  /* Crop the sun painted in the sky: the one behind the enemy takes its place. */
+  .hi-select { --valley: url("./ichiretsu-valley.webp") }
+  .hi-select[data-chapter="1"] > .hi-scenery { background-position: 12% center }
+  .hi-select {
+    --strip: clamp(6rem, 10cqh, 10rem);
+    --under: calc(var(--go-h) + var(--strip) + var(--below) + 3.6cqh);
   }
+  .hi-select .hi-sun { height: min(47cqh, 88cqw); left: 53%; top: 36% }
+  .hi-select__slab {
+    inset: auto -10cqw 0;
+    width: auto;
+    height: calc(var(--under) + 17cqh);
+    transform: skewY(var(--slant));
+    transform-origin: left bottom;
+    border-right: 0;
+    border-top: 2px solid color-mix(in srgb, var(--corona) 70%, transparent);
+    box-shadow: 0 30cqh 0 #08070be0;
+  }
+  .hi-select__foe {
+    --room-h: 44cqh;
+    --room-w: 90cqw;
+    left: 56%;
+    bottom: calc(var(--under) + 11cqh);
+  }
+  .hi-nav { top: 5rem; box-sizing: border-box; width: 100%; padding: 0 var(--gutter); gap: 0.4rem; justify-content: space-between }
+  .hi-nav button { padding: 0 1px; font-size: clamp(1.3rem, 3.7cqw, 2.4rem) }
+  .hi-nav button[aria-pressed="true"] { font-size: clamp(1.8rem, 5.4cqw, 3.4rem) }
+  .hi-brief {
+    top: auto;
+    bottom: calc(var(--under) - 0.5cqh);
+    width: auto;
+    right: var(--gutter);
+  }
+  .hi-brief__id { font-size: clamp(5.2rem, 9.5cqh, 10.4rem) }
+  .hi-brief h2 { font-size: min(6.4cqh, calc(86cqw / max(var(--length), 6))) }
+  /* These cross the feet of the enemy. */
+  .hi-brief :is(.hi-brief__id, h2) { paint-order: stroke fill; -webkit-text-stroke: 0.14em var(--ink) }
+  .hi-brief :is(.hi-brief__foes, .hi-brief__opening) { margin-bottom: 0.6em; font-size: clamp(1.2rem, 1.8cqh, 2rem) }
+  .hi-brief dl { gap: 0.4rem 1.8rem; font-size: clamp(1.2rem, 1.7cqh, 1.8rem) }
+  .hi-select__notice { top: 9.8rem; padding-inline: 1.8rem; font-size: 1.3rem }
+  .hi-strip {
+    left: 0;
+    right: 0;
+    bottom: calc(var(--go-h) + var(--below) + 1.6cqh);
+    padding: 0 calc(var(--gutter) + var(--strip) * 0.1);
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .hi-strip li { flex: 1 0 calc(var(--strip) * 0.86) }
+  .hi-strip li:has([aria-pressed="true"]) { flex: 1.5 0 calc(var(--strip) * 1.4) }
+  .hi .hi-go.is-locked { font-size: clamp(1.4rem, 2cqh, 2rem) }
 }
 
-@media (min-width: 480px) and (min-aspect-ratio: 4/5), (min-width: 900px) {
-  .hi-encounters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    width: min(1100px, 100% - 2 * var(--gutter));
-    max-height: 660px;
-  }
-  .hi-encounters[data-size="9"] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-width: 930px;
-  }
-  .hi-encounter b {
-    font-size: clamp(11px, 1.9vw, 20px);
-  }
-  .hi-encounter.is-locked small {
-    font-size: clamp(11px, 1.95vw, 14px);
-  }
-}
-.hi-encounters[data-size="1"] {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 460px;
-  max-height: 540px;
-}
-.hi-encounters[data-size="1"] b {
-  font-size: clamp(20px, min(8vw, 4dvh), 32px);
-}
-@media (max-height: 540px) {
-  .hi-stages {
-    padding-bottom: 6px;
-    --gutter: 8px;
-  }
-  .hi-stages .hi-chapters {
-    margin-block: 4px 8px;
-  }
-  .hi .hi-chapters button {
-    height: 40px;
-    font-size: clamp(12px, 3.75vw, 16px);
-  }
-  .hi-chapters small {
-    font-size: 10px;
-  }
-  .hi-stages .hi-stages__locked {
-    font-size: 12px;
-    padding: 0 4px 4px;
-  }
-  .hi .hi-encounter {
-    padding: 2px 0;
-  }
-  .hi-encounter b {
-    font-size: 13px;
-  }
-  .hi-encounter small,
-  .hi-encounter__record {
-    font-size: 11px;
-  }
-}
-@media (max-height: 540px) and (min-width: 624px) {
-  .hi .hi-chapters button {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-}
-@media (max-height: 540px) and (min-width: 480px) {
-  .hi-encounter b {
-    font-size: clamp(11px, 2.1vw, 14px);
-  }
-}
-
-@media (max-height: 620px), (max-width: 420px), (min-aspect-ratio: 4/5) and (max-width: 680px) {
-  .hi-encounter__record { font-size: 11px; right: 2px; top: 2px }
-  .hi-encounter__record span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .hi-encounter__record::before { content: "✓ " }
+/* A phone on its side has the width of a desktop, but a third of the height. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .hi-select { --floor: 7.4rem }
+  .hi-nav button { min-height: 4rem; font-size: 1.3rem }
+  .hi-nav button[aria-pressed="true"] { font-size: 1.9rem }
+  .hi-brief { top: 17cqh }
+  .hi-brief :is(.hi-brief__foes, .hi-brief__opening) { margin-bottom: 0.4em }
+  .hi-brief dl { gap: 2px 1.8rem; font-size: 1.2rem }
+  .hi-strip { gap: 0.4rem }
+  .hi-select__foe { --room-h: 66cqh }
 }

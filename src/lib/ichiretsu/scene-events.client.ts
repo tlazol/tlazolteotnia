@@ -238,7 +238,8 @@ export function createSceneEvents(
     if (!actor) return
     const scale = actor.effectScale
     const enemy = event.team === FOE
-    if (!enemy) actor.active = true
+    if (enemy) effects.restTally()
+    else actor.active = true
     const from = actor.home
     const to = enemy ? from.clone().add(new Vector3(0, 0, 1.1)) : new Vector3(-1.55, 0, -0.85)
     const interrupted =
@@ -261,7 +262,6 @@ export function createSceneEvents(
     }
     await move
     if (mine !== generation) return
-    if (enemy && event.name) pop(actor, event.name, 'is-name')
     if (enemy && !interrupted) flash(actor, inks.foe, 0.24)
     return wait(enemy ? 0.18 : 0.1)
   }

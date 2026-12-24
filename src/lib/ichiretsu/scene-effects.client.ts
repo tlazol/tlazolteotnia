@@ -314,6 +314,7 @@ export function createSceneEffects(
       fx.replaceChildren()
     },
     tally: tally.hit,
+    restTally: tally.rest,
     set alarm(value: boolean) {
       burst.alarm = value
     },

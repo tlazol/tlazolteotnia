@@ -1,19 +1,18 @@
-import { Fragment, type ReactNode, useId } from 'react'
+import type { ReactNode } from 'react'
 import {
   actionName,
   foeSkill,
   foeTiming,
   type GlossaryEntry,
+  type StatusValue,
   skillGlossary,
   skillText,
-  statusText,
-  type StatusValue
+  statusText
 } from '#/lib/ichiretsu/describe'
 import {
   type EnemyForm,
-  elementNames,
   FOE,
-  type Nature,
+  natureNames,
   type StatusAmounts,
   type Team,
   US
@@ -24,7 +23,7 @@ import { amountText, type StatusId, statuses, statusIds } from '#/lib/ichiretsu/
 import { roles, type Unit } from '#/lib/ichiretsu/units'
 import { StatusIcon } from './icon'
 import { markLabel } from './lineup-effects'
-import { FoeSprite, Sprite } from './sprite'
+import { FoeFace, Sprite } from './sprite'
 
 export function activeStatuses(team: Team, amounts: StatusAmounts = {}) {
   const active: StatusValue[] = []
@@ -67,7 +66,7 @@ export function StatusChips({
 
 export function HealthBar({ value, max, label }: { value: number; max: number; label: string }) {
   return (
-    <div className="hi-hp">
+    <div className="hi-hp" data-low={value <= max * 0.3 || undefined}>
       <div className="hi-hp__track" role="img" aria-label={`${label} ${value}／${max}`}>
         <i style={{ width: `${(100 * value) / max}%` }} />
         <em style={{ width: `${(100 * value) / max}%` }} />
@@ -85,15 +84,15 @@ function StatusName({ id, amount }: { id: StatusId; amount?: string }) {
     <span className="hi-status-name">
       <StatusIcon id={id} />
       {status.name}
-      {amount && `（${amount}）`}
+      {amount && <small>{amount}</small>}
     </span>
   )
 }
 
-export function Glossary({ entries }: { entries: GlossaryEntry[] }) {
+export function Glossary({ entries, label }: { entries: GlossaryEntry[]; label?: string }) {
   if (!entries.length) return null
   return (
-    <dl className="hi-glossary">
+    <dl className="hi-glossary" aria-label={label}>
       {entries.map(({ id, text, amount }) => (
         <div key={id}>
           <dt>
@@ -108,7 +107,7 @@ export function Glossary({ entries }: { entries: GlossaryEntry[] }) {
 
 function RoleTag({ unit }: { unit: Unit }) {
   return (
-    <span className="hi-role" style={{ '--role': roles[unit.role].color } as React.CSSProperties}>
+    <span className="hi-role">
       {roles[unit.role].name}
       {unit.magic && '　魔法（沈黙で無効）'}
     </span>
@@ -128,7 +127,11 @@ export function UnitDetail({
   const entries = skillGlossary(unit.ops, US)
   const explained = entries.length === 1 && skill.includes(entries[0].text)
   return (
-    <section className="hi-detail" aria-live="polite">
+    <section
+      className="hi-detail"
+      aria-live="polite"
+      style={{ '--role': roles[unit.role].color } as React.CSSProperties}
+    >
       <div className="hi-detail__head">
         <div className="hi-detail__art">
           <Sprite id={unit.id} />
@@ -164,7 +167,7 @@ export function FoeTurnDetail({
     <section className="hi-detail" aria-live="polite">
       <div className="hi-detail__head">
         <div className="hi-detail__art is-foe">
-          <FoeSprite art={move.form.art} />
+          <FoeFace art={move.form.art} />
         </div>
         <div>
           <div className="hi-detail__name">
@@ -182,40 +185,53 @@ export function FoeTurnDetail({
   )
 }
 
-const natureName = (nature: Nature) => (nature === 'physical' ? '物理' : elementNames[nature])
-
+/** What to know about an enemy before the fight. */
 export function FormInfo({ form }: { form: EnemyForm }) {
   const start = activeStatuses(FOE, form.start)
-  const prefix = useId()
   return (
-    <div className="hi-form">
-      <FoeSprite art={form.art} />
-      <h3>
-        {form.name} <small>HP {form.hp}</small>
-      </h3>
-      {form.weak || form.resist ? (
-        <p>
-          {form.weak ? `弱点 ${form.weak.map(natureName).join('・')}（2倍）　` : ''}
-          {form.resist ? `耐性 ${form.resist.map(natureName).join('・')}（半減）` : ''}
-        </p>
-      ) : null}
-      {start.length ? (
-        <fieldset className="hi-initial">
-          <legend>初期バフ・デバフ</legend>
-          {start.map((status) => (
-            <Fragment key={status.id}>
-              <button type="button" popoverTarget={`${prefix}-${status.id}`}>
-                <StatusIcon id={status.id} />
-                {statuses[status.id].name} {amountText(status.id, status.n)}
-              </button>
-              <span className="hi-initial-tip" id={`${prefix}-${status.id}`} popover="auto">
-                {statusText(status, FOE)}
-              </span>
-            </Fragment>
-          ))}
-        </fieldset>
-      ) : null}
+    <section
+      className="hi-form"
+      aria-live="polite"
+      style={{ '--length': form.name.length } as React.CSSProperties}
+    >
+      <h3>{form.name}</h3>
       <p className="hi-lore">{foeLore[form.art]}</p>
-    </div>
+      <dl className="hi-form__facts">
+        <div>
+          <dt>HP</dt>
+          <dd>
+            <b>{form.hp}</b>
+          </dd>
+        </div>
+        {form.weak && (
+          <div>
+            <dt>弱点</dt>
+            <dd>
+              {form.weak.map((nature) => natureNames[nature]).join('・')}
+              <small>2倍</small>
+            </dd>
+          </div>
+        )}
+        {form.resist && (
+          <div>
+            <dt>耐性</dt>
+            <dd>
+              {form.resist.map((nature) => natureNames[nature]).join('・')}
+              <small>半減</small>
+            </dd>
+          </div>
+        )}
+      </dl>
+      {start.length > 0 && (
+        <Glossary
+          label="初期バフ・デバフ"
+          entries={start.map((status) => ({
+            id: status.id,
+            text: statusText(status, FOE),
+            amount: amountText(status.id, status.n)
+          }))}
+        />
+      )}
+    </section>
   )
 }

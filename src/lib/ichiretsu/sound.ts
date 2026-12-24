@@ -153,6 +153,31 @@ export function playEvent(event: BattleEvent, speed = 1, chain = 0) {
   }
 }
 
+/** What the menus answer with. Silent until the player has turned the sound on. */
+export function playTap(kind: 'pick' | 'go' | 'back' | 'lift' | 'drop' | 'cross') {
+  if (!context || !noise || !output) return
+  const { sound, notes } = cue(context, output, noise, 1)
+  switch (kind) {
+    case 'pick':
+      sound('noise', 5200, 2800, 0.035, 0.05)
+      return sound('triangle', 1175, 1568, 0.06, 0.03)
+    case 'go':
+      sound('noise', 2400, 160, 0.3, 0.11)
+      sound('sine', 185, 52, 0.32, 0.1)
+      return notes([392, 587, 784], 0.045, 0.26, 0.045)
+    case 'back':
+      sound('noise', 2200, 700, 0.07, 0.05)
+      return sound('triangle', 740, 392, 0.1, 0.035)
+    case 'lift':
+      return sound('triangle', 440, 740, 0.07, 0.035)
+    case 'drop':
+      sound('noise', 3000, 800, 0.05, 0.07)
+      return sound('sine', 260, 92, 0.12, 0.08)
+    case 'cross':
+      return sound('noise', 420, 3400, 0.19, 0.05)
+  }
+}
+
 export function playEnd(won: boolean, speed = 1) {
   if (!context || !noise || !output) return
   const { sound, notes } = cue(context, output, noise, Math.min(2, speed))

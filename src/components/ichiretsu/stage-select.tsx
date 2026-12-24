@@ -1,149 +1,248 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react'
+import { type Nature, natureNames } from '#/lib/ichiretsu/engine'
 import { type Save, stageProgress } from '#/lib/ichiretsu/save'
+import { playTap } from '#/lib/ichiretsu/sound'
 import { chapters, type Stage, stages } from '#/lib/ichiretsu/stages'
 import { Icon } from './icon'
-import { FoeSprite } from './sprite'
+import { FoeFace, FoePortrait } from './sprite'
+
+/** The last form is the one that gives a stage its face. */
+const faceOf = ({ battle }: Stage) => battle.forms[battle.forms.length - 1]
+
+const listNatures = (natures: Nature[] = []) =>
+  natures.map((nature) => natureNames[nature]).join('・')
 
 export function StageSelect({
   save,
-  initialChapter,
+  initial,
   locked,
   close
 }: {
   save: Save
-  initialChapter: number
+  initial: Stage
   locked?: string
   close: () => void
 }) {
-  const [chapter, setChapter] = useState(initialChapter)
-  const tabs = useRef<HTMLFieldSetElement>(null)
-  const list = useRef<HTMLUListElement>(null)
-  const encounters = stages.filter((stage) => stage.chapter === chapter)
+  const [{ stage, from }, setShown] = useState({ stage: initial, from: 'right' })
+  const strip = useRef<HTMLOListElement>(null)
+  const swipe = useRef<number | null>(null)
   const { cleared, upNext, canPlay } = stageProgress(save.best)
+  const playable = canPlay(stage)
+  const encounters = stages.filter(({ chapter }) => chapter === stage.chapter)
 
-  useEffect(() => {
-    const grid = list.current
-    if (!grid) return
-    grid.scrollTop = 0
-    grid.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' })
-  }, [chapter])
+  function show(next: Stage | undefined, focus = false) {
+    if (!next || next === stage) return
+    setShown({ stage: next, from: stages.indexOf(next) < stages.indexOf(stage) ? 'left' : 'right' })
+    if (focus) wantsFocus.current = true
+  }
+
+  const wantsFocus = useRef(false)
+  useLayoutEffect(() => {
+    const tile = strip.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (wantsFocus.current) tile?.focus({ preventScroll: true })
+    wantsFocus.current = false
+    tile?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [stage])
 
   useEffect(() => {
     function navigate(event: KeyboardEvent) {
-      if (!event.key.startsWith('Arrow') || event.altKey || event.ctrlKey || event.metaKey) return
-      if (!tabs.current || !list.current) return
-      const buttons = tabs.current.querySelectorAll('button')
-      const links = Array.from(list.current.querySelectorAll('a'))
-      const focus = document.activeElement
-      const at = focus instanceof HTMLAnchorElement ? links.indexOf(focus) : -1
-      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-      event.preventDefault()
-      if (at < 0) {
-        if (step) {
-          const next = (chapter + step + chapters.length) % chapters.length
-          setChapter(next)
-          buttons[next].focus()
-        } else if (event.key === 'ArrowDown') links[0]?.focus()
-        else buttons[chapter].focus()
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.key === 'Enter' && document.activeElement === document.body) {
+        if (playable && !event.repeat) location.hash = stage.id
         return
       }
-      const columns = getComputedStyle(list.current).gridTemplateColumns.split(' ').length
-      const next = at + (step || (event.key === 'ArrowUp' ? -columns : columns))
-      if (next < 0) buttons[chapter].focus()
-      else links[next]?.focus()
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+      const turn = { ArrowUp: -1, ArrowDown: 1 }[event.key]
+      if (!step && !turn) return
+      event.preventDefault()
+      playTap('pick')
+      if (step) show(stages[stages.indexOf(stage) + step], true)
+      else if (turn) show(openingOf(stage.chapter + turn), true)
     }
     addEventListener('keydown', navigate)
     return () => removeEventListener('keydown', navigate)
-  }, [chapter])
+  })
+
+  /** Where a chapter opens: on the stage to beat, or on its first one. */
+  function openingOf(chapter: number) {
+    return upNext?.chapter === chapter ? upNext : stages.find((item) => item.chapter === chapter)
+  }
+
+  function endSwipe(event: ReactPointerEvent) {
+    const start = swipe.current
+    swipe.current = null
+    if (start === null) return
+    const moved = event.clientX - start
+    if (Math.abs(moved) < 44) return
+    playTap('pick')
+    show(stages[stages.indexOf(stage) + (moved < 0 ? 1 : -1)])
+  }
 
   return (
-    <main className="hi-stages" data-chapter={chapter + 1}>
-      <header className="hi-bar">
-        <button type="button" className="hi-tool" onClick={close}>
-          ‹ タイトル
-        </button>
-        <h1>面を選ぶ</h1>
-        <div className="hi-bar__tools">
-          <p className="hi-stages__score">
-            クリア <b>{cleared}</b> / {stages.length} 面
-          </p>
+    <main className="hi-select" data-chapter={stage.chapter + 1}>
+      <div className="hi-scenery" />
+      <div
+        className="hi-select__art"
+        aria-hidden="true"
+        onPointerDown={(event) => {
+          swipe.current = event.clientX
+        }}
+        onPointerUp={endSwipe}
+        onPointerCancel={() => {
+          swipe.current = null
+        }}
+      >
+        <div className="hi-sun" />
+        <div className="hi-select__slab" />
+        <div
+          className="hi-select__foe"
+          key={`foe-${stage.id}`}
+          data-from={from}
+          data-locked={!playable || undefined}
+        >
+          <FoePortrait art={faceOf(stage).art} />
         </div>
+      </div>
+
+      <header className="hi-top">
+        <button type="button" className="hi-tool hi-back" onClick={close}>
+          <Icon name="back" />
+          タイトル
+        </button>
+        <h1 className="sr-only">面を選ぶ</h1>
+        <p className="hi-select__score">
+          クリア <b>{cleared}</b>/{stages.length}
+        </p>
       </header>
-      <fieldset className="hi-chapters" ref={tabs}>
+      <fieldset className="hi-nav">
         <legend>章を選ぶ</legend>
-        {chapters.map((item, i) => (
+        {chapters.map((chapter, i) => (
           <button
             type="button"
-            key={item.name}
-            aria-pressed={chapter === i}
-            onClick={() => setChapter(i)}
+            key={chapter.name}
+            aria-pressed={stage.chapter === i}
+            onClick={() => stage.chapter !== i && show(openingOf(i))}
           >
-            <small>第{i + 1}章</small>
-            {item.name}
+            {chapter.name}
           </button>
         ))}
       </fieldset>
-      {locked && upNext && chapter === initialChapter && (
-        <p className="hi-stages__locked" role="status">
+
+      <Brief key={stage.id} stage={stage} best={save.best[stage.id]} />
+      {locked && upNext && stage === initial && (
+        <p className="hi-select__notice" role="status">
           {locked} は未解放です。まずは {upNext.id} をクリアしよう。
         </p>
       )}
-      <ul
-        ref={list}
-        className="hi-encounters"
-        aria-label={chapters[chapter].name}
-        data-size={encounters.length}
-      >
-        {encounters.map((stage) => (
-          <li key={stage.id}>
-            <Encounter stage={stage} best={save.best[stage.id]} playable={canPlay(stage)} />
-          </li>
-        ))}
-      </ul>
+
+      <ol ref={strip} className="hi-strip" aria-label={chapters[stage.chapter].name}>
+        {encounters.map((item) => {
+          const open = canPlay(item)
+          return (
+            <li key={item.id}>
+              <button
+                type="button"
+                aria-pressed={item === stage}
+                aria-label={`${item.id} ${item.name}${open ? '' : '　未解放'}`}
+                data-state={!open ? 'locked' : save.best[item.id] ? undefined : 'next'}
+                onClick={() => {
+                  if (item !== stage) show(item)
+                  else if (open) location.hash = item.id
+                }}
+              >
+                <FoeFace art={faceOf(item).art} />
+                <span className="hi-strip__number">{item.id.split('-')[1]}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+      {playable ? (
+        <a className="hi-button hi-go" href={`#${stage.id}`}>
+          挑む
+        </a>
+      ) : (
+        <p className="hi-go is-locked">
+          <Icon name="lock" />
+          {stages[stages.indexOf(stage) - 1].id}のクリアで解放
+        </p>
+      )}
     </main>
   )
 }
 
-function Encounter({ stage, best, playable }: { stage: Stage; best?: number; playable: boolean }) {
-  const title = (
-    <>
-      <span className="hi-encounter__art">
-        <FoeSprite art={stage.battle.forms[stage.battle.forms.length - 1].art} />
-      </span>
-      <b>
-        <span>{stage.id}</span> {stage.name}
-      </b>
-    </>
-  )
-  if (!playable) {
-    const previous = stages[stages.indexOf(stage) - 1]
-    return (
-      <span className="hi-encounter is-locked">
-        {title}
-        <small>
-          <Icon name="lock" />
-          {previous.id}まで
-          <wbr />
-          クリアで解放
-        </small>
-      </span>
-    )
-  }
+function Brief({ stage, best }: { stage: Stage; best?: number }) {
+  const { battle } = stage
+  const chapter = chapters[stage.chapter]
+  const foes = battle.forms.map((form) => form.name).join('、')
+  // Later forms can turn a weakness around, so only a single form tells its own here.
+  const only = battle.forms.length === 1 ? battle.forms[0] : undefined
+  const weak = listNatures(only?.weak)
+  const resist = listNatures(only?.resist)
   return (
-    <a className="hi-encounter" href={`#${stage.id}`} aria-current={best ? undefined : 'step'}>
-      {title}
-      <small>
-        {stage.pool.length > stage.pick
-          ? `${stage.pool.length}人から${stage.pick}人まで`
-          : `${stage.pick}人`}
-        {stage.battle.rounds > 1 && `・${stage.battle.rounds}周`}
-      </small>
-      {best ? (
-        <span className="hi-encounter__record">
-          <span>自己ベスト </span>
-          {best}ターン
-        </span>
-      ) : null}
-    </a>
+    <section className="hi-brief" aria-live="polite">
+      <p className="hi-brief__id">{stage.id}</p>
+      <h2 style={{ '--length': stage.name.length } as React.CSSProperties}>{stage.name}</h2>
+      {stage.id.endsWith('-1') ? (
+        <p className="hi-brief__opening">{chapter.opening}</p>
+      ) : (
+        foes !== stage.name && <p className="hi-brief__foes">{foes}</p>
+      )}
+      <dl>
+        <div>
+          <dt>編成</dt>
+          <dd>
+            {stage.pool.length > stage.pick && (
+              <>
+                <b>{stage.pool.length}</b>人から
+              </>
+            )}
+            <b>{stage.pick}</b>人
+          </dd>
+        </div>
+        {battle.rounds > 1 && (
+          <div>
+            <dt>行動順</dt>
+            <dd>
+              <b>{battle.rounds}</b>周
+            </dd>
+          </div>
+        )}
+        {battle.forms.length > 1 && (
+          <div>
+            <dt>敵</dt>
+            <dd>
+              <b>{battle.forms.length}</b>形態
+            </dd>
+          </div>
+        )}
+        {weak && (
+          <div>
+            <dt>弱点</dt>
+            <dd>{weak}</dd>
+          </div>
+        )}
+        {resist && (
+          <div>
+            <dt>耐性</dt>
+            <dd>{resist}</dd>
+          </div>
+        )}
+        {best ? (
+          <div>
+            <dt>自己ベスト</dt>
+            <dd>
+              <b>{best}</b>ターン
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+    </section>
   )
 }

@@ -1,126 +1,65 @@
-.hi-lobby {
-  height: 100%;
-  display: grid;
-  justify-items: center;
-  align-items: center;
-  grid-template-rows: 9fr auto 5fr auto 19fr;
-  text-align: center;
-  --road: clamp(30px, 7.5dvh, 68px);
-}
-.hi .hi-home {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top));
-  left: max(12px, env(safe-area-inset-left));
-  padding: 5px 12px;
-  font-size: 13px;
-  color: var(--paper);
-  background: #120f17d9;
-  border: 1px solid var(--line);
-}
-.hi .hi-home:hover { background: var(--panel); border-color: var(--gold) }
-.hi-title {
-  grid-row: 2;
-  width: min(47.5vw, 98dvh, 1040px);
-  filter: drop-shadow(0 3px 0 #0b060bcc) drop-shadow(0 3px 8px #08060c);
-}
-.hi-title h1 {
-  aspect-ratio: 940 / 306;
-  background: url("./ichiretsu-logo.svg") no-repeat center / contain;
-}
-.hi-title p {
-  margin: 0.22em auto 0;
-  font: 700 clamp(12px, min(3.6vw, 2.3dvh), 22px) / 1.6 var(--display);
-  letter-spacing: 0.14em;
-  color: var(--paper);
-  text-shadow: 0 0 4px #0e080a, 0 0 12px #190c10;
-}
-.hi-menu {
-  grid-row: 4;
-  display: grid;
-  container-type: inline-size;
-  gap: clamp(9px, 1.5dvh, 16px);
-  width: min(67vw, clamp(235px, 40dvh, 360px));
-  filter: drop-shadow(0 2px 1px #0e090e) drop-shadow(0 4px 7px #0a060c99);
-}
-.hi-menu a {
-  --face: var(--steel-face);
-  --edge: polygon(0 50%, 4% 18%, 5% 18%, 6.5% 0, 93.5% 0, 95% 18%, 96% 18%, 100% 50%, 96% 82%, 95% 82%, 93.5% 100%, 6.5% 100%, 5% 82%, 4% 82%);
-  isolation: isolate;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: clamp(42px, 7dvh, 67px);
-  font: 800 clamp(16px, min(2.5dvh, 8cqw), 23px) / 1.2 var(--display);
-  color: var(--paper);
-  text-shadow: 0 2px 2px #100810;
-  padding-left: 0.8em;
-  letter-spacing: 0.08em;
-  background: var(--gilt);
-  clip-path: var(--edge);
-  outline: none;
-}
-.hi-menu a::before {
+/* The title stands in the sky, the party marches on the road, and the way in is where the main
+   command always is. */
+.hi-lobby { overflow: clip }
+.hi-lobby::after {
   content: "";
   position: absolute;
-  inset: 2px 3px;
+  inset: 0;
   z-index: -1;
-  clip-path: var(--edge);
-  background: var(--face);
-  border-block: 1px solid #100910;
-  box-shadow: inset 0 0 0 2px #161018, inset 0 0 0 3px #d3ac6a66;
+  background: linear-gradient(90deg, #08070bb3, #08070b4d 56%, transparent 74%), linear-gradient(transparent 62%, #08070bcc);
+  pointer-events: none;
 }
-.hi-menu a::after {
-  content: "";
+.hi-title {
   position: absolute;
-  right: 8%;
-  width: 9%;
-  height: 38%;
-  background: var(--gilt);
-  clip-path: polygon(0 50%, 48% 43%, 65% 20%, 73% 37%, 80% 0, 100% 50%, 80% 100%, 73% 63%, 65% 80%, 48% 57%);
+  z-index: 1;
+  left: var(--gutter);
+  top: 9cqh;
+  width: min(65cqw, 118cqh);
 }
-.hi-menu .hi-icon {
-  position: absolute;
-  left: 12%;
-  width: 1.35em;
-  height: 1.35em;
-  filter: drop-shadow(1px 2px #130d15);
+.hi-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  fill: var(--bone);
+  stroke: var(--bone);
+  stroke-width: 1.5rem;
+  stroke-miterlimit: 9;
+  filter: drop-shadow(0 0 2.2rem #08070b99);
 }
-.hi-menu small {
-  font-size: 0.78em;
-  margin-left: 0.45em;
+.hi-logo circle, .hi-logo__cut { stroke: none }
+.hi-logo__mark, .hi-logo__cut { fill: var(--fire) }
+.hi-logo__mark { stroke: var(--fire) }
+.hi-logo__above { transform: translate(0.7rem, -0.5rem) }
+.hi-logo__below { transform: translate(-0.7rem, 0.5rem) }
+.hi-title p {
+  margin: 1.5em 0 0 0.6em;
+  font: clamp(1.3rem, 2.5cqh, 2.2rem)/1.4 var(--display);
+  letter-spacing: 0.2em;
+  text-shadow: var(--shade);
 }
-.hi-menu a:first-child {
-  --face: var(--banner);
-  font-size: clamp(18px, min(2.85dvh, 8.8cqw), 26px);
-}
-.hi-menu a:hover {
-  background: var(--gold-pale);
-  --face: linear-gradient(95deg, #412024, #a33331, #521826);
-  color: #fff9dc;
-}
-.hi-menu a:focus-visible {
-  --face: var(--gold-face);
-  color: var(--ink);
-  text-shadow: none;
-  background: var(--paper);
-}
-.hi-menu a:focus-visible::after { background: var(--ink) }
-.hi-menu a:is(:focus-visible, :hover)::before { inset: 3px 5px }
-.hi-menu a:active { translate: 0 2px }
 
-/* Their shoes land one sprite pixel above the bottom of the canvas. */
+.hi-lobby .hi-go { flex-direction: column; gap: 0.2em }
+.hi-lobby .hi-go small { font-size: 0.42em; letter-spacing: 0.06em; text-indent: 0 }
+.hi-lobby .hi-go b { font: 1.2em/1 var(--number) }
+.hi-lobby .hi-commands { display: flex; flex-direction: column-reverse; align-items: flex-end }
+
 .hi-parade {
-  --size: clamp(38px, min(18vw, 11dvh), 116px);
+  --size: clamp(7.8rem, 17cqh, 18.2rem);
   position: absolute;
-  inset: auto 0 calc(var(--road) - var(--size) / 26 - 2px) 0;
+  z-index: 1;
+  inset: auto 0 calc(var(--below) - 0.4rem);
   overflow: hidden;
   pointer-events: none;
+}
+@supports (width: round(down, 1px, 1px)) {
+  /* Whole pixels keep the sprites even. */
+  .hi-parade { --size: round(down, clamp(7.8rem, 17cqh, 20.8rem), 26px) }
 }
 .hi-parade > div {
   display: flex;
   width: max-content;
-  animation: hi-march 316s linear infinite;
+  animation: hi-march 480s linear infinite;
 }
 .hi-parade span { display: flex }
 .hi-parade .hi-sprite {
@@ -129,62 +68,75 @@
 }
 .hi-parade .hi-sprite:nth-child(3n) { animation-delay: -0.22s }
 .hi-parade .hi-sprite:nth-child(3n + 1) { animation-delay: -0.44s }
-@keyframes hi-march {
-  from { transform: translateX(-50%) }
+@keyframes hi-march { from { transform: translateX(-50%) } }
+@keyframes hi-step { to { transform: translateY(0.3rem) } }
+
+.hi-embers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
-@keyframes hi-step {
-  to { transform: translateY(2px) }
+.hi-embers i {
+  position: absolute;
+  top: 100%;
+  aspect-ratio: 1;
+  background: #ff8a3c;
+  opacity: 0;
+  animation: hi-ember linear infinite;
+}
+.hi-embers i:nth-child(3n) { background: #ffc06a }
+@keyframes hi-ember {
+  0% { opacity: 0; transform: translate(0, 0) }
+  12% { opacity: 0.9 }
+  50% { transform: translate(5cqw, -48cqh) }
+  80% { opacity: 0.55 }
+  100% { opacity: 0; transform: translate(-2cqw, -96cqh) }
 }
 .hi-copyright {
   position: absolute;
-  inset: auto 0 0;
-  height: var(--road);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding-top: 3px;
-  z-index: -1;
-  background: linear-gradient(#251e24f5, #0b0911);
-  border-top: 2px solid var(--gold);
-  box-shadow: inset 0 3px var(--deep), inset 0 4px #8b724e;
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: clamp(12px, 1.95dvh, 18px);
-  letter-spacing: 0.075em;
-  color: var(--paper);
+  z-index: 1;
+  left: var(--gutter);
+  bottom: 0.9rem;
+  font-size: 1.05rem;
+  color: #f4f0e6b3;
+  text-shadow: var(--shade);
 }
-.hi-copyright::before, .hi-copyright::after {
-  content: "";
-  margin-inline: 0.6em;
-  width: min(16vw, 122px);
-  height: 0.65em;
-  background: linear-gradient(90deg, transparent, var(--gold));
-  clip-path: polygon(0 43%, calc(100% - 0.65em) 43%, calc(100% - 0.325em) 0, 100% 50%, calc(100% - 0.325em) 100%, calc(100% - 0.65em) 57%, 0 57%);
-}
-.hi-copyright::after { scale: -1 1 }
 
-@media (max-aspect-ratio: 5/4) {
-  .hi-title { width: min(94vw, 70dvh) }
-  .hi-lobby { grid-template-rows: 16fr auto 5fr auto 19fr }
-}
-@media (max-aspect-ratio: 2/3) {
-  .hi-lobby { grid-template-rows: 19fr auto 8fr auto 21fr }
-  .hi-menu { width: min(66vw, 310px) }
-}
-@media (max-width: 380px) {
-  .hi-menu { width: 224px }
-  .hi-menu .hi-icon { left: 10% }
-}
-@media (max-height: 480px) and (orientation: landscape) {
-  .hi-lobby {
-    grid-template: 1fr / 54% 46%;
-    padding: 0 3% 8dvh;
-  }
-  .hi-title, .hi-menu { grid-row: 1 }
-  .hi-title { width: 100% }
-  .hi-title p { font-size: min(2.12vw, 14px) }
-  .hi-menu { width: min(38vw, 274px) }
+/* The words fly in whole. Then the stroke lands, and the halves slip. */
+@media (prefers-reduced-motion: no-preference) {
+  .hi-logo__first { animation: hi-word-in 0.5s 0.05s var(--swift) backwards }
+  .hi-logo__last > * { animation: hi-word-slam 0.4s 0.28s var(--swift) backwards }
+  .hi-logo__above { animation: hi-whole 0.62s 0.42s cubic-bezier(0.2, 0.9, 0.2, 1) backwards }
+  .hi-logo__below { animation: hi-whole 0.62s 0.42s cubic-bezier(0.2, 0.9, 0.2, 1) backwards }
+  .hi-logo__cut { animation: hi-draw 0.34s 0.52s cubic-bezier(0.3, 0, 0.1, 1) backwards }
+  .hi-title p { animation: hi-from-left 0.4s 0.8s var(--swift) backwards }
+  .hi-lobby .hi-commands .hi-tool { animation: hi-from-far-right 0.34s 0.86s var(--swift) backwards }
+  .hi-lobby .hi-commands .hi-tool + .hi-tool { animation-delay: 0.92s }
+  .hi-lobby .hi-go { animation: hi-from-far-right 0.34s 0.78s var(--swift) backwards }
 }
 @media (prefers-reduced-motion: reduce) {
   .hi-parade > div, .hi-parade .hi-sprite { animation: none }
+  .hi-embers { display: none }
+}
+@keyframes hi-word-in { from { opacity: 0; transform: translateX(-22rem) } }
+@keyframes hi-word-slam { from { opacity: 0; translate: 26rem 0 } }
+@keyframes hi-whole { from, 36% { transform: none } }
+@keyframes hi-draw { from { clip-path: inset(-4rem 100% -4rem 0) } to { clip-path: inset(-4rem 0) } }
+
+@media (max-aspect-ratio: 1/1) {
+  .hi-lobby::after { background: linear-gradient(#08070b66, transparent 46%, #08070bd9 84%) }
+  .hi-title { left: calc(var(--gutter) - 0.4rem); top: 13cqh; width: min(100cqw - 2 * var(--gutter) + 0.4rem, 80cqh) }
+  .hi-title p { margin-top: 1.7em; font-size: clamp(1.4rem, 4cqw, 3rem); letter-spacing: 0.14em }
+  .hi-lobby { --below: clamp(3rem, 4cqh, 4.4rem) }
+  .hi-lobby .hi-commands { flex-direction: row-reverse; right: auto; left: calc(var(--gutter) - 0.7rem); gap: 0.6rem }
+  .hi-lobby .hi-commands .hi-tool { flex-direction: row; font: 1.7rem/1 var(--display); gap: 0.8rem; min-height: 4.8rem; padding: 0 1.2rem }
+  .hi-parade { --size: clamp(7.8rem, 13cqh, 15.6rem); bottom: calc(var(--below) + var(--go-h) + 7.2rem) }
+  .hi-copyright { bottom: 1rem }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .hi-title { top: 13cqh; width: min(56cqw, 108cqh) }
+  .hi-title p { margin-top: 0.7em }
+  .hi-parade { --size: 5.2rem; bottom: 2.1rem }
+  .hi-copyright { bottom: 0.4rem }
 }

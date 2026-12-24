@@ -25,6 +25,7 @@ export {
   FOE,
   finalStrike,
   type Nature,
+  natureNames,
   type Op,
   type Result,
   type Scale,

@@ -8,13 +8,14 @@ import {
 } from 'react'
 import { actionName, foeSkill, foeTiming, skillText } from '#/lib/ichiretsu/describe'
 import { type DropTarget, dropIndex, dropTarget, reorder } from '#/lib/ichiretsu/lineup'
+import { playTap } from '#/lib/ichiretsu/sound'
 import type { Stage } from '#/lib/ichiretsu/stages'
 import type { ActionCard, AllyCard, FoeCard, LineupCard } from '#/lib/ichiretsu/timeline'
 import { roles } from '#/lib/ichiretsu/units'
 import type { Panel } from './battle'
 import { Icon } from './icon'
 import { EffectStrip, effectsText } from './lineup-effects'
-import { FoeSprite, Sprite } from './sprite'
+import { FoeFace, Sprite } from './sprite'
 import type { BattleModel } from './use-battle'
 
 type Drag = { id: string; x: number; y: number; target: DropTarget | null; removing: boolean }
@@ -60,27 +61,23 @@ export function BattleLineup({
   const picking = stage.pool.length > stage.pick
   const loading = mode === 'loading'
   // A new form can add another attack. Keep the field visible even with 20 allies.
-  const narrowRows = Math.min(4, Math.ceil(cards.length / (cards.length > 18 ? 7 : 6)))
-  const wideRows = Math.ceil(cards.length / 10)
+  const rows = {
+    wide: cards.length > 12 ? 2 : 1,
+    middle: Math.ceil(cards.length / 9),
+    narrow: Math.min(4, Math.ceil(cards.length / (cards.length > 18 ? 7 : 6)))
+  }
+  const grid = Object.entries(rows).flatMap(([shape, count]) => [
+    [`--${shape}`, Math.ceil(cards.length / count)],
+    [`--${shape}-rows`, count]
+  ])
   return (
     <>
-      <section
-        className="hi-lineup"
-        aria-label="編成と戦闘"
-        style={
-          {
-            '--wide': Math.ceil(cards.length / wideRows),
-            '--narrow': Math.ceil(cards.length / narrowRows),
-            '--wide-rows': wideRows,
-            '--narrow-rows': narrowRows
-          } as React.CSSProperties
-        }
-      >
+      <section className="hi-lineup" aria-label="編成と戦闘" style={Object.fromEntries(grid)}>
         <div className="hi-linebar">
           <h2>行動順</h2>
           {picking && (
-            <span>
-              {order.length}/{stage.pick}人
+            <span className="hi-linebar__count">
+              <b>{order.length}</b>/{stage.pick}人
             </span>
           )}
           {stage.battle.rounds > 1 && (
@@ -96,7 +93,7 @@ export function BattleLineup({
                     setRound(i)
                   }}
                 >
-                  {i + 1}周目
+                  <b>{i + 1}</b>周目
                 </button>
               ))}
             </div>
@@ -106,10 +103,18 @@ export function BattleLineup({
               敵へのダメージ{stage.battle.rounds > 1 && '（全周合計）'}
             </span>
           )}
+          {!order.length && (
+            <p className="hi-linebar__empty">「編成」か「＋」で味方を追加してください。</p>
+          )}
         </div>
-        <div className="hi-tools">
+        <div className="hi-commands">
           {phase !== 'play' && (
             <>
+              {state.phase === 'done' && (
+                <button type="button" className="hi-tool" onClick={() => setPanel('result')}>
+                  <Icon name="record" /> 結果
+                </button>
+              )}
               <button
                 type="button"
                 className="hi-tool"
@@ -126,7 +131,7 @@ export function BattleLineup({
                 aria-label="戦闘の流れ"
                 onClick={() => setPanel('flow')}
               >
-                <Icon name="book" /> 流れ
+                <Icon name="flow" /> 流れ
               </button>
               {picking && (
                 <button
@@ -137,6 +142,9 @@ export function BattleLineup({
                   <Icon name="party" /> 編成
                 </button>
               )}
+              <button type="button" className="hi-tool" onClick={() => setPanel('hint')}>
+                <Icon name="hint" /> ヒント
+              </button>
             </>
           )}
         </div>
@@ -156,27 +164,20 @@ export function BattleLineup({
           change={change}
           setPanel={setPanel}
         />
-        <div className="hi-actions">
-          <button type="button" className="hi-button is-quiet" onClick={() => setPanel('hint')}>
-            <Icon name="lantern" />
-            ヒント
+        {phase === 'play' ? (
+          <button type="button" className="hi-button is-quiet hi-go" onClick={skip}>
+            <Icon name="skip" /> <span>結果へ</span>
           </button>
-          {phase === 'play' ? (
-            <button type="button" className="hi-button hi-fight" onClick={skip}>
-              結果へ
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="hi-button hi-fight"
-              onClick={fight}
-              disabled={loading || !order.length}
-            >
-              <Icon name="sword" />
-              {phase === 'done' ? '再戦' : '戦う'}
-            </button>
-          )}
-        </div>
+        ) : (
+          <button
+            type="button"
+            className="hi-button hi-go"
+            onClick={fight}
+            disabled={loading || !order.length}
+          >
+            {phase === 'done' ? '再戦' : '戦う'}
+          </button>
+        )}
       </section>
       {/* The floating sprite must sit above the inspector, outside the isolated card grid. */}
       {drag ? (
@@ -185,8 +186,8 @@ export function BattleLineup({
           <div
             className="hi-ghost"
             style={{
-              left: `clamp(34px, ${drag.x}px, 100% - 34px)`,
-              top: `max(130px, ${drag.y}px)`
+              left: `clamp(4.8rem, ${drag.x}px, 100% - 4.8rem)`,
+              top: `max(15rem, ${drag.y}px)`
             }}
             aria-hidden="true"
           >
@@ -217,6 +218,8 @@ const Cards = memo(function Cards({
   setPanel
 }: CardsProps) {
   const press = useRef({ x: 0, y: 0, moved: false })
+  // Whoever has acted steps back into the dark.
+  const now = active ? cards.indexOf(active) : 0
   useEffect(() => {
     const line = lineRef.current
     if (active && line && line.scrollHeight > line.clientHeight)
@@ -225,7 +228,9 @@ const Cards = memo(function Cards({
 
   function stepBy(from: number, step: number) {
     const index = from + step
-    if (index >= 0 && index < order.length) change(reorder(order, from, { index, kind: 'swap' }))
+    if (index < 0 || index >= order.length) return
+    playTap('drop')
+    change(reorder(order, from, { index, kind: 'swap' }))
   }
 
   function startDrag(event: ReactPointerEvent) {
@@ -243,6 +248,7 @@ const Cards = memo(function Cards({
     if (!start.moved) {
       if (Math.hypot(x - start.x, y - start.y) < 7) return
       start.moved = true
+      playTap('lift')
       if (selected?.kind === 'ally' && selected.unit.id !== id) setPanel({ unit: id })
     }
 
@@ -257,6 +263,7 @@ const Cards = memo(function Cards({
     const removing = picking && !target && y < top
     if (event.type === 'pointerup') {
       setDrag(null)
+      playTap('drop')
       if (removing) change(order.filter((member) => member !== id))
       else if (moved) change(reorder(order, from, target))
     } else {
@@ -264,7 +271,7 @@ const Cards = memo(function Cards({
     }
   }
 
-  function foeButton(card: FoeCard) {
+  function foeButton(card: FoeCard, spent: boolean) {
     const { at, move, effects: action } = card
     const expanded = card === selected
     const label = `${move.form.name}「${actionName(move.act)}」。${foeSkill(move)}`
@@ -275,7 +282,9 @@ const Cards = memo(function Cards({
           className="hi-card is-foe"
           data-foe-at={at}
           data-state={active === card ? 'acting' : undefined}
+          data-spent={spent || undefined}
           data-blocked={move.blocked}
+          data-final={at === 'final' || undefined}
           aria-label={`敵の${phase === 'done' ? '行動' : '行動予定'}　${foeTiming(at)}、${label}${effectsText(action)}`}
           aria-haspopup="dialog"
           aria-expanded={expanded}
@@ -285,7 +294,7 @@ const Cards = memo(function Cards({
           onClick={() => setPanel(expanded ? null : { enemy: at })}
         >
           <span className="hi-card__face">
-            <FoeSprite art={move.form.art} />
+            <FoeFace art={move.form.art} />
             <span
               className="hi-card__name"
               data-long={move.act.name.length > 4 ? move.act.name.length : undefined}
@@ -299,7 +308,7 @@ const Cards = memo(function Cards({
     )
   }
 
-  function allyButton(card: AllyCard) {
+  function allyButton(card: AllyCard, spent: boolean) {
     const { slot: i, unit: member, turn: at, effects: action, damage: dealt } = card
     const { id } = member
     const expanded = card === selected
@@ -309,6 +318,7 @@ const Cards = memo(function Cards({
           type="button"
           className="hi-card"
           data-state={dragging === id ? 'dragging' : active === card ? 'acting' : undefined}
+          data-spent={spent || undefined}
           style={{ '--role': roles[member.role].color } as React.CSSProperties}
           aria-haspopup="dialog"
           aria-expanded={expanded}
@@ -348,9 +358,9 @@ const Cards = memo(function Cards({
   }
   return (
     <ol ref={lineRef} className="hi-line" aria-label="行動順">
-      {cards.map((card) => {
-        if (card.kind === 'foe') return foeButton(card)
-        if (card.kind === 'ally') return allyButton(card)
+      {cards.map((card, i) => {
+        if (card.kind === 'foe') return foeButton(card, i < now)
+        if (card.kind === 'ally') return allyButton(card, i < now)
         return (
           <li key={`empty-${card.slot}`} className="hi-slot" data-slot>
             <button
@@ -359,7 +369,7 @@ const Cards = memo(function Cards({
               aria-label="味方を追加"
               onClick={() => setPanel('roster')}
             >
-              ＋
+              <Icon name="plus" />
             </button>
           </li>
         )

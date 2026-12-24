@@ -1,220 +1,323 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { skillText } from '#/lib/ichiretsu/describe'
 import { finalStrike } from '#/lib/ichiretsu/engine'
-import { stages } from '#/lib/ichiretsu/stages'
-import { type StatusFamily, statuses, statusIds, statusKindNames } from '#/lib/ichiretsu/statuses'
+import { ownStatuses } from '#/lib/ichiretsu/lineup-effects'
+import { playTap } from '#/lib/ichiretsu/sound'
+import {
+  type StatusFamily,
+  type StatusId,
+  statuses,
+  statusIds,
+  statusKindNames
+} from '#/lib/ichiretsu/statuses'
 import { getUnit, type Role, roles, units } from '#/lib/ichiretsu/units'
-import { StatusIcon } from './icon'
-import { FoeSprite, Sprite } from './sprite'
+import { Icon, StatusIcon } from './icon'
+import { UnitDetail } from './parts'
+import { FoePortrait, Sprite } from './sprite'
+
+type Cast = { units?: string[]; foes?: string[]; marks?: StatusId[] }
+
+/** Every rule, and who stands in its picture. */
+const rules: { topic: string; text: ReactNode; cast: Cast }[] = [
+  {
+    topic: '勝利条件',
+    text: `指定の周回数以内に敵をすべて倒す。最後のターンに毒などが発動した後も敵が残ると、防げない「${finalStrike.name}」で味方が全滅する。途中でも味方のHPが0になれば敗北。`,
+    cast: { units: ['warrior', 'priest', 'wizard'], foes: ['slime'] }
+  },
+  {
+    topic: '面の進め方',
+    text: '1-1から順に、勝つと次の面に進める。クリアした面には何度でも挑戦できる。',
+    cast: { foes: ['imp', 'boar', 'ogre'] }
+  },
+  {
+    topic: '編成',
+    text: '味方を選ぶと技を確認できる。第3章からは「編成」で戦う味方を選べる。',
+    cast: { units: ['warrior', 'wizard', 'poisoner', 'priest', 'knight'] }
+  },
+  {
+    topic: 'バフ・デバフ',
+    text: '上向きの緑の枠はバフ（有利な効果）。下向きの紫の枠はデバフ（不利な効果）。味方のバフ・デバフは全員で共有する。',
+    cast: { marks: ['might', 'vulnerable'] }
+  },
+  {
+    topic: '敵の行動',
+    text: '赤いカードは敵の行動予定。編成中は敵も味方も最後まで生き残ると仮定し、行動の遅れや形態の変化も反映する。',
+    cast: { foes: ['armor'] }
+  },
+  {
+    topic: '効果の範囲',
+    text: 'カード右上の印は、その技でかけるバフ・デバフ。カードの下には、行動時にその味方や敵にかかっているバフ・デバフが並ぶ。カードを選ぶと、効果が続く範囲が線でわかる。味方の技に影響する敵のデバフは、技の詳細で確認できる。',
+    cast: { units: ['priest', 'swordsman', 'archer', 'monk'] }
+  },
+  {
+    topic: '流れ',
+    text: '「流れ」を開くと、味方と敵の技が行動する順に縦に並ぶ。技の下には、行動時にかかっているバフ・デバフと、その技に影響する相手側のものが並ぶ。どちらも選ぶと詳細がわかる。',
+    cast: { units: ['lancer'], foes: ['imp'] }
+  },
+  {
+    topic: '次の3人',
+    text: '技を使った味方の次から、行動順に3人を数える。攻撃しない味方も含む。敵のカードは数えない。',
+    cast: { units: ['bannerman', 'samurai', 'knight', 'wizard'] }
+  },
+  {
+    topic: '並べ替え',
+    text: '味方をドラッグして重ねると位置が入れ替わる。2人の間に移すには、その隙間に置く。左右の矢印キーでも移動できる。',
+    cast: { units: ['mentor', 'swordsman'] }
+  },
+  {
+    topic: '戦闘開始',
+    text: '「戦う」で先頭から1人ずつ行動する。編成と行動順が同じなら結果は毎回同じ。',
+    cast: { units: ['hero'], foes: ['ogre'] }
+  },
+  {
+    topic: '1ターンの流れ',
+    text: '味方1人の番が1ターン。敵の行動も同じターンに含む。ターンの最後に毒などが発動し、残りターン数が減る。どちらも初めてかけた次のターンから始まる。',
+    cast: { marks: ['poison', 'regen'] }
+  },
+  {
+    topic: '印の数字',
+    text: '数字は残りターン数、残り回数、毒や障壁などの数のいずれか。同じバフやデバフを重ねると数字が増える。延長できるのは残りターン数があるものだけ。味方のバフでは1ターンを1人分と数える。',
+    cast: { marks: ['strength', 'barrier', 'haste'] }
+  },
+  {
+    topic: 'ダメージ',
+    text: '「力」や「鎧くだき」などで威力を増減してから倍率をかけ、小数点以下を切り捨てて最低1とする。最後に装甲、障壁の順でダメージを減らす。',
+    cast: { units: ['berserker'], foes: ['armor'] }
+  },
+  {
+    topic: '連続攻撃',
+    text: `剣士の技は${skillText(getUnit('swordsman').ops)}。「次の攻撃」のバフは3回すべてに効き、回避は1回ごとに減る。`,
+    cast: { units: ['swordsman'], foes: ['wasp'] }
+  },
+  {
+    topic: '敵の形態変化',
+    text: '敵のバフ・デバフは次の形態に引き継がれず、連続攻撃の残りも当たらない。味方のバフ・デバフは残る。',
+    cast: { foes: ['dragon', 'dragon-awake'] }
+  }
+]
+
+type Entry = { key: string; label: ReactNode; page: (open: (unit: string) => void) => ReactNode }
+type Group = { name: string; color?: string; entries: Entry[] }
 
 const families: StatusFamily[] = ['攻撃', '守り', '属性', '継続', '行動', '仕掛け']
-const meaning = { turn: '残りターン数', use: '残り回数' }
-const byFamily = families.map((family) => ({
-  name: family,
-  entries: statusIds
-    .filter((id) => statuses[id].family === family)
-    .map((statusId) => ({ statusId, ...statuses[statusId] }))
-}))
-const byRole = (Object.keys(roles) as Role[]).map((role) => ({
-  name: roles[role].name,
-  entries: units.filter((unit) => unit.role === role)
-}))
+const roleIds = Object.keys(roles) as Role[]
+const rolesUnits = (role: Role) => units.filter((unit) => unit.role === role)
 
-const rules = [
-  [
-    '勝利条件',
-    `指定の周回数以内に敵をすべて倒す。最後のターンに毒などが発動した後も敵が残ると、防げない「${finalStrike.name}」で味方が全滅する。途中でも味方のHPが0になれば敗北。`
-  ],
-  ['面の進め方', '1-1から順に、勝つと次の面に進める。クリアした面には何度でも挑戦できる。'],
-  ['編成', '味方を選ぶと技を確認できる。第3章からは「編成」で戦う味方を選べる。'],
-  [
-    'バフ・デバフ',
-    <>
-      <StatusIcon id="might" />
-      上が丸い緑の枠はバフ（有利な効果）。
-      <br />
-      <StatusIcon id="vulnerable" />
-      下が丸い紫の枠はデバフ（不利な効果）。
-      <br />
-      味方のバフ・デバフは全員で共有する。
-    </>
-  ],
-  [
-    '敵の行動',
-    '赤いカードは敵の行動予定。編成中は敵も味方も最後まで生き残ると仮定し、行動の遅れや形態の変化も反映する。'
-  ],
-  [
-    '効果の範囲',
-    'カード右上の印は、その技でかけるバフ・デバフ。カードの下には、行動時にその味方や敵にかかっているバフ・デバフが並ぶ。カードを選ぶと、効果が続く範囲が線でわかる。味方の技に影響する敵のデバフは、技の詳細で確認できる。'
-  ],
-  [
-    '流れ',
-    '「流れ」を開くと、味方と敵の技が行動する順に縦に並ぶ。技の下には、行動時にかかっているバフ・デバフと、その技に影響する相手側のものが並ぶ。どちらも選ぶと詳細がわかる。'
-  ],
-  [
-    '次の3人',
-    '技を使った味方の次から、行動順に3人を数える。攻撃しない味方も含む。敵のカードは数えない。'
-  ],
-  [
-    '並べ替え',
-    '味方をドラッグして重ねると位置が入れ替わる。2人の間に移すには、その隙間に置く。左右の矢印キーでも移動できる。'
-  ],
-  ['戦闘開始', '「戦う」で先頭から1人ずつ行動する。編成と行動順が同じなら結果は毎回同じ。'],
-  [
-    '1ターンの流れ',
-    '味方1人の番が1ターン。敵の行動も同じターンに含む。ターンの最後に毒などが発動し、残りターン数が減る。どちらも初めてかけた次のターンから始まる。'
-  ],
-  [
-    '印の数字',
-    '数字は残りターン数、残り回数、毒や障壁などの数のいずれか。同じバフやデバフを重ねると数字が増える。延長できるのは残りターン数があるものだけ。味方のバフでは1ターンを1人分と数える。'
-  ],
-  [
-    'ダメージ',
-    '「力」や「鎧くだき」などで威力を増減してから倍率をかけ、小数点以下を切り捨てて最低1とする。最後に装甲、障壁の順でダメージを減らす。'
-  ],
-  [
-    '連続攻撃',
-    `剣士の技は${skillText(getUnit('swordsman').ops)}。「次の攻撃」のバフは3回すべてに効き、回避は1回ごとに減る。`
-  ],
-  [
-    '敵の形態変化',
-    '敵のバフ・デバフは次の形態に引き継がれず、連続攻撃の残りも当たらない。味方のバフ・デバフは残る。'
-  ]
-] as const
+const books: { id: string; name: string; groups: Group[] }[] = [
+  {
+    id: 'rules',
+    name: '遊び方',
+    groups: [
+      {
+        name: '遊び方',
+        entries: rules.map((rule) => ({
+          key: rule.topic,
+          label: rule.topic,
+          page: () => <RulePage {...rule} />
+        }))
+      }
+    ]
+  },
+  {
+    id: 'statuses',
+    name: 'バフ・デバフ',
+    groups: families.map((family) => ({
+      name: family,
+      entries: statusIds
+        .filter((id) => statuses[id].family === family)
+        .map((id) => ({
+          key: id,
+          label: (
+            <>
+              <StatusIcon id={id} />
+              {statuses[id].name}
+            </>
+          ),
+          page: (open) => <StatusPage id={id} open={open} />
+        }))
+    }))
+  },
+  {
+    id: 'units',
+    name: '味方の技',
+    groups: roleIds.map((role) => ({
+      name: roles[role].name,
+      color: roles[role].color,
+      entries: rolesUnits(role).map((unit) => ({
+        key: unit.id,
+        label: (
+          <>
+            <Sprite id={unit.id} />
+            {unit.name}
+          </>
+        ),
+        page: () => <UnitDetail unit={unit} />
+      }))
+    }))
+  }
+]
 
-function Rules() {
-  const first = stages[0]
+function RulePage({ topic, text, cast }: (typeof rules)[number]) {
   return (
-    <section className="hi-rules" aria-label="遊び方">
-      <div className="hi-rules__scene" aria-hidden="true">
-        {first.first.map((id) => (
-          <Sprite key={id} id={id} />
-        ))}
-        <FoeSprite art={first.battle.forms[0].art} />
+    <section className="hi-detail">
+      <div className="hi-detail__head">
+        <div className="hi-detail__art is-still" aria-hidden="true">
+          {cast.units?.map((id) => (
+            <Sprite key={id} id={id} />
+          ))}
+          {cast.marks?.map((id) => (
+            <StatusIcon key={id} id={id} />
+          ))}
+          {cast.foes?.map((art) => (
+            <FoePortrait key={art} art={art} />
+          ))}
+        </div>
+        <h3>{topic}</h3>
       </div>
-      <dl>
-        {rules.map(([topic, text]) => (
-          <div key={topic}>
-            <dt>{topic}</dt>
-            <dd>{text}</dd>
-          </div>
-        ))}
-      </dl>
+      <p className="hi-detail__skill">{text}</p>
     </section>
   )
 }
 
-function Choice({
-  group,
-  checked,
-  choose,
-  children
-}: {
-  group: string
-  checked: boolean
-  choose: () => void
-  children: ReactNode
-}) {
-  return (
-    <label>
-      <input type="radio" name={group} checked={checked} onChange={choose} />
-      {children}
-    </label>
-  )
-}
+const meaning = { turn: '残りターン数', use: '残り回数' }
 
-function Index({ groups }: { groups: typeof byFamily | typeof byRole }) {
-  const [page, setPage] = useState(0)
-  const [slot, setSlot] = useState(0)
-  const { name, entries } = groups[page]
-  const selected = entries[slot]
+function StatusPage({ id, open }: { id: StatusId; open: (unit: string) => void }) {
+  const { name, kind, decay, text } = statuses[id]
+  const users = units.filter((unit) => ownStatuses(unit.ops).includes(id))
   return (
-    <>
-      <fieldset className="hi-codex__groups">
-        <legend>分類</legend>
-        {groups.map((group, i) => (
-          <Choice
-            key={group.name}
-            group="category"
-            checked={page === i}
-            choose={() => {
-              setPage(i)
-              setSlot(0)
-            }}
-          >
-            {group.name}
-          </Choice>
-        ))}
-      </fieldset>
-      <div className="hi-codex__book">
-        <fieldset key={name} className={groups === byRole ? 'hi-portraits' : 'hi-marks'}>
-          <legend>{name}</legend>
-          {entries.map((item, i) => (
-            <Choice key={item.name} group="entry" checked={i === slot} choose={() => setSlot(i)}>
-              {'id' in item ? <Sprite id={item.id} /> : <StatusIcon id={item.statusId} />}
-              <span className="hi-codex__name">{item.name}</span>
-            </Choice>
-          ))}
-        </fieldset>
-        <section className="hi-codex__detail" aria-live="polite" aria-atomic="true">
-          {'id' in selected ? (
-            <>
-              <Sprite id={selected.id} />
-              <div>
-                <h2>{selected.name}</h2>
-                {selected.magic && <small>魔法（沈黙で無効）</small>}
-                <p>{skillText(selected.ops)}</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <StatusIcon id={selected.statusId} />
-              <div>
-                <h2>{selected.name}</h2>
-                <small>
-                  {statusKindNames[selected.kind]}　数字は
-                  {selected.decay === 'stack' ? `${selected.name}の数` : meaning[selected.decay]}
-                </small>
-                <p>{selected.text}</p>
-              </div>
-            </>
-          )}
-        </section>
+    <section className="hi-detail" data-kind={kind}>
+      <div className="hi-detail__head">
+        <div className="hi-detail__art">
+          <StatusIcon id={id} />
+        </div>
+        <div>
+          <h3>{name}</h3>
+          <span className="hi-role">
+            {statusKindNames[kind]}　数字は{decay === 'stack' ? `${name}の数` : meaning[decay]}
+          </span>
+        </div>
       </div>
-    </>
+      <p className="hi-detail__skill">{text}</p>
+      {users.length > 0 && (
+        <div className="hi-users">
+          <h4>使う味方</h4>
+          <ul>
+            {users.map((unit) => (
+              <li key={unit.id}>
+                <button type="button" onClick={() => open(unit.id)}>
+                  <Sprite id={unit.id} />
+                  {unit.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   )
-}
-
-const tabs = {
-  rules: '遊び方',
-  statuses: 'バフ・デバフ',
-  units: '味方の技'
 }
 
 export function Codex({ close }: { close: () => void }) {
-  const [tab, setTab] = useState<keyof typeof tabs>('rules')
+  const [at, setAt] = useState({ book: 0, group: 0, entry: 0 })
+  const list = useRef<HTMLUListElement>(null)
+  const wantsFocus = useRef(false)
+  const { id, groups } = books[at.book]
+  const group = groups[at.group]
+  const entry = group.entries[at.entry]
+
+  useLayoutEffect(() => {
+    const item = list.current?.children[at.entry]?.querySelector('button')
+    if (wantsFocus.current) item?.focus({ preventScroll: true })
+    wantsFocus.current = false
+    item?.scrollIntoView({ block: 'nearest' })
+  }, [at])
+
+  useEffect(() => {
+    function navigate(event: KeyboardEvent) {
+      if (event.altKey || event.ctrlKey || event.metaKey || !list.current) return
+      const items = [...list.current.children] as HTMLElement[]
+      const columns = items.filter((item) => item.offsetTop === items[0].offsetTop).length
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[
+        event.key
+      ]
+      if (!step) return
+      event.preventDefault()
+      if (!items[at.entry + step]) return
+      wantsFocus.current = true
+      playTap('pick')
+      setAt({ ...at, entry: at.entry + step })
+    }
+    addEventListener('keydown', navigate)
+    return () => removeEventListener('keydown', navigate)
+  }, [at])
+
+  function openUnit(unit: string) {
+    const { role } = getUnit(unit)
+    setAt({
+      book: books.findIndex((book) => book.id === 'units'),
+      group: roleIds.indexOf(role),
+      entry: rolesUnits(role).findIndex((item) => item.id === unit)
+    })
+  }
+
   return (
-    <main className="hi-codex">
-      <header className="hi-bar">
-        <button type="button" className="hi-tool" onClick={close}>
-          ‹ タイトル
+    <main
+      className="hi-codex"
+      data-book={id}
+      style={group.color ? ({ '--role': group.color } as React.CSSProperties) : undefined}
+    >
+      <div className="hi-scenery" />
+      <header className="hi-top">
+        <button type="button" className="hi-tool hi-back" onClick={close}>
+          <Icon name="back" />
+          タイトル
         </button>
-        <h1>遊び方と図鑑</h1>
+        <h1 className="sr-only">遊び方と図鑑</h1>
       </header>
-      <div className="hi-codex__body">
-        <fieldset className="hi-codex__tabs">
-          <legend>表示内容</legend>
-          {(Object.keys(tabs) as (keyof typeof tabs)[]).map((key) => (
-            <Choice key={key} group="codex" checked={tab === key} choose={() => setTab(key)}>
-              {tabs[key]}
-            </Choice>
+      <fieldset className="hi-nav">
+        <legend>表示内容</legend>
+        {books.map((book, i) => (
+          <button
+            type="button"
+            key={book.id}
+            aria-pressed={at.book === i}
+            onClick={() => at.book !== i && setAt({ book: i, group: 0, entry: 0 })}
+          >
+            {book.name}
+          </button>
+        ))}
+      </fieldset>
+      {groups.length > 1 && (
+        <fieldset className="hi-tabs">
+          <legend>分類</legend>
+          {groups.map(({ name, color }, i) => (
+            <button
+              type="button"
+              key={name}
+              aria-pressed={at.group === i}
+              style={color ? ({ '--role': color } as React.CSSProperties) : undefined}
+              onClick={() => setAt({ ...at, group: i, entry: 0 })}
+            >
+              {name}
+            </button>
           ))}
         </fieldset>
-        {tab === 'rules' ? (
-          <Rules />
-        ) : (
-          <Index key={tab} groups={tab === 'units' ? byRole : byFamily} />
-        )}
+      )}
+      <ul className="hi-codex__list" ref={list} key={group.name} aria-label={group.name}>
+        {group.entries.map(({ key, label }, i) => (
+          <li key={key}>
+            <button
+              type="button"
+              aria-pressed={at.entry === i}
+              onClick={() => setAt({ ...at, entry: i })}
+            >
+              {label}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="hi-codex__page" aria-live="polite" aria-atomic="true">
+        <div key={entry.key}>{entry.page(openUnit)}</div>
       </div>
     </main>
   )

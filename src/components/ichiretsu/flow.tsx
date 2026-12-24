@@ -6,8 +6,8 @@ import type { AllyCard, FoeCard, Timeline } from '#/lib/ichiretsu/timeline'
 import { roles } from '#/lib/ichiretsu/units'
 import { StatusIcon } from './icon'
 import { activeStatuses, FoeTurnDetail, StatusChips, UnitDetail } from './parts'
-import { FoeSprite, Sprite } from './sprite'
-import { Window } from './windows'
+import { FoeFace, Sprite } from './sprite'
+import { Sheet, Window } from './windows'
 
 /** Every action of the battle from top to bottom, with the effects at work in each. */
 export function Flow({
@@ -51,7 +51,9 @@ export function Flow({
           className="hi-row"
           onClick={() => setDetail(<FoeTurnDetail at={at} move={move} />)}
         >
-          <FoeSprite art={move.form.art} />
+          <span className="hi-bust is-foe">
+            <FoeFace art={move.form.art} />
+          </span>
           <span>
             <b>
               <span className="sr-only">{move.form.name}の</span>
@@ -78,10 +80,13 @@ export function Flow({
           className="hi-row"
           onClick={() => setDetail(<UnitDetail unit={unit} />)}
         >
-          <Sprite id={unit.id} />
+          <span className="hi-bust">
+            <Sprite id={unit.id} />
+          </span>
           <span>
             <b>
-              {at}. {actionName(unit)}
+              <span className="hi-row__turn">{at}. </span>
+              {actionName(unit)}
             </b>
             {skillText(unit.ops)}
           </span>
@@ -115,7 +120,7 @@ export function Flow({
   }
 
   return (
-    <Window title="戦闘の流れ" close={close}>
+    <Sheet title="戦闘の流れ" close={close} className="hi-course">
       <ol className="hi-flow" ref={list}>
         {rows}
       </ol>
@@ -124,7 +129,7 @@ export function Flow({
           {detail}
         </Window>
       )}
-    </Window>
+    </Sheet>
   )
 }
 

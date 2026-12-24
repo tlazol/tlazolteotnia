@@ -1,0 +1,217 @@
+/* A slab of black crosses the screen from right to left, and from left to right on the way back. */
+.hi-curtain {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: clip;
+  pointer-events: none;
+}
+.hi-curtain::before {
+  --from: 100%;
+  --to: -100%;
+  content: "";
+  position: absolute;
+  inset: 0 -26vh;
+  transform: skewX(var(--slant));
+  background: linear-gradient(90deg, var(--fire) 1.8rem, var(--ink) 1.8rem calc(100% - 1.8rem), var(--fire) calc(100% - 1.8rem));
+  animation: hi-cover 0.19s cubic-bezier(0.5, 0, 0.7, 1) both;
+}
+.hi-curtain[data-back]::before { --from: -100%; --to: 100% }
+.hi-curtain[data-step="open"]::before { animation: hi-uncover 0.34s cubic-bezier(0.3, 0, 0.2, 1) both }
+.hi-curtain::backdrop { background: none }
+@keyframes hi-cover { from { translate: var(--from) 0 } to { translate: 0 0 } }
+@keyframes hi-uncover { from { translate: 0 0 } to { translate: var(--to) 0 } }
+
+/* The enemy takes the whole screen when a battle opens, then the screen splits along the slant. */
+.hi-encounter {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: clip;
+  cursor: pointer;
+}
+.hi-encounter > i {
+  position: absolute;
+  inset: -2cqh -30cqw;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% calc(50% - 16cqw), 0 calc(50% + 16cqw));
+  animation: hi-part-up var(--time) both;
+}
+.hi-encounter > i + i {
+  clip-path: polygon(0 calc(50% + 16cqw), 100% calc(50% - 16cqw), 100% 100%, 0 100%);
+  animation-name: hi-part-down;
+}
+.hi-encounter::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: calc(50% - 15cqh) -30cqw auto;
+  height: 30cqh;
+  background: var(--corona);
+  transform: skewY(var(--slant));
+  animation: hi-slash var(--time) both;
+}
+.hi-encounter__foe {
+  --room-h: 96cqh;
+  --room-w: 74cqw;
+  position: absolute;
+  z-index: 2;
+  left: 66%;
+  top: 50%;
+  translate: -50% -50%;
+  filter: drop-shadow(1.6cqh 1.4cqh 0 #08070bb3);
+  animation: hi-loom var(--time) both;
+}
+.hi-encounter p {
+  position: absolute;
+  z-index: 3;
+  left: var(--gutter);
+  bottom: 13cqh;
+  font: min(24cqh, calc(56cqw / max(var(--length), 4)))/1.05 var(--display);
+  white-space: nowrap;
+  text-shadow: 0 0 1px var(--ink), 0.03em 0.035em 0 var(--ink);
+  animation: hi-announce var(--time) both;
+}
+.hi-encounter span { display: block; font: 0.62em/1 var(--number) }
+@keyframes hi-part-up { 0%, 72% { translate: 0 0; animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1) } 100% { translate: -14cqw -110cqh } }
+@keyframes hi-part-down { 0%, 72% { translate: 0 0; animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1) } 100% { translate: 14cqw 110cqh } }
+@keyframes hi-slash {
+  0% { clip-path: inset(0 100% 0 0); animation-timing-function: var(--swift) }
+  22%, 70% { clip-path: inset(0); animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1) }
+  90%, 100% { clip-path: inset(0 0 0 100%) }
+}
+@keyframes hi-loom {
+  0% { opacity: 0; transform: translateX(50cqw); animation-timing-function: var(--swift) }
+  26% { opacity: 1; transform: translateX(2cqw) }
+  74% { opacity: 1; transform: translateX(-2cqw); animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1) }
+  94%, 100% { opacity: 0; transform: translateX(6cqw) scale(1.16) }
+}
+@keyframes hi-announce {
+  0%, 8% { opacity: 0; transform: translateX(-40cqw); animation-timing-function: var(--swift) }
+  32% { opacity: 1; transform: translateX(-1cqw) }
+  74% { opacity: 1; transform: translateX(1.4cqw); animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1) }
+  92%, 100% { opacity: 0; transform: translateX(-14cqw) }
+}
+
+/* The outcome. The word stands on a slab from the left edge; the party stays in sight. */
+.hi-battle:has(.hi-result) > :is(.hi-top, .hi-gauge, .hi-lineup, .hi-field) { visibility: hidden }
+.hi .hi-result { animation: none }
+.hi-result::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: linear-gradient(transparent 46%, #08070bd9 92%), linear-gradient(to left, #08070bcc, transparent 44%);
+}
+.hi-result h2 {
+  position: absolute;
+  inset: 0 auto 0 0;
+  isolation: isolate;
+  width: calc(var(--gutter) + 45cqh);
+  display: grid;
+  align-content: center;
+  padding-left: calc(var(--gutter) * 0.7);
+  box-sizing: border-box;
+  writing-mode: vertical-rl;
+  font: 45cqh/1 var(--display);
+  color: var(--ink);
+}
+.hi-result h2::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -30cqh;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--bone);
+  border-right: 1.4cqh solid var(--corona);
+}
+.hi-result.is-lost h2 { color: #ff3b1d }
+.hi-result.is-lost h2::before { background: #08070bf5; border-color: var(--blood) }
+.hi-battle:has(.is-lost) > :is(.hi-stage, .hi-scenery) { filter: grayscale(0.9) brightness(0.55) }
+.hi-result__score {
+  position: absolute;
+  right: var(--gutter);
+  top: 12cqh;
+  display: grid;
+  justify-items: end;
+  text-align: right;
+  text-shadow: var(--shade);
+}
+.hi-dawn { max-width: 22em; margin-bottom: 3cqh; font: clamp(1.7rem, 3cqh, 2.6rem)/1.8 var(--display) }
+.hi-result__turns { font: clamp(2.2rem, 4.6cqh, 4rem)/1 var(--display); white-space: nowrap }
+.hi-result__turns b { font: 6.4em/0.8 var(--number); letter-spacing: -0.03em; margin-right: 0.04em }
+.hi-result__best {
+  position: relative;
+  isolation: isolate;
+  margin-top: 2.6cqh;
+  padding: 0.3em 1em 0.4em;
+  font-size: clamp(1.4rem, 2.3cqh, 1.9rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hi-result__best[data-record] { color: var(--ink); text-shadow: none; font: clamp(1.8rem, 3.4cqh, 3rem)/1.2 var(--display) }
+.hi-result__best[data-record]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: #ffc93c;
+}
+.hi-result .hi-commands { text-shadow: var(--shade) }
+.is-lost .hi-result__score { width: 36cqw; justify-items: stretch }
+.hi-result__cause { font: clamp(1.9rem, 3.8cqh, 3.4rem)/1.6 var(--display); text-wrap: balance }
+.hi-result__left { display: flex; align-items: baseline; justify-content: space-between; margin: 5cqh 0 0.8rem; font-size: clamp(1.4rem, 2.2cqh, 1.8rem); font-weight: 700 }
+.hi-result__left span { font: 1.5em/1 var(--number); color: var(--dust) }
+.hi-result__left b { font-size: 3.2em; line-height: 0.8; color: var(--bone) }
+.hi-result .hi-hp__track { height: clamp(1rem, 1.9cqh, 1.8rem) }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hi-result h2::before { animation: hi-slab-in 0.4s var(--swift) backwards }
+  .hi-result h2 { animation: hi-stamp 0.42s 0.1s var(--swift) backwards }
+  .hi-result__score > * { animation: hi-from-far-right 0.36s 0.34s var(--swift) backwards }
+  .hi-result__score > :nth-child(2) { animation-delay: 0.42s }
+  .hi-result__score > :nth-child(3) { animation-delay: 0.5s }
+  .hi-result .hi-commands { animation-delay: 0.56s; animation-fill-mode: backwards }
+  .hi-result .hi-go { animation: hi-from-far-right 0.3s 0.6s var(--swift) backwards }
+}
+@keyframes hi-slab-in { from { translate: -110% 0 } }
+@keyframes hi-stamp { from { opacity: 0; translate: -30cqh 0 } }
+
+@media (max-aspect-ratio: 1/1) {
+  .hi-encounter__foe { --room-h: 60cqh; --room-w: 118cqw; left: 56%; top: 42% }
+  .hi-encounter::before { inset: calc(50% - 9cqh) -30cqw auto; height: 18cqh }
+  .hi-encounter p { bottom: 16cqh; font-size: min(13cqh, calc(90cqw / max(var(--length), 4))) }
+
+  .hi-result::before { background: linear-gradient(transparent 42%, #08070be6 78%) }
+  .hi-result h2 {
+    inset: 0 0 auto;
+    width: auto;
+    height: min(42cqw, 26cqh);
+    padding: 0 0 0 var(--gutter);
+    writing-mode: horizontal-tb;
+    font-size: min(38cqw, 23cqh);
+  }
+  .hi-result h2::before {
+    inset: -20cqh -10cqw 0;
+    transform: skewY(-6deg);
+    transform-origin: left bottom;
+    border-right: 0;
+    border-bottom: 1cqh solid var(--corona);
+  }
+  .hi-result__score { inset: auto var(--gutter) calc(var(--below) + var(--go-h) + 8.4rem) auto }
+  .hi-result__turns { font-size: clamp(1.9rem, 2.7cqh, 3.4rem) }
+  .hi-result__best { margin-top: 1.4cqh; font-size: clamp(1.4rem, 1.8cqh, 2rem) }
+  .hi-result__best[data-record] { font-size: clamp(1.8rem, 2.5cqh, 3rem) }
+  .hi-dawn { font-size: clamp(1.6rem, 2.1cqh, 2.4rem); margin-bottom: 2cqh }
+  .is-lost .hi-result__score { left: var(--gutter); width: auto }
+  .hi-result__cause { font-size: clamp(1.8rem, 2.5cqh, 3rem) }
+  .hi-result__left { margin-top: 2cqh; font-size: clamp(1.4rem, 1.8cqh, 2rem) }
+}

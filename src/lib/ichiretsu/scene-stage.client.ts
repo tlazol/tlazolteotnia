@@ -7,8 +7,16 @@ import type { SceneClock } from './scene-clock.ts'
 import { paintUnit, UNIT_PIXEL } from './unit-art.ts'
 import type { Unit } from './units.ts'
 
-/** Stage pixels one pixel of an enemy covers, before rounding to whole device pixels. */
-const FOE_PIXEL = 0.56
+/**
+ * Where the enemy stands, and how many stage pixels one of its own covers before rounding to
+ * whole device pixels. A wide screen has the room to bring it forward, beside the party.
+ */
+const FOE_PLACE = {
+  wide: { x: 1.8, z: -3.8, pixel: 0.95 },
+  tall: { x: 0.5, z: -4.1, pixel: 0.85 }
+}
+/** How much wider than tall the field has to be for that. */
+const WIDE = 1.8
 /** How far above the middle of the ground the view is centered, in tiles. */
 const VIEW_LIFT = 1.5
 const MAX_LIFT = 3
@@ -49,7 +57,7 @@ export type StageSize = NonNullable<ReturnType<SceneStage['resize']>>
 
 /** Places the actors, frames them in the camera and aligns the HTML targets with the stage. */
 export function createSceneStage(parts: SceneParts, clock: SceneClock) {
-  const { screen, canvas, overlay, foeHud, foeTarget } = parts
+  const { screen, canvas, overlay, foeTarget } = parts
   const offset = new Vector3(40, 34, 40)
   const shadowTexture = createShadowTexture()
   let disposed = false
@@ -82,6 +90,8 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
   let arrival: Promise<void> = Promise.resolve()
   const pictures = new Map<string, Promise<HTMLImageElement>>()
   const actors = new Map<string, Actor>()
+
+  const foePlace = () => FOE_PLACE[width > height * WIDE ? 'wide' : 'tall']
 
   const partyRows = () => Math.max(1, Math.ceil(party.length / COLUMNS))
 
@@ -149,13 +159,15 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
   function frameFoe() {
     let lift = VIEW_LIFT
     if (foe) {
+      const place = foePlace()
+      if (foe.home.x !== place.x) foe.place(place.x, place.z)
       const feet = foe.home.clone().sub(target).dot(up)
       // Leave space for the front row. Each additional row is 1.55 tiles closer.
       const front = 2.1 + (partyRows() - 1) * 1.55 * -up.z
       const limit = Math.min(MAX_LIFT, halfHeight - front)
       const available = halfHeight + limit - feet - 0.4
       const fit = (available * texelOnDevice) / (foe.height / foe.size)
-      const wanted = Math.max(1, Math.ceil(FOE_PIXEL * texelOnDevice - 0.25))
+      const wanted = Math.max(1, Math.ceil(place.pixel * texelOnDevice - 0.25))
       // Keep tall bosses legible when rounding down would halve their size.
       const fitted = Math.floor(fit) < fit * 0.75 ? fit : Math.floor(fit)
       foe.size = Math.min(wanted, fitted) / texelOnDevice
@@ -198,9 +210,8 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
       (image) => {
         if (disposed || arrival !== requested) return
         foe = new Actor(textureOfImage(image), shadowTexture, camera, 1, 0.8)
-        foe.place(0, -4.4)
         frameFoe()
-        placeHud()
+        sizeFoeTarget()
         scene.add(foe.group)
       },
       () => {
@@ -217,14 +228,9 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
     return { x: ((x + 1) * width) / 2, y: canvasTop + ((1 - y) * canvasHeight) / 2 }
   }
 
-  // Anchor the gauge to the resting sprite, independent of attacks and camera shake.
-  function placeHud() {
+  function sizeFoeTarget() {
     if (!foe) return
-    const home = foe.home.clone().sub(target)
     const scale = height / (2 * halfHeight)
-    const top = home.dot(up) + foe.height + 0.3
-    foeHud.style.setProperty('--foe-x', `${width / 2 + home.dot(right) * scale}px`)
-    foeHud.style.setProperty('--foe-y', `${Math.min(height, height / 2 + (top - lift) * scale)}px`)
     foeTarget.style.width = `${foe.body.geometry.parameters.width * foe.size * scale}px`
     foeTarget.style.height = `${foe.height * scale}px`
   }
@@ -251,7 +257,7 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
     // Frame the actors above the lineup, but draw the ground behind it.
     camera.bottom = camera.top - 2 * halfHeight * (canvasHeight / height)
     camera.updateProjectionMatrix()
-    placeHud()
+    sizeFoeTarget()
   }
 
   function resize() {

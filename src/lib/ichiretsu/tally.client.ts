@@ -30,6 +30,11 @@ export function createTally(holder: HTMLElement, calm: boolean) {
     tally.dataset.rank = String(ranks.filter((rank) => hits >= rank).length)
   }
 
+  /** Make way for the numbers of an enemy's turn. The next hit brings the count back. */
+  function rest() {
+    idle = Math.max(idle, 2.2)
+  }
+
   function step(dt: number) {
     if (!hits) return
     idle += dt
@@ -45,5 +50,5 @@ export function createTally(holder: HTMLElement, calm: boolean) {
     hits = sum = shown = idle = bump = 0
     tally.style.opacity = '0'
   }
-  return { hit, step, reset }
+  return { hit, rest, step, reset }
 }
