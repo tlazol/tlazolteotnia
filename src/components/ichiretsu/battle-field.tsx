@@ -17,7 +17,7 @@ export function BattleBar({
   return (
     <header className="hi-bar">
       <button type="button" className="hi-tool" aria-label="面を選ぶ" onClick={leave}>
-        ‹
+        <Icon name="back" />
       </button>
       <h1>
         <small>{stage.id}</small> {stage.name}
