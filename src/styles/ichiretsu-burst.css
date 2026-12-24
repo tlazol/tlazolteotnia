@@ -1,0 +1,95 @@
+/* Full-screen battle effects. The scene drives every transform, so they follow the battle
+   speed and stop on a skip. The sheets share the battle screen's own stacking order. */
+.hi-fx { display: contents }
+.hi-gloom, .hi-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Above the scenery, below the island. */
+.hi-gloom {
+  z-index: -2;
+  background: #040717;
+  opacity: 0;
+}
+/* Above the cards and the sky, below the gauges and numbers. */
+.hi-burst {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  mix-blend-mode: plus-lighter;
+}
+.hi-battle[data-phase="play"] { will-change: transform }
+.hi-show {
+  position: absolute;
+  grid-area: field;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  font-family: var(--display);
+}
+
+.hi-tally {
+  position: absolute;
+  left: var(--inset);
+  top: 4px;
+  display: grid;
+  justify-items: start;
+  rotate: -5deg;
+  color: #fff;
+  font-weight: 1000;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.16em #160f27;
+}
+.hi-tally__count {
+  font-size: clamp(38px, min(12vw, 9dvh), 84px);
+  transform-origin: 30% 60%;
+}
+.hi-tally__count::after {
+  content: "HIT";
+  margin-left: 0.14em;
+  font-size: 0.42em;
+}
+.hi-tally__total { font-size: clamp(14px, min(4.4vw, 3dvh), 26px); color: #ffe9a4 }
+.hi-tally__total::before { content: "合計 "; font-size: 0.78em; color: #fff }
+.hi-tally[data-rank="1"] { color: #ffe14f }
+.hi-tally[data-rank="2"] { color: #ffa02e }
+.hi-tally[data-rank="3"] { color: #ff5c7d }
+.hi-tally[data-rank="4"] .hi-tally__count { animation: hi-rainbow 0.9s linear infinite }
+
+/* The party's gauge takes this corner on a phone held sideways. */
+@media (min-width: 560px) and (max-height: 620px) and (min-aspect-ratio: 3/2) {
+  .hi-tally { top: auto; bottom: 4% }
+}
+
+.hi-pop.is-damage.is-huge:not(.is-ours) b {
+  animation: hi-rainbow 0.8s linear infinite;
+  animation-delay: calc(var(--i) * -0.1s);
+}
+.hi-pop.is-damage { gap: 0 }
+.hi-pop.is-damage .hi-status-icon { margin-right: 6px }
+.hi-pop.is-damage b { display: inline-block }
+@keyframes hi-rainbow {
+  0%, 100% { color: #fff36b }
+  20% { color: #ffa53d }
+  40% { color: #ff7097 }
+  60% { color: #c08bff }
+  80% { color: #7be0ff }
+}
+
+/* The card whose turn it is comes forward. */
+@media (prefers-reduced-motion: no-preference) {
+  .hi-line .hi-card[data-state="acting"] {
+    z-index: 1;
+    animation: hi-card-up 0.34s ease-out;
+  }
+  @keyframes hi-card-up {
+    0% { filter: brightness(1.9) }
+    35% { scale: 1.17 }
+    70% { scale: 0.97 }
+  }
+}

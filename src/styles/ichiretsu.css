@@ -3,6 +3,7 @@
 @import "./ichiretsu-codex.css";
 @import "./ichiretsu-effects.css";
 @import "./ichiretsu-flow.css";
+@import "./ichiretsu-burst.css";
 
 .hi {
   --deep: #08182f;
@@ -466,19 +467,22 @@
 }
 .hi-pop.is-damage,
 .hi-pop.is-heal {
+  /* A bigger blow gets a bigger number. */
+  --swell: calc(1 + 1.35 * var(--force, 0));
   color: #fff6d8;
-  font: 1000 italic clamp(32px, min(8vw, 6dvh), 58px) / 1 var(--display);
+  font: 1000 italic calc(clamp(30px, min(7.6vw, 5.6dvh), 54px) * var(--swell)) / 1 var(--display);
   letter-spacing: -0.04em;
   -webkit-text-stroke: 0.15em #160f27;
   text-shadow: 0 0.09em #9c391b, 0 0.15em 0 #160f27;
 }
 .hi-pop.is-damage.is-tick {
   color: #efbeff;
-  font-size: clamp(24px, 4dvh, 42px);
+  font-size: calc(clamp(24px, 4dvh, 42px) * var(--swell));
 }
 .hi-pop.is-damage.is-big {
   color: #ffec56;
-  font-size: clamp(44px, min(13vw, 10dvh), 92px);
+  font-size: calc(clamp(34px, min(9vw, 6.6dvh), 64px) * var(--swell));
+  text-shadow: 0 0.07em #ff7a1f, 0 0.13em #a81f2e, 0 0.2em 0 #160f27;
 }
 .hi-pop.is-damage.is-ours { color: #ff9d96 }
 .hi-pop.is-heal {

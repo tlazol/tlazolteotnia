@@ -78,7 +78,8 @@ function cue(ctx: AudioContext, bus: GainNode, hiss: AudioBuffer, speed: number)
   return { sound, notes }
 }
 
-export function playEvent(event: BattleEvent, speed = 1) {
+/** `chain` counts the hits already landed in this action. Each one rings a step higher. */
+export function playEvent(event: BattleEvent, speed = 1, chain = 0) {
   if (!context || !noise || !output) return
   const { sound, notes } = cue(context, output, noise, speed)
   switch (event.type) {
@@ -93,6 +94,8 @@ export function playEvent(event: BattleEvent, speed = 1) {
       if (event.amount === 0) return notes([784, 1175, 784], 0.025)
       const heavy = event.amount >= 60 || event.hp === 0
       sound('sine', heavy ? 165 : 240, 44, heavy ? 0.4 : 0.19, 0.09)
+      if (heavy) sound('noise', 900, 60, 0.55, 0.13)
+      if (chain) notes([587 * 2 ** (Math.min(chain, 16) / 6)], 0, 0.16, 0.05)
       if (event.physical) {
         sound('noise', 4500, 700, 0.13, 0.11)
         sound('square', heavy ? 145 : 310, 60, heavy ? 0.25 : 0.11, 0.038)
@@ -154,6 +157,8 @@ export function playEnd(won: boolean, speed = 1) {
   if (!context || !noise || !output) return
   const { sound, notes } = cue(context, output, noise, Math.min(2, speed))
   if (won) {
+    sound('noise', 2600, 45, 1, 0.2)
+    sound('sine', 130, 28, 0.8, 0.13)
     notes([523, 659, 784, 1047], 0.115, 0.32, 0.07)
     sound('square', 262, 262, 0.39, 0.024)
     sound('triangle', 784, 784, 0.54, 0.047, 0.345)

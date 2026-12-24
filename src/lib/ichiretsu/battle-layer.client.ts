@@ -65,7 +65,8 @@ export function createBattleLayer(
     })
   }
 
-  function pop(at: Vector3, foe: boolean, text: string, kind: string, icon?: StatusId) {
+  /** `force` is how hard a blow landed, 0 to 1. Its number grows accordingly. */
+  function pop(at: Vector3, foe: boolean, text: string, kind: string, icon?: StatusId, force = 0) {
     const label = document.createElement('span')
     label.className = `hi-pop ${kind}`
     if (icon) {
@@ -75,21 +76,32 @@ export function createBattleLayer(
       drawStatus(badge, icon)
       label.appendChild(badge)
     }
-    label.append(text)
+    const digits: HTMLElement[] = []
+    if (kind.startsWith('is-damage')) {
+      label.style.setProperty('--force', String(force))
+      for (const [i, digit] of [...text].entries()) {
+        const node = document.createElement('b')
+        node.textContent = digit
+        node.style.setProperty('--i', String(i))
+        label.appendChild(node)
+        digits.push(node)
+      }
+    } else label.append(text)
     overlay.appendChild(label)
     const { x, y } = at.clone().project(camera)
-    const edge = label.offsetWidth / 2 + 6
+    const edge = (label.offsetWidth / 2) * (1 + force * 0.6) + 6
     const left = ((x + 1) * width) / 2 + (foe ? 1 : -1) * (tile * 2.77 + edge * 0.82)
     label.style.left = `${Math.min(width - edge, Math.max(edge, left))}px`
     const start = Math.max(30, ((1 - y) * height) / 2 + 0.12 * tile)
     label.style.top = `${start}px`
     const entry = { node: label, foe, lift: 0 }
     for (const other of labels) {
-      if (other.foe === foe) other.lift += Math.min(42, label.offsetHeight + 4)
+      if (other.foe === foe) other.lift += Math.min(90, label.offsetHeight * 0.85 + 6)
     }
     labels.push(entry)
     const big = label.classList.contains('is-big')
-    const duration = big ? 0.86 : kind === 'is-name' ? 0.43 : 0.66
+    const duration = big ? 0.9 + force * 0.4 : kind === 'is-name' ? 0.43 : 0.66
+    const tilt = calm ? 0 : (Math.random() - 0.5) * 14 * force
     let rise = 0
     void tween(duration, (t) => {
       if (t === 1) {
@@ -99,8 +111,15 @@ export function createBattleLayer(
       }
       rise = calm ? entry.lift : rise + 0.46 * (entry.lift - rise)
       const jump = calm ? 0 : Math.sin(Math.min(1, t * 1.6) * Math.PI) * 11 + t * 22
-      const size = calm ? 1 : 1 + (big ? 0.32 : 0.13) * Math.max(0, 1 - t * 5)
-      label.style.transform = `translateY(${-Math.min(rise + jump, start - 14)}px) scale(${size})`
+      const size = calm ? 1 : 1 + (big ? 0.4 + force * 0.5 : 0.2) * Math.max(0, 1 - t * 6) ** 2
+      label.style.transform = `translateY(${-Math.min(rise + jump, start - 14)}px) rotate(${tilt}deg) scale(${size})`
+      if (!calm && digits.length) {
+        // The digits hop one after another.
+        for (const [i, digit] of digits.entries()) {
+          const hop = Math.sin(Math.PI * Math.min(1, Math.max(0, t * 5 - 0.6 - i * 0.22)))
+          digit.style.transform = `translateY(${-hop * 0.24}em)`
+        }
+      }
       label.style.opacity = String(Math.min(1, (1 - t) * 4, 2.6 - entry.lift / 30))
     })
   }
