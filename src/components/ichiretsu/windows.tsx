@@ -206,8 +206,16 @@ export function Roster({
           </select>
         </label>
         <span className="hi-note" role="status">
-          {order.length} / {limit}人　{full ? '外すと追加できる' : '行動順の最後に追加'}
+          {order.length} / {limit}人
         </span>
+        <button
+          type="button"
+          className="hi-tool"
+          disabled={!order.length}
+          onClick={() => change([])}
+        >
+          全部外す
+        </button>
       </div>
       {guide}
       <ul className="hi-roster" ref={list}>
