@@ -18,6 +18,31 @@ export const StatusIcon = memo(function StatusIcon({ id }: { id: StatusId }) {
 
 // Small, grid-aligned marks for the game commands.
 const marks = {
+  back: (
+    <path fill="currentColor" d="M6 1h3v2H7v2H5v2H4v2h1v2h2v2h2v2H6v-2H4v-2H2V9H1V7h1V5h2V3h2z" />
+  ),
+  reset: (
+    <>
+      <path fill="#fff5ce" d="M4 1h1v1H4zM3 2h2v1H3zM2 3h9v1H2z" />
+      <path
+        fill="#e2be7c"
+        d="M1 4h13v1H1zM2 5h13v1H2zM3 6h2v1H3zM10 6h5v1H10zM4 7h1v1H4zM11 7h4v1H11zM12 8h3v2H12zM11 10h4v1H11zM10 11h4v1H10zM3 12h10v1H3zM3 13h8v1H3z"
+      />
+      <path fill="#a86c38" d="M14 11h1v1H14zM13 12h1v1H13zM11 13h2v1H11zM3 14h7v1H3z" />
+    </>
+  ),
+  party: (
+    <>
+      <path fill="#fff5ce" d="M6 1h4v1H6zM5 2h6v4H5z" />
+      <path
+        fill="#e3bd86"
+        d="M1 4h2v1H1zM13 4h2v1H13zM0 5h4v2H0zM12 5h4v2H12zM6 6h4v1H6zM1 7h2v1H1zM13 7h2v1H13z"
+      />
+      <path fill="#cf8851" d="M0 9h2v1H0zM14 9h2v1H14zM0 10h3v4H0zM13 10h3v4H13z" />
+      <path fill="#b5443b" d="M5 8h6v1H5zM4 9h3v6H4zM9 9h3v6H9z" />
+      <path fill="#ffd491" d="M7 9h2v6H7z" />
+    </>
+  ),
   lock: (
     <>
       <path fill="currentColor" d="M4 7V3h1V2h1V1h4v1h1v1h1v4h-2V4H9V3H7v1H6v3zM2 7h12v8H2z" />

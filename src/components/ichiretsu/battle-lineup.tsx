@@ -116,7 +116,7 @@ export function BattleLineup({
                 aria-label="初期配置に戻す"
                 onClick={() => change(stage.first)}
               >
-                初期配置
+                <Icon name="reset" /> 初期配置
               </button>
               <button
                 type="button"
@@ -133,7 +133,7 @@ export function BattleLineup({
                   className="hi-tool hi-reserves"
                   onClick={() => setPanel('roster')}
                 >
-                  編成
+                  <Icon name="party" /> 編成
                 </button>
               )}
             </>

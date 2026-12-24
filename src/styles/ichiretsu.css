@@ -255,10 +255,9 @@
 /* Without frames, the outermost glyphs line up with the cards. */
 .hi-battle .hi-bar > .hi-tool {
   min-width: 40px;
-  padding: 0 0 0.2em;
+  padding: 0;
   justify-content: start;
-  font-size: 32px;
-  line-height: 1;
+  font-size: 15px;
 }
 .hi-battle .hi-bar__tools .hi-tool:last-child {
   min-width: 40px;
@@ -272,6 +271,12 @@
   border-block: 1px solid var(--gold);
   font-size: clamp(15px, min(3vw, 3dvh), 25px);
   letter-spacing: 0.05em;
+}
+/* The serif face, and so the room above and below its glyphs, differs by device.
+   Trim that room so headings share a center line with the controls beside them. */
+@supports (text-box: trim-both cap alphabetic) {
+  .hi-battle .hi-bar h1, .hi-linebar h2 { text-box: trim-both cap alphabetic }
+  .hi-battle .hi-bar h1 { padding-block: 0.54em }
 }
 .hi-caption {
   grid-area: caption;
@@ -818,7 +823,8 @@
     align-items: stretch;
     gap: 10px;
   }
-  .hi-tools { gap: 0 }
+  .hi-tools { gap: 0; justify-self: center }
+  .hi-tools .hi-tool { justify-content: start }
   .hi-tools .hi-tool, .hi-actions .hi-button { padding: 0 3px; min-height: 38px; font-size: 13px }
   .hi-tools .hi-tool { min-height: 42px }
   .hi-tools .hi-tool:disabled { opacity: 0.7; color: var(--soft) }
@@ -858,7 +864,7 @@
   .hi-linebar:has(.hi-rounds) h2::before { display: none }
 }
 @media (max-width: 380px), (max-height: 620px) {
-  .hi-linebar h2::before, .hi-bar__tools button:first-child .hi-icon, .hi-tools .hi-icon { display: none }
+  .hi-linebar h2::before, .hi-bar__tools button:first-child .hi-icon { display: none }
   .hi-battle .hi-bar h1 { font-size: 14px }
   .hi-linebar, .hi-rounds { font-size: 11px }
   .hi-tools .hi-tool { padding-inline: 4px }
@@ -866,6 +872,9 @@
   .hi-rounds button { padding: 5px 3px }
   .hi-actions .hi-button { font-size: 12px; padding-inline: 2px }
   .hi-actions .hi-fight { font-size: 17px }
+}
+@media (max-width: 350px) {
+  .hi-tools .hi-icon { display: none }
 }
 /* Reserve the same space for short and long skills so the field stays still. */
 @media (max-width: 559px), (max-width: 599px) and (min-height: 621px) {
