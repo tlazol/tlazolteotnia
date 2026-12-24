@@ -222,9 +222,14 @@ describe('ichiretsu stages', () => {
     const order = (solutions as Record<string, string[]>)[id]
     expect(new Set(order).size).toBe(stage.pick)
     expect(order.every((member) => stage.pool.includes(member))).toBe(true)
-    const result = simulate(stage.battle, order.map(getUnit))
+    const party = order.map(getUnit)
+    const result = simulate(stage.battle, party)
     expect(result.won).toBe(true)
     expect(result.turns).toBe(stage.best)
+    const { log, ...played } = simulate(stage.battle, party, true)
+    expect({ ...played, log: [] }).toEqual(result)
+    expect(log).toHaveLength(result.turns)
+    expect(log.at(-1)?.after.hp).toEqual([result.hp, 0])
   })
 })
 

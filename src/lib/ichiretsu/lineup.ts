@@ -87,17 +87,22 @@ export function dropTarget(
   return { index: nearest, kind: 'swap' }
 }
 
-export function reorder(order: string[], from: number, { index, kind }: DropTarget) {
-  if (from === index) return order
+/** Both edges next to the source card leave it in place. */
+export function dropIndex(from: number, { index, kind }: DropTarget) {
+  if (kind === 'swap') return index
+  // Removing the source shifts every gap to its right one place left.
+  const gap = kind === 'before' ? index : index + 1
+  return gap > from ? gap - 1 : gap
+}
+
+export function reorder(order: string[], from: number, target: DropTarget) {
+  const to = dropIndex(from, target)
+  if (from === to) return order
   const next = [...order]
-  if (kind === 'swap') {
-    next[index] = order[from]
-    next[from] = order[index]
+  if (target.kind === 'swap') {
+    next[to] = order[from]
+    next[from] = order[to]
   } else {
-    // Removing the source shifts every gap to its right one place left.
-    const gap = kind === 'before' ? index : index + 1
-    const to = gap > from ? gap - 1 : gap
-    if (to === from) return order
     next.splice(from, 1)
     next.splice(to, 0, order[from])
   }

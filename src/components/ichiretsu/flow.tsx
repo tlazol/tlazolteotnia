@@ -1,9 +1,9 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { actionName, foeSkill, type StatusValue, skillText } from '#/lib/ichiretsu/describe'
-import { FOE, type TurnLog, US } from '#/lib/ichiretsu/engine'
-import type { FoeTiming, FoeTurn } from '#/lib/ichiretsu/lineup'
-import { type CardEffects, position } from '#/lib/ichiretsu/lineup-effects'
-import { getUnit, roles } from '#/lib/ichiretsu/units'
+import { US } from '#/lib/ichiretsu/engine'
+import type { CardEffects } from '#/lib/ichiretsu/lineup-effects'
+import type { AllyCard, FoeCard, Timeline } from '#/lib/ichiretsu/timeline'
+import { roles } from '#/lib/ichiretsu/units'
 import { StatusIcon } from './icon'
 import { activeStatuses, FoeTurnDetail, StatusChips, UnitDetail } from './parts'
 import { FoeSprite, Sprite } from './sprite'
@@ -11,24 +11,13 @@ import { Window } from './windows'
 
 /** Every action of the battle from top to bottom, with the effects at work in each. */
 export function Flow({
-  order,
-  rounds,
+  timeline: { rounds, result },
   round,
-  log,
-  moves,
-  effects,
-  won,
   onPick,
   close
 }: {
-  order: string[]
-  rounds: number
+  timeline: Timeline
   round: number
-  log: TurnLog[]
-  moves: Map<FoeTiming, FoeTurn>
-  effects: CardEffects[]
-  /** Only known after a battle. */
-  won?: boolean
   onPick: (status: StatusValue) => void
   close: () => void
 }) {
@@ -54,10 +43,7 @@ export function Flow({
     )
   }
 
-  function foeRow(at: FoeTiming, move: FoeTurn) {
-    const card = effects[at === 'final' ? position(log.length, 'final') : position(at, FOE)]
-    // The party's defences and debuffs matter just as much to an enemy skill.
-    const hit = at === 'final' ? undefined : log[at - 1]?.effects[FOE]?.used[US]
+  function foeRow({ at, move, effects: card, partyEffects }: FoeCard) {
     return (
       <li key={`foe-${at}`} className="is-foe" data-blocked={move.blocked}>
         <button
@@ -75,28 +61,16 @@ export function Flow({
           </span>
           <Grants card={card} />
         </button>
-        {effectRow(card, '味方', activeStatuses(US, hit))}
+        {effectRow(card, '味方', activeStatuses(US, partyEffects))}
       </li>
     )
   }
 
-  const rows: ReactNode[] = []
-  for (let at = 1; at <= order.length * rounds; at++) {
-    const slot = (at - 1) % order.length
-    if (rounds > 1 && !slot) {
-      const index = (at - 1) / order.length
-      rows.push(
-        <li key={`round-${index}`} className="hi-flow__mark" data-round={index}>
-          {index + 1}周目
-        </li>
-      )
-    }
-    const unit = getUnit(order[slot])
-    const card = effects[position(at, US)]
-    rows.push(
+  function allyRow({ turn: at, unit, effects: card }: AllyCard) {
+    return (
       <li
         key={at}
-        data-idle={at > log.length || undefined}
+        data-idle={!card || undefined}
         style={{ '--role': roles[unit.role].color } as React.CSSProperties}
       >
         <button
@@ -116,15 +90,25 @@ export function Flow({
         {effectRow(card, '敵', card?.usedFoeDebuffs)}
       </li>
     )
-    const move = moves.get(at)
-    if (move) rows.push(foeRow(at, move))
-    if (at === log.length) {
-      const final = moves.get('final')
-      if (final) rows.push(foeRow('final', final))
-      if (won !== undefined)
+  }
+
+  const rows: ReactNode[] = []
+  for (const [index, turns] of rounds.entries()) {
+    if (rounds.length > 1) {
+      rows.push(
+        <li key={`round-${index}`} className="hi-flow__mark" data-round={index}>
+          {index + 1}周目
+        </li>
+      )
+    }
+    for (const { ally, foe, final } of turns) {
+      rows.push(allyRow(ally))
+      if (foe) rows.push(foeRow(foe))
+      if (final) rows.push(foeRow(final))
+      if (result && ally.turn === result.turns)
         rows.push(
           <li key="end" className="hi-flow__mark">
-            {at}ターン目で{won ? '勝利' : '敗北'}
+            {result.turns}ターン目で{result.won ? '勝利' : '敗北'}
           </li>
         )
     }

@@ -20,13 +20,33 @@ export function stageProgress(best: Save['best']) {
   return { cleared, upNext, canPlay }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+// Salvage valid entries independently. Keep other versions' stage IDs on the next save.
+function readByStage<T>(value: unknown, parse: (raw: unknown) => T | undefined): Record<string, T> {
+  if (!isRecord(value)) return {}
+  const entries: [string, T][] = []
+  for (const [id, raw] of Object.entries(value)) {
+    const entry = parse(raw)
+    if (entry !== undefined) entries.push([id, entry])
+  }
+  return Object.fromEntries(entries)
+}
+
 export function readSave(): Save {
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    if (!isRecord(stored)) return emptySave
     return {
-      best: stored.best && typeof stored.best === 'object' ? stored.best : {},
-      orders: stored.orders && typeof stored.orders === 'object' ? stored.orders : {},
-      speed: [1, 2, 4].includes(stored.speed) ? stored.speed : 1,
+      best: readByStage(stored.best, (turns) =>
+        typeof turns === 'number' && Number.isSafeInteger(turns) && turns > 0 ? turns : undefined
+      ),
+      orders: readByStage(stored.orders, (order) =>
+        Array.isArray(order) ? order.filter((id) => typeof id === 'string') : undefined
+      ),
+      speed: stored.speed === 2 || stored.speed === 4 ? stored.speed : emptySave.speed,
       sound: stored.sound === true
     }
   } catch {
@@ -43,18 +63,18 @@ export function writeSave(save: Save) {
 }
 
 // A shared line is a stage and two base-36 digits per member: #5-1.0a1c…
-const codes = units.map((_, i) => i.toString(36).padStart(2, '0'))
+const codes = new Map(units.map((unit, i) => [unit.id, i.toString(36).padStart(2, '0')]))
 export function encodeLine(stage: string, order: readonly string[]) {
-  return `${stage}.${order.map((id) => codes[units.findIndex((unit) => unit.id === id)]).join('')}`
+  return `${stage}.${order.map((id) => codes.get(id)).join('')}`
 }
 
 export function decodeLine(hash: string): { stage: string; order: string[] } | null {
   const match = /^#?(\d-\d{1,2})(?:\.([0-9a-z]*))?$/.exec(hash)
   if (!match) return null
-  const order: string[] = []
+  const order = new Set<string>()
   for (const code of match[2]?.match(/../g) ?? []) {
     const unit = units[Number.parseInt(code, 36)]
-    if (unit && !order.includes(unit.id)) order.push(unit.id)
+    if (unit) order.add(unit.id)
   }
-  return { stage: match[1], order }
+  return { stage: match[1], order: [...order] }
 }

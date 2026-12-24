@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { Flow } from '#/components/ichiretsu/flow'
 import { EffectStrip, effectsText } from '#/components/ichiretsu/lineup-effects'
 import { type Battle, FOE, previewEffects, simulate, US } from '#/lib/ichiretsu/engine'
-import { foeTurns } from '#/lib/ichiretsu/lineup'
 import { lineupEffects, position } from '#/lib/ichiretsu/lineup-effects'
 import { stages } from '#/lib/ichiretsu/stages'
+import { battleTimeline, lineupCards } from '#/lib/ichiretsu/timeline'
 import { gain, getUnit, hit, inflict } from '#/lib/ichiretsu/units'
 
 const target = { name: '的', art: 'slime', hp: 1000, acts: [] }
@@ -305,18 +305,11 @@ describe('effects on order cards', () => {
 describe('the whole battle in one list', () => {
   /** The rows as text, with the names of their status chips in brackets. */
   function rows(fight: Battle, order: string[], played = false) {
-    const units = order.map(getUnit)
-    const result = simulate(fight, units, true)
-    const log = played ? result.log : previewEffects(fight, units)
+    const result = played ? simulate(fight, order.map(getUnit), true) : undefined
     const html = renderToStaticMarkup(
       createElement(Flow, {
-        order,
-        rounds: fight.rounds,
+        timeline: battleTimeline(fight, order, result),
         round: 0,
-        log,
-        moves: foeTurns(fight, log.length, log),
-        effects: lineupEffects(log),
-        won: played ? result.won : undefined,
         onPick: () => {},
         close: () => {}
       })
@@ -350,7 +343,37 @@ describe('the whole battle in one list', () => {
     const order = ['warrior', 'swordsman']
     expect(rows(fight, order).filter((row) => /周目$/.test(row))).toEqual(['1周目', '2周目'])
     const played = rows(fight, order, true)
-    expect(played.findIndex((row) => row === '3ターン目で勝利')).toBe(5)
+    expect(played.indexOf('3ターン目で勝利')).toBe(5)
     expect(played.at(-1)).toMatch(/^4\. /)
+  })
+})
+
+describe('the lineup and the full battle list', () => {
+  it('leaves empty slots before the final strike, after the regular enemy move', () => {
+    const act = { name: '棒', magic: false, ops: [hit(5)], wait: 2 }
+    const fight = { ...battle, forms: [{ ...target, acts: [act] }], rounds: 2 }
+    const { rounds, final } = battleTimeline(fight, ['knight'])
+    expect(lineupCards(rounds[0], 2).map((card) => card.kind)).toEqual(['ally', 'empty'])
+    const cards = lineupCards(rounds[1], 2)
+    expect(cards.map((card) => card.kind)).toEqual(['ally', 'foe', 'empty', 'foe'])
+    expect(cards[1]).toMatchObject({ at: 2, turn: 2, partyEffects: { guard: 6 } })
+    expect(cards[3]).toBe(final)
+    expect(final).toMatchObject({ at: 'final', turn: 2, effects: { index: position(2, 'final') } })
+    const empty = battleTimeline(fight, [])
+    expect(lineupCards(empty.rounds[1], 2)).toEqual([
+      { kind: 'empty', slot: 0 },
+      { kind: 'empty', slot: 1 }
+    ])
+  })
+
+  it('totals damage per ally across rounds and leaves unplayed cards without effects', () => {
+    const fight = { ...battle, forms: [{ ...target, hp: 30 }], rounds: 2 }
+    const order = ['warrior', 'swordsman']
+    const result = simulate(fight, order.map(getUnit), true)
+    const { rounds, final } = battleTimeline(fight, order, result)
+    expect(final).toBeUndefined()
+    for (const round of rounds) expect(round.map(({ ally }) => ally.damage)).toEqual([15, 15])
+    expect(rounds[1][0].ally.effects?.index).toBe(position(3, US))
+    expect(rounds[1][1].ally.effects).toBeUndefined()
   })
 })

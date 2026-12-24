@@ -1,0 +1,145 @@
+import type { StatusId } from '../statuses.ts'
+
+export type Element = 'fire' | 'ice' | 'bolt' | 'holy' | 'dark'
+/** What a body can be weak to or shrug off. */
+export type Nature = Element | 'physical'
+/** Whose side an effect lands on, seen from whoever acts. */
+export type Target = 'own' | 'foe'
+
+export type Scale = {
+  by: 'foeDebuffs' | 'ownBuffs' | 'lost' | 'turn' | 'left' | 'combo' | 'barrier'
+  add: number
+}
+export type Condition =
+  | { is: 'hpAtMost'; on: Target; percent: number }
+  | { is: 'hpFull'; on: Target }
+  | { is: 'has'; on: Target; any: StatusId[] }
+
+export type Op =
+  | {
+      do: 'hit'
+      power: number
+      times?: number
+      element?: Element
+      /** An elemental attack that also counts as physical. */
+      blade?: boolean
+      pierce?: boolean
+      sure?: boolean
+      scale?: Scale
+    }
+  | { do: 'give'; to: Target; status: StatusId; n: number }
+  | { do: 'heal'; n: number }
+  | { do: 'pay'; n: number }
+  | { do: 'cleanse' }
+  | { do: 'dispel' }
+  | { do: 'steal' }
+  | { do: 'pass' }
+  | { do: 'flip' }
+  | { do: 'swap' }
+  | { do: 'extend'; to: Target; n: number }
+  | { do: 'double'; to: Target; statuses: StatusId[]; most: number }
+  | { do: 'burst'; status: StatusId; power: number }
+  | { do: 'forward'; n: number }
+  | { do: 'delay'; n: number }
+  | { do: 'finish' }
+  | { do: 'mimic' }
+  | { do: 'if'; when: Condition; then: Op[]; else: Op[] }
+
+export type Skill = { ops: Op[]; magic: boolean }
+export type EnemyAct = Skill & { name: string; wait: number }
+export const finalStrike: EnemyAct = {
+  name: 'とどめの一撃',
+  wait: 0,
+  magic: false,
+  ops: [{ do: 'finish' }]
+}
+export type EnemyForm = {
+  name: string
+  art: string
+  hp: number
+  weak?: Nature[]
+  resist?: Nature[]
+  start?: StatusAmounts
+  acts: EnemyAct[]
+}
+export type Battle = {
+  hp: number
+  /** How many times the order is repeated. */
+  rounds: number
+  forms: EnemyForm[]
+  start?: StatusAmounts
+}
+
+export type Team = 0 | 1
+export const US = 0
+export const FOE = 1
+
+export type StatusAmounts = Partial<Record<StatusId, number>>
+export type Snapshot = {
+  hp: [number, number]
+  statuses: [StatusAmounts, StatusAmounts]
+  form: number
+  /** Turns until the enemy acts, and which of its acts comes next. */
+  wait: number
+  act: number
+}
+export type Outcome =
+  | { type: 'act'; team: Team; slot: number; name?: string; final?: boolean }
+  | { type: 'blocked'; team: Team; by: StatusId }
+  | {
+      type: 'hit'
+      team: Team
+      amount: number
+      hp: number
+      element?: Element
+      physical: boolean
+      terms: string[]
+      by?: StatusId
+      result: 'hit' | 'miss' | 'reflected'
+    }
+  | { type: 'hurt'; team: Team; amount: number; hp: number; by: StatusId | 'pay' }
+  | { type: 'heal'; team: Team; amount: number; hp: number; by?: StatusId }
+  | { type: 'status'; team: Team; status: StatusId; n: number; by?: StatusId }
+  | { type: 'resist'; team: Team; status: StatusId; by: StatusId }
+  | { type: 'note'; team: Team; text: string; by?: StatusId }
+  | { type: 'form'; form: number }
+/** A hit can wake a sleeper, spend a charge or break a barrier before the next hit.
+ * Record both sides at contact so playback never has to simulate those rules again. */
+export type BattleEvent = Outcome & { statuses: Snapshot['statuses'] }
+
+/** Each pair is indexed by the side carrying the status, even when the other side acts. */
+export type ActionEffects = {
+  form: number
+  before: [StatusAmounts, StatusAmounts]
+  given: [StatusAmounts, StatusAmounts]
+  used: [StatusAmounts, StatusAmounts]
+}
+export type TurnLog = {
+  slot: number
+  events: BattleEvent[]
+  effects: [ActionEffects, ActionEffects?]
+  after: Snapshot
+}
+export type Result = {
+  won: boolean
+  /** Turns taken until the battle ended. */
+  turns: number
+  end: 'won' | 'fell' | 'timeout'
+  /** Share of the enemy's total HP that was removed, 0 to 1. */
+  progress: number
+  dealt: number
+  hp: number
+  log: TurnLog[]
+}
+
+export function opposite(team: Team): Team {
+  return team === US ? FOE : US
+}
+
+export const elementNames: Record<Element, string> = {
+  fire: '炎',
+  ice: '氷',
+  bolt: '雷',
+  holy: '聖',
+  dark: '闇'
+}
