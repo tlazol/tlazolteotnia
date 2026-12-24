@@ -2,7 +2,7 @@
   position: relative;
   height: 100%;
   display: grid;
-  grid-template: "bar" auto "." auto "." auto "." minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template: "bar" auto "chapters" auto "locked" auto "list" minmax(0, 1fr) / minmax(0, 1fr);
   justify-items: center;
   padding-bottom: clamp(6px, 3dvh, 32px);
   --gutter: clamp(8px, 3vw, 36px);
@@ -22,11 +22,12 @@
 
 /* Five chapter banners on a single rail. */
 .hi-stages .hi-chapters {
+  grid-area: chapters;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: clamp(3px, 0.7vw, 8px);
   width: min(790px, 100% - 2 * var(--gutter));
-  margin-top: clamp(8px, 2.5dvh, 32px);
+  margin-block: clamp(8px, 2.5dvh, 32px);
 }
 .hi .hi-chapters button {
   position: relative;
@@ -66,15 +67,17 @@
 .hi-chapters [aria-pressed="true"] small {
   color: var(--gold-pale);
 }
-.hi-stages .hi-stages__intro {
+.hi-stages .hi-stages__locked {
+  grid-area: locked;
   text-align: center;
   text-shadow: 0 1px 2px var(--deep), 0 0 5px var(--deep);
   font-size: clamp(12px, 3.5vw, 16px);
   line-height: 1.4;
-  padding: clamp(8px, 1.9dvh, 24px) 4px;
+  padding: 0 4px clamp(8px, 1.9dvh, 24px);
 }
 
 .hi-encounters {
+  grid-area: list;
   display: grid;
   width: min(720px, 100% - 2 * var(--gutter));
   height: 100%;
@@ -226,7 +229,7 @@
     --gutter: 8px;
   }
   .hi-stages .hi-chapters {
-    margin-top: 4px;
+    margin-block: 4px 8px;
   }
   .hi .hi-chapters button {
     height: 40px;
@@ -235,9 +238,9 @@
   .hi-chapters small {
     font-size: 10px;
   }
-  .hi-stages .hi-stages__intro {
+  .hi-stages .hi-stages__locked {
     font-size: 12px;
-    padding: 4px;
+    padding: 0 4px 4px;
   }
   .hi .hi-encounter {
     padding: 2px 0;

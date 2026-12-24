@@ -143,14 +143,9 @@ export function BattleScreen(props: BattleProps) {
         <Inspector
           card={selected}
           result={result}
-          picking={stage.pool.length > stage.pick}
           onPick={setStatus}
           statusOpen={!!status}
           leave={leaveInspector}
-          remove={(id) => {
-            leaveInspector(null)
-            changeOrder(order.filter((member) => member !== id))
-          }}
         />
       )}
       {detail && 'record' in detail && result && (

@@ -135,14 +135,13 @@
 @keyframes hi-step {
   to { transform: translateY(2px) }
 }
-.hi-progress {
+.hi-copyright {
   position: absolute;
   inset: auto 0 0;
   height: var(--road);
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 0.4em;
   padding-top: 3px;
   z-index: -1;
   background: linear-gradient(#251e24f5, #0b0911);
@@ -154,8 +153,7 @@
   letter-spacing: 0.075em;
   color: var(--paper);
 }
-.hi-progress b { color: var(--gold-pale); font-size: 1.2em }
-.hi-progress::before, .hi-progress::after {
+.hi-copyright::before, .hi-copyright::after {
   content: "";
   margin-inline: 0.6em;
   width: min(16vw, 122px);
@@ -163,7 +161,7 @@
   background: linear-gradient(90deg, transparent, var(--gold));
   clip-path: polygon(0 43%, calc(100% - 0.65em) 43%, calc(100% - 0.325em) 0, 100% 50%, calc(100% - 0.325em) 100%, calc(100% - 0.65em) 57%, 0 57%);
 }
-.hi-progress::after { scale: -1 1 }
+.hi-copyright::after { scale: -1 1 }
 
 @media (max-aspect-ratio: 5/4) {
   .hi-title { width: min(94vw, 70dvh) }

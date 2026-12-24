@@ -4,6 +4,7 @@ import { ichiretsuTitle } from '#/lib/ichiretsu/page'
 import { emptySave, readSave, type Save, stageProgress, writeSave } from '#/lib/ichiretsu/save'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import { units } from '#/lib/ichiretsu/units'
+import { copyrightCurrentYear, getCopyrightText } from '#/lib/site'
 import { BattleScreen } from './battle'
 import { Codex } from './codex'
 import { Icon } from './icon'
@@ -167,9 +168,7 @@ function Lobby({ save }: { save: Save }) {
           ))}
         </div>
       </div>
-      <p className="hi-progress">
-        クリア <b>{cleared}</b> / {stages.length} 面
-      </p>
+      <p className="hi-copyright">{getCopyrightText(copyrightCurrentYear)}</p>
     </main>
   )
 }

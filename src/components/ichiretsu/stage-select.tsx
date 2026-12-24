@@ -83,11 +83,11 @@ export function StageSelect({
           </button>
         ))}
       </fieldset>
-      <p className="hi-stages__intro" aria-live="polite">
-        {locked && upNext && chapter === initialChapter
-          ? `${locked} は未解放です。まずは ${upNext.id} をクリアしよう。`
-          : chapters[chapter].text}
-      </p>
+      {locked && upNext && chapter === initialChapter && (
+        <p className="hi-stages__locked" role="status">
+          {locked} は未解放です。まずは {upNext.id} をクリアしよう。
+        </p>
+      )}
       <ul
         ref={list}
         className="hi-encounters"

@@ -22,8 +22,7 @@ export function useInspector(cards: LineupCard[], panel: Panel, setPanel: (panel
   const returnTo = useRef<ActionCard | undefined>(undefined)
 
   // The inspector unmounts before a modal opens, so the browser cannot
-  // restore focus to the button inside it. Return to the same lineup slot
-  // even if the player replaced the ally or left the slot empty.
+  // restore focus to the button inside it. Return to the lineup card instead.
   function leaveInspector(next: Panel) {
     returnTo.current = selected
     setPanel(next)
@@ -46,19 +45,15 @@ export function useInspector(cards: LineupCard[], panel: Panel, setPanel: (panel
 export function Inspector({
   card,
   result,
-  picking,
   onPick,
   statusOpen,
-  leave,
-  remove
+  leave
 }: {
   card: ActionCard
   result?: Result
-  picking: boolean
   onPick: (status: StatusValue) => void
   statusOpen: boolean
   leave: (panel: Panel) => void
-  remove: (id: string) => void
 }) {
   // A non-modal dialog leaves focus on the cards so arrow keys still work.
   useEffect(() => {
@@ -86,47 +81,29 @@ export function Inspector({
           ✕
         </button>
         {card.kind === 'foe' ? (
-          <>
-            <FoeTurnDetail key={card.at} at={card.at} move={card.move} icons={icons} />
-            <button type="button" className="hi-tool" onClick={() => leave('foe')}>
-              敵の情報
-            </button>
-          </>
+          <FoeTurnDetail key={card.at} at={card.at} move={card.move} icons={icons} />
         ) : (
-          <>
-            <UnitDetail key={card.unit.id} unit={card.unit} icons={icons}>
-              {!!effects?.usedFoeDebuffs.length && (
-                <div className="hi-detail__debuffs hi-note">
-                  技に影響する敵のデバフ
-                  <EffectIcons marks={effects.usedFoeDebuffs} onPick={onPick} />
-                </div>
-              )}
-              {result?.log.map(
-                (item, i) =>
-                  item.slot === card.slot && (
-                    <button
-                      type="button"
-                      key={i}
-                      className="hi-tool"
-                      onClick={() => leave({ record: i })}
-                    >
-                      {i + 1}ターン目の記録
-                    </button>
-                  )
-              )}
-            </UnitDetail>
-            {picking && (
-              <div className="hi-edits">
-                <button
-                  type="button"
-                  className="hi-tool is-remove"
-                  onClick={() => remove(card.unit.id)}
-                >
-                  外す
-                </button>
+          <UnitDetail key={card.unit.id} unit={card.unit} icons={icons}>
+            {!!effects?.usedFoeDebuffs.length && (
+              <div className="hi-detail__debuffs hi-note">
+                技に影響する敵のデバフ
+                <EffectIcons marks={effects.usedFoeDebuffs} onPick={onPick} />
               </div>
             )}
-          </>
+            {result?.log.map(
+              (item, i) =>
+                item.slot === card.slot && (
+                  <button
+                    type="button"
+                    key={i}
+                    className="hi-tool"
+                    onClick={() => leave({ record: i })}
+                  >
+                    {i + 1}ターン目の記録
+                  </button>
+                )
+            )}
+          </UnitDetail>
         )}
       </dialog>
     </div>
