@@ -90,7 +90,7 @@ export function Inspector({
       {card.kind === 'foe' ? (
         <FoeTurnDetail key={card.at} at={card.at} move={card.move} icons={icons} />
       ) : (
-        <UnitDetail key={card.unit.id} unit={card.unit} icons={icons}>
+        <UnitDetail key={card.unit.id} unit={card.unit} effects={effects} icons={icons}>
           {!!effects?.usedFoeStatuses.length && (
             <div className="hi-detail__foe-effects hi-note">
               技に影響する敵の状態

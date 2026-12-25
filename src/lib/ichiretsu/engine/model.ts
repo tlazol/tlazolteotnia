@@ -126,6 +126,8 @@ export type ActionEffects = {
   before: [StatusAmounts, StatusAmounts]
   given: [StatusAmounts, StatusAmounts]
   used: [StatusAmounts, StatusAmounts]
+  /** Timer or stack values immediately before and after an extension, before the end-of-turn tick. */
+  extensions?: { team: Team; id: StatusId; from: number; to: number }[]
 }
 export type TurnLog = {
   slot: number

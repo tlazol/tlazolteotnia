@@ -4,7 +4,8 @@
 export type Decay = 'turn' | 'use' | 'stack'
 export const statusKindNames = { buff: 'バフ', debuff: 'デバフ' } as const
 export type StatusKind = keyof typeof statusKindNames
-export type StatusFamily = '攻撃' | '守り' | '継続' | '行動' | '属性' | '仕掛け'
+export const statusFamilies = ['攻撃', '守り', '属性', '継続', '行動', '仕掛け'] as const
+export type StatusFamily = (typeof statusFamilies)[number]
 
 type StatusSpec = {
   name: string
@@ -391,6 +392,14 @@ export const statusIndex = Object.fromEntries(statusIds.map((id, i) => [id, i]))
   StatusId,
   number
 >
+
+// Each point buys another trigger: a turn for poison, a hit for bleeding.
+export const extendableStacks: readonly StatusId[] = ['poison', 'bleed']
+export const extendableDebuffs = statusIds.filter(
+  (id) =>
+    statuses[id].kind === 'debuff' &&
+    (statuses[id].decay === 'turn' || extendableStacks.includes(id))
+)
 
 /** What each status turns into when it is flipped inside out. */
 export const opposites: readonly (readonly [StatusId, StatusId])[] = [

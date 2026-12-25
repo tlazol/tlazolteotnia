@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   actionName,
+  extensionDetails,
   foeSkill,
   foeTiming,
   type GlossaryEntry,
@@ -19,7 +20,15 @@ import {
 } from '#/lib/ichiretsu/engine'
 import { foeLore } from '#/lib/ichiretsu/foe-lore'
 import type { FoeTiming, FoeTurn } from '#/lib/ichiretsu/lineup'
-import { amountText, type StatusId, statuses, statusIds } from '#/lib/ichiretsu/statuses'
+import type { CardEffects } from '#/lib/ichiretsu/lineup-effects'
+import {
+  amountText,
+  extendableDebuffs,
+  type StatusId,
+  statuses,
+  statusFamilies,
+  statusIds
+} from '#/lib/ichiretsu/statuses'
 import { roles, type Unit } from '#/lib/ichiretsu/units'
 import { StatusIcon } from './icon'
 import { markLabel } from './lineup-effects'
@@ -114,17 +123,53 @@ function RoleTag({ unit }: { unit: Unit }) {
   )
 }
 
+function ExtendableDebuffs({ effects }: { effects?: CardEffects }) {
+  return (
+    <details
+      className="hi-extendable"
+      onToggle={({ currentTarget }) => {
+        if (currentTarget.open) currentTarget.scrollIntoView({ block: 'start' })
+      }}
+    >
+      <summary>延長できるデバフ（{extendableDebuffs.length}種）</summary>
+      <dl>
+        {statusFamilies.map((family) => (
+          <div key={family}>
+            <dt>{family}</dt>
+            <dd>
+              {extendableDebuffs
+                .filter((id) => statuses[id].family === family)
+                .map((id) => (
+                  <span
+                    key={id}
+                    data-active={effects?.extensions?.some((item) => item.id === id) || undefined}
+                  >
+                    {statuses[id].name}
+                  </span>
+                ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p>仕掛けは延長した分だけ発動も遅れる。</p>
+    </details>
+  )
+}
+
 export function UnitDetail({
   unit,
+  effects,
   icons,
   children
 }: {
   unit: Unit
+  effects?: CardEffects
   icons?: ReactNode
   children?: ReactNode
 }) {
   const skill = skillText(unit.ops)
-  const entries = skillGlossary(unit.ops, US)
+  const entries = skillGlossary(unit.ops, US, effects)
+  const extensions = extensionDetails(unit.ops, effects)
   const explained = entries.length === 1 && skill.includes(entries[0].text)
   return (
     <section
@@ -147,9 +192,22 @@ export function UnitDetail({
         </div>
       </div>
       <p className="hi-detail__skill">
-        {explained && <StatusName id={entries[0].id} />}
+        {explained && <StatusName id={entries[0].id} amount={entries[0].amount} />}
         {skill}
       </p>
+      {extensions.length > 0 && (
+        <div className="hi-detail__extensions hi-note">
+          {extensions.map(({ id, text }) => (
+            <span key={id ?? text}>
+              {id && <StatusIcon id={id} />}
+              {text}
+            </span>
+          ))}
+        </div>
+      )}
+      {unit.ops.some((op) => op.do === 'extend' && op.to === 'foe') && (
+        <ExtendableDebuffs effects={effects} />
+      )}
       {children}
       {!explained && <Glossary entries={entries} />}
     </section>

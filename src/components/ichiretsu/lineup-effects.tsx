@@ -55,18 +55,16 @@ export function EffectStrip({
   const own = ops ? ownStatuses(ops) : []
   const flags = grants.filter(({ id }) => own.includes(id))
   const linked = tracing && start <= index && index <= end
+  const inRange = ({ team, id }: Pick<Mark, 'team' | 'id'>) =>
+    selected?.grants.some(
+      (range) =>
+        range.team === team &&
+        range.id === id &&
+        (onlyOnUse(team, id) ? range.targets.includes(index) : range.through >= index)
+    )
+  const extension = linked && index > start ? card.extensions?.find(inRange) : undefined
   const buffsBelowLink = linked ? card.marks.filter(({ team, id }) => isEnemyBuff(team, id)) : []
-  const marks =
-    linked && selected
-      ? card.marks.filter(({ id, team }) =>
-          selected.grants.some(
-            (range) =>
-              range.team === team &&
-              range.id === id &&
-              (onlyOnUse(team, id) ? range.targets.includes(index) : range.through >= index)
-          )
-        )
-      : card.marks
+  const marks = linked ? card.marks.filter(inRange) : card.marks
 
   return (
     <>
@@ -85,13 +83,14 @@ export function EffectStrip({
             linked ? (index === start ? 'start' : index === end ? 'end' : 'mid') : undefined
           }
           data-kind={linked && selected ? statuses[selected.grants[0].id].kind : undefined}
-          style={abreast(marks.length, buffsBelowLink.length > 0)}
+          style={abreast(marks.length + (extension ? 1 : 0), buffsBelowLink.length > 0)}
         >
           {linked && index === start ? (
             <span className="hi-effects__arrow" />
           ) : (
             marks.map(({ id }) => <StatusIcon key={id} id={id} />)
           )}
+          {extension && <span className="hi-effects__extra">+{extension.to - extension.from}</span>}
         </span>
         {buffsBelowLink.length > 0 && (
           <span className="hi-effects" style={abreast(buffsBelowLink.length, true)}>

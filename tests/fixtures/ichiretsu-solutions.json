@@ -13,7 +13,7 @@
   "2-3": ["priest", "falconer", "mentor", "berserker", "juggler", "archer"],
   "2-4": ["bomber", "wizard", "warrior", "priest", "swordsman", "strategist"],
   "2-5": ["bard", "priest", "thief", "pirate", "hero", "warrior"],
-  "2-6": ["plaguedoctor", "witch", "beekeeper", "pyromancer", "torturer", "twins", "ninja"],
+  "2-6": ["pyromancer", "plaguedoctor", "beekeeper", "torturer", "twins", "ninja", "witch"],
   "2-7": ["contrarian", "priest", "exorcist", "swordsman", "warrior", "wizard"],
   "2-8": [
     "reaper",
@@ -167,17 +167,17 @@
   ],
   "4-9": [
     "desertguide",
-    "succubus",
     "ratcatcher",
+    "exorcist",
     "librarian",
     "torturer",
-    "pharmacist",
-    "wizard",
     "coroner",
-    "hermit",
+    "wizard",
+    "pharmacist",
     "gasman",
-    "rebel",
-    "clown"
+    "snaker",
+    "reaver",
+    "succubus"
   ],
   "4-10": [
     "avenger",

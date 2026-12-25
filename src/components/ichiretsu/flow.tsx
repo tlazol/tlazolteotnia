@@ -78,7 +78,7 @@ export function Flow({
         <button
           type="button"
           className="hi-row"
-          onClick={() => setDetail(<UnitDetail unit={unit} />)}
+          onClick={() => setDetail(<UnitDetail unit={unit} effects={card} />)}
         >
           <span className="hi-bust">
             <Sprite id={unit.id} />
@@ -88,7 +88,7 @@ export function Flow({
               <span className="hi-row__turn">{at}. </span>
               {actionName(unit)}
             </b>
-            {skillText(unit.ops)}
+            {skillText(unit.ops, card)}
             {turnDamage && (
               <span className="hi-row__damage">このターンの敵へのダメージ　{turnDamage}</span>
             )}

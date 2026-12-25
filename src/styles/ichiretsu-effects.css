@@ -76,6 +76,13 @@
 }
 .hi-effects[data-link="start"]::before { left: 50% }
 .hi-effects[data-link="end"]::before { right: 50% }
+.hi-effects__extra {
+  background: var(--ink);
+  color: var(--tint);
+  font: var(--badge)/1.17 var(--number);
+  text-align: center;
+  min-width: var(--badge);
+}
 .hi-effects__arrow {
   width: calc(var(--badge) * 1.1);
   height: calc(var(--badge) * 0.9);

@@ -4,9 +4,9 @@ import { finalStrike } from '#/lib/ichiretsu/engine'
 import { ownStatuses } from '#/lib/ichiretsu/lineup-effects'
 import { playTap } from '#/lib/ichiretsu/sound'
 import {
-  type StatusFamily,
   type StatusId,
   statuses,
+  statusFamilies,
   statusIds,
   statusKindNames
 } from '#/lib/ichiretsu/statuses'
@@ -46,7 +46,7 @@ const rules: { topic: string; text: ReactNode; cast: Cast }[] = [
   },
   {
     topic: '効果の範囲',
-    text: 'カード右上の印は、その技でかけるバフ・デバフ。カードの下の印は、その時点で行動する側にかかっている効果。カードを選ぶと、効果が続く範囲が線でわかる。味方の技に影響する敵の状態は、技の詳細で確認できる。',
+    text: 'カード右上の印は、その技でかけるバフ・デバフ。カードの下の印は、その時点で行動する側にかかっている効果。カードを選ぶと、効果が続く範囲が線でわかる。線の上の「+2」は、その位置で残りターン数や毒・出血の数が2増える印。味方の技に影響する敵の状態は、技の詳細で確認できる。',
     cast: { units: ['priest', 'swordsman', 'archer', 'monk'] }
   },
   {
@@ -76,7 +76,7 @@ const rules: { topic: string; text: ReactNode; cast: Cast }[] = [
   },
   {
     topic: '印の数字',
-    text: '数字は残りターン数、残り回数、毒や障壁などの数のいずれか。攻撃力アップの「残り3人分」は、その味方の番を含めて残り3ターン。同じバフやデバフを重ねると数字が増える。延長できるのは残りターン数があるものだけ。',
+    text: '数字は残りターン数、残り回数、毒や障壁などの数のいずれか。攻撃力アップの「残り3人分」は、その味方の番を含めて残り3ターン。同じバフやデバフを重ねると数字が増える。拷問官は残りターン数のあるデバフに加え、毒と出血も延長する。毒は毎ターン、出血は攻撃を受けるたびに1減る。',
     cast: { marks: ['might', 'barrier', 'haste'] }
   },
   {
@@ -99,7 +99,6 @@ const rules: { topic: string; text: ReactNode; cast: Cast }[] = [
 type Entry = { key: string; label: ReactNode; page: (open: (unit: string) => void) => ReactNode }
 type Group = { name: string; color?: string; entries: Entry[] }
 
-const families: StatusFamily[] = ['攻撃', '守り', '属性', '継続', '行動', '仕掛け']
 const roleIds = Object.keys(roles) as Role[]
 const rolesUnits = (role: Role) => units.filter((unit) => unit.role === role)
 
@@ -121,7 +120,7 @@ const books: { id: string; name: string; groups: Group[] }[] = [
   {
     id: 'statuses',
     name: 'バフ・デバフ',
-    groups: families.map((family) => ({
+    groups: statusFamilies.map((family) => ({
       name: family,
       entries: statusIds
         .filter((id) => statuses[id].family === family)

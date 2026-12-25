@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Flow } from '#/components/ichiretsu/flow'
 import { EffectStrip, effectsText } from '#/components/ichiretsu/lineup-effects'
+import { UnitDetail } from '#/components/ichiretsu/parts'
 import { type Battle, FOE, previewEffects, simulate, US } from '#/lib/ichiretsu/engine'
 import { lineupEffects, ownStatuses, position } from '#/lib/ichiretsu/lineup-effects'
 import { stages } from '#/lib/ichiretsu/stages'
+import { statuses, statusIds } from '#/lib/ichiretsu/statuses'
 import { battleTimeline, lineupCards, phoneLineup } from '#/lib/ichiretsu/timeline'
 import { gain, getUnit, hit, inflict } from '#/lib/ichiretsu/units'
 import solutions from './fixtures/ichiretsu-solutions.json'
@@ -139,6 +141,89 @@ describe('effects on order cards', () => {
     }
   })
 
+  it.each([
+    { at: 1, given: {} },
+    { at: 5, given: { burn: 3, plague: 5, poison: 4, bleed: 4 } },
+    { at: 6, given: { plague: 4, poison: 3, bleed: 4 } }
+  ])('extends only active debuffs with the torturer in slot $at of 2-6', ({ at, given }) => {
+    const stage = stages.find(({ id }) => id === '2-6')
+    if (!stage) throw new Error('Missing stage 2-6')
+    // Burn from turn 2 lasts through turn 5 unless the torturer catches it in time.
+    const names = ['beekeeper', 'pyromancer', 'plaguedoctor', 'witch', 'twins', 'torturer', 'ninja']
+    names[5] = names[at - 1]
+    names[at - 1] = 'torturer'
+    const order = names.map(getUnit)
+    const { battle } = stage
+    const ninja = position(7, US)
+    for (const log of [previewEffects(battle, order), simulate(battle, order, true).log]) {
+      const cards = lineupEffects(log)
+      expect(log[at - 1].effects[US].given[FOE]).toEqual(given)
+      const source = cards[position(2, US)]
+      const extender = cards[position(at, US)]
+      const strip = renderToStaticMarkup(
+        createElement(EffectStrip, { card: extender, selected: source })
+      )
+      expect(strip.includes('+2')).toBe(at === 5)
+      const detail = renderToStaticMarkup(
+        createElement(UnitDetail, { unit: order[1], effects: source })
+      )
+      expect(detail).toContain(at === 5 ? '3→5ターン' : '>3ターン<')
+      expect(source.grants[0]).toMatchObject({
+        id: 'burn',
+        through: at === 5 ? ninja : position(5, US),
+        targets: at === 5 ? [position(3, FOE), position(6, FOE), ninja] : [position(3, FOE)]
+      })
+      expect(log[6].effects[US].used[FOE].burn).toBe(at === 5 ? 1 : undefined)
+    }
+  })
+
+  it('lists exactly the debuffs the torturer can extend, even before choosing an order', () => {
+    const debuffs = statusIds.filter((id) => statuses[id].kind === 'debuff')
+    const start = Object.fromEntries(debuffs.map((id) => [id, 1]))
+    const unit = getUnit('torturer')
+    const [turn] = previewEffects({ ...battle, forms: [{ ...target, start }] }, [unit])
+    const extended = turn.effects[US].extensions ?? []
+    const detail = renderToStaticMarkup(createElement(UnitDetail, { unit }))
+    expect(detail).toContain(`延長できるデバフ（${extended.length}種）`)
+    for (const id of debuffs) {
+      expect(detail.includes(`<span>${statuses[id].name}</span>`)).toBe(
+        extended.some((item) => item.id === id)
+      )
+    }
+    expect(
+      renderToStaticMarkup(createElement(UnitDetail, { unit: getUnit('bard') }))
+    ).not.toContain('延長できるデバフ')
+  })
+
+  it('counts repeated and copied extensions without treating a second grant as one', () => {
+    const card = line(['priest', 'dancer', 'bard', 'courier', 'mime'])
+    expect(card(3).extensions).toEqual([{ team: US, id: 'might', from: 2, to: 6 }])
+    expect(card(1).grants[0].duration).toEqual({ from: 3, to: 9 })
+    const detail = renderToStaticMarkup(
+      createElement(UnitDetail, { unit: getUnit('priest'), effects: card(1) })
+    )
+    expect(detail).toContain('3→9人分')
+    const repeated = line(['priest', 'mime'])
+    expect(repeated(1).grants[0].duration).toBeUndefined()
+    expect(repeated(2).extensions).toBeUndefined()
+  })
+
+  it('shares one duration across stacked timers and starts over after expiry', () => {
+    const wet = line(['hydromancer', 'warrior', 'skater', 'torturer'])
+    for (const at of [1, 3]) expect(wet(at).grants[0].duration).toEqual({ from: 6, to: 8 })
+    const expired = line([
+      'hydromancer',
+      'warrior',
+      'ninja',
+      'twins',
+      'priest',
+      'skater',
+      'torturer'
+    ])
+    expect(expired(1).grants[0].duration).toBeUndefined()
+    expect(expired(6).grants[0].duration).toEqual({ from: 2, to: 4 })
+  })
+
   it('traces both sources of poison through the ninja to the final strike in 2-6', () => {
     const stage = stages.find(({ id }) => id === '2-6')
     if (!stage) throw new Error('Missing stage 2-6')
@@ -151,6 +236,7 @@ describe('effects on order cards', () => {
       expect(card(at).grants).toContainEqual({
         team: FOE,
         id: 'poison',
+        extraStacks: 2,
         through: position(7, 'final'),
         targets: [ninja]
       })
@@ -160,15 +246,38 @@ describe('effects on order cards', () => {
       expect(strip).toContain('data-link="mid"')
       expect(strip).not.toContain('hi-status-icon')
     }
-    expect(card(7, 'final').marks).toContainEqual({ team: FOE, id: 'poison', n: 1, used: false })
+    expect(card(7, 'final').marks).toContainEqual({ team: FOE, id: 'poison', n: 3, used: false })
     expect(card(3).grants.find(({ id }) => id === 'frog')?.through).toBe(position(3, FOE))
     expect(card(7).marks).toEqual([])
     expect(card(7).usedFoeStatuses).toEqual([
-      { team: FOE, id: 'poison', n: 2, used: true },
+      { team: FOE, id: 'poison', n: 4, used: true },
       { team: FOE, id: 'burn', n: 4, used: true },
-      { team: FOE, id: 'bleed', n: 1, used: true },
+      { team: FOE, id: 'bleed', n: 3, used: true },
       { team: FOE, id: 'plague', n: 2, used: true }
     ])
+  })
+
+  it('extends bleeding only if the torturer acts before the ninja uses it up in 2-6', () => {
+    const stage = stages.find(({ id }) => id === '2-6')
+    if (!stage) throw new Error('Missing stage 2-6')
+    for (const early of [false, true]) {
+      const pair = early ? ['torturer', 'ninja'] : ['ninja', 'torturer']
+      const card = line(
+        ['plaguedoctor', 'beekeeper', 'pyromancer', ...pair, 'twins', 'witch'],
+        stage.battle
+      )
+      const beekeeper = card(2)
+      const detail = renderToStaticMarkup(
+        createElement(UnitDetail, { unit: getUnit('beekeeper'), effects: beekeeper })
+      )
+      expect(detail).toContain('+2ターン分')
+      expect(detail.includes('+2発分')).toBe(early)
+      expect(beekeeper.grants.find(({ id }) => id === 'bleed')?.through).toBe(
+        early ? position(7, 'final') : position(4, US)
+      )
+      // A new dose from the witch cannot inherit the earlier extension.
+      expect(card(7).grants.find(({ id }) => id === 'poison')?.extraStacks).toBeUndefined()
+    }
   })
 
   it('ends poison on the ally who consumes it even if the enemy never acts', () => {
@@ -341,6 +450,31 @@ describe('the whole battle in one list', () => {
       .map((row) => row.replace(/^[^>]*>|<[^>]*>/g, ''))
   }
   const strike = { name: '棒', wait: 2, magic: false, ops: [hit(8)] }
+
+  it('shows the full duration on the source and the remaining turns on the torturer', () => {
+    const stage = stages.find(({ id }) => id === '2-6')
+    if (!stage) throw new Error('Missing stage 2-6')
+    for (const played of [false, true]) {
+      const flow = rows(stage.battle, stage.first, played)
+      expect(flow[2]).toContain('3→5ターン')
+      expect(flow[4]).toContain('4→6ターン')
+      expect(flow[6]).toContain('やけど 残り1→3ターン、疫病 残り3→5ターン')
+    }
+    const earlier = rows(stage.battle, [
+      'beekeeper',
+      'witch',
+      'torturer',
+      'pyromancer',
+      'plaguedoctor',
+      'twins',
+      'ninja'
+    ])
+    expect(earlier[0]).toContain('毒は延長で+2ターン分、出血は延長で+2発分')
+    expect(earlier[2]).toContain('毒 4→6、出血 3→5')
+    expect(earlier[2]).not.toContain('カエル')
+    expect(rows(stage.battle, ['torturer', 'beekeeper'])[0]).toContain('延長なし')
+    expect(earlier[4]).not.toContain('→')
+  })
 
   it('shows enemy evasion at first use on each affected ally, before and after the fight', () => {
     const stage = stages.find((stage) => stage.id === '2-3')

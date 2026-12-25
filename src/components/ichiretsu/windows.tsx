@@ -66,7 +66,7 @@ export function Window({
   return (
     <Modal title={title} close={close} className="hi-window">
       <div className="hi-band">
-        <h2>{title}</h2>
+        <h2 style={{ '--length': title.length } as React.CSSProperties}>{title}</h2>
         <div className="hi-band__body">{children}</div>
         <button className="hi-tool hi-close" type="button" onClick={close} aria-label="閉じる">
           <Icon name="close" />

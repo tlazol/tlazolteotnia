@@ -29,12 +29,15 @@
   border-block: 0.3rem solid var(--corona);
 }
 .hi-band > h2 {
+  /* Fit the title, including letter spacing and padding, beside the close button. */
+  --room: calc(100cqw - 2 * var(--gutter) - 4.6rem);
+  --fit: calc(var(--room) / (var(--length) * 1.06 + 1.8));
   position: absolute;
   bottom: calc(100% - 0.72em);
   left: calc(var(--gutter) + 0.6rem);
-  isolation: isolate;
+  z-index: 1;
   padding: 0.12em 0.9em 0.2em;
-  font: clamp(2rem, 3.8cqh, 3.2rem)/1.2 var(--display);
+  font: min(var(--fit), clamp(2rem, 3.8cqh, 3.2rem))/1.2 var(--display);
   letter-spacing: 0.06em;
   color: var(--ink);
   white-space: nowrap;
@@ -278,10 +281,25 @@
 .hi-inspector .hi-status-name { font-size: 1.6rem }
 .hi-inspector .hi-glossary :is(dt, dd, .hi-status-name) { display: inline }
 .hi-inspector .hi-glossary :is(small, dd) { margin-left: 0.7em }
+.hi-detail__extensions { --badge: 1.8rem; font-weight: 700 }
+.hi-detail__extensions > span { display: flex; gap: 0.5rem; align-items: center }
+.hi-detail__extensions,
 .hi-detail__foe-effects { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1.2rem }
 .hi-effect { --badge: 2.6rem }
 .hi-detail > .hi-tool { margin: 1rem 0 0 -1.2rem }
 .hi-detail__damage { margin-top: 1rem; font-size: 1.4rem; font-weight: 700; line-height: 1.6 }
+.hi-extendable { margin-top: 0.8rem; font-size: 1.4rem; line-height: 1.6 }
+.hi-extendable summary { cursor: pointer; width: fit-content; padding: 0.8rem 0; font-weight: 700; color: var(--debuff) }
+.hi-extendable dl > div { display: grid; grid-template-columns: 4em 1fr; margin-bottom: 0.6rem }
+.hi-extendable dt { color: var(--dust); font-weight: 700 }
+.hi-extendable dd { display: flex; flex-wrap: wrap; column-gap: 0.9em }
+.hi-extendable dd span { white-space: nowrap }
+.hi-extendable [data-active] { color: var(--debuff); font-weight: 700 }
+.hi-extendable p { color: var(--dust) }
+@media (max-height: 700px) {
+  .hi-extendable { line-height: 1.45 }
+  .hi-extendable dl > div { margin-bottom: 0.3rem }
+}
 
 /* The party's sheet */
 .hi .hi-draft { grid-template: "top" auto "tabs" auto "guide" auto "list" minmax(0, 1fr) "foot" auto / minmax(0, 1fr) }
@@ -653,6 +671,7 @@
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
   .hi .hi-inspector { width: clamp(36rem, 68cqw, 62rem) }
   .hi-inspector .hi-detail { padding: 0 1.6rem 0.6rem var(--gutter) }
+  .hi-extendable { font-size: 1.3rem }
   .hi-inspector .hi-detail__skill .hi-status-name { display: inline-flex; vertical-align: middle; font-size: 1.4rem; gap: 0.5rem; margin: 0 0.6rem 0 0 }
   .hi-battle:has(> .hi-inspector) .hi-gauge { visibility: hidden }
   .hi-detail h3 { font-size: 2.4rem }

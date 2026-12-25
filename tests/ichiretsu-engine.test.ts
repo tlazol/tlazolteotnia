@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Battle, FOE, type Op, type Skill, simulate, US } from '#/lib/ichiretsu/engine'
-import { hit, inflict } from '#/lib/ichiretsu/units'
+import { getUnit, hit, inflict } from '#/lib/ichiretsu/units'
 
 const skill = (...ops: Op[]): Skill => ({ magic: false, ops })
 const foe = { name: '的', art: 'slime', hp: 100, acts: [] }
@@ -51,6 +51,47 @@ describe('ichiretsu battle log boundaries', () => {
     expect(turn.effects[US].given[FOE]).toEqual({})
     expect(turn.after.statuses[FOE]).toEqual({ poison: 1, charge: 1 })
     expect(turn.after.hp[FOE]).toBe(15)
+  })
+
+  it('extends poison before it ticks and bleeding for two more hits', () => {
+    const start = { poison: 1, bleed: 1 }
+    const battle = { hp: 100, rounds: 1, forms: [{ ...foe, start }] }
+    const order = [getUnit('torturer'), skill(hit(1, { times: 3 }))]
+    const [extend, attack] = simulate(battle, order, true).log
+    expect(extend.effects[US].given[FOE]).toEqual({ poison: 3, bleed: 3 })
+    expect(extend.after.statuses[FOE]).toEqual({ poison: 2, bleed: 3 })
+    expect(extend.after.hp[FOE]).toBe(97)
+    expect(attack.events.filter((event) => event.type === 'hurt')).toMatchObject([
+      { by: 'bleed', amount: 3 },
+      { by: 'bleed', amount: 2 },
+      { by: 'bleed', amount: 1 },
+      { by: 'poison', amount: 2 }
+    ])
+    expect(attack.after.statuses[FOE]).toEqual({ poison: 1 })
+    expect(simulate(battle, order).dealt).toBe(14)
+  })
+
+  it('never creates or revives poison and bleeding or extends unrelated stacks and charges', () => {
+    const start = { venom: 1, sunder: 1, frog: 1 }
+    const battle = { hp: 100, rounds: 1, forms: [{ ...foe, start }] }
+    const torturer = getUnit('torturer')
+    const order = [
+      torturer,
+      skill(inflict('poison', 1), inflict('bleed', 1)),
+      skill(hit(1)),
+      torturer
+    ]
+    const [before, , spent, after] = simulate(battle, order, true).log
+    expect(before.effects[US].given[FOE]).toEqual({})
+    expect(spent.after.statuses[FOE]).toEqual({ ...start, venom: 4 })
+    expect(after.effects[US].given[FOE]).toEqual({})
+  })
+
+  it('leaves poison and bleeding on both sides alone when extending party buffs', () => {
+    const start = { poison: 2, bleed: 2 }
+    const battle = { hp: 100, rounds: 1, start: { ...start, might: 1 }, forms: [{ ...foe, start }] }
+    const [turn] = simulate(battle, [getUnit('bard')], true).log
+    expect(turn.effects[US].given).toEqual([{ might: 3 }, {}])
   })
 })
 

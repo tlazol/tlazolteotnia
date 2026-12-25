@@ -10,7 +10,8 @@ import {
   US
 } from './engine.ts'
 import type { FoeTiming, FoeTurn } from './lineup.ts'
-import { amountText, type StatusId, statuses } from './statuses.ts'
+import type { CardEffects } from './lineup-effects.ts'
+import { amountText, extendableStacks, type StatusId, statuses } from './statuses.ts'
 
 // Skill text is generated from the same data the engine runs, so it cannot drift from
 // what a skill really does.
@@ -46,9 +47,13 @@ function allyBuffTiming(id: StatusId) {
   return 'nextAllies'
 }
 
+function durationUnit(team: Team, id: StatusId) {
+  return team === US && allyBuffTiming(id) === 'nextAllies' ? '人分' : 'ターン'
+}
+
 export function remainingText(team: Team, id: StatusId, n: number) {
   if (statuses[id].decay !== 'turn') return amountText(id, n)
-  return team === US && allyBuffTiming(id) === 'nextAllies' ? `残り${n}人分` : `残り${n}ターン`
+  return `残り${n}${durationUnit(team, id)}`
 }
 
 function isAilment(id: StatusId) {
@@ -131,10 +136,11 @@ function opText(op: Op, voice: Voice): string {
       return `${voice.foe}のバフとデバフを対になるもの同士で入れ替える`
     case 'swap':
       return `${voice.foe}と${voice.own}のバフ・デバフをすべて入れ替える`
-    case 'extend':
-      return op.to === 'own'
-        ? `${voice.own}のバフを${op.n}ターン延長する`
-        : `${voice.foe}のデバフを${op.n}ターン延長する`
+    case 'extend': {
+      if (op.to === 'own') return `${voice.own}のバフを${op.n}ターン延長する`
+      const names = extendableStacks.map((id) => statuses[id].name).join('と')
+      return `${voice.foe}のデバフを${op.n}ターン延長する。すでにかかっている${names}の数も${op.n}ずつ増やす`
+    }
     case 'double':
       return `${voice[op.to]}の${op.statuses.map((id) => statuses[id].name).join('、')}を2倍にする（増加量は${op.statuses.length > 1 ? 'それぞれ' : ''}最大${op.most}）`
     case 'burst':
@@ -216,8 +222,42 @@ function opsText(ops: Op[], voice: Voice): string {
   return ops.map((op) => opText(op, voice)).join('。')
 }
 
-export const skillText = (ops: Op[]) => opsText(ops, ally)
 export const enemyActText = (ops: Op[]) => opsText(ops, enemy)
+
+function durationChange(team: Team, id: StatusId, { from, to }: { from: number; to: number }) {
+  return `${from}→${to}${durationUnit(team, id)}`
+}
+
+function extraStackText(id: StatusId, n: number) {
+  return `+${n}${id === 'bleed' ? '発分' : 'ターン分'}`
+}
+
+/** Remaining time or count at the moment this skill extends each effect. */
+export function extensionDetails(ops: Op[], card?: CardEffects): { id?: StatusId; text: string }[] {
+  if (!card) return []
+  if (card.extensions?.length) {
+    return card.extensions.map((change) => {
+      const { id, team, from, to } = change
+      const amount =
+        statuses[id].decay === 'stack' ? `${from}→${to}` : `残り${durationChange(team, id, change)}`
+      return { id, text: `${statuses[id].name} ${amount}` }
+    })
+  }
+  return ops.some((op) => op.do === 'extend') ? [{ text: 'この順番では延長なし' }] : []
+}
+
+/** The flow and card labels have no glossary beside the skill. Include the durations here. */
+export function skillText(ops: Op[], card?: CardEffects) {
+  const skill = opsText(ops, ally)
+  if (!card) return skill
+  const changes = extensionDetails(ops, card).map(({ text }) => text)
+  if (changes.length) return `${skill}。${changes.join('、')}`
+  for (const { team, id, duration, extraStacks } of card.grants) {
+    if (extraStacks) changes.push(`${statuses[id].name}は延長で${extraStackText(id, extraStacks)}`)
+    if (duration) changes.push(`${statuses[id].name}は延長で${durationChange(team, id, duration)}`)
+  }
+  return changes.length ? `${skill}。${changes.join('、')}` : skill
+}
 
 // Only the party's cards are numbered, so the number needs no side.
 export const foeTiming = (at: FoeTiming) => (at === 'final' ? '最終ターン終了時' : `${at}番目の後`)
@@ -239,6 +279,7 @@ export function mentioned(ops: Op[]): StatusId[] {
     for (const op of list) {
       if (op.do === 'give' || op.do === 'burst') found.add(op.status)
       if (op.do === 'double') for (const id of op.statuses) found.add(id)
+      if (op.do === 'extend' && op.to === 'foe') for (const id of extendableStacks) found.add(id)
       if (op.do === 'hit') {
         if (op.pierce) found.add('pierce')
         if (op.sure) found.add('truesight')
@@ -283,12 +324,19 @@ export type GlossaryEntry = { id: StatusId; text: string; amount?: string }
 
 /** Only direct grants have a known side and amount. Conditions and skills that consume or
  * double an existing effect use the general description. */
-export function skillGlossary(ops: Op[], actor: Team): GlossaryEntry[] {
-  return mentioned(ops).map((id) => {
+export function skillGlossary(ops: Op[], actor: Team, card?: CardEffects): GlossaryEntry[] {
+  // In the lineup the extender already lists the effects it can reach in this order.
+  const listed = card ? ops.filter((op) => op.do !== 'extend') : ops
+  return mentioned(listed).map((id) => {
     const grant = ops.find((op) => op.do === 'give' && op.status === id)
     if (grant?.do !== 'give') return { id, text: statuses[id].text }
     const team = grant.to === 'own' ? actor : actor === US ? FOE : US
     const text = statusText({ id, team }, actor)
+    const range = card?.grants.find((item) => item.id === id && item.team === team)
+    if (range?.extraStacks)
+      return { id, text, amount: `${extraStackText(id, range.extraStacks)}（延長）` }
+    if (range?.duration)
+      return { id, text, amount: `${durationChange(team, id, range.duration)}（延長）` }
     if (isAilment(id) && statuses[id].decay !== 'stack')
       return { id, text, amount: amountText(id, grant.n) }
     return { id, text }

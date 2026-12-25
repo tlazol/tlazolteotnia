@@ -4,12 +4,21 @@ import { type StatusId, statuses, statusIds } from './statuses.ts'
 
 type Status = { team: Team; id: StatusId }
 export type Mark = Status & { n: number; used: boolean }
-type EffectRange = Status & { through: number; targets: number[] }
+type Duration = { from: number; to: number }
+type EffectRange = Status & {
+  through: number
+  targets: number[]
+  /** Duration on the granting card, including later extensions even beyond the last card. */
+  duration?: Duration
+  /** Poison and bleeding lose points as they deal damage. Show only what was added. */
+  extraStacks?: number
+}
 export type CardEffects = {
   index: number
   marks: Mark[]
   usedFoeStatuses: Mark[]
   grants: EffectRange[]
+  extensions?: ActionEffects['extensions']
 }
 
 // Enemy buffs stay under their holder in the lineup. Details and Flow also show their use.
@@ -39,7 +48,24 @@ export function onlyOnUse(team: Team, id: StatusId) {
 export const position = (at: number, slot: Team | 'final') =>
   slot === 'final' ? 2 * at : 2 * (at - 1) + slot
 
-type Pending = { range: EffectRange; ahead: number; left: number }
+type Pending = { range: EffectRange; ahead: number; left: number; timer?: Duration }
+
+/** Reapplying a timed status adds to the same timer. All its sources share the total,
+ * but only an actual extension makes the original and extended durations differ. */
+function trackTimer(pending: Pending, active: Pending[], action: ActionEffects) {
+  const { range, ahead, left } = pending
+  const { team, id } = range
+  if (statuses[id].decay !== 'turn') return
+  const sources = active.filter((p) => p.range.team === team && p.range.id === id)
+  const timer = sources[0]?.timer ?? { from: ahead, to: ahead }
+  pending.timer = timer
+  const added = left - ahead
+  timer.to += added
+  if (!action.extensions?.some((item) => item.team === team && item.id === id)) timer.from += added
+  if (timer.from === timer.to) return
+  range.duration = timer
+  for (const source of sources) source.range.duration = timer
+}
 
 /** Follow one grant to the current card. For charges, ahead counts the older
  * charges in front of this grant and left includes those older charges. */
@@ -47,7 +73,7 @@ function trace(
   pending: Pending,
   index: number,
   actor: Team,
-  { before, used }: ActionEffects,
+  { before, used, extensions }: ActionEffects,
   after: ActionEffects['before']
 ) {
   const { range } = pending
@@ -56,6 +82,11 @@ function trace(
   if (!n) return false
   // Enemy debuffs span the intervening allies. Party effects count only allies.
   if (team === US && actor === FOE) return true
+
+  if (extensions && statuses[id].decay === 'stack') {
+    const change = extensions.find((item) => item.team === team && item.id === id)
+    if (change) range.extraStacks = (range.extraStacks ?? 0) + change.to - change.from
+  }
 
   if (onlyOnUse(team, id)) {
     if (!used[team][id]) return true
@@ -72,7 +103,7 @@ function trace(
 function cardEffects(
   index: number,
   actor: Team,
-  { before, used, given }: ActionEffects
+  { before, used, given, extensions }: ActionEffects
 ): CardEffects {
   const marks: Mark[] = []
   const usedFoeStatuses: Mark[] = []
@@ -94,7 +125,7 @@ function cardEffects(
   }
   // Keep effects which actually apply visible first on narrow cards.
   marks.sort((a, b) => Number(b.used) - Number(a.used))
-  return { index, marks, usedFoeStatuses, grants }
+  return { index, marks, usedFoeStatuses, grants, extensions }
 }
 
 export function lineupEffects(log: readonly TurnLog[]) {
@@ -124,7 +155,9 @@ export function lineupEffects(log: readonly TurnLog[]) {
       const { team, id } = range
       const ahead = action.before[team][id] ?? 0
       const left = action.given[team][id] ?? 0
-      next.push({ range, ahead, left })
+      const pending = { range, ahead, left }
+      trackTimer(pending, next, action)
+      next.push(pending)
     }
     ongoing = next
   }

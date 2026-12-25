@@ -154,6 +154,9 @@ describe('ichiretsu descriptions', () => {
     expect(skill('clockmaker')).toBe('味方全体に「時止め」をかける（このターンと次の3ターン）')
     expect(skill('beastmaster')).toBe('味方全体に「狂化」をかける（このターンと次の3ターン）')
     expect(skill('bard')).toBe('味方のバフを2ターン延長する')
+    expect(skill('torturer')).toBe(
+      '敵のデバフを2ターン延長する。すでにかかっている毒と出血の数も2ずつ増やす'
+    )
   })
 
   it('counts the next allies for attack boosts and the next attack for charge', () => {

@@ -59,6 +59,18 @@ export class TurnRecord {
     if (this.action && i !== I.combo) this.action.given[team][statusIds[i]] = n
   }
 
+  extend(team: Team, i: number, from: number) {
+    const to = this.state.status[team].amounts[i]
+    if (!this.action || from === to) return
+    const id = statusIds[i]
+    this.action.extensions ??= []
+    const { extensions } = this.action
+    // Haste can extend the same timer twice on one card.
+    const previous = extensions.find((item) => item.team === team && item.id === id)
+    if (previous) previous.to = to
+    else extensions.push({ team, id, from, to })
+  }
+
   changeForm() {
     if (this.action) this.action.given[FOE] = {}
   }

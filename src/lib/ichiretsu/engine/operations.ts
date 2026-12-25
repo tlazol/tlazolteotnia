@@ -1,4 +1,4 @@
-import { statusIndex as I, opposites, statuses } from '../statuses.ts'
+import { extendableStacks, statusIndex as I, opposites, statuses } from '../statuses.ts'
 import { attack } from './attack.ts'
 import { type Condition, FOE, type Op, opposite, type Team } from './model.ts'
 import type { BattleState } from './state.ts'
@@ -6,6 +6,13 @@ import { BUFFS, DEBUFFS, isDebuff } from './status-set.ts'
 import { advanceStatuses } from './time.ts'
 
 const flips = opposites.map(([a, b]) => [I[a], I[b]] as const)
+
+function extend(state: BattleState, side: Team, i: number, turns: number) {
+  const from = state.status[side].amounts[i]
+  if (!from) return
+  state.adjust(side, i, turns)
+  state.record?.extend(side, i, from)
+}
 
 function holds(state: BattleState, team: Team, when: Condition) {
   const on = when.on === 'own' ? team : opposite(team)
@@ -90,10 +97,12 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
         break
       case 'extend': {
         const side = op.to === 'own' ? team : other
-        const { timers, amounts } = state.status[side]
         const extendDebuffs = op.to === 'foe'
-        for (const i of timers) {
-          if (isDebuff[i] === extendDebuffs && amounts[i]) state.adjust(side, i, op.n)
+        for (const i of state.status[side].timers) {
+          if (isDebuff[i] === extendDebuffs) extend(state, side, i, op.n)
+        }
+        if (extendDebuffs) {
+          for (const id of extendableStacks) extend(state, side, I[id], op.n)
         }
         break
       }

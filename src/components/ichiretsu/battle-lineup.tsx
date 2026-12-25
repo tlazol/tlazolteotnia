@@ -342,7 +342,7 @@ const Cards = memo(function Cards({
           className="hi-card"
           {...cardState(card, spent)}
           style={{ '--role': roles[member.role].color } as React.CSSProperties}
-          aria-label={`${at}番目 ${actionName(member)}。${skillText(member.ops)}${effectsText(action)}${dealt ? `。直接攻撃で敵に合計${dealt}ダメージ` : ''}${card.turnDamage ? `。このターンの内訳は${card.turnDamage}` : ''}`}
+          aria-label={`${at}番目 ${actionName(member)}。${skillText(member.ops, action)}${effectsText(action)}${dealt ? `。直接攻撃で敵に合計${dealt}ダメージ` : ''}${card.turnDamage ? `。このターンの内訳は${card.turnDamage}` : ''}`}
           {...controls(i)}
         >
           <span className="hi-card__face">
