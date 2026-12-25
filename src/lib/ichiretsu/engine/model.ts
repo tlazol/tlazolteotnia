@@ -77,6 +77,7 @@ export const FOE = 1
 export const sideNames = ['味方', '敵'] as const
 
 export type StatusAmounts = Partial<Record<StatusId, number>>
+export type FlipChange = { from: StatusId; to: StatusId; n: number }
 export type Snapshot = {
   hp: [number, number]
   statuses: [StatusAmounts, StatusAmounts]
@@ -114,7 +115,7 @@ export type Outcome =
   | { type: 'heal'; team: Team; amount: number; hp: number; by?: StatusId }
   | { type: 'status'; team: Team; status: StatusId; n: number; by?: StatusId }
   | { type: 'resist'; team: Team; status: StatusId; by: StatusId }
-  | { type: 'note'; team: Team; text: string; by?: StatusId }
+  | { type: 'note'; team: Team; text: string; by?: StatusId; flip?: FlipChange[] }
   | { type: 'form'; form: number }
 /** A hit can wake a sleeper, spend a charge or break a barrier before the next hit.
  * Record both sides at contact so playback never has to simulate those rules again. */
@@ -128,6 +129,8 @@ export type ActionEffects = {
   used: [StatusAmounts, StatusAmounts]
   /** Timer or stack values immediately before and after an extension, before the end-of-turn tick. */
   extensions?: { team: Team; id: StatusId; from: number; to: number }[]
+  /** One entry per cast, including a second cast that reverses the first. */
+  flips?: { team: Team; changes: FlipChange[] }[]
 }
 export type TurnLog = {
   slot: number

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import {
   type GlossaryEntry,
   remainingText,
@@ -37,37 +37,84 @@ const abreast = (count: number, singleRow: boolean) =>
     '--abreast': Math.max(3, singleRow || count < 5 ? count : Math.ceil(count / 2))
   }) as CSSProperties
 
-export function EffectStrip({
+// A status can last through a card without affecting its action. An attack
+// can also use a status held by the other side.
+function effectLink(card: CardEffects, selected?: CardEffects) {
+  if (!selected) return
+  const { index } = card
+  const start = selected.index
+  const end = Math.max(...selected.grants.map(({ through }) => through))
+  if (end <= start) return
+  if (index < start || index > end) return 'dim'
+
+  const ranges = selected.grants.filter(({ through }) => through > start && through >= index)
+  const matches = ({ team, id }: Pick<Mark, 'team' | 'id'>) =>
+    ranges.some(
+      (range) =>
+        range.team === team &&
+        range.id === id &&
+        (!onlyOnUse(team, id) || range.targets.includes(index))
+    )
+  const marks = card.marks.filter(matches)
+  const source = index === start
+  const trails = (['buff', 'debuff'] as const).flatMap((kind) => {
+    const same = ranges.filter(({ id }) => statuses[id].kind === kind)
+    if (!same.length) return []
+    return [
+      {
+        kind,
+        stop: same.every(({ through }) => through === index),
+        used: !source && same.some(({ targets }) => targets.includes(index))
+      }
+    ]
+  })
+  return {
+    position: source ? 'start' : index === end ? 'end' : 'mid',
+    trails,
+    marks,
+    extension: !source ? card.extensions?.find(matches) : undefined
+  }
+}
+
+export function CardContents({
   card,
   selected,
-  ops
+  ops,
+  children
 }: {
   card?: CardEffects
   selected?: CardEffects
   /** The skill of whoever acts. Omit it to leave out the flags. */
   ops?: Op[]
+  children?: ReactNode
 }) {
-  if (!card) return null
-  const { index, grants } = card
-  const start = selected?.index ?? -1
-  const end = Math.max(...(selected?.grants.map(({ through }) => through) ?? []))
-  const tracing = end > start
+  if (!card) return <span className="hi-card__face">{children}</span>
+  const trace = effectLink(card, selected)
+  const link = trace === 'dim' ? undefined : trace
   const own = ops ? ownStatuses(ops) : []
-  const flags = grants.filter(({ id }) => own.includes(id))
-  const linked = tracing && start <= index && index <= end
-  const inRange = ({ team, id }: Pick<Mark, 'team' | 'id'>) =>
-    selected?.grants.some(
-      (range) =>
-        range.team === team &&
-        range.id === id &&
-        (onlyOnUse(team, id) ? range.targets.includes(index) : range.through >= index)
-    )
-  const extension = linked && index > start ? card.extensions?.find(inRange) : undefined
-  const buffsBelowLink = linked ? card.marks.filter(({ team, id }) => isEnemyBuff(team, id)) : []
-  const marks = linked ? card.marks.filter(inRange) : card.marks
+  const flags = card.grants.filter(({ id }) => own.includes(id))
+  const buffsBelowLink = link ? card.marks.filter(({ team, id }) => isEnemyBuff(team, id)) : []
+  const marks = link?.marks ?? card.marks
+  const extension = link?.extension
 
   return (
     <>
+      <span className="hi-card__face">
+        {children}
+        {link?.trails.map(
+          ({ kind, used }) =>
+            used && (
+              <span
+                key={kind + selected?.index}
+                className="hi-impact"
+                data-use={kind}
+                aria-hidden="true"
+              >
+                <span className="hi-spark" />
+              </span>
+            )
+        )}
+      </span>
       {flags.length > 0 && (
         <span className="hi-grant" aria-hidden="true">
           {flags.slice(0, 2).map(({ id, team }) => (
@@ -78,19 +125,24 @@ export function EffectStrip({
       <span className="hi-card__effects" aria-hidden="true">
         <span
           className="hi-effects"
-          data-dim={tracing && !linked ? '' : undefined}
-          data-link={
-            linked ? (index === start ? 'start' : index === end ? 'end' : 'mid') : undefined
-          }
-          data-kind={linked && selected ? statuses[selected.grants[0].id].kind : undefined}
+          data-dim={trace === 'dim' ? '' : undefined}
+          data-link={link?.position}
           style={abreast(marks.length + (extension ? 1 : 0), buffsBelowLink.length > 0)}
         >
-          {linked && index === start ? (
-            <span className="hi-effects__arrow" />
-          ) : (
-            marks.map(({ id }) => <StatusIcon key={id} id={id} />)
+          {link?.trails.map(({ kind, stop }) => (
+            <span
+              key={kind + selected?.index}
+              className="hi-trail"
+              data-kind={kind}
+              data-stop={stop || undefined}
+            />
+          ))}
+          {link?.position !== 'start' && marks.map(({ id }) => <StatusIcon key={id} id={id} />)}
+          {extension && (
+            <span className="hi-effects__extra" data-kind={statuses[extension.id].kind}>
+              +{extension.to - extension.from}
+            </span>
           )}
-          {extension && <span className="hi-effects__extra">+{extension.to - extension.from}</span>}
         </span>
         {buffsBelowLink.length > 0 && (
           <span className="hi-effects" style={abreast(buffsBelowLink.length, true)}>

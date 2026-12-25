@@ -19,6 +19,7 @@ export type CardEffects = {
   usedFoeStatuses: Mark[]
   grants: EffectRange[]
   extensions?: ActionEffects['extensions']
+  flips?: ActionEffects['flips']
 }
 
 // Enemy buffs stay under their holder in the lineup. Details and Flow also show their use.
@@ -103,7 +104,7 @@ function trace(
 function cardEffects(
   index: number,
   actor: Team,
-  { before, used, given, extensions }: ActionEffects
+  { before, used, given, extensions, flips }: ActionEffects
 ): CardEffects {
   const marks: Mark[] = []
   const usedFoeStatuses: Mark[] = []
@@ -125,7 +126,7 @@ function cardEffects(
   }
   // Keep effects which actually apply visible first on narrow cards.
   marks.sort((a, b) => Number(b.used) - Number(a.used))
-  return { index, marks, usedFoeStatuses, grants, extensions }
+  return { index, marks, usedFoeStatuses, grants, extensions, flips }
 }
 
 export function lineupEffects(log: readonly TurnLog[]) {

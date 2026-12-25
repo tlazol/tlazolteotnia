@@ -12,7 +12,7 @@ import {
 import { roles } from '#/lib/ichiretsu/units'
 import type { Panel } from './battle'
 import { Icon } from './icon'
-import { EffectStrip, effectsText } from './lineup-effects'
+import { CardContents, effectsText } from './lineup-effects'
 import { FoeFace, Sprite } from './sprite'
 import type { BattleModel } from './use-battle'
 import { type Drag, useLineupEdit } from './use-lineup-edit'
@@ -289,12 +289,31 @@ const Cards = memo(function Cards({
       line.querySelector('[data-state="acting"]')?.scrollIntoView({ block: 'nearest' })
   }, [active, lineRef])
 
-  function cardState(card: ActionCard, spent: boolean) {
+  // Animate in displayed order, skipping empty slots and absent enemy turns.
+  const effects = selected?.effects
+  const end = Math.max(...(effects?.grants.map(({ through }) => through) ?? []))
+  const linked =
+    effects && end > effects.index
+      ? cards.filter(
+          (card) =>
+            card.kind !== 'empty' &&
+            card.effects &&
+            card.effects.index >= effects.index &&
+            card.effects.index <= end
+        )
+      : []
+  const hop = Math.min(180, 720 / Math.max(1, linked.length - 1))
+
+  function cardState(card: ActionCard, index: number) {
     const expanded = card === selected
     const moving = card.kind === 'ally' && dragging === card.unit.id
     return {
       'data-state': moving ? 'dragging' : active === card ? 'acting' : undefined,
-      'data-spent': spent || undefined,
+      'data-spent': index < now || undefined,
+      style: {
+        '--role': card.kind === 'ally' ? roles[card.unit.role].color : undefined,
+        '--steps': linked.length ? linked.indexOf(card) : undefined
+      } as React.CSSProperties,
       'aria-haspopup': 'dialog' as const,
       'aria-expanded': expanded,
       'aria-controls': expanded ? 'hi-unit-panel' : undefined,
@@ -311,13 +330,13 @@ const Cards = memo(function Cards({
           type="button"
           className="hi-card is-foe"
           data-foe-at={at}
-          {...cardState(card, index < now)}
+          {...cardState(card, index)}
           data-blocked={move.blocked}
           aria-label={`敵の${phase === 'done' ? '行動' : '行動予定'}　${foeTiming(at)}、${label}${effectsText(action)}`}
           title={label}
           onClick={() => setPanel(card === selected ? null : { enemy: at })}
         >
-          <span className="hi-card__face">
+          <CardContents card={action} selected={effects} ops={move.act.ops}>
             <FoeFace art={move.form.art} />
             <span
               className="hi-card__name"
@@ -325,14 +344,13 @@ const Cards = memo(function Cards({
             >
               {move.act.name}
             </span>
-          </span>
-          <EffectStrip card={action} selected={selected?.effects} ops={move.act.ops} />
+          </CardContents>
         </button>
       </li>
     )
   }
 
-  function allyButton(card: AllyCard, spent: boolean) {
+  function allyButton(card: AllyCard, index: number) {
     const { slot: i, unit: member, turn: at, effects: action, damage: dealt } = card
     const { id } = member
     return (
@@ -340,33 +358,32 @@ const Cards = memo(function Cards({
         <button
           type="button"
           className="hi-card"
-          {...cardState(card, spent)}
-          style={{ '--role': roles[member.role].color } as React.CSSProperties}
+          {...cardState(card, index)}
           aria-label={`${at}番目 ${actionName(member)}。${skillText(member.ops, action)}${effectsText(action)}${dealt ? `。直接攻撃で敵に合計${dealt}ダメージ` : ''}${card.turnDamage ? `。このターンの内訳は${card.turnDamage}` : ''}`}
           {...controls(i)}
         >
-          <span className="hi-card__face">
+          <CardContents card={action} selected={effects} ops={dealt ? undefined : member.ops}>
             <span className="hi-card__number">{at}</span>
             <Sprite id={id} />
             <span className="hi-card__name" data-long={member.name.length > 4 || undefined}>
               {member.name}
             </span>
             {dealt ? <span className="hi-card__dealt">{dealt}</span> : null}
-          </span>
-          <EffectStrip
-            card={action}
-            selected={selected?.effects}
-            ops={dealt ? undefined : member.ops}
-          />
+          </CardContents>
         </button>
       </li>
     )
   }
   return (
-    <ol ref={lineRef} className="hi-line" aria-label="行動順">
+    <ol
+      ref={lineRef}
+      className="hi-line"
+      aria-label="行動順"
+      style={linked.length ? ({ '--hop': `${hop}ms` } as React.CSSProperties) : undefined}
+    >
       {cards.map((card, i) => {
         if (card.kind === 'foe') return foeButton(card, i)
-        if (card.kind === 'ally') return allyButton(card, i < now)
+        if (card.kind === 'ally') return allyButton(card, i)
         return (
           <li key={`empty-${card.slot}`} className="hi-slot" data-slot>
             <button

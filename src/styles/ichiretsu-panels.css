@@ -288,17 +288,29 @@
 .hi-effect { --badge: 2.6rem }
 .hi-detail > .hi-tool { margin: 1rem 0 0 -1.2rem }
 .hi-detail__damage { margin-top: 1rem; font-size: 1.4rem; font-weight: 700; line-height: 1.6 }
-.hi-extendable { margin-top: 0.8rem; font-size: 1.4rem; line-height: 1.6 }
-.hi-extendable summary { cursor: pointer; width: fit-content; padding: 0.8rem 0; font-weight: 700; color: var(--debuff) }
-.hi-extendable dl > div { display: grid; grid-template-columns: 4em 1fr; margin-bottom: 0.6rem }
-.hi-extendable dt { color: var(--dust); font-weight: 700 }
-.hi-extendable dd { display: flex; flex-wrap: wrap; column-gap: 0.9em }
-.hi-extendable dd span { white-space: nowrap }
-.hi-extendable [data-active] { color: var(--debuff); font-weight: 700 }
-.hi-extendable p { color: var(--dust) }
+.hi-detail__flips { margin-top: 0.8rem; font-weight: 700; line-height: 1.6 }
+.hi-detail__flips .hi-note { margin-right: 0.8em }
+.hi-flip-pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+  gap: 0.4rem 1rem;
+  margin-top: 0.8rem;
+}
+.hi-flip-pairs li { display: grid; grid-template-columns: 6em auto 1fr; column-gap: 0.4em; font-weight: 700 }
+.hi-flip-pairs li > :first-child { color: var(--buff); text-align: right }
+.hi-flip-pairs li > :last-child { color: var(--debuff) }
+.hi-skill-list { margin-top: 0.8rem; font-size: 1.4rem; line-height: 1.6 }
+.hi-skill-list summary { cursor: pointer; width: fit-content; padding: 0.8rem 0; font-weight: 700; color: var(--debuff) }
+.hi-skill-list dl > div { display: grid; grid-template-columns: 4em 1fr; margin-bottom: 0.6rem }
+.hi-skill-list dt { color: var(--dust); font-weight: 700 }
+.hi-skill-list dd { display: flex; flex-wrap: wrap; column-gap: 0.9em }
+.hi-skill-list dd span { white-space: nowrap }
+.hi-skill-list [data-active] { color: var(--debuff); font-weight: 700 }
+.hi-skill-list p { color: var(--dust) }
 @media (max-height: 700px) {
-  .hi-extendable { line-height: 1.45 }
-  .hi-extendable dl > div { margin-bottom: 0.3rem }
+  .hi-skill-list { line-height: 1.45 }
+  .hi-flip-pairs { font-size: 1.3rem }
+  .hi-skill-list dl > div { margin-bottom: 0.3rem }
 }
 
 /* The party's sheet */
@@ -665,13 +677,14 @@
 /* Leave room for HP above long skills. The status icons below it can run behind the picture. */
 @media (aspect-ratio > 1/1) and (height > 520px) {
   .hi .hi-inspector { max-height: calc(100% - 2.4rem) }
-  .hi-battle:has(> .hi-inspector .hi-glossary) .hi-gauge .hi-chips { visibility: hidden }
+  .hi-battle:has(> .hi-inspector .hi-glossary) .hi-gauge .hi-chips,
+  .hi-battle:has(> .hi-inspector .hi-skill-list[open]) .hi-gauge.is-party { visibility: hidden }
 }
 
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
   .hi .hi-inspector { width: clamp(36rem, 68cqw, 62rem) }
   .hi-inspector .hi-detail { padding: 0 1.6rem 0.6rem var(--gutter) }
-  .hi-extendable { font-size: 1.3rem }
+  .hi-skill-list { font-size: 1.3rem }
   .hi-inspector .hi-detail__skill .hi-status-name { display: inline-flex; vertical-align: middle; font-size: 1.4rem; gap: 0.5rem; margin: 0 0.6rem 0 0 }
   .hi-battle:has(> .hi-inspector) .hi-gauge { visibility: hidden }
   .hi-detail h3 { font-size: 2.4rem }
@@ -771,6 +784,8 @@
   .hi-detail__art { width: 10.4rem; height: 10.4rem }
   .hi-detail__art > .hi-sprite { width: 10.4rem }
   .hi-band .hi-detail { grid-template-columns: 38cqw minmax(0, 1fr); column-gap: 2.6rem; min-height: clamp(19rem, 27cqh, 34rem) }
+  .hi-band .hi-detail:has(.hi-flip-pairs) > :is(.hi-skill-list, .hi-detail__flips, .hi-glossary) { grid-column: 1 / -1 }
+  .hi-band .hi-detail:has(.hi-flip-pairs) .hi-detail__art { grid-row: 1 / 3 }
   .hi-band .hi-detail__art > .hi-sprite { width: clamp(16.9rem, 44cqw, 39rem); left: auto; right: -1rem; translate: none }
   .hi-detail__skill { font-size: clamp(1.4rem, 1.9cqh, 1.9rem) }
 

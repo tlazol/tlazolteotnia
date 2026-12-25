@@ -1,10 +1,14 @@
 /* Statuses. The frame points up for a buff and down for a debuff. */
 .hi-status-icon,
-.hi-effects {
+.hi-trail,
+.hi-effects__extra,
+.hi-impact {
   --tint: var(--buff);
 }
 .hi-status-icon[data-kind="debuff"],
-.hi-effects[data-kind="debuff"] {
+.hi-trail[data-kind="debuff"],
+.hi-effects__extra[data-kind="debuff"],
+.hi-impact[data-use="debuff"] {
   --tint: var(--debuff);
 }
 .hi-status-icon {
@@ -54,8 +58,8 @@
   gap: 0.3rem var(--between);
   isolation: isolate;
 }
-.hi-effects:has(> :nth-child(5)) { --most: min(var(--full), clamp(1.3rem, 18cqw, 1.7rem)) }
-.hi-line .hi-card:has([data-link]):not(:disabled) { translate: none }
+.hi-effects:has(> :nth-child(5 of :not(.hi-trail))) { --most: min(var(--full), clamp(1.3rem, 18cqw, 1.7rem)) }
+.hi-line .hi-card:has([data-link]):not(:disabled) { translate: none; transition: none }
 .hi-effects[data-dim] { opacity: 0.3 }
 /* The link keeps one height across a row of cards, whatever each of them shows.
    The first row of icons centers on it. Half an icon with its tip is 0.585 of a badge. */
@@ -65,17 +69,42 @@
   align-content: flex-start;
   padding-top: calc(var(--rail) - var(--badge) * 0.585);
 }
-.hi-effects[data-link]::before {
-  content: "";
+.hi-trail {
+  --thickness: clamp(2px, var(--full) * 0.14, 0.4rem);
   position: absolute;
-  top: calc(var(--rail) - 0.25rem);
+  top: var(--rail);
+  translate: 0 -50%;
   inset-inline: calc(var(--gap) / -2 - 0.5px);
-  height: 0.5rem;
+  height: var(--thickness);
   background: var(--tint);
   z-index: -1;
+  pointer-events: none;
 }
-.hi-effects[data-link="start"]::before { left: 50% }
-.hi-effects[data-link="end"]::before { right: 50% }
+[data-link="start"] .hi-trail { left: 50% }
+.hi-trail[data-stop] { right: 50% }
+.hi-trail:has(+ .hi-trail) { margin-top: calc(var(--thickness) * -0.75) }
+.hi-trail + .hi-trail { margin-top: calc(var(--thickness) * 0.75) }
+.hi-trail::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: calc(var(--full) * 0.42);
+  aspect-ratio: 1;
+  background: var(--tint);
+  translate: 50% -50%;
+  clip-path: polygon(0 0, 50% 0, 100% 50%, 50% 100%, 0 100%, 50% 50%);
+}
+.hi-trail[data-stop]::before {
+  width: calc(var(--full) * 0.6);
+  clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%);
+}
+[data-link="start"] .hi-trail::before {
+  right: 100%;
+  width: calc(var(--full) * 1.4);
+  aspect-ratio: 1.5;
+  clip-path: polygon(0 0, 28% 0, 60% 50%, 28% 100%, 0 100%, 32% 50%, 0 0, 40% 0, 70% 0, 100% 50%, 70% 100%, 40% 100%, 72% 50%, 40% 0);
+}
 .hi-effects__extra {
   background: var(--ink);
   color: var(--tint);
@@ -83,12 +112,97 @@
   text-align: center;
   min-width: var(--badge);
 }
-.hi-effects__arrow {
-  width: calc(var(--badge) * 1.1);
-  height: calc(var(--badge) * 0.9);
-  margin-top: calc(var(--badge) * 0.135);
-  background: var(--tint);
-  clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%, 40% 50%);
+
+.hi-impact {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hi-spark {
+  position: absolute;
+  width: min(26%, calc(var(--card) * 0.31));
+  aspect-ratio: 1;
+  left: 9%;
+  bottom: 24%;
+  background: var(--ink);
+  clip-path: polygon(0 50%, 34% 34%, 50% 0, 66% 34%, 100% 50%, 66% 66%, 50% 100%, 34% 66%);
+}
+.hi-spark::before {
+  content: "";
+  position: absolute;
+  inset: 11%;
+  clip-path: inherit;
+  background: radial-gradient(circle, var(--bone) 16%, var(--tint) 20%);
+}
+.hi-impact + .hi-impact .hi-spark { left: auto; right: 13% }
+.hi-line:has([data-link]) .hi-card:not([aria-expanded="true"]) {
+  .hi-grant { opacity: 0.72 }
+  &:not(:has(.hi-effects[data-link] .hi-status-icon, .hi-spark), :hover, :focus-visible) .hi-card__face { filter: brightness(0.7) saturate(0.7) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Light leaves and arrives at the center of each card. The first and last
+     pieces of a trail are half as long as the ones in between. */
+  .hi-impact, .hi-trail { --arrival: calc(var(--steps) * var(--hop)) }
+  .hi-trail {
+    --delay: calc(var(--arrival) - var(--hop) / 2);
+    --cross: var(--hop);
+    box-shadow: 0 0 0.7rem var(--tint);
+    animation: hi-draw var(--cross) linear var(--delay) backwards;
+  }
+  [data-link="start"] .hi-trail { --delay: 0s }
+  [data-link="start"] .hi-trail, .hi-trail[data-stop] { --cross: calc(var(--hop) / 2) }
+  @keyframes hi-draw {
+    from { clip-path: inset(-2rem 100% -2rem -2rem) }
+    to { clip-path: inset(-2rem 0 -2rem -2rem) }
+  }
+  /* Only a move that uses the status gets a burst. Leave the face clear
+     once the star has settled. */
+  .hi-impact::before, .hi-impact::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    animation: hi-aura 0.48s ease-out var(--arrival);
+  }
+  .hi-impact::before {
+    background: radial-gradient(ellipse at center, transparent 36%, var(--tint) 62%, transparent 77%);
+  }
+  .hi-impact::after {
+    --drift: -25%;
+    background:
+      radial-gradient(circle at 19% 66%, var(--bone) 1%, var(--tint) 2%, transparent 4%),
+      radial-gradient(circle at 75% 38%, var(--bone) 1%, var(--tint) 2%, transparent 4%),
+      radial-gradient(circle at 32% 34%, var(--tint) 2%, transparent 3%),
+      radial-gradient(circle at 82% 69%, var(--tint) 2%, transparent 3%);
+    animation-name: hi-drift;
+  }
+  .hi-impact[data-use="debuff"]::after { --drift: 25% }
+  @keyframes hi-aura {
+    from { scale: 0.66; opacity: 0 }
+    24% { opacity: 0.85 }
+    to { scale: 1.32; opacity: 0 }
+  }
+  @keyframes hi-drift {
+    25% { opacity: 1 }
+    to { translate: 0 var(--drift); opacity: 0 }
+  }
+  .hi-spark { animation: hi-spark 0.32s var(--arrival) var(--swift) backwards }
+  @keyframes hi-spark {
+    from { scale: 0 }
+    60% { scale: 1.2 }
+  }
+  .hi-trail::after {
+    content: "";
+    position: absolute;
+    inset: -1px 0;
+    background: var(--bone);
+    opacity: 0;
+    animation: hi-current calc(var(--cross) + 0.12s) var(--delay) linear;
+  }
+  @keyframes hi-current {
+    from { opacity: 0.95 }
+    to { opacity: 0 }
+  }
 }
 .hi-effect {
   display: flex;
@@ -121,7 +235,7 @@
       min-height: calc(var(--track) - 1px);
       row-gap: 1px;
     }
-    .hi-effects:has(> :nth-child(5)),
+    .hi-effects:has(> :nth-child(5 of :not(.hi-trail))),
     .hi-card__effects:has(> :nth-child(2)) .hi-effects {
       --between: 1px;
       --most: clamp(1rem, 1.65cqh, 1.35rem);

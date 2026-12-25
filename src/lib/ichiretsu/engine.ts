@@ -22,6 +22,7 @@ export {
   type EnemyAct,
   type EnemyForm,
   elementNames,
+  type FlipChange,
   FOE,
   finalStrike,
   type Nature,

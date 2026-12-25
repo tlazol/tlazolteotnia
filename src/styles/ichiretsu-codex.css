@@ -68,6 +68,14 @@
   scrollbar-width: none;
   padding: 0 var(--gutter) 2.4rem 0;
 }
+/* Keep the scrollable list below the fixed book tabs when it opens. */
+@media (aspect-ratio > 1/1) {
+  .hi-codex__page:has(.hi-skill-list) {
+    --nav-space: min(12cqh, 6rem);
+    clip-path: inset(var(--nav-space) 0 0);
+    scroll-padding-top: var(--nav-space);
+  }
+}
 .hi-codex__page [data-kind="buff"] { --role: var(--buff) }
 .hi-codex__page [data-kind="debuff"] { --role: var(--debuff) }
 .hi-codex__page .hi-detail { overflow: visible }

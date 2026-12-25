@@ -2,12 +2,13 @@ import type { ReactNode } from 'react'
 import {
   actionName,
   extensionDetails,
+  flipDetails,
   foeSkill,
   foeTiming,
   type GlossaryEntry,
   type StatusValue,
   skillGlossary,
-  skillText,
+  skillSummary,
   statusText
 } from '#/lib/ichiretsu/describe'
 import {
@@ -24,6 +25,7 @@ import type { CardEffects } from '#/lib/ichiretsu/lineup-effects'
 import {
   amountText,
   extendableDebuffs,
+  opposites,
   type StatusId,
   statuses,
   statusFamilies,
@@ -123,15 +125,23 @@ function RoleTag({ unit }: { unit: Unit }) {
   )
 }
 
-function ExtendableDebuffs({ effects }: { effects?: CardEffects }) {
+function SkillList({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details
-      className="hi-extendable"
+      className="hi-skill-list"
       onToggle={({ currentTarget }) => {
         if (currentTarget.open) currentTarget.scrollIntoView({ block: 'start' })
       }}
     >
-      <summary>延長できるデバフ（{extendableDebuffs.length}種）</summary>
+      <summary>{title}</summary>
+      {children}
+    </details>
+  )
+}
+
+function ExtendableDebuffs({ effects }: { effects?: CardEffects }) {
+  return (
+    <SkillList title={`延長できるデバフ（${extendableDebuffs.length}種）`}>
       <dl>
         {statusFamilies.map((family) => (
           <div key={family}>
@@ -152,7 +162,24 @@ function ExtendableDebuffs({ effects }: { effects?: CardEffects }) {
         ))}
       </dl>
       <p>仕掛けは延長した分だけ発動も遅れる。</p>
-    </details>
+    </SkillList>
+  )
+}
+
+function FlipPairs() {
+  return (
+    <SkillList title={`反転する組み合わせ（全${opposites.length}組）`}>
+      <p>
+        片方だけなら、もう片方に変わる。両方かかっていれば、残りターン数や回数、強さが入れ替わる。一覧にない効果は変わらない。
+      </p>
+      <ul className="hi-flip-pairs">
+        {opposites.map(([buff, debuff]) => (
+          <li key={buff}>
+            <span>{statuses[buff].name}</span>⇄<span>{statuses[debuff].name}</span>
+          </li>
+        ))}
+      </ul>
+    </SkillList>
   )
 }
 
@@ -167,9 +194,11 @@ export function UnitDetail({
   icons?: ReactNode
   children?: ReactNode
 }) {
-  const skill = skillText(unit.ops)
+  const skill = skillSummary(unit.ops)
   const entries = skillGlossary(unit.ops, US, effects)
   const extensions = extensionDetails(unit.ops, effects)
+  const flips = flipDetails(unit.ops, effects)
+  const pairs = unit.ops.some((op) => op.do === 'flip') && <FlipPairs />
   const explained = entries.length === 1 && skill.includes(entries[0].text)
   return (
     <section
@@ -195,6 +224,16 @@ export function UnitDetail({
         {explained && <StatusName id={entries[0].id} amount={entries[0].amount} />}
         {skill}
       </p>
+      {flips.length > 0 && (
+        <div className="hi-detail__flips">
+          {flips.map(({ label, text }) => (
+            <p key={label}>
+              <span className="hi-note">{label}</span>
+              {text}
+            </p>
+          ))}
+        </div>
+      )}
       {extensions.length > 0 && (
         <div className="hi-detail__extensions hi-note">
           {extensions.map(({ id, text }) => (
@@ -208,8 +247,10 @@ export function UnitDetail({
       {unit.ops.some((op) => op.do === 'extend' && op.to === 'foe') && (
         <ExtendableDebuffs effects={effects} />
       )}
+      {!effects && pairs}
       {children}
       {!explained && <Glossary entries={entries} />}
+      {effects && pairs}
     </section>
   )
 }

@@ -1,4 +1,7 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { UnitDetail } from '#/components/ichiretsu/parts'
 import {
   actionName,
   enemyActText,
@@ -10,8 +13,10 @@ import {
   statusText,
   turnLines
 } from '#/lib/ichiretsu/describe'
-import { FOE, simulate, US } from '#/lib/ichiretsu/engine'
+import { FOE, previewEffects, type StatusAmounts, simulate, US } from '#/lib/ichiretsu/engine'
+import { lineupEffects, position } from '#/lib/ichiretsu/lineup-effects'
 import { stages } from '#/lib/ichiretsu/stages'
+import { opposites, statuses } from '#/lib/ichiretsu/statuses'
 import { gain, getUnit, heal, hit, inflict } from '#/lib/ichiretsu/units'
 
 describe('ichiretsu descriptions', () => {
@@ -225,5 +230,64 @@ describe('ichiretsu descriptions', () => {
     expect(turnLines(log[0].events, []).map(({ text }) => text)).toContain(
       '味方に10ダメージ（威力5、味方の狂化×2）'
     )
+  })
+})
+
+describe('天邪鬼', () => {
+  const unit = getUnit('contrarian')
+  const target = { name: '的', art: 'slime', hp: 100, acts: [] }
+  function preview(enemy: StatusAmounts, party: StatusAmounts = {}) {
+    const battle = { hp: 100, rounds: 1, start: party, forms: [{ ...target, start: enemy }] }
+    const [card] = lineupEffects(previewEffects(battle, [unit]))
+    return skillText(unit.ops, card)
+  }
+
+  it('shows the example and all reversible pairs in the codex without predicting an order', () => {
+    const html = renderToStaticMarkup(createElement(UnitDetail, { unit }))
+    expect(html).toContain('守備アップ⇄脆弱')
+    expect(html).toContain(`反転する組み合わせ（全${opposites.length}組）`)
+    expect(html).not.toContain('この順番では')
+    for (const [buff, debuff] of opposites) {
+      expect(html).toContain(
+        `<span>${statuses[buff].name}</span>⇄<span>${statuses[debuff].name}</span>`
+      )
+    }
+    expect(
+      renderToStaticMarkup(createElement(UnitDetail, { unit: getUnit('changeling') }))
+    ).not.toContain('反転する組み合わせ')
+  })
+
+  it('shows the same change at the instant of the cast in the lineup, flow and record', () => {
+    const stage = stages.find(({ id }) => id === '2-7')
+    if (!stage) throw new Error('Missing stage 2-7')
+    const order = stage.first.map(getUnit)
+    const at = order.indexOf(unit)
+    const result = simulate(stage.battle, order, true)
+    const change = '敵の守備アップ→脆弱（5ターン）'
+    for (const log of [previewEffects(stage.battle, order), result.log]) {
+      const effects = lineupEffects(log)[position(at + 1, US)]
+      const html = renderToStaticMarkup(createElement(UnitDetail, { unit, effects }))
+      expect(html).toContain(change)
+      expect(html).toContain(statuses.vulnerable.text)
+      expect(skillText(unit.ops, effects)).toContain(change)
+      expect(turnLines(log[at].events, [target.name])[0].text).toBe(change)
+      expect(log[at].after.statuses[FOE]).toEqual({ vulnerable: 4 })
+    }
+  })
+
+  it('keeps both directions, repeated casts and the target of charm distinct', () => {
+    expect(preview({ guard: 5, vulnerable: 3, poison: 2 })).toContain(
+      '守備アップ→脆弱（5ターン）、脆弱→守備アップ（3ターン）'
+    )
+    expect(preview({ evade: 1 }, { haste: 1 })).toContain(
+      '1回目　敵の回避→感電（1回）、2回目　敵の感電→回避（1回）'
+    )
+    expect(preview({ guard: 5 }, { charm: 1, sunder: 3 })).toContain('味方の鎧くだき→力（3）')
+  })
+
+  it('distinguishes an unchanged target from a spell that never fired', () => {
+    expect(preview({ poison: 2 })).toContain('敵の状態は変わらない')
+    expect(preview({ guard: 3, vulnerable: 3 })).toContain('敵の状態は変わらない')
+    expect(preview({ guard: 3 }, { silence: 1 })).toContain('技が発動しない')
   })
 })

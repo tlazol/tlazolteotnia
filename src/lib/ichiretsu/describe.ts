@@ -2,6 +2,7 @@ import {
   type BattleEvent,
   type Condition,
   elementNames,
+  type FlipChange,
   FOE,
   type Op,
   type Scale,
@@ -11,7 +12,7 @@ import {
 } from './engine.ts'
 import type { FoeTiming, FoeTurn } from './lineup.ts'
 import type { CardEffects } from './lineup-effects.ts'
-import { amountText, extendableStacks, type StatusId, statuses } from './statuses.ts'
+import { amountText, extendableStacks, opposites, type StatusId, statuses } from './statuses.ts'
 
 // Skill text is generated from the same data the engine runs, so it cannot drift from
 // what a skill really does.
@@ -133,7 +134,7 @@ function opText(op: Op, voice: Voice): string {
     case 'pass':
       return `${voice.own}のデバフをすべて${voice.foe}に移す`
     case 'flip':
-      return `${voice.foe}のバフとデバフを対になるもの同士で入れ替える`
+      return `${voice.foe}のバフをデバフに、デバフをバフに変える`
     case 'swap':
       return `${voice.foe}と${voice.own}のバフ・デバフをすべて入れ替える`
     case 'extend': {
@@ -246,11 +247,40 @@ export function extensionDetails(ops: Op[], card?: CardEffects): { id?: StatusId
   return ops.some((op) => op.do === 'extend') ? [{ text: 'この順番では延長なし' }] : []
 }
 
+// The first encounter with this skill starts with Guard on the enemy.
+const flipExample = opposites.find(([buff]) => buff === 'guard') ?? opposites[0]
+
+function flipText(team: Team, changes: FlipChange[]) {
+  const target = sideNames[team]
+  if (!changes.length) return `${target}の状態は変わらない`
+  const pairs = changes.map(
+    ({ from, to, n }) => `${statuses[from].name}→${statuses[to].name}（${amountText(to, n)}）`
+  )
+  return `${target}の${pairs.join('、')}`
+}
+
+/** Show each cast at the moment it happens, before the enemy acts and timers tick. */
+export function flipDetails(ops: Op[], card?: CardEffects) {
+  if (card?.flips) {
+    const { flips } = card
+    return flips.map(({ team, changes }, index) => ({
+      label: flips.length > 1 ? `${index + 1}回目` : 'この順番では',
+      text: flipText(team, changes)
+    }))
+  }
+  if (!ops.some((op) => op.do === 'flip')) return []
+  if (card) return [{ label: 'この順番では', text: '技が発動しない' }]
+  return [{ label: '例', text: flipExample.map((id) => statuses[id].name).join('⇄') }]
+}
+
+export const skillSummary = (ops: Op[]) => opsText(ops, ally)
+
 /** The flow and card labels have no glossary beside the skill. Include the durations here. */
 export function skillText(ops: Op[], card?: CardEffects) {
-  const skill = opsText(ops, ally)
-  if (!card) return skill
-  const changes = extensionDetails(ops, card).map(({ text }) => text)
+  const skill = skillSummary(ops)
+  const changes = flipDetails(ops, card).map(({ label, text }) => `${label}　${text}`)
+  if (!card) return changes.length ? `${skill}（${changes[0]}）` : skill
+  changes.push(...extensionDetails(ops, card).map(({ text }) => text))
   if (changes.length) return `${skill}。${changes.join('、')}`
   for (const { team, id, duration, extraStacks } of card.grants) {
     if (extraStacks) changes.push(`${statuses[id].name}は延長で${extraStackText(id, extraStacks)}`)
@@ -325,6 +355,17 @@ export type GlossaryEntry = { id: StatusId; text: string; amount?: string }
 /** Only direct grants have a known side and amount. Conditions and skills that consume or
  * double an existing effect use the general description. */
 export function skillGlossary(ops: Op[], actor: Team, card?: CardEffects): GlossaryEntry[] {
+  if (!card && ops.some((op) => op.do === 'flip')) {
+    return flipExample.map((id) => ({ id, text: statusText({ id, team: FOE }, actor) }))
+  }
+  if (card?.flips) {
+    const entries = new Map<StatusId, GlossaryEntry>()
+    for (const { team, changes } of card.flips) {
+      for (const { to: id } of changes)
+        entries.set(id, { id, text: statusText({ id, team }, actor) })
+    }
+    return [...entries.values()]
+  }
   // In the lineup the extender already lists the effects it can reach in this order.
   const listed = card ? ops.filter((op) => op.do !== 'extend') : ops
   return mentioned(listed).map((id) => {
@@ -374,6 +415,7 @@ export function eventText(event: BattleEvent, formNames: string[]): string {
     case 'resist':
       return `${sideNames[event.team]}は${statuses[event.by].name}で${statuses[event.status].name}を無効化`
     case 'note':
+      if (event.flip) return flipText(event.team, event.flip)
       return `${sideNames[event.team]}　${event.text}`
     case 'form':
       return `${formNames[event.form]}が出現`

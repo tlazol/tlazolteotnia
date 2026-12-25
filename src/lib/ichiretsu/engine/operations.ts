@@ -1,6 +1,6 @@
-import { extendableStacks, statusIndex as I, opposites, statuses } from '../statuses.ts'
+import { extendableStacks, statusIndex as I, opposites, statuses, statusIds } from '../statuses.ts'
 import { attack } from './attack.ts'
-import { type Condition, FOE, type Op, opposite, type Team } from './model.ts'
+import { type Condition, type FlipChange, FOE, type Op, opposite, type Team } from './model.ts'
 import type { BattleState } from './state.ts'
 import { BUFFS, DEBUFFS, isDebuff } from './status-set.ts'
 import { advanceStatuses } from './time.ts'
@@ -41,13 +41,17 @@ function transfer(state: BattleState, from: Team, list: readonly number[]) {
 
 function flip(state: BattleState, team: Team) {
   const { amounts } = state.status[team]
+  const changes: FlipChange[] | undefined = state.record && []
   for (const [a, b] of flips) {
-    const n = amounts[a]
-    if (!n && !amounts[b]) continue
-    state.set(team, a, amounts[b])
-    state.set(team, b, n)
+    const buff = amounts[a]
+    const debuff = amounts[b]
+    if (buff === debuff) continue
+    if (buff) changes?.push({ from: statusIds[a], to: statusIds[b], n: buff })
+    if (debuff) changes?.push({ from: statusIds[b], to: statusIds[a], n: debuff })
+    state.set(team, a, debuff)
+    state.set(team, b, buff)
   }
-  state.record?.say({ type: 'note', team, text: '対になるバフとデバフを入れ替え' })
+  if (changes) state.record?.flip(team, changes)
 }
 
 /** Interpret the same operations for skills, conditional branches and copied moves.

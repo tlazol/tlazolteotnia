@@ -1,7 +1,8 @@
-import { statusIndex as I, statusCount, statusIds } from '../statuses.ts'
+import { statusIndex as I, statusCount, statuses, statusIds } from '../statuses.ts'
 import {
   type ActionEffects,
   type BattleEvent,
+  type FlipChange,
   FOE,
   type Outcome,
   type ResolvedHit,
@@ -69,6 +70,18 @@ export class TurnRecord {
     const previous = extensions.find((item) => item.team === team && item.id === id)
     if (previous) previous.to = to
     else extensions.push({ team, id, from, to })
+  }
+
+  flip(team: Team, changes: FlipChange[]) {
+    if (this.action) {
+      this.action.flips ??= []
+      this.action.flips.push({ team, changes })
+    }
+    const [first] = changes
+    const text = first
+      ? `${statuses[first.from].name}→${statuses[first.to].name}${changes.length > 1 ? ' ほか' : ''}`
+      : '反転なし'
+    this.say({ type: 'note', team, text, flip: changes })
   }
 
   changeForm() {
