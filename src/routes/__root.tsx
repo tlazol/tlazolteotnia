@@ -9,6 +9,7 @@ import titleFonts from 'virtual:title-fonts'
 import { AppNotFound } from '#/components/error-page'
 import { getAnalyticsScripts } from '#/lib/analytics'
 import { getTextFontHead, initialTextFontsHref } from '#/lib/fonts'
+import { getIconLinks } from '#/lib/icons'
 import { getDocumentLang } from '#/lib/locale'
 import { siteName } from '#/lib/site'
 import { bodyClassName } from '#/lib/styles'
@@ -17,7 +18,8 @@ import stickersCss from '../stickers.css?url'
 
 export const Route = createRootRoute({
   head: ({ matches }) => {
-    const fonts = getTextFontHead(matches.at(-1)?.routeId)
+    const routeId = matches.at(-1)?.routeId
+    const fonts = getTextFontHead(routeId)
     return {
       meta: [
         { charSet: 'utf-8' },
@@ -26,9 +28,7 @@ export const Route = createRootRoute({
       links: [
         { rel: 'stylesheet', href: appCss },
         { rel: 'stylesheet', href: stickersCss },
-        { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
-        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+        ...getIconLinks(routeId),
         {
           rel: 'alternate',
           type: 'application/rss+xml',

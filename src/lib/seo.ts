@@ -29,6 +29,7 @@ const homeImageAlt = {
   ja: `${siteName} — 記事の住人がいる島`,
   en: `${siteName} — an island of blog posts`
 }
+const ichiretsuImageAlt = `${ichiretsuTitle} — 黒い太陽を背にした竜と、順番に並んで挑む7人の味方`
 const ogLocales = { ja: 'ja_JP', en: 'en_US' }
 
 const person = {
@@ -220,6 +221,9 @@ export function getIchiretsuHead() {
   })
   return {
     ...head,
-    meta: [...head.meta, ...getImageMeta(getAbsoluteUrl('/images/og-ichiretsu.png'), title)]
+    meta: [
+      ...head.meta,
+      ...getImageMeta(getAbsoluteUrl('/images/og-ichiretsu.png'), ichiretsuImageAlt)
+    ]
   }
 }

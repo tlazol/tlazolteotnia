@@ -212,8 +212,21 @@ OS の「視差効果を減らす」が有効なときは幕を出さない。
 ほかの場所に文を置くと、代わりの書体で表示される。
 ロゴは文字の輪郭を `logo.tsx` に持つ。
 
-OG 画像（`public/images/og-ichiretsu.png`）は、タイトル画面に敵を添えて撮った 1200×630 の絵。
-ロゴを変えたら作り直す。
+### OG 画像とアイコン
+
+| ファイル | 使う場所 |
+| --- | --- |
+| `public/images/og-ichiretsu.png`（1200×630） | リンクを共有したときの画像 |
+| `public/images/ichiretsu/favicon.ico`（16、32、48px） | ブラウザのタブ |
+| `public/images/ichiretsu/apple-touch-icon.png`（180px） | スマートフォンのホーム画面 |
+
+`scripts/ichiretsu-images.tsx` が、ゲームのロゴ、背景、竜、味方の絵を組み合わせて描く。
+どれかを変えたら `npm run ichiretsu:images` で描き直し、画像もコミットする。
+画像を手で直さない。
+
+先の展開を明かさないよう、敵は変身する前の姿で出し、味方の並びは面の答えと重ねない。
+
+アイコンは、ゲームのページだけサイトの TT マークと差し替える（`src/lib/icons.ts`）。
 
 ### CSS と寸法
 

@@ -28,6 +28,7 @@
     "residents": "tsx scripts/resident-designs.ts",
     "ichiretsu": "tsx scripts/ichiretsu-balance.ts",
     "ichiretsu:foes": "tsx scripts/ichiretsu-foes/bake.ts",
+    "ichiretsu:images": "tsx scripts/ichiretsu-images.tsx",
     "og": "tsx scripts/generate-og-images.tsx",
     "postog": "npm run residents",
     "og:check": "tsx scripts/generate-og-images.tsx --check",

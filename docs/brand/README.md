@@ -29,6 +29,7 @@
 
 - `public/favicon.ico`（16, 32, 48px）、`public/favicon.svg`、`public/apple-touch-icon.png`（180px）
 - `public/favicon.png`（512px）は RSS / Atom フィードのアイコン
+- `/app/ichiretsu` だけは専用のアイコンを出す（[OG 画像とアイコン](../ichiretsu.md#og-画像とアイコン)）
 - ヘッダーのタイトルロゴは `src/components/site-wordmark.tsx` にインライン SVG で持っている
 
 PNG は SVG を Chromium で描画して書き出した。形や色を変えるときは、SVG と `site-wordmark.tsx` を両方直してから PNG を書き出し直す。
