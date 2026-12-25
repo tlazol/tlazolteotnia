@@ -69,6 +69,10 @@
   align-content: flex-start;
   padding-top: calc(var(--rail) - var(--badge) * 0.585);
 }
+/* A line drawn after a drop must not make the row taller, or the cards would move. */
+.hi-line:not(:has([aria-expanded="true"])) .hi-effects[data-link] {
+  margin-bottom: calc(var(--badge) * 0.585 - var(--rail));
+}
 .hi-trail {
   --thickness: clamp(2px, var(--full) * 0.14, 0.4rem);
   position: absolute;
@@ -105,6 +109,8 @@
   aspect-ratio: 1.5;
   clip-path: polygon(0 0, 28% 0, 60% 50%, 28% 100%, 0 100%, 32% 50%, 0 0, 40% 0, 70% 0, 100% 50%, 70% 100%, 40% 100%, 72% 50%, 40% 0);
 }
+/* After a drop the card keeps its own icons, and the line starts from them instead. */
+[data-link="start"]:has(.hi-status-icon) .hi-trail::before { display: none }
 .hi-effects__extra {
   background: var(--ink);
   color: var(--tint);
@@ -135,7 +141,8 @@
   background: radial-gradient(circle, var(--bone) 16%, var(--tint) 20%);
 }
 .hi-impact + .hi-impact .hi-spark { left: auto; right: 13% }
-.hi-line:has([data-link]) .hi-card:not([aria-expanded="true"]) {
+/* Only an open card dims the rest. */
+.hi-line:has([aria-expanded="true"] [data-link]) .hi-card:not([aria-expanded="true"]) {
   .hi-grant { opacity: 0.72 }
   &:not(:has(.hi-effects[data-link] .hi-status-icon, .hi-spark), :hover, :focus-visible) .hi-card__face { filter: brightness(0.7) saturate(0.7) }
 }

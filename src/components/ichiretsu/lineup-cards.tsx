@@ -20,6 +20,7 @@ type CardsProps = Controls & {
   cards: LineupCard[]
   compactFrom: number
   selected?: ActionCard
+  placed?: string
   active?: ActionCard
   dragging?: string
   targetSlot?: number
@@ -32,6 +33,7 @@ export const LineupCards = memo(function LineupCards({
   cards,
   compactFrom,
   selected,
+  placed,
   active,
   dragging,
   targetSlot,
@@ -48,12 +50,14 @@ export const LineupCards = memo(function LineupCards({
   }, [active, lineRef])
 
   const path = useMemo(() => {
-    if (selected?.effects)
+    const source = selected ?? cards.find((card) => card.kind === 'ally' && card.unit.id === placed)
+    if (source && source.kind !== 'empty' && source.effects)
       return traceEffects(
-        selected.effects,
-        cards.map((card) => (card.kind === 'empty' ? undefined : card.effects))
+        source.effects,
+        cards.map((card) => (card.kind === 'empty' ? undefined : card.effects)),
+        !selected
       )
-  }, [selected, cards])
+  }, [selected, placed, cards])
 
   return (
     <ol

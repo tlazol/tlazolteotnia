@@ -23,6 +23,8 @@ type Editor = {
   selected?: string
   inspect: (selection: { kind: 'unit'; id: string } | null) => void
   change: (next: string[]) => void
+  /** The ally just put down, or nothing once another is picked up. */
+  place: (id?: string) => void
 }
 
 // Read slot positions after scrolling. Only keep scrolling while the list actually moved.
@@ -55,7 +57,8 @@ export function useLineupEdit({
   playing,
   selected,
   inspect,
-  change
+  change,
+  place
 }: Editor) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const press = useRef<Press | null>(null)
@@ -90,6 +93,7 @@ export function useLineupEdit({
           }
           dragged.current = true
           playTap('lift')
+          place()
           if (selected && selected !== id) inspect({ kind: 'unit', id })
         }
 
@@ -100,6 +104,7 @@ export function useLineupEdit({
           const { drop } = measureDrop(line, pointer, picking, false)
           playTap('drop')
           if (drop) change(reorder(order, slot, drop))
+          if (drop?.kind !== 'remove') place(id)
           return
         }
         const preview = () => {
@@ -134,10 +139,11 @@ export function useLineupEdit({
           if (index < 0 || index >= order.length) return
           playTap('drop')
           change(reorder(order, slot, { index, kind: 'swap' }))
+          place(id)
         }
       } satisfies ButtonHTMLAttributes<HTMLButtonElement>
     },
-    [order, lineRef, playing, picking, selected, inspect, change, clear]
+    [order, lineRef, playing, picking, selected, inspect, change, place, clear]
   )
 
   return { drag, controls }
