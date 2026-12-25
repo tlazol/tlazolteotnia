@@ -68,7 +68,7 @@ export function Flow({
     )
   }
 
-  function allyRow({ turn: at, unit, effects: card }: AllyCard) {
+  function allyRow({ turn: at, unit, effects: card, turnDamage }: AllyCard) {
     return (
       <li
         key={at}
@@ -89,10 +89,13 @@ export function Flow({
               {actionName(unit)}
             </b>
             {skillText(unit.ops)}
+            {turnDamage && (
+              <span className="hi-row__damage">このターンの敵へのダメージ　{turnDamage}</span>
+            )}
           </span>
           <Grants card={card} />
         </button>
-        {effectRow(card, '敵', card?.usedFoeDebuffs)}
+        {effectRow(card, '敵', card?.usedFoeStatuses)}
       </li>
     )
   }

@@ -35,14 +35,20 @@ function scaleText(scale: Scale, { own, foe }: Voice, multiple: boolean) {
   return `${basis[scale.by]}${multiple ? '、1回あたり' : ''}＋${scale.add}ダメージ`
 }
 
-// On a card the remaining count includes the current ally. A skill description
-// looks forward from the ally who grants the effect.
+// Only count people when it helps to see whose attacks get the boost.
+// A new defence already works against a counterattack this turn, while periodic
+// effects first trigger at the end of the next turn.
+function allyBuffTiming(id: StatusId) {
+  const { kind, decay, family } = statuses[id]
+  if (kind !== 'buff' || decay !== 'turn' || family === '仕掛け') return
+  if (id === 'rampart' || id === 'regen' || id === 'momentum') return 'periodic'
+  if (family === '守り' || id === 'stop' || id === 'berserk') return 'immediate'
+  return 'nextAllies'
+}
+
 export function remainingText(team: Team, id: StatusId, n: number) {
-  const status = statuses[id]
-  if (status.decay !== 'turn') return amountText(id, n)
-  return team === US && status.kind === 'buff' && status.family !== '仕掛け'
-    ? `残り${n}人分`
-    : `残り${n}ターン`
+  if (statuses[id].decay !== 'turn') return amountText(id, n)
+  return team === US && allyBuffTiming(id) === 'nextAllies' ? `残り${n}人分` : `残り${n}ターン`
 }
 
 function isAilment(id: StatusId) {
@@ -60,17 +66,19 @@ function grantText(recipient: string, id: StatusId, n: number) {
     return `${recipient}の${status.name}を${n}増やす`
   }
   if (id === 'bomb') return `${n}ターン後に爆発する爆弾を${recipient}に仕掛ける`
-  if (recipient === '味方' && status.kind === 'buff' && status.family !== '仕掛け') {
+  if (recipient === '味方') {
     if (id === 'charge' && n === 1) return `${status.text}になる`
-    if (status.decay === 'turn') {
+    const timing = allyBuffTiming(id)
+    if (timing === 'periodic' || timing === 'immediate') {
+      const duration =
+        timing === 'periodic' ? `次のターンから${n}ターン` : `このターンと次の${n}ターン`
+      return `味方全体に「${status.name}」をかける（${duration}）`
+    }
+    if (timing === 'nextAllies') {
       const next = `次の${n}人`
       if (id === 'might' || id === 'arcana') return `${next}は${status.text}になる`
       if (status.family === '属性') return `${next}が使う${status.text}する`
       if (id === 'truesight' || id === 'pierce') return `${next}の攻撃に「${status.name}」を付ける`
-      // Defences already apply if the enemy strikes right after this skill, and time is
-      // already stopped at the end of the turn.
-      if (status.family === '守り' || id === 'stop')
-        return `味方に「${status.name}」をかける（${next}まで）`
       return `${next}に「${status.name}」をかける`
     }
   }
@@ -125,7 +133,7 @@ function opText(op: Op, voice: Voice): string {
       return `${voice.foe}と${voice.own}のバフ・デバフをすべて入れ替える`
     case 'extend':
       return op.to === 'own'
-        ? `${voice.own}のバフを${op.n}${voice === ally ? '人分' : 'ターン'}延長する`
+        ? `${voice.own}のバフを${op.n}ターン延長する`
         : `${voice.foe}のデバフを${op.n}ターン延長する`
     case 'double':
       return `${voice[op.to]}の${op.statuses.map((id) => statuses[id].name).join('、')}を2倍にする（増加量は${op.statuses.length > 1 ? 'それぞれ' : ''}最大${op.most}）`

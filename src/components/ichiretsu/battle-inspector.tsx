@@ -91,15 +91,20 @@ export function Inspector({
         <FoeTurnDetail key={card.at} at={card.at} move={card.move} icons={icons} />
       ) : (
         <UnitDetail key={card.unit.id} unit={card.unit} icons={icons}>
-          {!!effects?.usedFoeDebuffs.length && (
-            <div className="hi-detail__debuffs hi-note">
-              技に影響する敵のデバフ
+          {!!effects?.usedFoeStatuses.length && (
+            <div className="hi-detail__foe-effects hi-note">
+              技に影響する敵の状態
               <EffectIcons
-                title="技に影響する敵のデバフ"
-                marks={effects.usedFoeDebuffs}
+                title="技に影響する敵の状態"
+                marks={effects.usedFoeStatuses}
                 onOpen={onOpenStatuses}
               />
             </div>
+          )}
+          {card.turnDamage && (
+            <p className="hi-detail__damage">
+              {card.turn}ターン目の敵へのダメージ　{card.turnDamage}
+            </p>
           )}
           {result?.log.map(
             (item, i) =>

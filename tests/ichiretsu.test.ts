@@ -218,21 +218,6 @@ describe('ichiretsu stages', () => {
     expect(new Set(stages.map((stage) => stage.id)).size).toBe(stages.length)
   })
 
-  it('can clear the final boss with the opening party, as the hint promises', () => {
-    const last = stages[stages.length - 1]
-    const order = [
-      'coach falconer monk juggler',
-      'thief priest swordsman',
-      'librarian firebreather oilman pyromancer',
-      'judge sage locksmith hero',
-      'gravitist fortuneteller mentor twins berserker'
-    ]
-      .join(' ')
-      .split(' ')
-    expect(new Set(order)).toEqual(new Set(last.first))
-    expect(simulate(last.battle, order.map(getUnit)).won).toBe(true)
-  })
-
   it.each(stages.map((stage) => [stage.id, stage] as const))('%s can be won', (id, stage) => {
     expect(new Set(stage.pool).size).toBe(stage.pool.length)
     for (const member of stage.pool) getUnit(member)

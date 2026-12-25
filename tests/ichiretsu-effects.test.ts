@@ -8,6 +8,7 @@ import { lineupEffects, ownStatuses, position } from '#/lib/ichiretsu/lineup-eff
 import { stages } from '#/lib/ichiretsu/stages'
 import { battleTimeline, lineupCards } from '#/lib/ichiretsu/timeline'
 import { gain, getUnit, hit, inflict } from '#/lib/ichiretsu/units'
+import solutions from './fixtures/ichiretsu-solutions.json'
 
 const target = { name: '的', art: 'slime', hp: 1000, acts: [] }
 const battle: Battle = { hp: 100, rounds: 1, forms: [target] }
@@ -162,7 +163,7 @@ describe('effects on order cards', () => {
     expect(card(7, 'final').marks).toContainEqual({ team: FOE, id: 'poison', n: 1, used: false })
     expect(card(3).grants.find(({ id }) => id === 'frog')?.through).toBe(position(3, FOE))
     expect(card(7).marks).toEqual([])
-    expect(card(7).usedFoeDebuffs).toEqual([
+    expect(card(7).usedFoeStatuses).toEqual([
       { team: FOE, id: 'poison', n: 2, used: true },
       { team: FOE, id: 'burn', n: 4, used: true },
       { team: FOE, id: 'bleed', n: 1, used: true },
@@ -174,7 +175,7 @@ describe('effects on order cards', () => {
     const card = line(['poisoner', 'gasman', 'ninja'])
     const burst = position(2, US)
     expect(card(1).grants[0]).toMatchObject({ through: burst, targets: [burst] })
-    expect(card(3).usedFoeDebuffs).toEqual([])
+    expect(card(3).usedFoeStatuses).toEqual([])
   })
 
   it('traces wet for its full duration and records which ally uses it', () => {
@@ -194,8 +195,8 @@ describe('effects on order cards', () => {
       { team: FOE, id: 'oil', n: 1, used: false }
     ])
     expect(card(3).marks).toEqual([])
-    expect(card(3).usedFoeDebuffs).toEqual([{ team: FOE, id: 'wet', n: 3, used: true }])
-    expect(card(5).usedFoeDebuffs).toEqual([])
+    expect(card(3).usedFoeStatuses).toEqual([{ team: FOE, id: 'wet', n: 3, used: true }])
+    expect(card(5).usedFoeStatuses).toEqual([])
     expect(card(4, FOE).marks.map(({ id }) => id)).toEqual(['wet', 'oil'])
     expect(card(6, FOE).marks.map(({ id }) => id)).toEqual(['oil'])
   })
@@ -338,6 +339,47 @@ describe('the whole battle in one list', () => {
       .map((row) => row.replace(/^[^>]*>|<[^>]*>/g, ''))
   }
   const strike = { name: '棒', wait: 2, magic: false, ops: [hit(8)] }
+
+  it('shows enemy evasion at first use on each affected ally, before and after the fight', () => {
+    const stage = stages.find((stage) => stage.id === '2-3')
+    if (!stage) throw new Error('Missing stage 2-3')
+    const { battle, first } = stage
+    for (const played of [false, true]) {
+      const [archer, berserker, juggler] = rows(battle, first, played)
+      expect(archer).not.toContain('敵の回避')
+      expect(berserker).toContain('[敵の回避 6回]')
+      expect(juggler).toContain('[敵の回避 5回]')
+    }
+    const { ally } = battleTimeline(battle, first).rounds[0][1]
+    expect(effectsText(ally.effects)).toContain('敵の回避')
+    expect(ally.effects?.marks).toEqual([])
+  })
+
+  it('keeps the bomb off the swordsman and reveals its damage only after fighting', () => {
+    const stage = stages.find((stage) => stage.id === '2-4')
+    if (!stage) throw new Error('Missing stage 2-4')
+    const { battle } = stage
+    const order = solutions['2-4']
+    const result = simulate(battle, order.map(getUnit), true)
+    const { ally } = battleTimeline(battle, order, result).rounds[0][4]
+    expect(ally.damage).toBe(60)
+    expect(rows(battle, order)[5]).not.toContain('爆弾160')
+    expect(rows(battle, order, true)[5]).toContain('直接攻撃60、爆弾160')
+  })
+
+  it('separates reflection, retaliation and poison from a direct attack', () => {
+    const act = { ...strike, wait: 1, ops: [hit(8, { element: 'ice' }), hit(4)] }
+    const fight = {
+      ...battle,
+      start: { reflect: 1, counter: 2 },
+      forms: [{ ...target, start: { poison: 3 }, acts: [act] }]
+    }
+    const order = ['warrior']
+    const result = simulate(fight, order.map(getUnit), true)
+    const { ally } = battleTimeline(fight, order, result).rounds[0][0]
+    expect(ally.damage).toBe(12)
+    expect(rows(fight, order, true)[0]).toContain('直接攻撃12、反射8、反撃2、毒3')
+  })
 
   it('puts enemy actions between the allies, with the effects at work on both sides', () => {
     const fight = { ...battle, forms: [{ ...target, start: { wet: 3 }, acts: [strike] }] }

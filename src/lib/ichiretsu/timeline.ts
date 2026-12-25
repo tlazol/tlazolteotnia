@@ -1,6 +1,15 @@
-import { type Battle, FOE, previewEffects, type Result, type StatusAmounts, US } from './engine.ts'
+import {
+  type Battle,
+  FOE,
+  previewEffects,
+  type Result,
+  type StatusAmounts,
+  type TurnLog,
+  US
+} from './engine.ts'
 import { type FoeTiming, type FoeTurn, foeTurns } from './lineup.ts'
 import { type CardEffects, lineupEffects, position } from './lineup-effects.ts'
+import { statuses } from './statuses.ts'
 import { getUnit, type Unit } from './units.ts'
 
 export type AllyCard = {
@@ -9,7 +18,9 @@ export type AllyCard = {
   slot: number
   unit: Unit
   effects?: CardEffects
+  /** Direct hits across all rounds. Status damage belongs to a turn, not to this unit. */
   damage: number
+  turnDamage?: string
 }
 export type FoeCard = {
   kind: 'foe'
@@ -23,6 +34,28 @@ export type ActionCard = AllyCard | FoeCard
 type Turn = { ally: AllyCard; foe?: FoeCard; final?: FoeCard }
 export type Timeline = ReturnType<typeof battleTimeline>
 
+function enemyDamage({ events }: TurnLog) {
+  let direct = 0
+  let foeActing = false
+  const amounts = new Map<string, number>()
+  for (const event of events) {
+    if (event.type === 'act') foeActing = event.team === FOE
+    if ((event.type !== 'hit' && event.type !== 'hurt') || event.team !== FOE || !event.amount)
+      continue
+    let cause: string
+    if (event.type === 'hurt') cause = event.by === 'pay' ? 'HP消費' : statuses[event.by].name
+    else if (event.result === 'reflected') cause = statuses.reflect.name
+    else if (foeActing) cause = '敵の自傷'
+    else {
+      cause = '直接攻撃'
+      direct += event.amount
+    }
+    amounts.set(cause, (amounts.get(cause) ?? 0) + event.amount)
+  }
+  const detail = Array.from(amounts, ([label, amount]) => label + amount).join('、')
+  return { direct, detail }
+}
+
 /** The lineup and the full battle list must agree on delays, form changes
  * and the two different enemy moves possible on the very last turn. */
 export function battleTimeline(battle: Battle, order: readonly string[], result?: Result) {
@@ -31,14 +64,11 @@ export function battleTimeline(battle: Battle, order: readonly string[], result?
   const moves = foeTurns(battle, log.length, log)
   const effects = lineupEffects(log)
   const damage = units.map(() => 0)
-  if (result) {
-    for (const { slot, events } of log) {
-      for (const event of events) {
-        if ((event.type === 'hit' || event.type === 'hurt') && event.team === FOE)
-          damage[slot] += event.amount
-      }
-    }
-  }
+  const breakdown = result?.log.map((turn) => {
+    const { direct, detail } = enemyDamage(turn)
+    damage[turn.slot] += direct
+    return detail
+  })
 
   function enemy(at: FoeTiming): FoeCard | undefined {
     const move = moves.get(at)
@@ -65,7 +95,8 @@ export function battleTimeline(battle: Battle, order: readonly string[], result?
           unit,
           slot,
           effects: effects[position(turn, US)],
-          damage: damage[slot]
+          damage: damage[slot],
+          turnDamage: breakdown?.[turn - 1]
         },
         foe: enemy(turn),
         final: turn === final?.turn ? final : undefined

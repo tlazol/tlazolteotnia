@@ -8,11 +8,11 @@ type EffectRange = Status & { through: number; targets: number[] }
 export type CardEffects = {
   index: number
   marks: Mark[]
-  usedFoeDebuffs: Mark[]
+  usedFoeStatuses: Mark[]
   grants: EffectRange[]
 }
 
-// Enemy buffs belong under their holder, outside grant flags and range lines.
+// Enemy buffs stay under their holder in the lineup. Details and Flow also show their use.
 export const isEnemyBuff = (team: Team, id: StatusId) =>
   team === FOE && statuses[id].kind === 'buff'
 
@@ -75,7 +75,7 @@ function cardEffects(
   { before, used, given }: ActionEffects
 ): CardEffects {
   const marks: Mark[] = []
-  const usedFoeDebuffs: Mark[] = []
+  const usedFoeStatuses: Mark[] = []
   const grants: EffectRange[] = []
 
   for (const id of statusIds) {
@@ -84,8 +84,7 @@ function cardEffects(
       marks.push({ team: actor, id, n, used: !!used[actor][id] })
 
     const applied = used[FOE][id]
-    if (actor === US && applied && statuses[id].kind === 'debuff')
-      usedFoeDebuffs.push({ team: FOE, id, n: applied, used: true })
+    if (actor === US && applied) usedFoeStatuses.push({ team: FOE, id, n: applied, used: true })
 
     for (const team of [US, FOE] as const) {
       if (!given[team][id] || isEnemyBuff(team, id)) continue
@@ -95,7 +94,7 @@ function cardEffects(
   }
   // Keep effects which actually apply visible first on narrow cards.
   marks.sort((a, b) => Number(b.used) - Number(a.used))
-  return { index, marks, usedFoeDebuffs, grants }
+  return { index, marks, usedFoeStatuses, grants }
 }
 
 export function lineupEffects(log: readonly TurnLog[]) {

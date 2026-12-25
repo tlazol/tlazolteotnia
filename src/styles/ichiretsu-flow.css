@@ -59,6 +59,7 @@
 .hi-row .hi-sprite { width: 7.8rem }
 .hi-row > span:not(.hi-grant, .hi-bust) { flex: 1; min-width: 0; padding: 0.9rem 0 1.1rem; font-size: 1.3rem; line-height: 1.5; color: #d3cdc6; text-wrap: pretty }
 .hi-row b { display: block; font: 2rem/1.35 var(--display); color: var(--bone) }
+.hi-row__damage { display: block; margin-top: 0.5rem; color: var(--bone); font-weight: 700 }
 .hi-row__turn { margin-right: 0.25em; font: 1.25em/1 var(--number); color: var(--role) }
 .hi-flow .is-foe .hi-row > span:not(.hi-grant, .hi-bust) { color: #ffd9cf }
 .hi-flow [data-blocked] b { text-decoration: line-through }

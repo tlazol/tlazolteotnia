@@ -282,9 +282,10 @@
 .hi-inspector .hi-status-name { font-size: 1.6rem }
 .hi-inspector .hi-glossary :is(dt, dd, .hi-status-name) { display: inline }
 .hi-inspector .hi-glossary :is(small, dd) { margin-left: 0.7em }
-.hi-detail__debuffs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1.2rem }
+.hi-detail__foe-effects { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1.2rem }
 .hi-effect { --badge: 2.6rem }
 .hi-detail > .hi-tool { margin: 1rem 0 0 -1.2rem }
+.hi-detail__damage { margin-top: 1rem; font-size: 1.4rem; font-weight: 700; line-height: 1.6 }
 
 /* The party's sheet */
 .hi .hi-draft { grid-template: "top" auto "tabs" auto "guide" auto "list" minmax(0, 1fr) "foot" auto / minmax(0, 1fr) }

@@ -137,16 +137,27 @@ describe('ichiretsu descriptions', () => {
   it('tells a skill from its user and distinguishes turns, uses and strength', () => {
     const ops = [heal(6), gain('guard', 3), gain('evade', 2), inflict('poison', 5)]
     expect(skillText(ops)).toBe(
-      '味方のHPを6回復する。味方に「守備アップ」をかける（次の3人まで）。味方に「回避」を2回分付与する。敵に毒5を付与'
+      '味方のHPを6回復する。味方全体に「守備アップ」をかける（このターンと次の3ターン）。味方に「回避」を2回分付与する。敵に毒5を付与'
     )
     expect(enemyActText(ops)).toBe(
       '自分のHPを6回復する。自分に3ターンの「守備アップ」をかける。自分に「回避」を2回分付与する。相手に毒5を付与'
     )
   })
 
-  it('counts the next allies for boosts and the next attack for charge', () => {
+  it('distinguishes immediate party protection from effects that start ticking next turn', () => {
+    expect(skill('knight')).toBe(
+      '6ダメージ（物理）。味方全体に「守備アップ」をかける（このターンと次の3ターン）'
+    )
+    expect(skill('architect')).toBe('味方全体に「城壁」をかける（次のターンから5ターン）')
+    expect(skill('friar')).toContain('味方全体に「再生」をかける（次のターンから5ターン）')
+    expect(skill('bannerman')).toBe('味方全体に「高揚」をかける（次のターンから5ターン）')
+    expect(skill('clockmaker')).toBe('味方全体に「時止め」をかける（このターンと次の3ターン）')
+    expect(skill('beastmaster')).toBe('味方全体に「狂化」をかける（このターンと次の3ターン）')
+    expect(skill('bard')).toBe('味方のバフを2ターン延長する')
+  })
+
+  it('counts the next allies for attack boosts and the next attack for charge', () => {
     expect(skill('priest')).toBe('次の3人は物理攻撃のダメージが2倍になる')
-    expect(skill('clockmaker')).toBe('味方に「時止め」をかける（次の3人まで）')
     expect(skill('falconer')).toBe('5ダメージ（物理・必中）。次の4人の攻撃に「必中」を付ける')
     expect(skill('mentor')).toBe('次の攻撃のダメージが3倍になる')
     expect(skill('hydromancer')).toBe('味方のHPを6回復する。敵に4ターンの「水ぬれ」をかける')
@@ -156,6 +167,9 @@ describe('ichiretsu descriptions', () => {
 
   it('includes the current ally in remaining counts and preserves uses and stacks', () => {
     expect(remainingText(US, 'might', 1)).toBe('残り1人分')
+    expect(remainingText(US, 'guard', 3)).toBe('残り3ターン')
+    expect(remainingText(US, 'rampart', 5)).toBe('残り5ターン')
+    expect(remainingText(US, 'ward', 4)).toBe('残り4ターン')
     expect(remainingText(FOE, 'might', 3)).toBe('残り3ターン')
     expect(remainingText(FOE, 'wet', 2)).toBe('残り2ターン')
     expect(remainingText(US, 'charge', 1)).toBe('1回')

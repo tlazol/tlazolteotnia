@@ -16,10 +16,12 @@ import {
   shuffled,
   skills
 } from './ichiretsu-lab.ts'
+import { checkLesson } from './ichiretsu-lessons.ts'
+import { firstMoves, winningStrategies } from './ichiretsu-strategies.ts'
 
 // npm run ichiretsu -- [stage ids…] [--write]
-// Reports how hard each stage is. With --write, also saves the shortest line found:
-// the tests replay it and check its length.
+// Report difficulty and verify a winning example of the stage's lesson.
+// --write saves the shortest line found only if every requested stage passes.
 
 const solutionsFile = 'tests/fixtures/ichiretsu-solutions.json'
 const bestFile = 'src/lib/ichiretsu/best-turns.json'
@@ -43,6 +45,7 @@ function naiveWins(stage: Stage, random: () => number) {
 
 function study(stage: Stage, old?: string[]) {
   const random = randomFrom(11)
+  const examples: string[][] = []
   let best: string[] = stage.first
   let top = 0
   let share: number
@@ -64,14 +67,20 @@ function study(stage: Stage, old?: string[]) {
     for (let i = 0; i < runs; i++) {
       const steps = stage.pick < 10 ? 12_000 : stage.pick < 16 ? 40_000 : 90_000
       const found = anneal(stage.battle, stage.pool, stage.pick, steps, random)
+      if (found.score > 1) examples.push(found.order)
       if (found.score > top) {
         top = found.score
         best = found.order
       }
     }
     let wins = 0
-    for (let i = 0; i < 40_000; i++)
-      if (score(stage.battle, skills(shuffled(stage.pool, stage.pick, random))) > 1) wins++
+    for (let i = 0; i < 40_000; i++) {
+      const order = shuffled(stage.pool, stage.pick, random)
+      if (score(stage.battle, skills(order)) > 1) {
+        wins++
+        examples.push(order)
+      }
+    }
     share = wins / 40_000
   }
   // A previously discovered line can beat this run's heuristic search. Recheck both
@@ -88,6 +97,12 @@ function study(stage: Stage, old?: string[]) {
   const result = simulate(stage.battle, skills(best))
   const tries = median(Array.from({ length: 25 }, () => climberTries(stage, 10_000, random)))
   const firstWins = score(stage.battle, skills(stage.first)) > 1
+  const lesson = checkLesson(stage, best)
+  if (lesson.order) examples.push(lesson.order)
+  if (result.won) examples.push(best)
+  const moves = firstMoves(stage)
+  const { exact, recruits, variants } = winningStrategies(stage, examples)
+  const names = (order: string[]) => order.map((id) => getUnit(id).name).join('→')
   const report = [
     stage.id,
     stage.name.padEnd(9, '　'),
@@ -95,10 +110,17 @@ function study(stage: Stage, old?: string[]) {
     `でたらめ${(share * 100).toFixed(2)}%`,
     `素朴${(naiveWins(stage, random) * 100).toFixed(1)}%`,
     `試行${tries >= 10_000 ? '10000+' : tries}`,
+    `初手改善${moves.better}/${moves.total}`,
+    variants ? `交代${recruits}人${exact || recruits === 0 ? '' : '以下'}` : '交代数不明',
+    `効果の組み合わせ${variants}種${exact ? '（全探索）' : '（検出分）'}`,
+    `学習目標${lesson.met ? 'の勝ち筋あり' : '未確認'}「${lesson.goal}」`,
     firstWins ? '最初の列で勝ってしまう' : '',
-    best.map((id) => getUnit(id).name).join('→')
-  ].join('  ')
-  return { valid: result.won && !firstWins, order: best, report }
+    result.won ? `探索解　${names(best)}` : '',
+    lesson.order && lesson.order !== best ? `目標の別解　${names(lesson.order)}` : ''
+  ]
+    .filter(Boolean)
+    .join('  ')
+  return { valid: result.won && !firstWins && lesson.met, order: best, report }
 }
 
 // Each stage has its own random seed, so the number of workers never affects results.

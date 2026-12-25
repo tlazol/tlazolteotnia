@@ -141,11 +141,10 @@ const LineupTools = memo(function LineupTools({
             ))}
           </div>
         )}
-        {state.phase === 'done' && state.result.dealt > 0 && (
-          <span className="hi-damage-key">
-            敵へのダメージ{stage.battle.rounds > 1 && '（全周合計）'}
-          </span>
-        )}
+        {state.phase === 'done' &&
+          model.cards.some((card) => card.kind === 'ally' && card.damage) && (
+            <span className="hi-damage-key">直接攻撃{stage.battle.rounds > 1 && '（全周）'}</span>
+          )}
         {!order.length && (
           <p className="hi-linebar__empty">「編成」か「＋」で味方を追加してください。</p>
         )}
@@ -156,6 +155,11 @@ const LineupTools = memo(function LineupTools({
             {state.phase === 'done' && (
               <button type="button" className="hi-tool" onClick={() => setPanel('result')}>
                 <Icon name="record" /> 結果
+              </button>
+            )}
+            {state.phase === 'plan' && state.previous && (
+              <button type="button" className="hi-tool" onClick={() => setPanel('compare')}>
+                <Icon name="record" /> 前回
               </button>
             )}
             <button
@@ -318,7 +322,7 @@ const Cards = memo(function Cards({
           className="hi-card"
           {...cardState(card, spent)}
           style={{ '--role': roles[member.role].color } as React.CSSProperties}
-          aria-label={`${at}番目 ${actionName(member)}。${skillText(member.ops)}${effectsText(action)}${dealt ? `。敵に合計${dealt}ダメージ` : ''}`}
+          aria-label={`${at}番目 ${actionName(member)}。${skillText(member.ops)}${effectsText(action)}${dealt ? `。直接攻撃で敵に合計${dealt}ダメージ` : ''}${card.turnDamage ? `。このターンの内訳は${card.turnDamage}` : ''}`}
           {...controls(i)}
         >
           <span className="hi-card__face">

@@ -27,7 +27,7 @@ export function markLabel(mark: StatusValue) {
 
 export function effectsText(card?: CardEffects) {
   if (!card) return ''
-  const marks = card.marks.concat(card.usedFoeDebuffs)
+  const marks = card.marks.concat(card.usedFoeStatuses)
   return marks.length ? `。${marks.map(label).join('、')}` : ''
 }
 

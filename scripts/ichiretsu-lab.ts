@@ -14,10 +14,10 @@ export function randomFrom(seed: number) {
   }
 }
 
-export function permutations<T>(items: T[], visit: (order: T[]) => void) {
+export function permutations<T>(items: T[], visit: (order: T[]) => void, size = items.length) {
   const a = [...items]
   const go = (n: number) => {
-    if (n === a.length) return visit(a)
+    if (n === size) return visit(n === a.length ? a : a.slice(0, n))
     for (let i = n; i < a.length; i++) {
       ;[a[n], a[i]] = [a[i], a[n]]
       go(n + 1)

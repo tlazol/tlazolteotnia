@@ -1,11 +1,20 @@
 import { useEffect, useState } from 'react'
+import { defeatCause } from '#/lib/ichiretsu/defeat'
 import type { Result } from '#/lib/ichiretsu/engine'
-import type { FoeTurn } from '#/lib/ichiretsu/lineup'
 import { encodeLine, stageProgress } from '#/lib/ichiretsu/save'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import { Icon } from './icon'
 import type { BattleProps } from './use-battle'
 import { Modal, Window } from './windows'
+
+function CompareButton({ compare }: { compare?: () => void }) {
+  if (!compare) return null
+  return (
+    <button type="button" className="hi-tool" onClick={compare}>
+      <Icon name="compare" /> 前回と比較
+    </button>
+  )
+}
 
 export function Victory({
   stage,
@@ -14,11 +23,13 @@ export function Victory({
   go,
   leave,
   close,
+  compare,
   turns,
   record
 }: Pick<BattleProps, 'stage' | 'save' | 'go' | 'leave'> & {
   order: string[]
   turns: number
+  compare?: () => void
   record: boolean
   close: () => void
 }) {
@@ -58,6 +69,7 @@ export function Victory({
           </p>
         </div>
         <div className="hi-commands">
+          <CompareButton compare={compare} />
           <button type="button" className="hi-tool" onClick={share} aria-live="polite">
             <Icon name={copied ? 'check' : 'link'} />
             {copied ? 'コピーしました' : 'リンクをコピー'}
@@ -101,29 +113,26 @@ export function Victory({
 export function Defeat({
   stage,
   result,
-  finalMove,
+  left,
+  compare,
   close,
   openRecord,
   openHint
 }: {
   stage: Stage
   result: Result
-  finalMove?: FoeTurn
+  left: number
+  compare?: () => void
   close: () => void
   openRecord: () => void
   openHint: () => void
 }) {
   const whole = stage.battle.forms.reduce((sum, form) => sum + form.hp, 0)
-  const left = Math.round(whole * (1 - result.progress))
   return (
     <Modal title="敗北" close={close} className="hi-result is-lost">
       <h2>敗北</h2>
       <div className="hi-result__score">
-        <p className="hi-result__cause">
-          {finalMove
-            ? `${finalMove.form.name}の「${finalMove.act.name}」で味方が全滅した。`
-            : `${result.turns}ターン目に味方のHPが0になった。`}
-        </p>
+        <p className="hi-result__cause">{defeatCause(result)}</p>
         <p className="hi-result__left">
           敵の残りHP{stage.battle.forms.length > 1 && '（全形態）'}
           <span>
@@ -135,6 +144,7 @@ export function Defeat({
         </div>
       </div>
       <div className="hi-commands">
+        <CompareButton compare={compare} />
         <button type="button" className="hi-tool" onClick={openRecord}>
           <Icon name="record" /> 戦闘記録
         </button>

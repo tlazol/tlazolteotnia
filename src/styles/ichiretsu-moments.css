@@ -102,6 +102,54 @@
 .hi-result__left b { font-size: 3.2em; line-height: 0.8; color: var(--bone) }
 .hi-result .hi-hp__track { height: clamp(1rem, 1.9cqh, 1.8rem) }
 
+/* Compare slots, keeping the two outcomes visible while the list scrolls. */
+.hi-compare__body {
+  align-self: start;
+  width: min(72rem, 94cqw);
+  max-height: calc(100% - var(--below) - var(--go-h) - 2rem);
+  margin: 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+  scrollbar-width: thin;
+  text-shadow: var(--shade);
+}
+.hi-compare__summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding-block: 1.2rem;
+  background: #0b0a0ff2;
+  border-bottom: 2px solid var(--corona);
+}
+.hi-compare h3 { font: clamp(2rem, 3.4cqh, 3rem)/1.2 var(--display) }
+.hi-compare small { display: block; margin-top: 0.6rem; font: 600 clamp(1.25rem, 2cqh, 1.6rem)/1.5 sans-serif; text-wrap: balance }
+.hi-compare p { grid-column: 1 / -1; margin-top: 1rem; font: 1.8rem/1.4 var(--display) }
+.hi-compare li {
+  display: grid;
+  grid-template-columns: 1fr 3rem 1fr;
+  align-items: center;
+  padding-block: 0.4rem;
+  color: var(--dust);
+  font: clamp(1.55rem, 2.6cqh, 2.2rem)/1.2 var(--display);
+}
+.hi-compare li > span { display: flex; align-items: center; justify-content: center; gap: 0.6rem }
+.hi-compare li b { font: 2.4rem/1 var(--number) }
+.hi-compare .hi-sprite { width: 4rem }
+.hi-compare li[data-changed] { background: #0b0a0fd9; color: var(--bone) }
+.hi-compare li[data-changed] b { color: var(--fire) }
+.hi .hi-compare .hi-go { font-size: min(2.1rem, calc(var(--go-w) / 10)); letter-spacing: 0.04em }
+
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .hi-result .hi-commands:has(> :nth-child(3)) { grid-template-columns: auto auto }
+  .hi-result .hi-commands > :last-child:nth-child(odd) { grid-column: 2 }
+  .hi-result__score { top: 6cqh }
+  .hi-result__turns { font-size: 5cqh }
+  .hi-dawn { margin-bottom: 1cqh; font-size: 1.5rem }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .hi-result h2::before { animation: hi-slab-in 0.4s var(--swift) backwards }
   .hi-result h2 { animation: hi-stamp 0.42s 0.1s var(--swift) backwards }
