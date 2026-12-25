@@ -13,7 +13,15 @@ import {
   statusText,
   turnLines
 } from '#/lib/ichiretsu/describe'
-import { FOE, previewEffects, type StatusAmounts, simulate, US } from '#/lib/ichiretsu/engine'
+import {
+  type Condition,
+  FOE,
+  type Op,
+  previewEffects,
+  type StatusAmounts,
+  simulate,
+  US
+} from '#/lib/ichiretsu/engine'
 import { lineupEffects, position } from '#/lib/ichiretsu/lineup-effects'
 import { stages } from '#/lib/ichiretsu/stages'
 import { opposites, statuses } from '#/lib/ichiretsu/statuses'
@@ -21,6 +29,12 @@ import { gain, getUnit, heal, hit, inflict } from '#/lib/ichiretsu/units'
 
 describe('ichiretsu descriptions', () => {
   const skill = (id: string) => skillText(getUnit(id).ops)
+  const branch = (when: Condition, then: Op[], otherwise: Op[]): Op => ({
+    do: 'if',
+    when,
+    then,
+    else: otherwise
+  })
 
   it('names each debuff and its amount in the order applied', () => {
     expect(skill('armorsmith')).toBe('敵に鎧くだき4のデバフを付与')
@@ -190,6 +204,38 @@ describe('ichiretsu descriptions', () => {
       'pierce',
       'truesight'
     ])
+  })
+
+  it('keeps first mention order but only takes amounts and sides from unconditional grants', () => {
+    const conditional = branch(
+      { is: 'has', on: 'foe', any: ['leech', 'poison'] },
+      [inflict('leech', 4)],
+      [inflict('sleep', 2)]
+    )
+    expect(skillGlossary([conditional], US)).toEqual([
+      { id: 'leech', text: statuses.leech.text },
+      { id: 'poison', text: statuses.poison.text },
+      { id: 'sleep', text: statuses.sleep.text }
+    ])
+    const ops = [conditional, inflict('leech', 3), inflict('leech', 1)]
+    expect(mentioned(ops)).toEqual(['leech', 'poison', 'sleep'])
+    expect(skillGlossary(ops, US)[0]).toEqual({
+      id: 'leech',
+      text: '毎ターン、6ダメージを受け、味方のHPが6回復する',
+      amount: '3ターン'
+    })
+  })
+
+  it('keeps modifiers that apply to only one conditional attack', () => {
+    const conditional = branch(
+      { is: 'hpFull', on: 'foe' },
+      [hit(9, { element: 'fire', pierce: true })],
+      [hit(5, { element: 'fire' })]
+    )
+    expect(enemyActText([conditional])).toBe(
+      '相手のHPが最大なら、9ダメージ（炎・貫通）。それ以外は5ダメージ（炎）'
+    )
+    expect(mentioned([conditional])).toEqual(['pierce'])
   })
 
   it('groups identical hits without losing their order or the final partial hit', () => {

@@ -2,9 +2,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Flow } from '#/components/ichiretsu/flow'
-import { CardContents, effectsText } from '#/components/ichiretsu/lineup-effects'
+import { CardContents, effectsText, traceEffects } from '#/components/ichiretsu/lineup-effects'
 import { UnitDetail } from '#/components/ichiretsu/parts'
-import { type Battle, FOE, previewEffects, simulate, US } from '#/lib/ichiretsu/engine'
+import { type Battle, FOE, type Op, previewEffects, simulate, US } from '#/lib/ichiretsu/engine'
 import {
   type CardEffects,
   lineupEffects,
@@ -99,9 +99,25 @@ describe('effects on order cards', () => {
     return (at: number, actor: 0 | 1 | 'final' = US) => cards[position(at, actor)]
   }
 
-  function trace(selected: CardEffects, card: CardEffects) {
-    return renderToStaticMarkup(createElement(CardContents, { card, selected }))
+  function trace(selected: CardEffects, card: CardEffects, ops?: Op[]) {
+    const link = traceEffects(selected, [card])?.links[0]
+    return renderToStaticMarkup(createElement(CardContents, { card, trace: link, ops }))
   }
+
+  it('orders simultaneous grants by the glossary and puts applied marks first', () => {
+    const buffs = { magic: false, ops: [gain('strength', 1), gain('arcana', 1), gain('might', 1)] }
+    const cards = lineupEffects(previewEffects(battle, [buffs, getUnit('warrior')]))
+    expect(cards[position(1, US)].grants.map(({ id }) => id)).toEqual([
+      'might',
+      'arcana',
+      'strength'
+    ])
+    expect(cards[position(2, US)].marks.map(({ id, used }) => [id, used])).toEqual([
+      ['might', true],
+      ['strength', true],
+      ['arcana', false]
+    ])
+  })
 
   it('draws might over three turns, but charge only on the first attack', () => {
     const card = line(['priest', 'mentor', 'wizard', 'swordsman', 'warrior'])
@@ -397,9 +413,7 @@ describe('effects on order cards', () => {
     })
     const enemy = card(1, FOE)
     for (const selected of [enemy, card(1)]) {
-      const strip = renderToStaticMarkup(
-        createElement(CardContents, { card: enemy, selected, ops: act.ops })
-      )
+      const strip = trace(selected, enemy, act.ops)
       expect(strip).toContain(selected === enemy ? 'data-link="start"' : 'data-link="mid"')
       expect(strip.match(/data-kind="buff"/g)).toHaveLength(5)
       expect(strip).toContain('--abreast:5')

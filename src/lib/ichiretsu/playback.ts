@@ -1,5 +1,5 @@
 import { type Battle, type BattleEvent, type Result, type Snapshot, US } from './engine.ts'
-import type { BattleScene } from './scene.client.ts'
+import type { BattleScene, Speed } from './scene.client.ts'
 
 export type Hud = Pick<Snapshot, 'hp' | 'statuses' | 'form'>
 export type Frame = { hud: Hud; turn: number; actor: 'ally' | 'foe' | 'final' }
@@ -36,7 +36,7 @@ type Scene = Pick<
 >
 type Playback = {
   scene: Scene | null
-  speed: { value: number }
+  speed: Speed
   display: (frame: Frame) => void
   cue: (event: BattleEvent, chain: number) => void
   record: () => void
@@ -55,7 +55,21 @@ export function playBattle(battle: Battle, result: Result, playback: Playback) {
   const artOf = (form: number) => battle.forms[form].art
   let state: 'playing' | 'finishing' | 'skipping' | 'closed' = 'playing'
   let cheered = false
-  let frame: Frame = { hud: opening(battle), turn: 1, actor: 'ally' }
+  let resume: (() => void) | undefined
+
+  // The WebGL clock releases interrupted animations on reset. With no renderer,
+  // release the equivalent wait immediately on skip or navigation.
+  function waitForNextEvent() {
+    return new Promise<void>((resolve) => {
+      const next = () => {
+        clearTimeout(timer)
+        resume = undefined
+        resolve()
+      }
+      const timer = setTimeout(next, 120 / speed.value)
+      resume = next
+    })
+  }
 
   async function finish(skipped: boolean) {
     const first = state === 'playing'
@@ -63,6 +77,7 @@ export function playBattle(battle: Battle, result: Result, playback: Playback) {
     const ending = skipped ? 'skipping' : 'finishing'
     state = ending
     if (skipped) {
+      resume?.()
       scene?.reset()
       // The last form can still be loading. Highlight the last actual action
       // while we wait, regardless of which card was active at the skip.
@@ -89,9 +104,10 @@ export function playBattle(battle: Battle, result: Result, playback: Playback) {
     void scene?.setFoe(artOf(0))
     scene?.reset()
     scene?.begin(battle)
+    let hud = opening(battle)
     for (const [i, { slot, events, after }] of log.entries()) {
       if (state !== 'playing') return
-      frame = { hud: frame.hud, turn: i + 1, actor: 'ally' }
+      let frame: Frame = { hud, turn: i + 1, actor: 'ally' }
       display(frame)
       if (slot === 0 && i) scene?.newRound()
       scene?.startTurn(won && i === log.length - 1)
@@ -110,12 +126,12 @@ export function playBattle(battle: Battle, result: Result, playback: Playback) {
         if (scene) await scene.show(event, artOf, land, events[j + 1])
         else {
           land()
-          await new Promise((resolve) => setTimeout(resolve, 120 / speed.value))
+          await waitForNextEvent()
         }
       }
       if (state !== 'playing') return
-      frame = { ...frame, hud: after }
-      display(frame)
+      hud = after
+      display({ ...frame, hud })
       await scene?.endTurn(slot, after)
     }
     await finish(false)
@@ -126,6 +142,7 @@ export function playBattle(battle: Battle, result: Result, playback: Playback) {
     skip: () => finish(true),
     cancel() {
       state = 'closed'
+      resume?.()
     }
   }
 }

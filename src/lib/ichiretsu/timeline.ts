@@ -7,7 +7,7 @@ import {
   type TurnLog,
   US
 } from './engine.ts'
-import { type FoeTiming, type FoeTurn, foeTurns } from './lineup.ts'
+import { type FoeTiming, type FoeTurn, foeTurns } from './foe-turns.ts'
 import { type CardEffects, lineupEffects, position } from './lineup-effects.ts'
 import { statuses } from './statuses.ts'
 import { getUnit, type Unit } from './units.ts'
@@ -103,7 +103,7 @@ export function battleTimeline(battle: Battle, order: readonly string[], result?
       }
     })
   )
-  return { rounds, final, result }
+  return { units, rounds, final, result }
 }
 
 export type LineupCard = ActionCard | { kind: 'empty'; slot: number }

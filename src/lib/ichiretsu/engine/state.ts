@@ -58,7 +58,7 @@ export class BattleState {
   }
 
   scheduledMove() {
-    return this.schedule.advance(this.status[FOE].amounts[I.stop] > 0)
+    return this.schedule.advance(this.status[FOE].get(I.stop) > 0)
   }
 
   maxHp(team: Team) {
@@ -66,42 +66,38 @@ export class BattleState {
   }
 
   /** Record use only when a status actually contributes, not when it is inspected or moved. */
-  active(team: Team, i: number) {
-    const n = this.status[team].amounts[i]
+  use(team: Team, i: number) {
+    const n = this.status[team].get(i)
     if (n) this.record?.use(team, i, n)
     return n
   }
 
-  spend(team: Team, i: number) {
-    if (!this.active(team, i)) return false
-    this.status[team].amounts[i]--
-    return true
+  /** Return the amount before consumption. Bleeding deals that much damage. */
+  spend(team: Team, i: number, amount: number | 'all' = 1) {
+    const n = this.use(team, i)
+    if (n) this.status[team].reduce(i, amount === 'all' ? n : amount)
+    return n
   }
 
   count(team: Team, list: readonly number[]) {
     let n = 0
-    const { amounts } = this.status[team]
-    for (const i of list) {
-      if (!amounts[i]) continue
-      this.record?.use(team, i, amounts[i])
-      n++
-    }
+    for (const i of list) if (this.use(team, i)) n++
     return n
   }
 
   set(team: Team, i: number, n: number) {
     const side = this.status[team]
-    const previous = side.amounts[i]
+    const previous = side.get(i)
     const value = side.set(i, n)
     if (value > previous) this.record?.grant(team, i, value)
+    return value
   }
 
   /** Adjust an existing status without reapplying resistance or first-turn protection. */
   adjust(team: Team, i: number, delta: number, by?: StatusId) {
-    const { amounts } = this.status[team]
-    this.set(team, i, amounts[i] + delta)
-    if (by) this.record?.say({ type: 'status', team, status: statusIds[i], by, n: amounts[i] })
-    else this.record?.say({ type: 'status', team, status: statusIds[i], n: amounts[i] })
+    const n = this.set(team, i, this.status[team].get(i) + delta)
+    this.record?.say({ type: 'status', team, status: statusIds[i], ...(by && { by }), n })
+    return n
   }
 
   swap() {
@@ -119,13 +115,13 @@ export class BattleState {
         this.record?.say({ type: 'resist', team, status: statusIds[i], by: 'immunity' })
         return
       }
-    } else if (this.active(team, I.fear)) {
+    } else if (this.use(team, I.fear)) {
       this.record?.say({ type: 'resist', team, status: statusIds[i], by: 'fear' })
       return
     }
     this.status[team].protectFirstTurn(i)
     this.adjust(team, i, n)
-    if (!isDebuff[i] && this.active(team, I.curse)) this.hurt(team, 6, 'curse')
+    if (!isDebuff[i] && this.use(team, I.curse)) this.hurt(team, 6, 'curse')
   }
 
   private enter(next: number) {
@@ -168,7 +164,7 @@ export class BattleState {
 
   // Check the link on the old form. Only the original victim can echo damage.
   private settleWithLink(team: Team, taken: number) {
-    const linked = this.active(team, I.link) > 0
+    const linked = this.use(team, I.link) > 0
     this.settle(team)
     if (!linked || !taken || this.over) return
     this.loseHp(opposite(team), taken, 'link')
@@ -210,9 +206,9 @@ export class BattleState {
 
   hurt(team: Team, amount: number, by: StatusId) {
     if (this.over || amount <= 0) return
-    if (this.active(team, I.vulnerable)) amount *= 2
-    if (this.active(team, I.peril)) amount *= 2
-    if (this.active(team, I.shelter)) amount = Math.floor(amount / 2)
+    if (this.use(team, I.vulnerable)) amount *= 2
+    if (this.use(team, I.peril)) amount *= 2
+    if (this.use(team, I.shelter)) amount = Math.floor(amount / 2)
     const taken = this.lower(team, amount)
     this.record?.say({ type: 'hurt', team, amount: taken, hp: this.hp[team], by })
     this.settleWithLink(team, taken)
@@ -220,21 +216,20 @@ export class BattleState {
 
   heal(team: Team, n: number, by?: StatusId) {
     if (this.over || n <= 0) return
-    if (this.active(team, I.grace)) n *= 2
-    if (this.active(team, I.thirst)) n = Math.floor(n / 2)
-    if (this.active(team, I.undead)) {
+    if (this.use(team, I.grace)) n *= 2
+    if (this.use(team, I.thirst)) n = Math.floor(n / 2)
+    if (this.use(team, I.undead)) {
       this.hurt(team, n, 'undead')
       return
     }
-    if (this.active(team, I.noheal)) {
+    if (this.use(team, I.noheal)) {
       this.record?.say({ type: 'note', team, by: 'noheal', text: '禁癒で回復不可' })
       return
     }
     const amount = Math.min(n, this.maxHp(team) - this.hp[team])
     this.hp[team] += amount
     this.record?.say({ type: 'heal', team, amount, hp: this.hp[team], by })
-    if (amount && this.active(team, I.debt)) {
-      this.status[team].amounts[I.debt] = 0
+    if (amount && this.spend(team, I.debt, 'all')) {
       this.record?.say({ type: 'note', team, by: 'debt', text: '血の契約を解除' })
     }
   }

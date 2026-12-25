@@ -1,10 +1,10 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { actionName, skillText, turnLines } from '#/lib/ichiretsu/describe'
+import { turnLines } from '#/lib/ichiretsu/describe'
 import type { Battle, TurnLog } from '#/lib/ichiretsu/engine'
 import type { Stage } from '#/lib/ichiretsu/stages'
-import { getUnit, type Role, roles } from '#/lib/ichiretsu/units'
+import { roles, type Unit } from '#/lib/ichiretsu/units'
 import { Icon } from './icon'
-import { FormInfo, UnitDetail } from './parts'
+import { FormInfo } from './parts'
 import { FoeFace, FoePortrait, Sprite } from './sprite'
 
 /** For this long a new window ignores taps: they were meant for what was there before. */
@@ -149,20 +149,20 @@ export function FoeInfo({
 
 export function RecordBook({
   log,
-  order,
+  units,
   battle,
   initial,
   close
 }: {
   log: TurnLog[]
-  order: string[]
+  units: readonly Unit[]
   battle: Battle
   initial: number
   close: () => void
 }) {
   const [index, setIndex] = useState(initial)
   const item = log[index]
-  const unit = getUnit(order[item.slot])
+  const unit = units[item.slot]
   const names = battle.forms.map((form) => form.name)
   return (
     <Sheet title="戦闘記録" close={close} className="hi-record">
@@ -172,14 +172,14 @@ export function RecordBook({
             <button
               type="button"
               aria-pressed={i === index}
-              aria-label={`${i + 1}ターン目 ${getUnit(order[turn.slot]).name}`}
+              aria-label={`${i + 1}ターン目 ${units[turn.slot].name}`}
               ref={(button) => {
                 if (i === index) button?.scrollIntoView({ block: 'nearest', inline: 'center' })
               }}
               onClick={() => setIndex(i)}
             >
               <b>{i + 1}</b>
-              <Sprite id={order[turn.slot]} />
+              <Sprite id={units[turn.slot].id} />
             </button>
           </li>
         ))}
@@ -216,154 +216,6 @@ export function RecordBook({
           </span>
         </p>
       </section>
-    </Sheet>
-  )
-}
-
-/** So many fit on a wide screen at once, in three columns. */
-const FEW = 18
-
-export function Roster({
-  pool,
-  order,
-  limit,
-  guide,
-  change,
-  close
-}: {
-  pool: string[]
-  order: string[]
-  limit: number
-  guide: ReactNode
-  change: (order: string[]) => void
-  close: () => void
-}) {
-  const [role, setRole] = useState<Role | 'all'>('all')
-  const [detail, setDetail] = useState<string | null>(null)
-  const list = useRef<HTMLUListElement>(null)
-  const full = order.length === limit
-  const inPool = new Set(pool.map((id) => getUnit(id).role))
-  const tabs = (Object.keys(roles) as Role[]).filter((key) => inPool.has(key))
-  const remove = (id: string) => change(order.filter((item) => item !== id))
-  return (
-    <Sheet
-      title="編成"
-      close={close}
-      className="hi-draft"
-      tools={
-        <button
-          type="button"
-          className="hi-tool"
-          disabled={!order.length}
-          onClick={() => change([])}
-        >
-          全部外す
-        </button>
-      }
-    >
-      <fieldset className="hi-tabs">
-        <legend>役割</legend>
-        {(['all', ...tabs] as const).map((key) => (
-          <button
-            type="button"
-            key={key}
-            aria-pressed={role === key}
-            style={
-              key === 'all' ? undefined : ({ '--role': roles[key].color } as React.CSSProperties)
-            }
-            onClick={() => {
-              setRole(key)
-              list.current?.scrollTo(0, 0)
-            }}
-          >
-            {key === 'all' ? '全員' : roles[key].name}
-          </button>
-        ))}
-      </fieldset>
-      {guide}
-      <ul
-        className="hi-draft__list"
-        ref={list}
-        data-few={pool.length <= FEW || undefined}
-        style={{ '--rows': Math.ceil(pool.length / 3) } as React.CSSProperties}
-      >
-        {pool.map((id) => {
-          const unit = getUnit(id)
-          if (role !== 'all' && role !== unit.role) return null
-          const position = order.indexOf(id)
-          const inLine = position >= 0
-          return (
-            <li
-              key={id}
-              data-in={inLine || undefined}
-              style={{ '--role': roles[unit.role].color } as React.CSSProperties}
-            >
-              <button type="button" className="hi-draft__unit" onClick={() => setDetail(id)}>
-                <span className="hi-bust">
-                  <Sprite id={id} />
-                </span>
-                <span>
-                  <b>{actionName(unit)}</b>
-                  {skillText(unit.ops)}
-                </span>
-              </button>
-              {inLine ? (
-                <button
-                  type="button"
-                  className="hi-draft__toggle"
-                  aria-label={`${unit.name}を編成から外す`}
-                  onClick={() => remove(id)}
-                >
-                  <b>{position + 1}</b>
-                  外す
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="hi-draft__toggle"
-                  disabled={full}
-                  aria-label={`${unit.name}を編成に追加`}
-                  onClick={() => change([...order, id])}
-                >
-                  <Icon name="plus" />
-                  追加
-                </button>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-      <footer className="hi-draft__foot">
-        <p role="status">
-          <b>{order.length}</b>/{limit}人
-        </p>
-        <ol aria-label="いまの行動順">
-          {Array.from({ length: limit }, (_, i) => {
-            const id = order[i]
-            return (
-              <li key={id ?? i}>
-                {id && (
-                  <button
-                    type="button"
-                    aria-label={`${i + 1}番目 ${getUnit(id).name}を外す`}
-                    onClick={() => remove(id)}
-                  >
-                    <Sprite id={id} />
-                  </button>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-        <button type="button" className="hi-button" onClick={close}>
-          決定
-        </button>
-      </footer>
-      {detail && (
-        <Window title="技の詳細" close={() => setDetail(null)}>
-          <UnitDetail unit={getUnit(detail)} />
-        </Window>
-      )}
     </Sheet>
   )
 }

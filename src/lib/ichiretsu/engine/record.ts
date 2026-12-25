@@ -60,8 +60,7 @@ export class TurnRecord {
     if (this.action && i !== I.combo) this.action.given[team][statusIds[i]] = n
   }
 
-  extend(team: Team, i: number, from: number) {
-    const to = this.state.status[team].amounts[i]
+  extend(team: Team, i: number, from: number, to: number) {
     if (!this.action || from === to) return
     const id = statusIds[i]
     this.action.extensions ??= []
@@ -110,8 +109,8 @@ export class TurnRecord {
     if (!this.action) return
     const { status } = this.state
     for (let i = 0; i < statusCount; i++) {
-      const own = status[US].amounts[i]
-      const foe = status[FOE].amounts[i]
+      const own = status[US].get(i)
+      const foe = status[FOE].get(i)
       if (own) this.grant(FOE, i, own)
       if (foe) this.grant(US, i, foe)
     }

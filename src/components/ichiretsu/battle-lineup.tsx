@@ -1,49 +1,22 @@
-import { memo, type RefObject, useEffect, useMemo, useState } from 'react'
-import { actionName, foeSkill, foeTiming, skillText } from '#/lib/ichiretsu/describe'
-import type { DropTarget } from '#/lib/ichiretsu/lineup'
+import { memo, type RefObject, useMemo } from 'react'
 import type { Stage } from '#/lib/ichiretsu/stages'
-import {
-  type ActionCard,
-  type AllyCard,
-  type FoeCard,
-  type LineupCard,
-  phoneLineup
-} from '#/lib/ichiretsu/timeline'
-import { roles } from '#/lib/ichiretsu/units'
+import { type ActionCard, type LineupCard, phoneLineup } from '#/lib/ichiretsu/timeline'
 import type { Panel } from './battle'
 import { Icon } from './icon'
-import { CardContents, effectsText } from './lineup-effects'
-import { FoeFace, Sprite } from './sprite'
-import type { BattleModel } from './use-battle'
+import { LineupCards } from './lineup-cards'
+import { Sprite } from './sprite'
+import type { LineupModel } from './use-battle'
 import { type Drag, useLineupEdit } from './use-lineup-edit'
 
-type LineupModel = Pick<
-  BattleModel,
-  'order' | 'state' | 'mode' | 'cards' | 'active' | 'setRound' | 'skip'
->
-type CardControls = {
+type LineupProps = {
   lineRef: RefObject<HTMLOListElement | null>
   selected?: ActionCard
   change: (next: string[]) => void
   setPanel: (panel: Panel) => void
-}
-
-type LineupProps = CardControls & {
   stage: Stage
   model: LineupModel
   fight: () => void
 }
-
-type CardsProps = CardControls &
-  Pick<LineupModel, 'cards' | 'active' | 'order'> & {
-    compactFrom: number
-    dragging?: string
-    targetSlot?: number
-    targetKind?: DropTarget['kind']
-    setDrag: (drag: Drag | null) => void
-    picking: boolean
-    phase: LineupModel['state']['phase']
-  }
 
 export function BattleLineup({
   stage,
@@ -54,12 +27,19 @@ export function BattleLineup({
   setPanel,
   fight
 }: LineupProps) {
-  const [drag, setDrag] = useState<Drag | null>(null)
-  const { order, state, mode, cards, active, skip } = model
-  const { phase } = state
+  const { order, phase, mode, cards, active, skip } = model
   const picking = stage.pool.length > stage.pick
   const loading = mode === 'loading'
   const grid = useMemo(() => lineupGrid(cards), [cards])
+  const { drag, controls } = useLineupEdit({
+    lineRef,
+    order,
+    picking,
+    playing: phase === 'play',
+    selected: selected?.kind === 'ally' ? selected.unit.id : undefined,
+    inspect: setPanel,
+    change
+  })
   const target = drag?.drop?.kind === 'remove' ? null : drag?.drop
   return (
     <>
@@ -77,20 +57,17 @@ export function BattleLineup({
           change={change}
           setPanel={setPanel}
         />
-        <Cards
+        <LineupCards
           compactFrom={grid.compactFrom}
           dragging={drag?.id}
           targetSlot={target?.index}
           targetKind={target?.kind}
-          setDrag={setDrag}
+          controls={controls}
           lineRef={lineRef}
           cards={cards}
           selected={selected}
           active={active}
-          order={order}
-          picking={picking}
           phase={phase}
-          change={change}
           setPanel={setPanel}
         />
         {phase === 'play' ? (
@@ -123,8 +100,7 @@ const LineupTools = memo(function LineupTools({
   change,
   setPanel
 }: Omit<LineupProps, 'lineRef' | 'fight'> & { picking: boolean }) {
-  const { order, state, setRound } = model
-  const { phase, round } = state
+  const { order, phase, round, setRound } = model
   const atStart =
     order.length === stage.first.length && order.every((id, i) => id === stage.first[i])
   return (
@@ -154,10 +130,9 @@ const LineupTools = memo(function LineupTools({
             ))}
           </div>
         )}
-        {state.phase === 'done' &&
-          model.cards.some((card) => card.kind === 'ally' && card.damage) && (
-            <span className="hi-damage-key">直接攻撃{stage.battle.rounds > 1 && '（全周）'}</span>
-          )}
+        {phase === 'done' && model.cards.some((card) => card.kind === 'ally' && card.damage) && (
+          <span className="hi-damage-key">直接攻撃{stage.battle.rounds > 1 && '（全周）'}</span>
+        )}
         {!order.length && (
           <p className="hi-linebar__empty">「編成」か「＋」で味方を追加してください。</p>
         )}
@@ -165,8 +140,12 @@ const LineupTools = memo(function LineupTools({
       <div className="hi-commands">
         {phase !== 'play' && (
           <>
-            {state.phase === 'done' && (
-              <button type="button" className="hi-tool" onClick={() => setPanel('result')}>
+            {phase === 'done' && (
+              <button
+                type="button"
+                className="hi-tool"
+                onClick={() => setPanel({ kind: 'result' })}
+              >
                 <Icon name="record" /> 結果
               </button>
             )}
@@ -184,7 +163,7 @@ const LineupTools = memo(function LineupTools({
               className="hi-tool"
               disabled={!order.length}
               aria-label="戦闘の流れ"
-              onClick={() => setPanel('flow')}
+              onClick={() => setPanel({ kind: 'flow' })}
             >
               <Icon name="flow" /> 流れ
             </button>
@@ -192,12 +171,12 @@ const LineupTools = memo(function LineupTools({
               <button
                 type="button"
                 className="hi-tool hi-reserves"
-                onClick={() => setPanel('roster')}
+                onClick={() => setPanel({ kind: 'roster' })}
               >
                 <Icon name="party" /> 編成
               </button>
             )}
-            <button type="button" className="hi-tool" onClick={() => setPanel('hint')}>
+            <button type="button" className="hi-tool" onClick={() => setPanel({ kind: 'hint' })}>
               <Icon name="hint" /> ヒント
             </button>
           </>
@@ -246,152 +225,3 @@ function DragPreview({ drag }: { drag: Drag }) {
     </>
   )
 }
-
-// Keep pointer coordinates and HP out of this list. Only the drop indicator
-// and acting card change while dragging and during playback, respectively.
-const Cards = memo(function Cards({
-  compactFrom,
-  dragging,
-  targetSlot,
-  targetKind,
-  setDrag,
-  lineRef,
-  cards,
-  selected,
-  active,
-  order,
-  picking,
-  phase,
-  change,
-  setPanel
-}: CardsProps) {
-  const controls = useLineupEdit({
-    lineRef,
-    order,
-    picking,
-    playing: phase === 'play',
-    selected: selected?.kind === 'ally' ? selected.unit.id : undefined,
-    inspect: (unit) => setPanel(unit ? { unit } : null),
-    change,
-    setDrag
-  })
-
-  // Whoever has acted steps back into the dark.
-  const now = active ? cards.indexOf(active) : 0
-  useEffect(() => {
-    const line = lineRef.current
-    if (active && line && line.scrollHeight > line.clientHeight)
-      line.querySelector('[data-state="acting"]')?.scrollIntoView({ block: 'nearest' })
-  }, [active, lineRef])
-
-  // Animate in displayed order, skipping empty slots and absent enemy turns.
-  const effects = selected?.effects
-  const end = Math.max(...(effects?.grants.map(({ through }) => through) ?? []))
-  const linked =
-    effects && end > effects.index
-      ? cards.filter(
-          (card) =>
-            card.kind !== 'empty' &&
-            card.effects &&
-            card.effects.index >= effects.index &&
-            card.effects.index <= end
-        )
-      : []
-  const hop = Math.min(180, 720 / Math.max(1, linked.length - 1))
-
-  function cardState(card: ActionCard, index: number) {
-    const expanded = card === selected
-    const moving = card.kind === 'ally' && dragging === card.unit.id
-    return {
-      'data-state': moving ? 'dragging' : active === card ? 'acting' : undefined,
-      'data-spent': index < now || undefined,
-      style: {
-        '--role': card.kind === 'ally' ? roles[card.unit.role].color : undefined,
-        '--steps': linked.length ? linked.indexOf(card) : undefined
-      } as React.CSSProperties,
-      'aria-haspopup': 'dialog' as const,
-      'aria-expanded': expanded,
-      'aria-controls': expanded ? 'hi-unit-panel' : undefined,
-      disabled: phase === 'play'
-    }
-  }
-
-  function foeButton(card: FoeCard, index: number) {
-    const { at, move, effects: action } = card
-    const label = `${move.form.name}「${actionName(move.act)}」。${foeSkill(move)}`
-    return (
-      <li key={at} data-compact={index >= compactFrom || undefined}>
-        <button
-          type="button"
-          className="hi-card is-foe"
-          data-foe-at={at}
-          {...cardState(card, index)}
-          data-blocked={move.blocked}
-          aria-label={`敵の${phase === 'done' ? '行動' : '行動予定'}　${foeTiming(at)}、${label}${effectsText(action)}`}
-          title={label}
-          onClick={() => setPanel(card === selected ? null : { enemy: at })}
-        >
-          <CardContents card={action} selected={effects} ops={move.act.ops}>
-            <FoeFace art={move.form.art} />
-            <span
-              className="hi-card__name"
-              data-long={move.act.name.length > 4 ? move.act.name.length : undefined}
-            >
-              {move.act.name}
-            </span>
-          </CardContents>
-        </button>
-      </li>
-    )
-  }
-
-  function allyButton(card: AllyCard, index: number) {
-    const { slot: i, unit: member, turn: at, effects: action, damage: dealt } = card
-    const { id } = member
-    return (
-      <li key={id} data-slot data-drop={targetSlot === i ? targetKind : undefined}>
-        <button
-          type="button"
-          className="hi-card"
-          {...cardState(card, index)}
-          aria-label={`${at}番目 ${actionName(member)}。${skillText(member.ops, action)}${effectsText(action)}${dealt ? `。直接攻撃で敵に合計${dealt}ダメージ` : ''}${card.turnDamage ? `。このターンの内訳は${card.turnDamage}` : ''}`}
-          {...controls(i)}
-        >
-          <CardContents card={action} selected={effects} ops={dealt ? undefined : member.ops}>
-            <span className="hi-card__number">{at}</span>
-            <Sprite id={id} />
-            <span className="hi-card__name" data-long={member.name.length > 4 || undefined}>
-              {member.name}
-            </span>
-            {dealt ? <span className="hi-card__dealt">{dealt}</span> : null}
-          </CardContents>
-        </button>
-      </li>
-    )
-  }
-  return (
-    <ol
-      ref={lineRef}
-      className="hi-line"
-      aria-label="行動順"
-      style={linked.length ? ({ '--hop': `${hop}ms` } as React.CSSProperties) : undefined}
-    >
-      {cards.map((card, i) => {
-        if (card.kind === 'foe') return foeButton(card, i)
-        if (card.kind === 'ally') return allyButton(card, i)
-        return (
-          <li key={`empty-${card.slot}`} className="hi-slot" data-slot>
-            <button
-              type="button"
-              disabled={phase === 'play'}
-              aria-label="味方を追加"
-              onClick={() => setPanel('roster')}
-            >
-              <Icon name="plus" />
-            </button>
-          </li>
-        )
-      })}
-    </ol>
-  )
-})

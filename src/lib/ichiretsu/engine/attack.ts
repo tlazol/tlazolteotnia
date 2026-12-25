@@ -23,7 +23,7 @@ const bladePriority: readonly Element[] = ['dark', 'holy', 'bolt', 'ice', 'fire'
 
 function bladeElement(state: BattleState, team: Team) {
   for (const element of bladePriority) {
-    if (state.active(team, elements[element].blade)) return element
+    if (state.use(team, elements[element].blade)) return element
   }
 }
 
@@ -41,9 +41,9 @@ function scaled(state: BattleState, team: Team, scale: Scale) {
     case 'left':
       return scale.add * (state.total - state.turn)
     case 'combo':
-      return scale.add * state.active(team, I.combo)
+      return scale.add * state.use(team, I.combo)
     case 'barrier':
-      return scale.add * state.active(team, I.barrier)
+      return scale.add * state.use(team, I.barrier)
   }
 }
 
@@ -59,12 +59,12 @@ function prepare(state: BattleState, team: Team, op: Hit) {
   }
   const physical = !op.element || !!op.blade
   const element = op.element ?? bladeElement(state, team)
-  const charge = state.spend(team, I.charge)
-  const crit = state.spend(team, I.crit)
+  const charge = state.spend(team, I.charge) > 0
+  const crit = state.spend(team, I.crit) > 0
   const multi = state.spend(team, I.multi)
   const echo = state.spend(team, I.echo)
-  const pierce = !!op.pierce || crit || state.active(team, I.pierce) > 0
-  const sure = !!op.sure || state.active(team, I.truesight) > 0
+  const pierce = !!op.pierce || crit || state.use(team, I.pierce) > 0
+  const sure = !!op.sure || state.use(team, I.truesight) > 0
   const power = op.power + (op.scale ? scaled(state, team, op.scale) : 0)
   const times = (op.times ?? 1) * (multi ? 2 : 1) + (echo ? 1 : 0)
 
@@ -92,7 +92,7 @@ function prepare(state: BattleState, team: Team, op: Hit) {
 /** Each shot sees the previous shot's effects. Stop when the original form is gone. */
 export function attack(state: BattleState, team: Team, op: Hit) {
   const formBefore = state.form
-  if (state.active(team, I.backfire)) {
+  if (state.use(team, I.backfire)) {
     state.hurt(team, 8, 'backfire')
     if (!state.inForm(formBefore)) return
   }
@@ -121,7 +121,7 @@ export function attack(state: BattleState, team: Team, op: Hit) {
 function defend(state: BattleState, attack: Attack): StatusId | undefined {
   const { team, target, physical, element } = attack
   if (!attack.sure) {
-    if (physical && state.active(team, I.blind)) return 'blind'
+    if (physical && state.use(team, I.blind)) return 'blind'
     if (state.spend(target, I.evade)) return 'evade'
   }
   if (physical && state.spend(target, I.parry)) return 'parry'
@@ -136,35 +136,37 @@ function land(state: BattleState, attack: Attack) {
   if (shot.victim === target && state.inForm(formBefore)) onContact(state, attack)
 }
 
-// A finishing blow still counts for the attacker's bonuses. Even healing and
-// buff grants can replace the attacker mid-sequence via undead or curse.
+// Even healing and buff grants can replace the attacker via undead or curse.
+type Reward = (state: BattleState, team: Team, taken: number) => void
+const rewards: readonly [number, Reward][] = [
+  [I.drain, (state, team, taken) => state.heal(team, Math.floor(taken / 2), 'drain')],
+  [I.mending, (state, team) => state.heal(team, 3, 'mending')],
+  [I.bolster, (state, team) => state.give(team, I.barrier, 3)],
+  [I.fervor, (state, team) => state.give(team, I.strength, 1)]
+]
+
 function reward(state: BattleState, team: Team, formBefore: number, taken: number) {
-  const replaced = () => team === FOE && state.form !== formBefore
-  if (replaced()) return
-  if (state.active(team, I.drain)) state.heal(team, Math.floor(taken / 2), 'drain')
-  if (replaced()) return
-  if (state.active(team, I.mending)) state.heal(team, 3, 'mending')
-  if (replaced()) return
-  if (state.active(team, I.bolster)) state.give(team, I.barrier, 3)
-  if (replaced()) return
-  if (state.active(team, I.fervor)) state.give(team, I.strength, 1)
+  for (const [i, apply] of rewards) {
+    // A finishing hit still triggers its bonuses, but never on a successor.
+    if (team === FOE && state.form !== formBefore) return
+    if (state.use(team, i)) apply(state, team, taken)
+  }
 }
 
 function onContact(state: BattleState, attack: Attack) {
   const { team, target, physical, element, formBefore } = attack
-  if (state.active(team, I.toxic)) state.give(target, I.poison, 2)
-  if (state.active(team, I.shred)) state.give(target, I.sunder, 1)
-  if (state.active(target, I.fracture)) state.give(target, I.sunder, 2)
-  if (element === 'fire' && state.active(target, I.kindling)) state.give(target, I.burn, 2)
-  if (element === 'ice' && state.active(target, I.shatter)) state.give(target, I.sunder, 5)
-  if (state.active(target, I.rage)) state.give(target, I.strength, 2)
+  if (state.use(team, I.toxic)) state.give(target, I.poison, 2)
+  if (state.use(team, I.shred)) state.give(target, I.sunder, 1)
+  if (state.use(target, I.fracture)) state.give(target, I.sunder, 2)
+  if (element === 'fire' && state.use(target, I.kindling)) state.give(target, I.burn, 2)
+  if (element === 'ice' && state.use(target, I.shatter)) state.give(target, I.sunder, 5)
+  if (state.use(target, I.rage)) state.give(target, I.strength, 2)
   if (!state.inForm(formBefore)) return
 
   // The original target still spends charges on a lethal contact, but a
   // successor must not trigger them. New charges start on the next shot.
-  const bleed = state.active(target, I.bleed)
+  const bleed = state.spend(target, I.bleed)
   if (bleed) {
-    state.status[target].amounts[I.bleed]--
     state.hurt(target, bleed, 'bleed')
     if (state.form !== formBefore) return
   }
@@ -172,8 +174,8 @@ function onContact(state: BattleState, attack: Attack) {
     state.hurt(target, SHOCK_DAMAGE, 'shock')
     if (state.form !== formBefore) return
   }
-  if (state.active(team, I.serration)) state.give(target, I.bleed, 2)
-  if (element === 'bolt' && state.active(target, I.static)) state.give(target, I.shock, 1)
+  if (state.use(team, I.serration)) state.give(target, I.bleed, 2)
+  if (element === 'bolt' && state.use(target, I.static)) state.give(target, I.shock, 1)
 
   if (physical && state.spend(target, I.mine)) {
     state.hurt(target, MINE_DAMAGE, 'mine')
@@ -187,9 +189,9 @@ function onContact(state: BattleState, attack: Attack) {
 }
 
 function retaliate(state: BattleState, { target, team, physical, formBefore }: Attack) {
-  const thorns = physical && state.active(target, I.thorns)
+  const thorns = physical && state.use(target, I.thorns)
   if (thorns) state.hurt(team, thorns, 'thorns')
   if (!state.inForm(formBefore)) return
-  const counter = state.active(target, I.counter)
+  const counter = state.use(target, I.counter)
   if (counter) state.hurt(team, counter, 'counter')
 }

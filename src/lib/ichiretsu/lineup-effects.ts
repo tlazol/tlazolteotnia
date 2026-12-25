@@ -1,6 +1,15 @@
-import { type ActionEffects, FOE, type Op, type Team, type TurnLog, US } from './engine.ts'
-import { hasFinalStrike } from './lineup.ts'
-import { type StatusId, statuses, statusIds } from './statuses.ts'
+import {
+  type ActionEffects,
+  FOE,
+  type Op,
+  type Snapshot,
+  type StatusAmounts,
+  type Team,
+  type TurnLog,
+  US
+} from './engine.ts'
+import { hasFinalStrike } from './foe-turns.ts'
+import { type StatusId, statuses, statusIndex } from './statuses.ts'
 
 type Status = { team: Team; id: StatusId }
 export type Mark = Status & { n: number; used: boolean }
@@ -49,56 +58,104 @@ export function onlyOnUse(team: Team, id: StatusId) {
 export const position = (at: number, slot: Team | 'final') =>
   slot === 'final' ? 2 * at : 2 * (at - 1) + slot
 
-type Pending = { range: EffectRange; ahead: number; left: number; timer?: Duration }
-
-/** Reapplying a timed status adds to the same timer. All its sources share the total,
- * but only an actual extension makes the original and extended durations differ. */
-function trackTimer(pending: Pending, active: Pending[], action: ActionEffects) {
-  const { range, ahead, left } = pending
-  const { team, id } = range
-  if (statuses[id].decay !== 'turn') return
-  const sources = active.filter((p) => p.range.team === team && p.range.id === id)
-  const timer = sources[0]?.timer ?? { from: ahead, to: ahead }
-  pending.timer = timer
-  const added = left - ahead
-  timer.to += added
-  if (!action.extensions?.some((item) => item.team === team && item.id === id)) timer.from += added
-  if (timer.from === timer.to) return
-  range.duration = timer
-  for (const source of sources) source.range.duration = timer
+// A charge waits behind earlier grants. A timed status shares one clock
+// across its sources. Ordinary grants only need their visible range.
+type Source = {
+  range: EffectRange
+  charges?: { ahead: number; left: number }
+  timer?: Duration
 }
 
-/** Follow one grant to the current card. For charges, ahead counts the older
- * charges in front of this grant and left includes those older charges. */
-function trace(
-  pending: Pending,
-  index: number,
-  actor: Team,
-  { before, used, extensions }: ActionEffects,
-  after: ActionEffects['before']
-) {
-  const { range } = pending
+function startRange(range: EffectRange, active: Source[], action: ActionEffects): Source {
   const { team, id } = range
-  const n = before[team][id]
+  const before = action.before[team][id] ?? 0
+  const given = action.given[team][id] ?? 0
+  if (onlyOnUse(team, id)) return { range, charges: { ahead: before, left: given } }
+  if (statuses[id].decay !== 'turn') return { range }
+
+  // Reapplying a timed status lengthens the original duration as well.
+  // Only an explicit extension makes the two displayed totals differ.
+  const sources = active.filter((source) => source.range.team === team && source.range.id === id)
+  const timer = sources[0]?.timer ?? { from: before, to: before }
+  const added = given - before
+  timer.to += added
+  if (!action.extensions?.some((item) => item.team === team && item.id === id)) timer.from += added
+  if (timer.from !== timer.to) {
+    range.duration = timer
+    for (const source of sources) source.range.duration = timer
+  }
+  return { range, timer }
+}
+
+type Step = {
+  index: number
+  actor: Team
+  action: ActionEffects
+  after: Pick<Snapshot, 'statuses' | 'form'>
+}
+
+/** A turn can have three cards. Each ends where the next one starts, except
+ * for status ticks between the regular enemy move and the final strike. */
+function* actionSteps(log: readonly TurnLog[]): Generator<Step> {
+  for (const [i, { effects, after }] of log.entries()) {
+    const enemy = effects[FOE]
+    yield {
+      index: position(i + 1, US),
+      actor: US,
+      action: effects[US],
+      after: enemy ? { statuses: enemy.before, form: enemy.form } : after
+    }
+    if (enemy) yield { index: position(i + 1, FOE), actor: FOE, action: enemy, after }
+  }
+
+  // The final strike shows the surviving statuses but ignores them all.
+  const last = log.at(-1)
+  if (!last || !hasFinalStrike(last)) return
+  const { form, statuses } = last.after
+  yield {
+    index: position(log.length, 'final'),
+    actor: FOE,
+    action: { form, before: statuses, given: [{}, {}], used: [{}, {}] },
+    after: last.after
+  }
+}
+
+/** Advance an existing range before adding any grants from this action. */
+function trace({ range, charges }: Source, { index, actor, action, after }: Step) {
+  const { team, id } = range
+  const n = action.before[team][id]
   if (!n) return false
   // Enemy debuffs span the intervening allies. Party effects count only allies.
   if (team === US && actor === FOE) return true
 
-  if (extensions && statuses[id].decay === 'stack') {
-    const change = extensions.find((item) => item.team === team && item.id === id)
+  if (action.extensions && statuses[id].decay === 'stack') {
+    const change = action.extensions.find((item) => item.team === team && item.id === id)
     if (change) range.extraStacks = (range.extraStacks ?? 0) + change.to - change.from
   }
 
-  if (onlyOnUse(team, id)) {
-    if (!used[team][id]) return true
-    const spent = n - (after[team][id] ?? 0)
-    pending.ahead -= spent
-    pending.left -= spent
-    if (pending.ahead >= 0) return true
+  const used = action.used[team][id]
+  if (charges) {
+    if (!used) return true
+    const spent = n - (after.statuses[team][id] ?? 0)
+    charges.ahead -= spent
+    charges.left -= spent
+    if (charges.ahead >= 0) return true
   }
   range.through = index
-  if (used[team][id]) range.targets.push(index)
-  return pending.left > 0
+  if (used) range.targets.push(index)
+  // A hit can defeat a form and the next operation can debuff its successor.
+  if (team === FOE && after.form !== action.form) return false
+  return !charges || charges.left > 0
+}
+
+// Effects on one action are sparse. Visit just the recorded ids in glossary
+// order so that ties keep the same order as the HUD.
+function involvedStatuses(...groups: StatusAmounts[]) {
+  const ids = new Set<StatusId>()
+  for (const group of groups) {
+    for (const id of Object.keys(group)) ids.add(id as StatusId)
+  }
+  return [...ids].sort((a, b) => statusIndex[a] - statusIndex[b])
 }
 
 function cardEffects(
@@ -110,7 +167,7 @@ function cardEffects(
   const usedFoeStatuses: Mark[] = []
   const grants: EffectRange[] = []
 
-  for (const id of statusIds) {
+  for (const id of involvedStatuses(before[actor], ...used, ...given)) {
     const n = used[actor][id] ?? before[actor][id]
     if (n && (used[actor][id] || !onlyOnUse(actor, id)))
       marks.push({ team: actor, id, n, used: !!used[actor][id] })
@@ -131,55 +188,12 @@ function cardEffects(
 
 export function lineupEffects(log: readonly TurnLog[]) {
   const cards: CardEffects[] = []
-  let ongoing: Pending[] = []
-
-  function add(
-    at: number,
-    slot: Team | 'final',
-    action: ActionEffects,
-    after: ActionEffects['before'],
-    nextForm: number
-  ) {
-    const index = position(at, slot)
-    const actor = slot === 'final' ? FOE : slot
-    const card = cardEffects(index, actor, action)
-    cards[index] = card
-
-    // A hit can defeat one form and the next operation can debuff its successor.
-    // End old ranges at this card before opening the new form's ranges.
-    const next: Pending[] = []
-    for (const pending of ongoing) {
-      if (!trace(pending, index, actor, action, after)) continue
-      if (pending.range.team === US || nextForm === action.form) next.push(pending)
-    }
-    for (const range of card.grants) {
-      const { team, id } = range
-      const ahead = action.before[team][id] ?? 0
-      const left = action.given[team][id] ?? 0
-      const pending = { range, ahead, left }
-      trackTimer(pending, next, action)
-      next.push(pending)
-    }
-    ongoing = next
-  }
-
-  for (const [i, { effects, after }] of log.entries()) {
-    const enemy = effects[FOE]
-    add(i + 1, US, effects[US], enemy?.before ?? after.statuses, enemy?.form ?? after.form)
-    if (enemy) add(i + 1, FOE, enemy, after.statuses, after.form)
-  }
-  // The strike follows status ticks and ignores both sides' effects. Show
-  // what the enemy still carries without counting the strike as a use.
-  const last = log.at(-1)
-  if (last && hasFinalStrike(last)) {
-    const { form, statuses } = last.after
-    add(
-      log.length,
-      'final',
-      { form, before: statuses, given: [{}, {}], used: [{}, {}] },
-      statuses,
-      form
-    )
+  let active: Source[] = []
+  for (const step of actionSteps(log)) {
+    const card = cardEffects(step.index, step.actor, step.action)
+    cards[step.index] = card
+    active = active.filter((source) => trace(source, step))
+    for (const grant of card.grants) active.push(startRange(grant, active, step.action))
   }
   return cards
 }

@@ -1,0 +1,174 @@
+import { memo, type ReactNode, useMemo, useRef, useState } from 'react'
+import { actionName, skillText } from '#/lib/ichiretsu/describe'
+import { getUnit, type Role, roles, type Unit } from '#/lib/ichiretsu/units'
+import { Icon } from './icon'
+import { UnitDetail } from './parts'
+import { Sprite } from './sprite'
+import { Sheet, Window } from './windows'
+
+/** So many fit on a wide screen at once, in three columns. */
+const FEW = 18
+
+export function Roster({
+  pool,
+  order,
+  limit,
+  guide,
+  change,
+  close
+}: {
+  pool: string[]
+  order: string[]
+  limit: number
+  guide: ReactNode
+  change: (order: string[]) => void
+  close: () => void
+}) {
+  const [role, setRole] = useState<Role | 'all'>('all')
+  const [detail, setDetail] = useState<Unit | null>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const full = order.length === limit
+  const { members, tabs } = useMemo(() => {
+    const members = pool.map(getUnit)
+    const available = new Set(members.map((unit) => unit.role))
+    const tabs = (Object.keys(roles) as Role[]).filter((key) => available.has(key))
+    return { members, tabs }
+  }, [pool])
+  const positions = new Map(order.map((id, index) => [id, index + 1]))
+  const remove = (id: string) => change(order.filter((item) => item !== id))
+  return (
+    <Sheet
+      title="編成"
+      close={close}
+      className="hi-draft"
+      tools={
+        <button
+          type="button"
+          className="hi-tool"
+          disabled={!order.length}
+          onClick={() => change([])}
+        >
+          全部外す
+        </button>
+      }
+    >
+      <fieldset className="hi-tabs">
+        <legend>役割</legend>
+        {(['all', ...tabs] as const).map((key) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={role === key}
+            style={
+              key === 'all' ? undefined : ({ '--role': roles[key].color } as React.CSSProperties)
+            }
+            onClick={() => {
+              setRole(key)
+              list.current?.scrollTo(0, 0)
+            }}
+          >
+            {key === 'all' ? '全員' : roles[key].name}
+          </button>
+        ))}
+      </fieldset>
+      {guide}
+      <ul
+        className="hi-draft__list"
+        ref={list}
+        data-few={pool.length <= FEW || undefined}
+        style={{ '--rows': Math.ceil(pool.length / 3) } as React.CSSProperties}
+      >
+        {members.map((unit) => {
+          if (role !== 'all' && role !== unit.role) return null
+          const { id } = unit
+          const position = positions.get(id)
+          return (
+            <li
+              key={id}
+              data-in={!!position || undefined}
+              style={{ '--role': roles[unit.role].color } as React.CSSProperties}
+            >
+              <Candidate unit={unit} inspect={setDetail} />
+              {position ? (
+                <button
+                  type="button"
+                  className="hi-draft__toggle"
+                  aria-label={`${unit.name}を編成から外す`}
+                  onClick={() => remove(id)}
+                >
+                  <b>{position}</b>
+                  外す
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="hi-draft__toggle"
+                  disabled={full}
+                  aria-label={`${unit.name}を編成に追加`}
+                  onClick={() => change([...order, id])}
+                >
+                  <Icon name="plus" />
+                  追加
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <footer className="hi-draft__foot">
+        <p role="status">
+          <b>{order.length}</b>/{limit}人
+        </p>
+        <ol aria-label="いまの行動順">
+          {Array.from({ length: limit }, (_, i) => {
+            const id = order[i]
+            return (
+              <li key={id ?? i}>
+                {id && (
+                  <button
+                    type="button"
+                    aria-label={`${i + 1}番目 ${getUnit(id).name}を外す`}
+                    onClick={() => remove(id)}
+                  >
+                    <Sprite id={id} />
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+        <button type="button" className="hi-button" onClick={close}>
+          決定
+        </button>
+      </footer>
+      {detail && (
+        <Window title="技の詳細" close={() => setDetail(null)}>
+          <UnitDetail unit={detail} />
+        </Window>
+      )}
+    </Sheet>
+  )
+}
+
+// The largest pool contains every ally. Editing the party only changes
+// selection buttons, so leave portraits and generated skill text alone.
+const Candidate = memo(function Candidate({
+  unit,
+  inspect
+}: {
+  unit: Unit
+  inspect: (unit: Unit) => void
+}) {
+  const { id } = unit
+  return (
+    <button type="button" className="hi-draft__unit" onClick={() => inspect(unit)}>
+      <span className="hi-bust">
+        <Sprite id={id} />
+      </span>
+      <span>
+        <b>{actionName(unit)}</b>
+        {skillText(unit.ops)}
+      </span>
+    </button>
+  )
+})

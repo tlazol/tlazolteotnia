@@ -1,30 +1,45 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { type Result, simulate } from '#/lib/ichiretsu/engine'
-import { type Frame, opening, playBattle } from '#/lib/ichiretsu/playback'
-import type { Save } from '#/lib/ichiretsu/save'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
+import { type BattleSession, battleSession, planBattle } from '#/lib/ichiretsu/battle-session'
+import { simulate } from '#/lib/ichiretsu/engine'
+import { opening, playBattle } from '#/lib/ichiretsu/playback'
+import type { SavedGame } from '#/lib/ichiretsu/save'
 import { muteSound, playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
 import type { Stage } from '#/lib/ichiretsu/stages'
 import { battleTimeline, lineupCards } from '#/lib/ichiretsu/timeline'
-import { getUnit } from '#/lib/ichiretsu/units'
 import { useBattleScene } from './use-battle-scene'
 
-type BattleState =
-  | { phase: 'plan'; round: number }
-  | { phase: 'play'; round: number; frame: Frame }
-  | { phase: 'done'; round: number; result: Result; record: boolean }
-
-export type BattleProps = {
+export type BattleProps = SavedGame & {
   stage: Stage
   initial: string[]
-  save: Save
-  update: (change: Partial<Save>) => void
   leave: () => void
   go: (stage: Stage) => void
 }
 
+function useBattleView({ battle, pick }: Stage, state: BattleSession) {
+  const { round, order } = state
+  // The planned line stays mounted for the entire fight. Only the finished
+  // battle can reveal the deciding turn. A rematch reuses the same forecast.
+  const forecast = useMemo(() => battleTimeline(battle, order), [battle, order])
+  const { units } = forecast
+  const result = state.phase === 'done' ? state.result : undefined
+  const timeline = useMemo(
+    () => (result ? battleTimeline(battle, order, result) : forecast),
+    [battle, order, result, forecast]
+  )
+  const turns = timeline.rounds[round]
+  const cards = useMemo(() => lineupCards(turns, pick), [turns, pick])
+  const frame = state.phase === 'play' ? state.frame : undefined
+  const hud = frame?.hud ?? result?.log.at(-1)?.after ?? opening(battle)
+  const active = frame && turns[(frame.turn - 1) % order.length]?.[frame.actor]
+  return { units, timeline, cards, hud, active }
+}
+
 export function useBattle({ stage, initial, save, update }: BattleProps, onResult: () => void) {
-  const [order, setOrder] = useState(initial)
-  const [state, setState] = useState<BattleState>({ phase: 'plan', round: 0 })
+  const { battle } = stage
+  const [state, dispatch] = useReducer(battleSession, initial, planBattle)
+  const { phase, order } = state
+  const { units, timeline, cards, hud, active } = useBattleView(stage, state)
+
   // The render loop and playback callbacks follow the live settings, even mid-turn.
   const speed = useRef({ value: save.speed })
   const sound = useRef(save.sound)
@@ -32,7 +47,7 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
     speed.current.value = save.speed
     sound.current = save.sound
   }, [save.speed, save.sound])
-  const { scene, mode, refs } = useBattleScene(stage, order, speed)
+  const { scene, mode, refs } = useBattleScene(stage, units, speed)
   const playback = useRef<ReturnType<typeof playBattle> | null>(null)
   useEffect(
     () => () => {
@@ -42,26 +57,22 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
     []
   )
 
-  const { battle } = stage
-  const { phase, round } = state
   const change = useCallback(
     (next: string[]) => {
       if (playback.current || phase === 'play') return
       if (phase === 'done') {
         void scene?.setFoe(battle.forms[0].art)
         scene?.reset()
-        setState({ phase: 'plan', round })
       }
-      setOrder(next)
-      update({ orders: { ...save.orders, [stage.id]: next } })
+      dispatch({ type: 'edit', order: next })
+      update({ stage: stage.id, order: next })
     },
-    [phase, round, scene, battle, save.orders, stage.id, update]
+    [phase, scene, battle, stage.id, update]
   )
 
   function fight() {
     if (!order.length || mode === 'loading' || playback.current) return
     if (sound.current) wakeSound()
-    const units = order.map(getUnit)
     const result = simulate(
       battle,
       units,
@@ -69,20 +80,18 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
       units.map((unit) => unit.name)
     )
     const best = save.best[stage.id]
-    const improved = result.won && (!best || result.turns < best)
-    const roundOf = (turn: number) => Math.floor((turn - 1) / order.length)
 
     playback.current = playBattle(battle, result, {
       scene,
       speed: speed.current,
       display(frame) {
-        setState({ phase: 'play', round: roundOf(frame.turn), frame })
+        dispatch({ type: 'display', frame })
       },
       cue(event, chain) {
         if (sound.current) playEvent(event, speed.current.value, chain)
       },
       record() {
-        if (improved) update({ best: { ...save.best, [stage.id]: result.turns } })
+        update({ stage: stage.id, turns: result.turns })
       },
       cheer(skipped) {
         if (!sound.current) return
@@ -94,46 +103,29 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
       },
       done() {
         playback.current = null
-        setState({
-          phase: 'done',
-          round: roundOf(result.turns),
-          result,
-          record: improved && !!best
-        })
+        dispatch({ type: 'finish', result, previousBest: best })
         onResult()
       }
     })
   }
 
-  function setRound(round: number) {
-    setState((current) => (current.phase === 'play' ? current : { ...current, round }))
-  }
+  // HP and status updates within one action don't affect the lineup.
+  const { round } = state
+  const lineup = useMemo(
+    () => ({
+      phase,
+      round,
+      order,
+      mode,
+      cards,
+      active,
+      skip: () => playback.current?.skip(),
+      setRound: (round: number) => dispatch({ type: 'round', round })
+    }),
+    [phase, round, order, mode, cards, active]
+  )
 
-  // Keep the complete forecast during playback. Showing the actual log early
-  // would reveal which turn wins or loses the battle.
-  const result = state.phase === 'done' ? state.result : undefined
-  const timeline = useMemo(() => battleTimeline(battle, order, result), [battle, order, result])
-  const turns = timeline.rounds[round]
-  const cards = useMemo(() => lineupCards(turns, stage.pick), [turns, stage.pick])
-  const frame = state.phase === 'play' ? state.frame : undefined
-  const hud = frame?.hud ?? result?.log.at(-1)?.after ?? opening(battle)
-  const turn = frame && turns[(frame.turn - 1) % order.length]
-  const active = frame && turn?.[frame.actor]
-
-  return {
-    state,
-    order,
-    hud,
-    mode,
-    refs,
-    timeline,
-    cards,
-    active,
-    change,
-    fight,
-    skip: () => playback.current?.skip(),
-    setRound
-  }
+  return { state, hud, refs, timeline, lineup, change, fight }
 }
 
-export type BattleModel = ReturnType<typeof useBattle>
+export type LineupModel = ReturnType<typeof useBattle>['lineup']

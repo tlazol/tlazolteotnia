@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { type StatusValue, statusText } from '#/lib/ichiretsu/describe'
-import type { FoeTiming } from '#/lib/ichiretsu/lineup'
+import type { FoeTiming } from '#/lib/ichiretsu/foe-turns'
 import { BattleBar, BattleField } from './battle-field'
 import { Inspector, useInspector } from './battle-inspector'
 import { BattleLineup } from './battle-lineup'
@@ -9,20 +9,17 @@ import { Caption } from './caption'
 import { Flow } from './flow'
 import { markLabel, type StatusList } from './lineup-effects'
 import { Glossary } from './parts'
+import { Roster } from './roster'
 import { Bubble, Coach, useTutorial } from './tutorial'
 import { type BattleProps, useBattle } from './use-battle'
-import { FoeInfo, RecordBook, Roster, Window } from './windows'
+import { FoeInfo, RecordBook, Window } from './windows'
 
 export type Panel =
   | null
-  | 'flow'
-  | 'foe'
-  | 'hint'
-  | 'result'
-  | 'roster'
-  | { unit: string }
-  | { enemy: FoeTiming }
-  | { record: number }
+  | { kind: 'flow' | 'foe' | 'hint' | 'result' | 'roster' }
+  | { kind: 'unit'; id: string }
+  | { kind: 'enemy'; at: FoeTiming }
+  | { kind: 'record'; index: number }
 
 export function BattleScreen(props: BattleProps) {
   const { stage, save, update, leave, go } = props
@@ -36,21 +33,20 @@ export function BattleScreen(props: BattleProps) {
     })
   const model = useBattle(props, () => {
     setStatusList(null)
-    setPanel('result')
+    setPanel({ kind: 'result' })
   })
-  const { state, hud, refs, mode, order, timeline, active, change: changeOrder } = model
-  const { phase, round } = state
+  const { state, hud, refs, timeline, lineup, change: changeOrder } = model
+  const { phase, round, order } = state
   const { result } = timeline
-  const detail = typeof panel === 'object' ? panel : null
   const openPanel = useCallback(
     (next: Panel) => {
       setPanel(next)
-      if (next === 'foe' || next === 'roster') finish(next)
-      else if (next && typeof next === 'object' && 'unit' in next) finish('unit')
+      const kind = next?.kind
+      if (kind === 'foe' || kind === 'roster' || kind === 'unit') finish(kind)
     },
     [finish]
   )
-  const { selected, lineRef, leaveInspector } = useInspector(model.cards, panel, openPanel)
+  const { selected, lineRef, leaveInspector } = useInspector(lineup.cards, panel, openPanel)
   const close = () => setPanel(null)
 
   const change = useCallback(
@@ -67,17 +63,6 @@ export function BattleScreen(props: BattleProps) {
     setStatusList(null)
     model.fight()
   }
-
-  // As on the other screens, Enter takes the main command while nothing is focused.
-  useEffect(() => {
-    function start(event: KeyboardEvent) {
-      if (event.key !== 'Enter' || event.repeat || document.activeElement !== document.body) return
-      if (document.querySelector('.hi dialog[open]')) return
-      refs.screen.current?.querySelector<HTMLElement>('.hi-go')?.click()
-    }
-    addEventListener('keydown', start)
-    return () => removeEventListener('keydown', start)
-  }, [refs.screen])
 
   return (
     <main
@@ -96,20 +81,20 @@ export function BattleScreen(props: BattleProps) {
     >
       <div className="hi-scenery" />
       <BattleBar stage={stage} save={save} update={update} leave={leave} />
-      <Caption active={active} />
+      <Caption active={lineup.active} />
 
       <BattleField
         refs={refs}
         battle={stage.battle}
         hud={hud}
         order={order}
-        fallback={mode === 'fallback'}
-        onFoe={() => openPanel('foe')}
+        fallback={lineup.mode === 'fallback'}
+        onFoe={() => openPanel({ kind: 'foe' })}
         onPick={openStatus}
       />
       <BattleLineup
         stage={stage}
-        model={model}
+        model={lineup}
         selected={selected}
         lineRef={lineRef}
         change={change}
@@ -120,8 +105,8 @@ export function BattleScreen(props: BattleProps) {
         <Coach spot={step.id} text={step.text} close={() => finish(step.id)} />
       )}
 
-      {panel === 'foe' && <FoeInfo stage={stage} initial={hud.form} close={close} />}
-      {panel === 'hint' && (
+      {panel?.kind === 'foe' && <FoeInfo stage={stage} initial={hud.form} close={close} />}
+      {panel?.kind === 'hint' && (
         <Window title="ヒント" close={close}>
           <p>{stage.hint}</p>
         </Window>
@@ -135,19 +120,19 @@ export function BattleScreen(props: BattleProps) {
           leave={leaveInspector}
         />
       )}
-      {detail && 'record' in detail && result && (
+      {panel?.kind === 'record' && result && (
         <RecordBook
           log={result.log}
-          order={order}
+          units={timeline.units}
           battle={stage.battle}
-          initial={detail.record}
+          initial={panel.index}
           close={close}
         />
       )}
-      {panel === 'flow' && (
+      {panel?.kind === 'flow' && (
         <Flow timeline={timeline} round={round} onPick={openStatus} close={close} />
       )}
-      {panel === 'roster' && (
+      {panel?.kind === 'roster' && (
         <Roster
           pool={stage.pool}
           order={order}
@@ -167,7 +152,7 @@ export function BattleScreen(props: BattleProps) {
           <Glossary entries={statusList.entries} />
         </Window>
       )}
-      {panel === 'result' &&
+      {panel?.kind === 'result' &&
         state.phase === 'done' &&
         (state.result.won ? (
           <Victory
@@ -185,8 +170,8 @@ export function BattleScreen(props: BattleProps) {
             stage={stage}
             result={state.result}
             close={close}
-            openRecord={() => setPanel({ record: state.result.turns - 1 })}
-            openHint={() => setPanel('hint')}
+            openRecord={() => setPanel({ kind: 'record', index: state.result.turns - 1 })}
+            openHint={() => setPanel({ kind: 'hint' })}
           />
         ))}
     </main>

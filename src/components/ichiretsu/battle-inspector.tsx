@@ -9,11 +9,10 @@ import { FoeTurnDetail, UnitDetail } from './parts'
 // Store only the identity. The selected unit can move or change effects while
 // its inspector stays open, including when the player switches rounds.
 function inspectedCard(cards: LineupCard[], panel: Panel): ActionCard | undefined {
-  if (!panel || typeof panel === 'string') return
-  if ('unit' in panel)
-    return cards.find((c): c is ActionCard => c.kind === 'ally' && c.unit.id === panel.unit)
-  if ('enemy' in panel)
-    return cards.find((c): c is ActionCard => c.kind === 'foe' && c.at === panel.enemy)
+  if (panel?.kind === 'unit')
+    return cards.find((c): c is ActionCard => c.kind === 'ally' && c.unit.id === panel.id)
+  if (panel?.kind === 'enemy')
+    return cards.find((c): c is ActionCard => c.kind === 'foe' && c.at === panel.at)
 }
 
 export function useInspector(cards: LineupCard[], panel: Panel, setPanel: (panel: Panel) => void) {
@@ -113,7 +112,7 @@ export function Inspector({
                   type="button"
                   key={i}
                   className="hi-tool"
-                  onClick={() => leave({ record: i })}
+                  onClick={() => leave({ kind: 'record', index: i })}
                 >
                   {i + 1}ターン目の記録
                 </button>

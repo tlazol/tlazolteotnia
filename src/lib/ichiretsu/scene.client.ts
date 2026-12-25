@@ -31,7 +31,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
   observer.observe(overlay)
   resize()
 
-  function setLine(next: Unit[]) {
+  function setLine(next: readonly Unit[]) {
     const rows = stage.partyRows()
     stage.setLine(next)
     if (rows !== stage.partyRows()) resize()

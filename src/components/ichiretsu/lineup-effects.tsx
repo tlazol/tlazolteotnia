@@ -37,17 +37,37 @@ const abreast = (count: number, singleRow: boolean) =>
     '--abreast': Math.max(3, singleRow || count < 5 ? count : Math.ceil(count / 2))
   }) as CSSProperties
 
+/** The line and the travelling light follow the same path. A missing enemy turn
+ * or an empty slot occupies no step, even between two linked actions. */
+export function traceEffects(selected: CardEffects, cards: readonly (CardEffects | undefined)[]) {
+  const { index: start, grants } = selected
+  const end = Math.max(...grants.map(({ through }) => through))
+  if (end <= start) return
+
+  let steps = 0
+  const links = cards.map((card): CardLink | undefined => {
+    if (!card) return undefined
+    if (card.index < start || card.index > end) return 'dim'
+    const ranges = grants.filter(({ through }) => through > start && through >= card.index)
+    const position = card.index === start ? 'start' : card.index === end ? 'end' : 'mid'
+    return { start, step: steps++, position, ...linkEffects(card, ranges, position === 'start') }
+  })
+  const hop = Math.min(180, 720 / Math.max(1, steps - 1))
+  return { links, hop }
+}
+
+export type CardLink =
+  | 'dim'
+  | (ReturnType<typeof linkEffects> & {
+      start: number
+      step: number
+      position: 'start' | 'mid' | 'end'
+    })
+
 // A status can last through a card without affecting its action. An attack
 // can also use a status held by the other side.
-function effectLink(card: CardEffects, selected?: CardEffects) {
-  if (!selected) return
+function linkEffects(card: CardEffects, ranges: CardEffects['grants'], source: boolean) {
   const { index } = card
-  const start = selected.index
-  const end = Math.max(...selected.grants.map(({ through }) => through))
-  if (end <= start) return
-  if (index < start || index > end) return 'dim'
-
-  const ranges = selected.grants.filter(({ through }) => through > start && through >= index)
   const matches = ({ team, id }: Pick<Mark, 'team' | 'id'>) =>
     ranges.some(
       (range) =>
@@ -56,7 +76,6 @@ function effectLink(card: CardEffects, selected?: CardEffects) {
         (!onlyOnUse(team, id) || range.targets.includes(index))
     )
   const marks = card.marks.filter(matches)
-  const source = index === start
   const trails = (['buff', 'debuff'] as const).flatMap((kind) => {
     const same = ranges.filter(({ id }) => statuses[id].kind === kind)
     if (!same.length) return []
@@ -69,7 +88,6 @@ function effectLink(card: CardEffects, selected?: CardEffects) {
     ]
   })
   return {
-    position: source ? 'start' : index === end ? 'end' : 'mid',
     trails,
     marks,
     extension: !source ? card.extensions?.find(matches) : undefined
@@ -78,18 +96,17 @@ function effectLink(card: CardEffects, selected?: CardEffects) {
 
 export function CardContents({
   card,
-  selected,
+  trace,
   ops,
   children
 }: {
   card?: CardEffects
-  selected?: CardEffects
+  trace?: CardLink
   /** The skill of whoever acts. Omit it to leave out the flags. */
   ops?: Op[]
   children?: ReactNode
 }) {
   if (!card) return <span className="hi-card__face">{children}</span>
-  const trace = effectLink(card, selected)
   const link = trace === 'dim' ? undefined : trace
   const own = ops ? ownStatuses(ops) : []
   const flags = card.grants.filter(({ id }) => own.includes(id))
@@ -105,7 +122,7 @@ export function CardContents({
           ({ kind, used }) =>
             used && (
               <span
-                key={kind + selected?.index}
+                key={kind + link.start}
                 className="hi-impact"
                 data-use={kind}
                 aria-hidden="true"
@@ -131,7 +148,7 @@ export function CardContents({
         >
           {link?.trails.map(({ kind, stop }) => (
             <span
-              key={kind + selected?.index}
+              key={kind + link.start}
               className="hi-trail"
               data-kind={kind}
               data-stop={stop || undefined}

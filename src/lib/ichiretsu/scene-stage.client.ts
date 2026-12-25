@@ -78,7 +78,7 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
 
   let line: Actor[] = []
   let texelOnDevice = 1
-  let party: Unit[] = []
+  let party: readonly Unit[] = []
   let foe: Actor | null = null
   const target = new Vector3(0, 0, -0.6)
   const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
@@ -104,7 +104,7 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
   }
 
   /** Keep whoever stays; the rest walk on or leave. */
-  function setLine(next: Unit[]) {
+  function setLine(next: readonly Unit[]) {
     if (party.length === next.length && party.every((unit, i) => unit.id === next[i].id)) return
     party = next
     const wanted = new Set(next.map((unit) => unit.id))

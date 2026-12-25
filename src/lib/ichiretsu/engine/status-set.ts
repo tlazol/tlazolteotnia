@@ -10,11 +10,11 @@ export const DEBUFFS = indices.filter((i) => isDebuff[i])
 
 /** Values, first-turn flags and timers always travel together, even during a swap. */
 export class StatusSet {
-  readonly amounts = new Int16Array(statusCount)
+  private readonly amounts = new Int16Array(statusCount)
   private readonly fresh = new Set<number>()
   // Only a few timers are running at once. Keep the end-of-turn scan independent
   // of the size of the glossary, even over millions of solver runs.
-  readonly timers: number[] = []
+  private readonly timers: number[] = []
 
   constructor(initial?: StatusAmounts) {
     for (const id in initial) {
@@ -24,8 +24,33 @@ export class StatusSet {
     }
   }
 
+  get runningTimers(): readonly number[] {
+    return this.timers
+  }
+
+  // These operations only inspect or move values. BattleState records which
+  // ones actually contributed to an action, including the charge just spent.
+  get(i: number) {
+    return this.amounts[i]
+  }
+
+  remove(i: number) {
+    const n = this.amounts[i]
+    this.amounts[i] = 0
+    return n
+  }
+
+  reduce(i: number, amount = 1) {
+    this.amounts[i] = Math.max(0, this.amounts[i] - amount)
+  }
+
   clear(indices: readonly number[]) {
     for (const i of indices) this.amounts[i] = 0
+  }
+
+  // Growth after a venom tick isn't a new grant and has no grant cap.
+  growVenom() {
+    this.amounts[I.venom]++
   }
 
   set(i: number, n: number) {

@@ -1,58 +1,3 @@
-import { EnemySchedule } from './engine/schedule.ts'
-import {
-  type Battle,
-  type EnemyAct,
-  type EnemyForm,
-  FOE,
-  finalStrike,
-  type TurnLog
-} from './engine.ts'
-import type { StatusId } from './statuses.ts'
-
-export type FoeTurn = { form: EnemyForm; act: EnemyAct; blocked?: StatusId }
-// The last turn may have both a scheduled move and the final strike.
-export type FoeTiming = number | 'final'
-
-/** Previews keep both sides alive. In a completed battle only show a strike that happened. */
-export function hasFinalStrike(last: TurnLog) {
-  return (
-    !last.after.hp.includes(0) || last.events.some((event) => event.type === 'act' && event.final)
-  )
-}
-
-/** Actual enemy turns so far, then the current form's schedule if nothing interferes. */
-export function foeTurns(battle: Battle, total: number, played: readonly TurnLog[] = []) {
-  const turns = new Map<FoeTiming, FoeTurn>()
-  for (const [i, turn] of played.entries()) {
-    const action = turn.effects[FOE]
-    if (!action) continue
-
-    // The action snapshot is taken after the ally acts and before poison or counters
-    // can change the form again. Only a continuing form inherits the previous index.
-    const previous = played[i - 1]?.after
-    const index = previous?.form === action.form ? previous.act : 0
-    const form = battle.forms[action.form]
-    const move: FoeTurn = { form, act: form.acts[index] }
-    for (const event of turn.events) {
-      if (event.type === 'blocked' && event.team === FOE) move.blocked = event.by
-    }
-    turns.set(i + 1, move)
-  }
-
-  const last = played.at(-1)
-  if (!total || (last && !hasFinalStrike(last))) return turns
-  const form = battle.forms[last?.after.form ?? 0]
-  if (played.length < total) {
-    const schedule = new EnemySchedule(form, last?.after)
-    for (let at = played.length + 1; at <= total; at++) {
-      const act = schedule.advance()
-      if (act) turns.set(at, { form, act })
-    }
-  }
-  turns.set('final', { form, act: finalStrike })
-  return turns
-}
-
 type Slot = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>
 export type DropTarget = { index: number; kind: 'before' | 'swap' | 'after' }
 
@@ -130,4 +75,13 @@ export function reorder(order: string[], from: number, target: LineupDrop) {
     next.splice(to, 0, order[from])
   }
   return next
+}
+
+/** Clipped rows cannot catch a drop outside the list. A finger resting near
+ * either edge reveals the next row four pixels per frame. */
+export function dragViewport(y: number, clip?: Pick<DOMRect, 'top' | 'bottom'>) {
+  if (!clip) return { inside: true, scroll: 0 }
+  if (y < clip.top || y > clip.bottom) return { inside: false, scroll: 0 }
+  const scroll = y < clip.top + 12 ? -4 : y > clip.bottom - 12 ? 4 : 0
+  return { inside: true, scroll }
 }

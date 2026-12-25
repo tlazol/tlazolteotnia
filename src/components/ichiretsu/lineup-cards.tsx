@@ -1,0 +1,192 @@
+import { type ButtonHTMLAttributes, memo, type RefObject, useEffect, useMemo } from 'react'
+import type { BattleSession } from '#/lib/ichiretsu/battle-session'
+import { actionName, foeSkill, foeTiming, skillText } from '#/lib/ichiretsu/describe'
+import type { DropTarget } from '#/lib/ichiretsu/lineup'
+import type { ActionCard, AllyCard, LineupCard } from '#/lib/ichiretsu/timeline'
+import { roles } from '#/lib/ichiretsu/units'
+import type { Panel } from './battle'
+import { Icon } from './icon'
+import { CardContents, type CardLink, effectsText, traceEffects } from './lineup-effects'
+import { FoeFace, Sprite } from './sprite'
+
+type Controls = {
+  phase: BattleSession['phase']
+  controls: (slot: number) => ButtonHTMLAttributes<HTMLButtonElement>
+  setPanel: (panel: Panel) => void
+}
+
+type CardsProps = Controls & {
+  lineRef: RefObject<HTMLOListElement | null>
+  cards: LineupCard[]
+  compactFrom: number
+  selected?: ActionCard
+  active?: ActionCard
+  dragging?: string
+  targetSlot?: number
+  targetKind?: DropTarget['kind']
+}
+
+// Keep pointer coordinates and HP out of the card list.
+export const LineupCards = memo(function LineupCards({
+  lineRef,
+  cards,
+  compactFrom,
+  selected,
+  active,
+  dragging,
+  targetSlot,
+  targetKind,
+  phase,
+  controls,
+  setPanel
+}: CardsProps) {
+  const now = active ? cards.indexOf(active) : 0
+  useEffect(() => {
+    const line = lineRef.current
+    if (active && line && line.scrollHeight > line.clientHeight)
+      line.querySelector('[data-state="acting"]')?.scrollIntoView({ block: 'nearest' })
+  }, [active, lineRef])
+
+  const path = useMemo(() => {
+    if (selected?.effects)
+      return traceEffects(
+        selected.effects,
+        cards.map((card) => (card.kind === 'empty' ? undefined : card.effects))
+      )
+  }, [selected, cards])
+
+  return (
+    <ol
+      ref={lineRef}
+      className="hi-line"
+      aria-label="行動順"
+      style={path ? ({ '--hop': `${path.hop}ms` } as React.CSSProperties) : undefined}
+    >
+      {cards.map((card, i) => {
+        if (card.kind === 'empty')
+          return (
+            <li key={`empty-${card.slot}`} className="hi-slot" data-slot>
+              <button
+                type="button"
+                disabled={phase === 'play'}
+                aria-label="味方を追加"
+                onClick={() => setPanel({ kind: 'roster' })}
+              >
+                <Icon name="plus" />
+              </button>
+            </li>
+          )
+        const ally = card.kind === 'ally'
+        const moving = ally && dragging === card.unit.id
+        return (
+          <li
+            key={ally ? card.unit.id : card.at}
+            data-slot={ally || undefined}
+            data-compact={(!ally && i >= compactFrom) || undefined}
+            data-drop={ally && card.slot === targetSlot ? targetKind : undefined}
+          >
+            <ActionButton
+              card={card}
+              phase={phase}
+              controls={controls}
+              setPanel={setPanel}
+              trace={path?.links[i]}
+              expanded={selected === card}
+              state={moving ? 'dragging' : active === card ? 'acting' : undefined}
+              spent={i < now}
+            />
+          </li>
+        )
+      })}
+    </ol>
+  )
+})
+
+function allyLabel({ turn, unit, effects, damage, turnDamage }: AllyCard) {
+  const skill = skillText(unit.ops, effects)
+  const total = damage ? `。直接攻撃で敵に合計${damage}ダメージ` : ''
+  const detail = turnDamage ? `。このターンの内訳は${turnDamage}` : ''
+  return `${turn}番目 ${actionName(unit)}。${skill}${effectsText(effects)}${total}${detail}`
+}
+
+type ButtonProps = Controls & {
+  card: ActionCard
+  trace?: CardLink
+  expanded: boolean
+  state?: 'dragging' | 'acting'
+  spent: boolean
+}
+
+// An acting card changes on each move. Keep the other cards' status icons,
+// descriptions and pointer bindings intact until those cards change too.
+const ActionButton = memo(function ActionButton({
+  card,
+  trace,
+  expanded,
+  state,
+  spent,
+  phase,
+  controls,
+  setPanel
+}: ButtonProps) {
+  const common = {
+    'data-state': state,
+    'data-spent': spent || undefined,
+    style: {
+      '--role': card.kind === 'ally' ? roles[card.unit.role].color : undefined,
+      '--steps': trace === 'dim' ? undefined : trace?.step
+    } as React.CSSProperties,
+    'aria-haspopup': 'dialog' as const,
+    'aria-expanded': expanded,
+    'aria-controls': expanded ? 'hi-unit-panel' : undefined,
+    disabled: phase === 'play'
+  }
+
+  if (card.kind === 'foe') {
+    const { at, move, effects } = card
+    const label = `${move.form.name}「${actionName(move.act)}」。${foeSkill(move)}`
+    const timing = phase === 'done' ? '行動' : '行動予定'
+    return (
+      <button
+        type="button"
+        className="hi-card is-foe"
+        data-foe-at={at}
+        {...common}
+        data-blocked={move.blocked}
+        aria-label={`敵の${timing}　${foeTiming(at)}、${label}${effectsText(effects)}`}
+        title={label}
+        onClick={() => setPanel(expanded ? null : { kind: 'enemy', at })}
+      >
+        <CardContents card={effects} trace={trace} ops={move.act.ops}>
+          <FoeFace art={move.form.art} />
+          <span
+            className="hi-card__name"
+            data-long={move.act.name.length > 4 ? move.act.name.length : undefined}
+          >
+            {move.act.name}
+          </span>
+        </CardContents>
+      </button>
+    )
+  }
+
+  const { unit, turn, damage, slot, effects } = card
+  return (
+    <button
+      type="button"
+      className="hi-card"
+      {...common}
+      aria-label={allyLabel(card)}
+      {...controls(slot)}
+    >
+      <CardContents card={effects} trace={trace} ops={damage ? undefined : unit.ops}>
+        <span className="hi-card__number">{turn}</span>
+        <Sprite id={unit.id} />
+        <span className="hi-card__name" data-long={unit.name.length > 4 || undefined}>
+          {unit.name}
+        </span>
+        {damage ? <span className="hi-card__dealt">{damage}</span> : null}
+      </CardContents>
+    </button>
+  )
+})

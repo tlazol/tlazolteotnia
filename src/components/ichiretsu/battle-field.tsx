@@ -1,7 +1,7 @@
 import type { StatusValue } from '#/lib/ichiretsu/describe'
 import { type Battle, type EnemyForm, FOE, natureNames, US } from '#/lib/ichiretsu/engine'
 import type { Hud } from '#/lib/ichiretsu/playback'
-import type { Save } from '#/lib/ichiretsu/save'
+import type { Save, SavedGame } from '#/lib/ichiretsu/save'
 import { muteSound, playTap, wakeSound } from '#/lib/ichiretsu/sound'
 import { Icon } from './icon'
 import { activeStatuses, HealthBar, StatusChips } from './parts'
@@ -9,7 +9,7 @@ import { FoeSprite, Sprite } from './sprite'
 import type { BattleProps } from './use-battle'
 import type { FieldRefs } from './use-battle-scene'
 
-export function SoundToggle({ save, update }: Pick<BattleProps, 'save' | 'update'>) {
+export function SoundToggle({ save, update }: SavedGame) {
   return (
     <button
       type="button"

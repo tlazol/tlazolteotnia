@@ -20,7 +20,7 @@ import {
   US
 } from '#/lib/ichiretsu/engine'
 import { foeLore } from '#/lib/ichiretsu/foe-lore'
-import type { FoeTiming, FoeTurn } from '#/lib/ichiretsu/lineup'
+import type { FoeTiming, FoeTurn } from '#/lib/ichiretsu/foe-turns'
 import type { CardEffects } from '#/lib/ichiretsu/lineup-effects'
 import {
   amountText,

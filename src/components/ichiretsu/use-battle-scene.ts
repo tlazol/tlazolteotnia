@@ -2,7 +2,7 @@ import { createClientOnlyFn } from '@tanstack/react-start'
 import { createRef, type RefObject, useEffect, useLayoutEffect, useState } from 'react'
 import type { BattleScene, SceneParts, Speed } from '#/lib/ichiretsu/scene.client'
 import type { Stage } from '#/lib/ichiretsu/stages'
-import { getUnit } from '#/lib/ichiretsu/units'
+import type { Unit } from '#/lib/ichiretsu/units'
 
 const loadScene = createClientOnlyFn(() => import('#/lib/ichiretsu/scene.client'))
 
@@ -42,7 +42,7 @@ type Renderer =
   | { mode: 'webgl'; scene: BattleScene }
 
 /** One renderer per stage. Changes to speed and order must not recreate the WebGL context. */
-export function useBattleScene(stage: Stage, order: string[], speed: RefObject<Speed>) {
+export function useBattleScene(stage: Stage, units: readonly Unit[], speed: RefObject<Speed>) {
   const [refs] = useState(fieldRefs)
   const [renderer, setRenderer] = useState<Renderer>({ mode: 'loading', scene: null })
 
@@ -79,12 +79,12 @@ export function useBattleScene(stage: Stage, order: string[], speed: RefObject<S
   useLayoutEffect(() => {
     if (!renderer.scene) return
     try {
-      renderer.scene.setLine(order.map(getUnit))
+      renderer.scene.setLine(units)
     } catch {
       renderer.scene.dispose()
       setRenderer({ mode: 'fallback', scene: null })
     }
-  }, [renderer.scene, order])
+  }, [renderer.scene, units])
 
   return { ...renderer, refs }
 }

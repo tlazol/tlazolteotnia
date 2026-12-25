@@ -2,7 +2,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { actionName, foeSkill, type StatusValue, skillText } from '#/lib/ichiretsu/describe'
 import { US } from '#/lib/ichiretsu/engine'
 import type { CardEffects } from '#/lib/ichiretsu/lineup-effects'
-import type { AllyCard, FoeCard, Timeline } from '#/lib/ichiretsu/timeline'
+import type { ActionCard, AllyCard, FoeCard, Timeline } from '#/lib/ichiretsu/timeline'
 import { roles } from '#/lib/ichiretsu/units'
 import { StatusIcon } from './icon'
 import { activeStatuses, FoeTurnDetail, StatusChips, UnitDetail } from './parts'
@@ -21,7 +21,7 @@ export function Flow({
   onPick: (status: StatusValue) => void
   close: () => void
 }) {
-  const [detail, setDetail] = useState<ReactNode>(null)
+  const [detail, setDetail] = useState<ActionCard | null>(null)
   const list = useRef<HTMLOListElement>(null)
   // Open on the round shown behind the window.
   useLayoutEffect(() => {
@@ -43,14 +43,11 @@ export function Flow({
     )
   }
 
-  function foeRow({ at, move, effects: card, partyEffects }: FoeCard) {
+  function foeRow(foe: FoeCard) {
+    const { at, move, effects: card, partyEffects } = foe
     return (
       <li key={`foe-${at}`} className="is-foe" data-blocked={move.blocked}>
-        <button
-          type="button"
-          className="hi-row"
-          onClick={() => setDetail(<FoeTurnDetail at={at} move={move} />)}
-        >
+        <button type="button" className="hi-row" onClick={() => setDetail(foe)}>
           <span className="hi-bust is-foe">
             <FoeFace art={move.form.art} />
           </span>
@@ -68,18 +65,15 @@ export function Flow({
     )
   }
 
-  function allyRow({ turn: at, unit, effects: card, turnDamage }: AllyCard) {
+  function allyRow(ally: AllyCard) {
+    const { turn: at, unit, effects: card, turnDamage } = ally
     return (
       <li
         key={at}
         data-idle={!card || undefined}
         style={{ '--role': roles[unit.role].color } as React.CSSProperties}
       >
-        <button
-          type="button"
-          className="hi-row"
-          onClick={() => setDetail(<UnitDetail unit={unit} effects={card} />)}
-        >
+        <button type="button" className="hi-row" onClick={() => setDetail(ally)}>
           <span className="hi-bust">
             <Sprite id={unit.id} />
           </span>
@@ -129,7 +123,11 @@ export function Flow({
       </ol>
       {detail && (
         <Window title="技の詳細" close={() => setDetail(null)}>
-          {detail}
+          {detail.kind === 'ally' ? (
+            <UnitDetail unit={detail.unit} effects={detail.effects} />
+          ) : (
+            <FoeTurnDetail at={detail.at} move={detail.move} />
+          )}
         </Window>
       )}
     </Sheet>

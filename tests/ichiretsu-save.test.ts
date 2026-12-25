@@ -1,10 +1,26 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { viewForHash } from '#/lib/ichiretsu/navigation'
-import { emptySave, encodeLine, readSave, writeSave } from '#/lib/ichiretsu/save'
+import { applySaveChange, emptySave, encodeLine, readSave, writeSave } from '#/lib/ichiretsu/save'
 import { stages } from '#/lib/ichiretsu/stages'
 
 describe('ichiretsu browser save', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('merges late results with newer settings and keeps the best time for each stage', () => {
+    const first = applySaveChange(emptySave, { stage: '1-1', turns: 3 })
+    const edit = applySaveChange(first, { stage: '1-2', order: ['warrior'] })
+    const faster = applySaveChange(edit, { speed: 4 })
+    const saved = applySaveChange(faster, { stage: '1-2', turns: 4 })
+    expect(applySaveChange(saved, { stage: '1-2', turns: 5 })).toBe(saved)
+    expect(applySaveChange(saved, { stage: '1-2', turns: 4 })).toBe(saved)
+    expect(applySaveChange(saved, { stage: '1-2', turns: 3 })).toEqual({
+      best: { '1-1': 3, '1-2': 3 },
+      orders: { '1-2': ['warrior'] },
+      speed: 4,
+      sound: false
+    })
+    expect(first).toEqual({ ...emptySave, best: { '1-1': 3 } })
+  })
 
   it('keeps the storage key and format, including records for other versions of the game', () => {
     const store = new Map<string, string>()

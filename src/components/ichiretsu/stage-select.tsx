@@ -53,10 +53,6 @@ export function StageSelect({
   useEffect(() => {
     function navigate(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey) return
-      if (event.key === 'Enter' && document.activeElement === document.body) {
-        if (playable && !event.repeat) location.hash = stage.id
-        return
-      }
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
       const turn = { ArrowUp: -1, ArrowDown: 1 }[event.key]
       if (!step && !turn) return

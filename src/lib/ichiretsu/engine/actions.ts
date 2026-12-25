@@ -1,17 +1,21 @@
-import { FROG_DAMAGE, statusIndex as I, statusIds } from '../statuses.ts'
+import { FROG_DAMAGE, statusIndex as I, statuses } from '../statuses.ts'
 import { type Op, opposite, type Skill, sideNames, type Team, US } from './model.ts'
 import { run } from './operations.ts'
 import type { BattleState } from './state.ts'
 
-const BLOCKERS = [I.stun, I.freeze, I.sleep, I.paralyze, I.petrify]
+const BLOCKERS = (['stun', 'freeze', 'sleep', 'paralyze', 'petrify'] as const).map((id) => ({
+  id,
+  index: I[id],
+  spend: statuses[id].decay === 'use'
+}))
 const FROG: Op[] = [{ do: 'hit', power: FROG_DAMAGE }]
 
 /** A blocked turn never spends haste. Frog, silence and charm are checked on each attempt. */
 export function act(state: BattleState, team: Team, skill: Skill) {
-  for (const i of BLOCKERS) {
-    if (!state.active(team, i)) continue
-    if (i === I.stun || i === I.freeze) state.status[team].amounts[i]--
-    state.record?.say({ type: 'blocked', team, by: statusIds[i] })
+  for (const { id, index, spend } of BLOCKERS) {
+    const blocked = spend ? state.spend(team, index) : state.use(team, index)
+    if (!blocked) continue
+    state.record?.say({ type: 'blocked', team, by: id })
     return
   }
 
@@ -31,12 +35,12 @@ function attempt(state: BattleState, team: Team, skill: Skill) {
   if (state.spend(team, I.frog)) {
     ops = FROG
     state.record?.say({ type: 'note', team, by: 'frog', text: 'カエルの体当たり' })
-  } else if (skill.magic && state.active(team, I.silence)) {
+  } else if (skill.magic && state.use(team, I.silence)) {
     state.record?.say({ type: 'blocked', team, by: 'silence' })
     return
   }
 
-  if (state.active(team, I.insomnia)) {
+  if (state.use(team, I.insomnia)) {
     const form = state.form
     state.hurt(team, 8, 'insomnia')
     if (!state.canAct(team, form)) return
@@ -56,7 +60,7 @@ function attempt(state: BattleState, team: Team, skill: Skill) {
   run(state, as, ops)
   if (team === US) {
     const played = isMimic(ops) ? state.lastOps : ops
-    const combo = played && attacks(played) ? state.status[US].amounts[I.combo] + 1 : 0
+    const combo = played && attacks(played) ? state.status[US].get(I.combo) + 1 : 0
     state.set(US, I.combo, combo)
   }
 }

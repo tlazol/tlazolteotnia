@@ -8,10 +8,10 @@ import { advanceStatuses } from './time.ts'
 const flips = opposites.map(([a, b]) => [I[a], I[b]] as const)
 
 function extend(state: BattleState, side: Team, i: number, turns: number) {
-  const from = state.status[side].amounts[i]
+  const from = state.status[side].get(i)
   if (!from) return
-  state.adjust(side, i, turns)
-  state.record?.extend(side, i, from)
+  const to = state.adjust(side, i, turns)
+  state.record?.extend(side, i, from, to)
 }
 
 function holds(state: BattleState, team: Team, when: Condition) {
@@ -22,29 +22,28 @@ function holds(state: BattleState, team: Team, when: Condition) {
     case 'hpFull':
       return state.hp[on] >= state.maxHp(on)
     case 'has':
-      return when.any.some((id) => state.active(on, I[id]) > 0)
+      return when.any.some((id) => state.use(on, I[id]) > 0)
   }
 }
 
 // Remove each effect before granting it. Resistance and curse apply on the receiving side.
 function transfer(state: BattleState, from: Team, list: readonly number[]) {
   const form = state.form
-  const amounts = state.status[from].amounts
+  const source = state.status[from]
   for (const i of list) {
-    const n = amounts[i]
+    const n = source.remove(i)
     if (!n) continue
-    amounts[i] = 0
     state.give(opposite(from), i, n)
     if (!state.inForm(form)) return
   }
 }
 
 function flip(state: BattleState, team: Team) {
-  const { amounts } = state.status[team]
+  const side = state.status[team]
   const changes: FlipChange[] | undefined = state.record && []
   for (const [a, b] of flips) {
-    const buff = amounts[a]
-    const debuff = amounts[b]
+    const buff = side.get(a)
+    const debuff = side.get(b)
     if (buff === debuff) continue
     if (buff) changes?.push({ from: statusIds[a], to: statusIds[b], n: buff })
     if (debuff) changes?.push({ from: statusIds[b], to: statusIds[a], n: debuff })
@@ -102,7 +101,7 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
       case 'extend': {
         const side = op.to === 'own' ? team : other
         const extendDebuffs = op.to === 'foe'
-        for (const i of state.status[side].timers) {
+        for (const i of state.status[side].runningTimers) {
           if (isDebuff[i] === extendDebuffs) extend(state, side, i, op.n)
         }
         if (extendDebuffs) {
@@ -112,16 +111,15 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
       }
       case 'double': {
         const side = op.to === 'own' ? team : other
-        const { amounts } = state.status[side]
         for (const id of op.statuses) {
           const i = I[id]
-          if (amounts[i]) state.adjust(side, i, Math.min(amounts[i], op.most))
+          const n = state.status[side].get(i)
+          if (n) state.adjust(side, i, Math.min(n, op.most))
         }
         break
       }
       case 'burst': {
-        const n = state.active(other, I[op.status])
-        state.status[other].amounts[I[op.status]] = 0
+        const n = state.spend(other, I[op.status], 'all')
         if (n) state.hurt(other, n * op.power, op.status)
         else
           state.record?.say({ type: 'note', team: other, text: `${statuses[op.status].name}なし` })

@@ -6,6 +6,49 @@ const skill = (...ops: Op[]): Skill => ({ magic: false, ops })
 const foe = { name: '的', art: 'slime', hp: 100, acts: [] }
 
 describe('ichiretsu battle log boundaries', () => {
+  it('moves statuses without marking them used until they trigger', () => {
+    const battle = {
+      hp: 100,
+      rounds: 1,
+      start: { poison: 4 },
+      forms: [{ ...foe, start: { charge: 2 } }]
+    }
+    const order = [
+      skill({ do: 'steal' }, { do: 'pass' }),
+      skill({ do: 'burst', status: 'poison', power: 3 }, hit(2))
+    ]
+    const [move, trigger] = simulate(battle, order, true).log
+    const transferred = [{ charge: 2 }, { poison: 4 }]
+    expect(move.effects[US].used).toEqual([{}, {}])
+    expect(move.effects[US].given).toEqual(transferred)
+    expect(move.after.statuses).toEqual(transferred)
+    expect(trigger.effects[US].used).toEqual(transferred)
+    expect(trigger.events[1]).toMatchObject({ type: 'hurt', by: 'poison', amount: 12 })
+    expect(trigger.events[1].statuses).toEqual([{ charge: 2 }, {}])
+    expect(trigger.events[2]).toMatchObject({ type: 'hit', amount: 6 })
+    expect(trigger.events[2].statuses).toEqual([{ charge: 1 }, {}])
+  })
+
+  it('wakes a sleeper on the first hit but spends one freeze and bleed per hit', () => {
+    const start = { sleep: 3, freeze: 3, bleed: 2 }
+    const battle = { hp: 100, rounds: 1, forms: [{ ...foe, start }] }
+    const [turn] = simulate(battle, [skill(hit(1, { times: 2 }))], true).log
+    expect(turn.effects[US].used[FOE]).toEqual(start)
+    const contacts = turn.events.slice(1, 5)
+    expect(contacts).toMatchObject([
+      { type: 'hit', amount: 4 },
+      { type: 'hurt', by: 'bleed', amount: 2 },
+      { type: 'hit', amount: 2 },
+      { type: 'hurt', by: 'bleed', amount: 1 }
+    ])
+    expect(contacts.map((event) => event.statuses[FOE])).toEqual([
+      { freeze: 2, bleed: 2 },
+      { freeze: 2, bleed: 1 },
+      { freeze: 1, bleed: 1 },
+      { freeze: 1 }
+    ])
+  })
+
   it('spends weaknesses on the original target and absorbs reflected damage on the victim', () => {
     const own = { charge: 1, armor: 1, barrier: 5 }
     const target = { oil: 2, reflect: 1, barrier: 4 }

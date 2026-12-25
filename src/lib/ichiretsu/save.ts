@@ -12,6 +12,29 @@ export type Save = {
 const KEY = 'ichiretsu'
 export const emptySave: Save = { best: {}, orders: {}, speed: 1, sound: false }
 
+// Send one edit, never a copy of the entire table captured at the start of playback.
+type SaveChange =
+  | { sound: boolean }
+  | { speed: number }
+  | { stage: string; order: string[] }
+  | { stage: string; turns: number }
+
+export type SavedGame = {
+  save: Save
+  update: (change: SaveChange) => void
+}
+
+export function applySaveChange(save: Save, change: SaveChange): Save {
+  if ('order' in change)
+    return { ...save, orders: { ...save.orders, [change.stage]: change.order } }
+  if ('turns' in change) {
+    const best = save.best[change.stage]
+    if (best && best <= change.turns) return save
+    return { ...save, best: { ...save.best, [change.stage]: change.turns } }
+  }
+  return { ...save, ...change }
+}
+
 export function stageProgress(best: Save['best']) {
   const cleared = stages.filter((stage) => best[stage.id]).length
   const upNext = stages.find((stage) => !best[stage.id])

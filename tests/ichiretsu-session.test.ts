@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { battleSession, planBattle } from '#/lib/ichiretsu/battle-session'
+import { simulate } from '#/lib/ichiretsu/engine'
+import { type Frame, opening } from '#/lib/ichiretsu/playback'
+import { getUnit } from '#/lib/ichiretsu/units'
+
+const order = ['warrior', 'swordsman']
+const battle = {
+  hp: 30,
+  forms: [{ name: '的', art: 'slime', hp: 48, acts: [] }],
+  rounds: 2
+}
+const result = simulate(battle, order.map(getUnit), true)
+const frame: Frame = { turn: 3, actor: 'ally', hud: opening(battle) }
+
+describe('battle session', () => {
+  it('follows the acting round and locks the order and round selector during playback', () => {
+    const playing = battleSession(planBattle(order), { type: 'display', frame })
+    expect(playing).toMatchObject({ phase: 'play', round: 1, order, frame })
+    expect(battleSession(playing, { type: 'round', round: 0 })).toBe(playing)
+    expect(battleSession(playing, { type: 'edit', order: [] })).toBe(playing)
+  })
+
+  it('shows the deciding round after a skip and discards the outcome on replay or edit', () => {
+    const first = { ...frame, turn: 1 }
+    const playing = battleSession(planBattle(order), { type: 'display', frame: first })
+    const done = battleSession(playing, { type: 'finish', result })
+    expect(done).toMatchObject({ phase: 'done', round: 1, result, record: false })
+    expect(battleSession(done, { type: 'display', frame: first })).toEqual(playing)
+    const next = [...order].reverse()
+    expect(battleSession(done, { type: 'edit', order: next })).toEqual(planBattle(next, 1))
+    const previous = battleSession(done, { type: 'round', round: 0 })
+    expect(previous).toEqual({ ...done, round: 0 })
+    expect(battleSession(previous, { type: 'edit', order: [] })).toEqual(planBattle([]))
+  })
+
+  it('announces a personal best only when an earlier win was slower', () => {
+    expect(result.won).toBe(true)
+    const loss = simulate(battle, [getUnit('priest')], true)
+    expect(loss.won).toBe(false)
+    const finish = (previousBest?: number, outcome = result) =>
+      battleSession(planBattle(order), { type: 'finish', result: outcome, previousBest })
+    expect(finish()).toMatchObject({ record: false })
+    expect(finish(result.turns)).toMatchObject({ record: false })
+    expect(finish(result.turns + 1)).toMatchObject({ record: true })
+    expect(finish(result.turns + 1, loss)).toMatchObject({ record: false })
+  })
+})
