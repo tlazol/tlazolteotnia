@@ -6,13 +6,14 @@ import {
   useState
 } from 'react'
 import { type Nature, natureNames } from '#/lib/ichiretsu/engine'
+import { foeLore } from '#/lib/ichiretsu/foe-lore'
 import { type Save, stageProgress } from '#/lib/ichiretsu/save'
 import { playTap } from '#/lib/ichiretsu/sound'
 import { chapters, type Stage, stages } from '#/lib/ichiretsu/stages'
 import { Icon } from './icon'
 import { FoeFace, FoePortrait } from './sprite'
 
-/** The last form is the one that gives a stage its face. */
+/** The last form is the one that gives a stage its face, its name and its tale. */
 const faceOf = ({ battle }: Stage) => battle.forms[battle.forms.length - 1]
 
 const listNatures = (natures: Nature[] = []) =>
@@ -129,6 +130,9 @@ export function StageSelect({
           </button>
         ))}
       </fieldset>
+      <p className="hi-select__opening" key={`opening-${stage.chapter}`}>
+        {chapters[stage.chapter].opening}
+      </p>
 
       <Brief key={stage.id} stage={stage} best={save.best[stage.id]} />
       {locked && upNext && stage === initial && (
@@ -145,7 +149,7 @@ export function StageSelect({
               <button
                 type="button"
                 aria-pressed={item === stage}
-                aria-label={`${item.id} ${item.name}${open ? '' : '　未解放'}`}
+                aria-label={`${item.id} ${faceOf(item).name}${open ? '' : '　未解放'}`}
                 data-state={!open ? 'locked' : save.best[item.id] ? undefined : 'next'}
                 onClick={() => {
                   if (item !== stage) show(item)
@@ -175,8 +179,7 @@ export function StageSelect({
 
 function Brief({ stage, best }: { stage: Stage; best?: number }) {
   const { battle } = stage
-  const chapter = chapters[stage.chapter]
-  const foes = battle.forms.map((form) => form.name).join('、')
+  const foe = faceOf(stage)
   // Later forms can turn a weakness around, so only a single form tells its own here.
   const only = battle.forms.length === 1 ? battle.forms[0] : undefined
   const weak = listNatures(only?.weak)
@@ -184,12 +187,8 @@ function Brief({ stage, best }: { stage: Stage; best?: number }) {
   return (
     <section className="hi-brief" aria-live="polite">
       <p className="hi-brief__id">{stage.id}</p>
-      <h2 style={{ '--length': stage.name.length } as React.CSSProperties}>{stage.name}</h2>
-      {stage.id.endsWith('-1') ? (
-        <p className="hi-brief__opening">{chapter.opening}</p>
-      ) : (
-        foes !== stage.name && <p className="hi-brief__foes">{foes}</p>
-      )}
+      <h2 style={{ '--length': foe.name.length } as React.CSSProperties}>{foe.name}</h2>
+      <p className="hi-lore">{foeLore[foe.art]}</p>
       <dl>
         <div>
           <dt>編成</dt>
