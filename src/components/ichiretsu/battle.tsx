@@ -42,7 +42,7 @@ export function BattleScreen(props: BattleProps) {
     (next: Panel) => {
       setPanel(next)
       const kind = next?.kind
-      if (kind === 'foe' || kind === 'roster' || kind === 'unit') finish(kind)
+      if (kind === 'foe' || kind === 'roster' || kind === 'unit' || kind === 'enemy') finish(kind)
     },
     [finish]
   )
@@ -56,6 +56,15 @@ export function BattleScreen(props: BattleProps) {
       changeOrder(next)
     },
     [changeOrder, finish, selected]
+  )
+  const { setRound } = lineup
+  const showRound = useCallback(
+    (next: number) => {
+      if (selected?.kind === 'foe') setPanel(null)
+      if (next > 0) finish('round')
+      setRound(next)
+    },
+    [setRound, finish, selected]
   )
 
   function fight() {
@@ -98,6 +107,7 @@ export function BattleScreen(props: BattleProps) {
         selected={selected}
         lineRef={lineRef}
         change={change}
+        showRound={showRound}
         setPanel={openPanel}
         fight={fight}
       />
