@@ -2,9 +2,10 @@ import { createElement, createRef } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { LineupCards } from '#/components/ichiretsu/lineup-cards'
+import { simulate } from '#/lib/ichiretsu/engine'
 import { dragViewport, lineupDrop, reorder } from '#/lib/ichiretsu/lineup'
 import { battleTimeline, lineupCards } from '#/lib/ichiretsu/timeline'
-import { hit } from '#/lib/ichiretsu/units'
+import { getUnit, hit } from '#/lib/ichiretsu/units'
 
 describe('lineup edits', () => {
   const order = ['a', 'b', 'c']
@@ -84,5 +85,21 @@ describe('lineup cards', () => {
     expect(html).toMatch(/data-foe-at="2"[^>]*data-spent=/)
     expect(html).toMatch(/data-foe-at="final"[^>]*data-state="acting"/)
     expect(html.match(/disabled=/g)).toHaveLength(cards.length)
+  })
+
+  it('fades the actions a defeat cut off, and still calls them planned', () => {
+    const fight = { ...battle, hp: 5 }
+    const order = ['wizard', 'warrior', 'swordsman', 'monk']
+    const result = simulate(fight, order.map(getUnit), true)
+    const { rounds } = battleTimeline(fight, order, result)
+    const cards = lineupCards(rounds[0], order.length)
+    const html = renderToStaticMarkup(
+      createElement(LineupCards, { ...props, cards, phase: 'done' })
+    )
+    expect(result.turns).toBe(2)
+    expect(html.match(/data-idle=/g)).toHaveLength(4)
+    expect(html).toContain('敵の行動　2番目の後')
+    expect(html).toContain('敵の行動予定　4番目の後')
+    expect(html).toContain('敵の行動予定　最終ターン終了時')
   })
 })

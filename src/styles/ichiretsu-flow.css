@@ -45,7 +45,7 @@
   background: var(--role, var(--fire));
 }
 .hi-flow > li.is-foe:not(.hi-flow__mark)::after { left: auto; right: 100%; background: var(--fire) }
-.hi-flow > [data-idle] { opacity: 0.36 }
+.hi-flow > [data-idle] { opacity: 0.6 }
 .hi-row {
   display: flex;
   align-items: center;
