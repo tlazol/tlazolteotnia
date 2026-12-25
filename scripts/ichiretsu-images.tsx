@@ -81,15 +81,16 @@ async function backlitDragon() {
   return lit
 }
 
-const warrior = paintUnit(getUnit('warrior'))
+const knight = paintUnit(getUnit('knight'))
 
-/** In a browser tab only the warrior's face fits in front of the sun. */
-function face() {
+/** A browser tab has room for the helm and the shield. The shield and the plume break the ring. */
+function badge() {
   const p = new Pixels(16, 16)
   for (let y = 0; y < 16; y++)
     for (let x = 0; x < 16; x++) {
       const r = Math.hypot(x - 7.5, y - 7.5)
-      if (r < 7 && warrior.filled(x + 4, y + 4)) p.set(x, y, colorAt(warrior, x + 4, y + 4))
+      const [u, v] = [x + 7, y + 6]
+      if ((r < 7 || x > 7 || y < 4) && knight.filled(u, v)) p.set(x, y, colorAt(knight, u, v))
       else if (r < 6.7) p.set(x, y, rgb(ink))
       else if (r < 8.2) p.set(x, y, flames[Math.floor(1 + (r - 6.7) * 3.4)])
     }
@@ -234,7 +235,7 @@ async function touchIcon() {
   const size = 180
   const sun = { x: 96, y: 70, radius: 66, reach: 1.1, seed: 3 }
   const sky = await art(eclipse(size, size, 2, sun), 2)
-  const ally = await art(warrior, 5)
+  const ally = await art(knight, 5)
   return render(
     size,
     size,
@@ -249,7 +250,7 @@ async function touchIcon() {
 
 /** An ICO file is a list of pictures: here 16, 32 and 48 pixels wide, all the same drawing. */
 async function favicon() {
-  const drawing = face()
+  const drawing = badge()
   const pictures = await Promise.all([1, 2, 3].map((scale) => enlarge(drawing, scale)))
   const head = Buffer.alloc(6 + 16 * pictures.length)
   head.writeUInt16LE(1, 2)
