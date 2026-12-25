@@ -24,7 +24,6 @@ const line = {
 
 // Flat marks in the color of the words beside them.
 const marks = {
-  compare: <path {...line} d="M3 7h17m-5-5 5 5-5 5m6 5H4m5-5-5 5 5 5" />,
   back: <path d="M16.2 2.6 18.6 5l-7.4 7 7.4 7-2.4 2.4L6.2 12z" />,
   close: <path d="m5 2.6 7 7 7-7L21.4 5l-7 7 7 7-2.4 2.4-7-7-7 7L2.6 19l7-7-7-7z" />,
   reset: (

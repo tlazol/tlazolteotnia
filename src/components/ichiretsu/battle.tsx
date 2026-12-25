@@ -6,7 +6,6 @@ import { Inspector, useInspector } from './battle-inspector'
 import { BattleLineup } from './battle-lineup'
 import { Defeat, Victory } from './battle-result'
 import { Caption } from './caption'
-import { Comparison } from './comparison'
 import { Flow } from './flow'
 import { markLabel, type StatusList } from './lineup-effects'
 import { Glossary } from './parts'
@@ -20,7 +19,6 @@ export type Panel =
   | 'foe'
   | 'hint'
   | 'result'
-  | 'compare'
   | 'roster'
   | { unit: string }
   | { enemy: FoeTiming }
@@ -43,8 +41,6 @@ export function BattleScreen(props: BattleProps) {
   const { state, hud, refs, mode, order, timeline, active, change: changeOrder } = model
   const { phase, round } = state
   const { result } = timeline
-  const previous = state.phase === 'play' ? undefined : state.previous
-  const compare = previous ? () => setPanel('compare') : undefined
   const detail = typeof panel === 'object' ? panel : null
   const openPanel = useCallback(
     (next: Panel) => {
@@ -171,18 +167,6 @@ export function BattleScreen(props: BattleProps) {
           <Glossary entries={statusList.entries} />
         </Window>
       )}
-      {panel === 'compare' && previous && (
-        <Comparison
-          previous={previous}
-          order={order}
-          current={state.phase === 'done' ? state.current : undefined}
-          restore={() => {
-            change(previous.order)
-            close()
-          }}
-          close={() => setPanel(result ? 'result' : null)}
-        />
-      )}
       {panel === 'result' &&
         state.phase === 'done' &&
         (state.result.won ? (
@@ -195,14 +179,11 @@ export function BattleScreen(props: BattleProps) {
             close={close}
             turns={state.result.turns}
             record={state.record}
-            compare={compare}
           />
         ) : (
           <Defeat
             stage={stage}
             result={state.result}
-            compare={compare}
-            left={state.current.left}
             close={close}
             openRecord={() => setPanel({ record: state.result.turns - 1 })}
             openHint={() => setPanel('hint')}

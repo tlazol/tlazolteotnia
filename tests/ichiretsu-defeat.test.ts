@@ -1,4 +1,7 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { Defeat } from '#/components/ichiretsu/battle-result'
 import { defeatCause } from '#/lib/ichiretsu/defeat'
 import { simulate } from '#/lib/ichiretsu/engine'
 import { stages } from '#/lib/ichiretsu/stages'
@@ -7,6 +10,22 @@ import { getUnit, hit } from '#/lib/ichiretsu/units'
 const blow = { name: '打撃', wait: 1, magic: false, ops: [hit(4)] }
 const foe = { name: '的', art: 'slime', hp: 100, acts: [blow] }
 const battle = { hp: 5, rounds: 1, forms: [foe] }
+
+it('shows remaining HP across all enemy forms on defeat', () => {
+  const form = { ...foe, acts: [], hp: 12 }
+  const fight = { ...battle, forms: [form, { ...form, hp: 26 }] }
+  const result = simulate(fight, ['swordsman', 'priest', 'warrior'].map(getUnit), true)
+  const html = renderToStaticMarkup(
+    createElement(Defeat, {
+      stage: { ...stages[0], battle: fight },
+      result,
+      close: () => {},
+      openRecord: () => {},
+      openHint: () => {}
+    })
+  )
+  expect(html.replace(/<[^>]+>/g, '')).toContain('敵の残りHP（全形態）2/38')
+})
 
 describe('ichiretsu defeat cause', () => {
   it('explains the turn limit even after a normal enemy move on the same turn', () => {

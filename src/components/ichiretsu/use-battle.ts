@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { type Attempt, attempt } from '#/lib/ichiretsu/comparison'
 import { type Result, simulate } from '#/lib/ichiretsu/engine'
 import { type Frame, opening, playBattle } from '#/lib/ichiretsu/playback'
 import type { Save } from '#/lib/ichiretsu/save'
@@ -10,16 +9,9 @@ import { getUnit } from '#/lib/ichiretsu/units'
 import { useBattleScene } from './use-battle-scene'
 
 type BattleState =
-  | { phase: 'plan'; round: number; previous?: Attempt }
+  | { phase: 'plan'; round: number }
   | { phase: 'play'; round: number; frame: Frame }
-  | {
-      phase: 'done'
-      round: number
-      result: Result
-      record: boolean
-      current: Attempt
-      previous?: Attempt
-    }
+  | { phase: 'done'; round: number; result: Result; record: boolean }
 
 export type BattleProps = {
   stage: Stage
@@ -52,20 +44,18 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
 
   const { battle } = stage
   const { phase, round } = state
-  // Editing several cards must not turn an unplayed order into the previous attempt.
-  const last = phase === 'done' ? state.current : phase === 'plan' ? state.previous : undefined
   const change = useCallback(
     (next: string[]) => {
       if (playback.current || phase === 'play') return
       if (phase === 'done') {
         void scene?.setFoe(battle.forms[0].art)
         scene?.reset()
-        setState({ phase: 'plan', round, previous: last })
+        setState({ phase: 'plan', round })
       }
       setOrder(next)
       update({ orders: { ...save.orders, [stage.id]: next } })
     },
-    [phase, round, scene, battle, save.orders, stage.id, update, last]
+    [phase, round, scene, battle, save.orders, stage.id, update]
   )
 
   function fight() {
@@ -108,8 +98,6 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
           phase: 'done',
           round: roundOf(result.turns),
           result,
-          current: attempt(battle, order, result),
-          previous: last,
           record: improved && !!best
         })
         onResult()

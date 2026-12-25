@@ -80,7 +80,6 @@ export function Window({
 export function Sheet({
   title,
   close,
-  back = '戦場へ',
   className = '',
   tools,
   children
@@ -88,7 +87,6 @@ export function Sheet({
   title: string
   close: () => void
   className?: string
-  back?: string
   tools?: ReactNode
   children: ReactNode
 }) {
@@ -97,7 +95,7 @@ export function Sheet({
       <header className="hi-top">
         <button type="button" className="hi-tool hi-back" onClick={close}>
           <Icon name="back" />
-          {back}
+          戦場へ
         </button>
         <h2>{title}</h2>
         <div className="hi-top__tools">{tools}</div>

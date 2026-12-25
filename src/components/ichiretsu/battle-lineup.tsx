@@ -170,11 +170,6 @@ const LineupTools = memo(function LineupTools({
                 <Icon name="record" /> 結果
               </button>
             )}
-            {state.phase === 'plan' && state.previous && (
-              <button type="button" className="hi-tool" onClick={() => setPanel('compare')}>
-                <Icon name="record" /> 前回
-              </button>
-            )}
             <button
               type="button"
               className="hi-tool"

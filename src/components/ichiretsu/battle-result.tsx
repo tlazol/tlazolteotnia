@@ -7,15 +7,6 @@ import { Icon } from './icon'
 import type { BattleProps } from './use-battle'
 import { Modal, Window } from './windows'
 
-function CompareButton({ compare }: { compare?: () => void }) {
-  if (!compare) return null
-  return (
-    <button type="button" className="hi-tool" onClick={compare}>
-      <Icon name="compare" /> 前回と比較
-    </button>
-  )
-}
-
 export function Victory({
   stage,
   order,
@@ -23,13 +14,11 @@ export function Victory({
   go,
   leave,
   close,
-  compare,
   turns,
   record
 }: Pick<BattleProps, 'stage' | 'save' | 'go' | 'leave'> & {
   order: string[]
   turns: number
-  compare?: () => void
   record: boolean
   close: () => void
 }) {
@@ -69,7 +58,6 @@ export function Victory({
           </p>
         </div>
         <div className="hi-commands">
-          <CompareButton compare={compare} />
           <button type="button" className="hi-tool" onClick={share} aria-live="polite">
             <Icon name={copied ? 'check' : 'link'} />
             {copied ? 'コピーしました' : 'リンクをコピー'}
@@ -113,21 +101,18 @@ export function Victory({
 export function Defeat({
   stage,
   result,
-  left,
-  compare,
   close,
   openRecord,
   openHint
 }: {
   stage: Stage
   result: Result
-  left: number
-  compare?: () => void
   close: () => void
   openRecord: () => void
   openHint: () => void
 }) {
   const whole = stage.battle.forms.reduce((sum, form) => sum + form.hp, 0)
+  const left = Math.round(whole * (1 - result.progress))
   return (
     <Modal title="敗北" close={close} className="hi-result is-lost">
       <h2>敗北</h2>
@@ -144,7 +129,6 @@ export function Defeat({
         </div>
       </div>
       <div className="hi-commands">
-        <CompareButton compare={compare} />
         <button type="button" className="hi-tool" onClick={openRecord}>
           <Icon name="record" /> 戦闘記録
         </button>
