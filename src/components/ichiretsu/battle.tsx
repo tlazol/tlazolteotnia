@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { type StatusValue, statusText } from '#/lib/ichiretsu/describe'
 import type { FoeTiming } from '#/lib/ichiretsu/foe-turns'
+import { defeatLesson } from '#/lib/ichiretsu/tutorial'
 import { BattleBar, BattleField } from './battle-field'
 import { Inspector, useInspector } from './battle-inspector'
 import { BattleLineup } from './battle-lineup'
@@ -23,7 +24,6 @@ export type Panel =
 
 export function BattleScreen(props: BattleProps) {
   const { stage, save, update, leave, go } = props
-  const { step, finish } = useTutorial(stage.id, !!save.best[stage.id])
   const [panel, setPanel] = useState<Panel>(null)
   const [statusList, setStatusList] = useState<StatusList | null>(null)
   const openStatus = (status: StatusValue) =>
@@ -37,6 +37,7 @@ export function BattleScreen(props: BattleProps) {
   })
   const { state, hud, refs, timeline, lineup, change: changeOrder } = model
   const { phase, round, order } = state
+  const { step, finish } = useTutorial(stage.id, !!save.best[stage.id], order)
   const { result } = timeline
   const openPanel = useCallback(
     (next: Panel) => {
@@ -52,7 +53,7 @@ export function BattleScreen(props: BattleProps) {
   const change = useCallback(
     (next: string[]) => {
       if (selected && (selected.kind === 'foe' || !next.includes(selected.unit.id))) setPanel(null)
-      finish('move')
+      finish('goal')
       changeOrder(next)
     },
     [changeOrder, finish, selected]
@@ -70,6 +71,7 @@ export function BattleScreen(props: BattleProps) {
   function fight() {
     setPanel(null)
     setStatusList(null)
+    finish('goal')
     model.fight()
   }
 
@@ -112,7 +114,11 @@ export function BattleScreen(props: BattleProps) {
         fight={fight}
       />
       {step && step.id !== 'members' && !panel && phase !== 'play' && (
-        <Coach spot={step.id} text={step.text} close={() => finish(step.id)} />
+        <Coach
+          spot={step.id}
+          text={step.text}
+          close={step.waits ? undefined : () => finish(step.id)}
+        />
       )}
 
       {panel?.kind === 'foe' && <FoeInfo stage={stage} initial={hud.form} close={close} />}
@@ -179,6 +185,7 @@ export function BattleScreen(props: BattleProps) {
           <Defeat
             stage={stage}
             result={state.result}
+            lesson={defeatLesson(stage.id, order)}
             close={close}
             openRecord={() => setPanel({ kind: 'record', index: state.result.turns - 1 })}
             openHint={() => setPanel({ kind: 'hint' })}

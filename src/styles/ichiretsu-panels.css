@@ -565,7 +565,7 @@
   translate: -50% 0;
   clip-path: polygon(0 0, 100% 0, 34% 100%);
 }
-.hi-bubble p { flex: 1 1 13.5rem; word-break: auto-phrase; text-wrap: pretty }
+.hi-bubble p { flex: 1 1 13.5rem; white-space: pre-line; word-break: auto-phrase; text-wrap: pretty }
 .hi-bubble button {
   position: relative;
   isolation: isolate;

@@ -176,6 +176,7 @@ const ActionButton = memo(function ActionButton({
     <button
       type="button"
       className="hi-card"
+      data-unit={unit.id}
       {...common}
       aria-label={allyLabel(card)}
       {...controls(slot)}
