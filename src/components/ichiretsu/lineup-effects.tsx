@@ -38,19 +38,25 @@ const abreast = (count: number, singleRow: boolean) =>
   }) as CSSProperties
 
 /** The line and the travelling light follow the same path. A missing enemy turn
- * or an empty slot occupies no step, even between two linked actions. */
-export function traceEffects(selected: CardEffects, cards: readonly (CardEffects | undefined)[]) {
-  const { index: start, grants } = selected
+ * or an empty slot occupies no step, even between two linked actions.
+ * A glance adds the line and the stars but leaves every status icon as it was. */
+export function traceEffects(
+  source: CardEffects,
+  cards: readonly (CardEffects | undefined)[],
+  glance = false
+) {
+  const { index: start, grants } = source
   const end = Math.max(...grants.map(({ through }) => through))
   if (end <= start) return
 
   let steps = 0
   const links = cards.map((card): CardLink | undefined => {
     if (!card) return undefined
-    if (card.index < start || card.index > end) return 'dim'
+    if (card.index < start || card.index > end) return glance ? undefined : 'dim'
     const ranges = grants.filter(({ through }) => through > start && through >= card.index)
     const position = card.index === start ? 'start' : card.index === end ? 'end' : 'mid'
-    return { start, step: steps++, position, ...linkEffects(card, ranges, position === 'start') }
+    const { trails, ...icons } = linkEffects(card, ranges, position === 'start')
+    return { start, step: steps++, position, trails, ...(glance ? undefined : icons) }
   })
   const hop = Math.min(180, 720 / Math.max(1, steps - 1))
   return { links, hop }
@@ -58,11 +64,14 @@ export function traceEffects(selected: CardEffects, cards: readonly (CardEffects
 
 export type CardLink =
   | 'dim'
-  | (ReturnType<typeof linkEffects> & {
-      start: number
-      step: number
-      position: 'start' | 'mid' | 'end'
-    })
+  | (Pick<LinkEffects, 'trails'> &
+      Partial<LinkEffects> & {
+        start: number
+        step: number
+        position: 'start' | 'mid' | 'end'
+      })
+
+type LinkEffects = ReturnType<typeof linkEffects>
 
 // A status can last through a card without affecting its action. An attack
 // can also use a status held by the other side.
@@ -110,8 +119,9 @@ export function CardContents({
   const link = trace === 'dim' ? undefined : trace
   const own = ops ? ownStatuses(ops) : []
   const flags = card.grants.filter(({ id }) => own.includes(id))
-  const buffsBelowLink = link ? card.marks.filter(({ team, id }) => isEnemyBuff(team, id)) : []
-  const marks = link?.marks ?? card.marks
+  const linked = link?.marks
+  const buffsBelowLink = linked ? card.marks.filter(({ team, id }) => isEnemyBuff(team, id)) : []
+  const marks = linked ?? card.marks
   const extension = link?.extension
 
   return (
@@ -154,7 +164,8 @@ export function CardContents({
               data-stop={stop || undefined}
             />
           ))}
-          {link?.position !== 'start' && marks.map(({ id }) => <StatusIcon key={id} id={id} />)}
+          {(!linked || link?.position !== 'start') &&
+            marks.map(({ id }) => <StatusIcon key={id} id={id} />)}
           {extension && (
             <span className="hi-effects__extra" data-kind={statuses[extension.id].kind}>
               +{extension.to - extension.from}

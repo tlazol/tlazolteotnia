@@ -77,6 +77,25 @@ describe('lineup cards', () => {
     expect(html.match(/data-use="debuff"/g)).toHaveLength(1)
   })
 
+  it('shows the reach of an ally just put down without hiding or dimming anything', () => {
+    const card = rounds[0][0].ally
+    const render = (extra: object) =>
+      renderToStaticMarkup(createElement(LineupCards, { ...props, phase: 'plan', ...extra }))
+    const count = (html: string, pattern: RegExp) => html.match(pattern)?.length ?? 0
+    const plain = render({})
+    const placed = render({ placed: card?.unit.id })
+    const selected = render({ selected: card })
+
+    for (const pattern of [/class="hi-trail"/g, /class="hi-spark"/g, /data-link=/g])
+      expect(count(placed, pattern)).toBe(count(selected, pattern))
+    expect(placed).toContain('data-link="start"')
+    expect(placed).not.toContain('data-dim')
+    expect(placed).not.toContain('aria-expanded="true"')
+    expect(count(placed, /hi-status-icon/g)).toBe(count(plain, /hi-status-icon/g))
+    // Open details take over the line.
+    expect(render({ selected: card, placed: 'warrior' })).toBe(selected)
+  })
+
   it('dims the scheduled move when the enemy acts again on the same turn', () => {
     const html = renderToStaticMarkup(
       createElement(LineupCards, { ...props, phase: 'play', active: final })

@@ -25,6 +25,8 @@ export type Panel =
 export function BattleScreen(props: BattleProps) {
   const { stage, save, update, leave, go } = props
   const [panel, setPanel] = useState<Panel>(null)
+  // The ally just moved. Its reach shows on the cards without opening the details.
+  const [placed, setPlaced] = useState<string>()
   const [statusList, setStatusList] = useState<StatusList | null>(null)
   const openStatus = (status: StatusValue) =>
     setStatusList({
@@ -41,6 +43,7 @@ export function BattleScreen(props: BattleProps) {
   const { result } = timeline
   const openPanel = useCallback(
     (next: Panel) => {
+      setPlaced(undefined)
       setPanel(next)
       const kind = next?.kind
       if (kind === 'foe' || kind === 'roster' || kind === 'unit' || kind === 'enemy') finish(kind)
@@ -53,6 +56,7 @@ export function BattleScreen(props: BattleProps) {
   const change = useCallback(
     (next: string[]) => {
       if (selected && (selected.kind === 'foe' || !next.includes(selected.unit.id))) setPanel(null)
+      setPlaced(undefined)
       finish('goal')
       changeOrder(next)
     },
@@ -69,6 +73,7 @@ export function BattleScreen(props: BattleProps) {
   )
 
   function fight() {
+    setPlaced(undefined)
     setPanel(null)
     setStatusList(null)
     finish('goal')
@@ -83,11 +88,12 @@ export function BattleScreen(props: BattleProps) {
       data-phase={phase}
       onClick={(event) => {
         if (
-          selected &&
           event.target instanceof Element &&
           !event.target.closest('dialog, button, .hi-lineup')
-        )
-          leaveInspector(null)
+        ) {
+          setPlaced(undefined)
+          if (selected) leaveInspector(null)
+        }
       }}
     >
       <div className="hi-scenery" />
@@ -107,6 +113,8 @@ export function BattleScreen(props: BattleProps) {
         stage={stage}
         model={lineup}
         selected={selected}
+        placed={placed}
+        place={setPlaced}
         lineRef={lineRef}
         change={change}
         showRound={showRound}

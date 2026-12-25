@@ -11,6 +11,8 @@ import { type Drag, useLineupEdit } from './use-lineup-edit'
 type LineupProps = {
   lineRef: RefObject<HTMLOListElement | null>
   selected?: ActionCard
+  placed?: string
+  place: (id?: string) => void
   change: (next: string[]) => void
   showRound: (next: number) => void
   setPanel: (panel: Panel) => void
@@ -23,6 +25,8 @@ export function BattleLineup({
   stage,
   model,
   selected,
+  placed,
+  place,
   lineRef,
   change,
   showRound,
@@ -40,7 +44,8 @@ export function BattleLineup({
     playing: phase === 'play',
     selected: selected?.kind === 'ally' ? selected.unit.id : undefined,
     inspect: setPanel,
-    change
+    change,
+    place
   })
   const target = drag?.drop?.kind === 'remove' ? null : drag?.drop
   return (
@@ -68,6 +73,7 @@ export function BattleLineup({
           lineRef={lineRef}
           cards={cards}
           selected={selected}
+          placed={placed}
           active={active}
           phase={phase}
           setPanel={setPanel}
@@ -101,7 +107,9 @@ const LineupTools = memo(function LineupTools({
   change,
   showRound,
   setPanel
-}: Omit<LineupProps, 'lineRef' | 'selected' | 'fight'> & { picking: boolean }) {
+}: Omit<LineupProps, 'lineRef' | 'selected' | 'placed' | 'place' | 'fight'> & {
+  picking: boolean
+}) {
   const { order, phase, round } = model
   const atStart =
     order.length === stage.first.length && order.every((id, i) => id === stage.first[i])
