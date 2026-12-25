@@ -119,7 +119,7 @@ add('blade', 'gunner', '銃士', 'ponytail cowboy gun coat chestnut tan blue 2',
 ])
 
 // ---- Spells -----------------------------------------------------------------
-cast('spell', 'wizard', '魔法使い', 'long wizard staff robe snow purple yellow 1', [
+cast('trick', 'wizard', '魔法使い', 'long wizard staff robe snow purple yellow 1', [
   inflict('vulnerable', 3)
 ])
 cast('spell', 'pyromancer', '炎術士', 'spiky none torch robe red orange yellow 1', [
