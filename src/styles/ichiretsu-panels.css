@@ -104,14 +104,20 @@
   overflow: visible;
   display: grid;
   grid-template-columns: clamp(20rem, 25cqw, 40rem) minmax(0, 40em);
-  grid-template-rows: 1fr auto auto auto 1.3fr;
+  align-content: center;
+  position: relative;
   column-gap: clamp(3rem, 5cqw, 8rem);
   min-height: clamp(23rem, 38cqh, 40rem);
   padding: 0;
 }
 .hi-band .hi-detail__head { display: contents }
-.hi-band .hi-detail__head > :last-child { grid-area: 1 / 2; align-self: end; padding-top: 3.4rem }
-.hi-band .hi-detail__art { grid-area: 1 / 1 / -1; width: auto; height: auto; overflow-y: clip }
+.hi-band .hi-detail__head > :last-child { grid-column: 2; padding-top: 3.4rem }
+/* Out of the flow, so the picture fills the band without making it any higher. */
+.hi-band .hi-detail__art { position: absolute; grid-column: 1 / 2; inset: 0; width: auto; height: auto; overflow-y: clip }
+/* Pivot near the top: however high the band, the slab never leans as far as the words. */
+.hi-band .hi-detail__art.is-foe,
+.hi-band .hi-detail__art:not(.is-foe)::before,
+.hi-band .hi-detail__art > .hi-face { transform-origin: 50% min(50%, 10rem) }
 .hi-band .hi-detail__art > .hi-sprite { width: clamp(18.2rem, 24cqw, 39rem); bottom: -2cqh }
 .hi-band .hi-detail > :not(.hi-detail__head) { grid-column: 2 }
 .hi-band .hi-detail > :last-child { padding-bottom: 3rem }
