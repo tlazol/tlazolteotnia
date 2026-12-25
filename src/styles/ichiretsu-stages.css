@@ -43,9 +43,9 @@
   width: calc(44cqw + 20cqh);
   background: #08070be0;
   transform: skewX(var(--slant));
-  /* The line begins under the names of the chapters. */
+  /* The line begins under the opening of the chapter. */
   border-right: 2px solid;
-  border-image: linear-gradient(transparent 5.6rem, color-mix(in srgb, var(--corona) 70%, transparent) 15rem) 1;
+  border-image: linear-gradient(transparent 8.6rem, color-mix(in srgb, var(--corona) 70%, transparent) 18rem) 1;
 }
 .hi-select__foe {
   --room-h: 70cqh;
@@ -94,6 +94,18 @@
 @media (hover: hover) {
   .hi-nav button:hover { color: var(--bone) }
 }
+.hi-select__opening {
+  position: absolute;
+  z-index: 3;
+  top: calc(clamp(0.4rem, 1.4dvh, 1.6rem) + 4.8rem);
+  left: var(--gutter);
+  right: var(--gutter);
+  font: clamp(1.3rem, 2.1cqh, 1.9rem)/1.5 var(--display);
+  text-align: center;
+  color: var(--dust);
+  text-shadow: var(--shade);
+  pointer-events: none;
+}
 
 .hi-brief {
   position: absolute;
@@ -113,10 +125,13 @@
   font: min(11.4cqh, calc(44cqw / max(var(--length), 5)))/1.1 var(--display);
   white-space: nowrap;
 }
-.hi-brief__foes, .hi-brief__opening {
+.hi-brief .hi-lore {
+  /* Stays on the slab. */
+  max-width: min(31em, 38cqw);
   margin: 0 0 1.1em;
-  font: clamp(1.3rem, 2.1cqh, 1.9rem)/1.7 var(--display);
-  color: var(--dust);
+  font-size: clamp(1.3rem, 2.1cqh, 1.9rem);
+  line-height: 1.7;
+  text-shadow: var(--shade);
 }
 .hi-brief dl {
   display: flex;
@@ -132,7 +147,7 @@
   position: absolute;
   z-index: 4;
   left: 50%;
-  top: 11cqh;
+  top: max(11cqh, 9.2rem);
   translate: -50% 0;
   isolation: isolate;
   padding: 0.9rem 3rem 1rem;
@@ -237,7 +252,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .hi-select__foe { animation: hi-foe-right 0.42s var(--swift) }
   .hi-select__foe[data-from="left"] { animation-name: hi-foe-left }
-  .hi-brief > * { animation: hi-from-left 0.36s var(--swift) backwards }
+  :is(.hi-select__opening, .hi-brief > *) { animation: hi-from-left 0.36s var(--swift) backwards }
   .hi-brief > :nth-child(2) { animation-delay: 0.04s }
   .hi-brief > :nth-child(3) { animation-delay: 0.08s }
   .hi-brief > :nth-child(4) { animation-delay: 0.12s }
@@ -256,11 +271,11 @@
     --strip: clamp(6rem, 10cqh, 10rem);
     --under: calc(var(--go-h) + var(--strip) + var(--below) + 3.6cqh);
   }
-  .hi-select .hi-sun { height: min(47cqh, 88cqw); left: 53%; top: 36% }
+  .hi-select .hi-sun { height: min(44cqh, 88cqw); left: 53%; top: 37% }
   .hi-select__slab {
     inset: auto -10cqw 0;
     width: auto;
-    height: calc(var(--under) + 17cqh);
+    height: calc(var(--under) + 20cqh);
     transform: skewY(var(--slant));
     transform-origin: left bottom;
     border-right: 0;
@@ -272,11 +287,12 @@
     --room-h: 44cqh;
     --room-w: 90cqw;
     left: 56%;
-    bottom: calc(var(--under) + 11cqh);
+    bottom: calc(var(--under) + 14cqh);
   }
   .hi-nav { top: 5rem; box-sizing: border-box; width: 100%; padding: 0 var(--gutter); gap: 0.4rem; justify-content: space-between }
   .hi-nav button { padding: 0 1px; font-size: clamp(1.3rem, 3.7cqw, 2.4rem) }
   .hi-nav button[aria-pressed="true"] { font-size: clamp(1.8rem, 5.4cqw, 3.4rem) }
+  .hi-select__opening { top: 9.8rem; text-align: left; font-size: clamp(1.2rem, 1.8cqh, 2rem) }
   .hi-brief {
     top: auto;
     bottom: calc(var(--under) - 0.5cqh);
@@ -287,9 +303,9 @@
   .hi-brief h2 { font-size: min(6.4cqh, calc(86cqw / max(var(--length), 6))) }
   /* These cross the feet of the enemy. */
   .hi-brief :is(.hi-brief__id, h2) { paint-order: stroke fill; -webkit-text-stroke: 0.14em var(--ink) }
-  .hi-brief :is(.hi-brief__foes, .hi-brief__opening) { margin-bottom: 0.6em; font-size: clamp(1.2rem, 1.8cqh, 2rem) }
+  .hi-brief .hi-lore { max-width: none; margin-bottom: 0.6em; font-size: clamp(1.3rem, min(1.8cqh, 3.6cqw), 2rem); line-height: 1.6 }
   .hi-brief dl { gap: 0.4rem 1.8rem; font-size: clamp(1.2rem, 1.7cqh, 1.8rem) }
-  .hi-select__notice { top: 9.8rem; padding-inline: 1.8rem; font-size: 1.3rem }
+  .hi-select__notice { top: 13rem; padding-inline: 1.8rem; font-size: 1.3rem }
   .hi-strip {
     left: 0;
     right: 0;
@@ -309,8 +325,10 @@
   .hi-select { --floor: 7.4rem }
   .hi-nav button { min-height: 4rem; font-size: 1.3rem }
   .hi-nav button[aria-pressed="true"] { font-size: 1.9rem }
+  .hi-select__opening { top: 4.7rem; font-size: 1.2rem }
+  .hi-select__notice { top: 7.4rem }
   .hi-brief { top: 17cqh }
-  .hi-brief :is(.hi-brief__foes, .hi-brief__opening) { margin-bottom: 0.4em }
+  .hi-brief .hi-lore { margin-bottom: 0.4em; line-height: 1.6 }
   .hi-brief dl { gap: 2px 1.8rem; font-size: 1.2rem }
   .hi-strip { gap: 0.4rem }
   .hi-select__foe { --room-h: 66cqh }
