@@ -42,7 +42,8 @@
 }
 .hi-effects {
   --between: min(2px, 2cqw);
-  --badge: min(var(--most, clamp(1.4rem, min(22cqw, 2.8dvh), 2.4rem)), 100cqw / var(--abreast) - var(--between));
+  --full: clamp(1.4rem, min(22cqw, 2.8dvh), 2.4rem);
+  --badge: min(var(--most, var(--full)), 100cqw / var(--abreast) - var(--between));
   position: relative;
   margin-top: 0.5rem;
   min-height: calc(var(--track) - 0.5rem);
@@ -53,12 +54,21 @@
   gap: 0.3rem var(--between);
   isolation: isolate;
 }
-.hi-effects:has(> :nth-child(5)) { --most: clamp(1.3rem, 18cqw, 1.7rem) }
-.hi-line .hi-card:has([data-link]):hover:not(:disabled) { translate: none }
+.hi-effects:has(> :nth-child(5)) { --most: min(var(--full), clamp(1.3rem, 18cqw, 1.7rem)) }
+.hi-line .hi-card:has([data-link]):not(:disabled) { translate: none }
 .hi-effects[data-dim] { opacity: 0.3 }
+/* The link keeps one height across a row of cards, whatever each of them shows.
+   The first row of icons centers on it. Half an icon with its tip is 0.585 of a badge. */
+.hi-effects[data-link] {
+  --rail: calc(var(--full) * 0.585);
+  align-items: flex-start;
+  align-content: flex-start;
+  padding-top: calc(var(--rail) - var(--badge) * 0.585);
+}
 .hi-effects[data-link]::before {
   content: "";
   position: absolute;
+  top: calc(var(--rail) - 0.25rem);
   inset-inline: calc(var(--gap) / -2 - 0.5px);
   height: 0.5rem;
   background: var(--tint);
@@ -69,6 +79,7 @@
 .hi-effects__arrow {
   width: calc(var(--badge) * 1.1);
   height: calc(var(--badge) * 0.9);
+  margin-top: calc(var(--badge) * 0.135);
   background: var(--tint);
   clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%, 40% 50%);
 }
@@ -86,7 +97,7 @@
 }
 @media (max-height: 560px) {
   .hi-line { --track: 1.7rem }
-  .hi-line .hi-effects { --most: 1.3rem }
+  .hi-line .hi-effects { --full: 1.3rem }
 }
 @media (max-aspect-ratio: 1/1) and (width < 700px) {
   .hi-lineup[data-dense] {
@@ -98,7 +109,7 @@
       padding-bottom: clamp(0.3rem, 1cqh - 0.34rem, 0.5rem);
     }
     .hi-effects {
-      --most: clamp(1.2rem, 1.9cqh, 1.5rem);
+      --full: clamp(1.2rem, 1.9cqh, 1.5rem);
       margin-top: 1px;
       min-height: calc(var(--track) - 1px);
       row-gap: 1px;
