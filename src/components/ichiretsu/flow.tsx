@@ -44,9 +44,14 @@ export function Flow({
   }
 
   function foeRow(foe: FoeCard) {
-    const { at, move, effects: card, partyEffects } = foe
+    const { at, move, effects: card, partyEffects, planned } = foe
     return (
-      <li key={`foe-${at}`} className="is-foe" data-blocked={move.blocked}>
+      <li
+        key={`foe-${at}`}
+        className="is-foe"
+        data-blocked={move.blocked}
+        data-idle={(result && planned) || undefined}
+      >
         <button type="button" className="hi-row" onClick={() => setDetail(foe)}>
           <span className="hi-bust is-foe">
             <FoeFace art={move.form.art} />
@@ -66,11 +71,11 @@ export function Flow({
   }
 
   function allyRow(ally: AllyCard) {
-    const { turn: at, unit, effects: card, turnDamage } = ally
+    const { turn: at, unit, effects: card, turnDamage, planned } = ally
     return (
       <li
         key={at}
-        data-idle={!card || undefined}
+        data-idle={(result && planned) || undefined}
         style={{ '--role': roles[unit.role].color } as React.CSSProperties}
       >
         <button type="button" className="hi-row" onClick={() => setDetail(ally)}>
@@ -104,15 +109,18 @@ export function Flow({
       )
     }
     for (const { ally, foe, final } of turns) {
-      rows.push(allyRow(ally))
-      if (foe) rows.push(foeRow(foe))
-      if (final) rows.push(foeRow(final))
-      if (result && ally.turn === result.turns)
-        rows.push(
-          <li key="end" className="hi-flow__mark">
-            {result.turns}ターン目で{result.won ? '勝利' : '敗北'}
-          </li>
-        )
+      const cards = [ally, foe, final].filter((card) => card !== undefined)
+      // An ally can fall to its own attack, before the enemy's move that turn.
+      const last = ally.turn === result?.turns && cards.filter((card) => !card.planned).at(-1)
+      for (const card of cards) {
+        rows.push(card.kind === 'ally' ? allyRow(card) : foeRow(card))
+        if (card === last)
+          rows.push(
+            <li key="end" className="hi-flow__mark">
+              {card.turn}ターン目で{result?.won ? '勝利' : '敗北'}
+            </li>
+          )
+      }
     }
   }
 

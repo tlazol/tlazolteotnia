@@ -592,6 +592,25 @@ describe('the whole battle in one list', () => {
     expect(played.indexOf('3ターン目で勝利')).toBe(5)
     expect(played.at(-1)).toMatch(/^4\. /)
   })
+
+  it('keeps the rest of the forecast below the mark after a defeat', () => {
+    const fight = { ...battle, hp: 5, forms: [{ ...target, acts: [strike] }] }
+    const order = ['warrior', 'swordsman', 'monk', 'lancer']
+    const planned = rows(fight, order)
+    const played = rows(fight, order, true)
+    expect(played.indexOf('2ターン目で敗北')).toBe(3)
+    expect(played[2]).toMatch(/^的の棒/)
+    expect(played.slice(4)).toEqual(planned.slice(3))
+    expect(played.slice(4).map((row) => row.slice(0, 2))).toEqual(['3.', '4.', '的の', '的の'])
+  })
+
+  it('puts the mark before an enemy move that the party did not live to see', () => {
+    const act = { ...strike, wait: 1 }
+    const forms = [{ ...target, start: { counter: 5 }, acts: [act] }]
+    const played = rows({ ...battle, hp: 5, forms }, ['warrior', 'swordsman'], true)
+    expect(played.indexOf('1ターン目で敗北')).toBe(1)
+    expect(played[2]).toMatch(/^的の棒/)
+  })
 })
 
 describe('the lineup and the full battle list', () => {
@@ -649,5 +668,43 @@ describe('the lineup and the full battle list', () => {
     for (const round of rounds) expect(round.map(({ ally }) => ally.damage)).toEqual([15, 15])
     expect(rounds[1][0].ally.effects?.index).toBe(position(3, US))
     expect(rounds[1][1].ally.effects).toBeUndefined()
+  })
+
+  it('shows the same line after a defeat as before it, telling apart what never happened', () => {
+    let early = 0
+    for (const { battle, first, pick } of stages) {
+      const result = simulate(battle, first.map(getUnit), true)
+      if (result.won) continue
+      const { turns } = result
+      if (turns < first.length * battle.rounds) early++
+      const forecast = battleTimeline(battle, first)
+      const played = battleTimeline(battle, first, result)
+      // The forecast replaces the log, so both must agree up to the fatal turn.
+      const preview = previewEffects(battle, first.map(getUnit))
+      expect(preview.slice(0, turns - 1)).toEqual(result.log.slice(0, -1))
+      for (const [i, round] of played.rounds.entries()) {
+        const cards = lineupCards(round, pick).filter((card) => card.kind !== 'empty')
+        const before = lineupCards(forecast.rounds[i], pick).filter((card) => card.kind !== 'empty')
+        expect(before.every((card) => card.planned)).toBe(true)
+        expect(cards.map(({ kind, turn, effects }) => ({ kind, turn, effects }))).toEqual(
+          before.map(({ kind, turn, effects }) => ({ kind, turn, effects }))
+        )
+        for (const card of cards) {
+          if (card.turn !== turns) expect(card.planned).toBe(card.turn > turns)
+        }
+      }
+    }
+    expect(early).toBeGreaterThan(0)
+  })
+
+  it('counts the final strike as carried out only when time runs out', () => {
+    const act = { name: '棒', magic: false, ops: [hit(5)], wait: 1 }
+    const fight = { ...battle, forms: [{ ...target, acts: [act] }] }
+    const final = (hp: number) => {
+      const result = simulate({ ...fight, hp }, [getUnit('warrior')], true)
+      return battleTimeline({ ...fight, hp }, ['warrior'], result).final
+    }
+    expect(final(6)?.planned).toBe(false)
+    expect(final(5)?.planned).toBe(true)
   })
 })

@@ -442,6 +442,7 @@
 .hi-line .hi-card:is([aria-expanded="true"], [data-state="acting"]) { translate: 0 -0.9rem }
 .hi-line .hi-card[data-state="dragging"] { cursor: grabbing; opacity: 0.25 }
 .hi-line .hi-card[data-spent] > * { filter: grayscale(0.85) brightness(0.5) }
+.hi-line .hi-card[data-idle]:not([aria-expanded="true"]) > * { opacity: 0.6 }
 .hi-line [data-drop="swap"] .hi-card__face { background: var(--buff) }
 .hi-line [data-drop="swap"] .hi-card__face::after { background: none; border-color: var(--bone); border-bottom-width: 0.5rem }
 .hi-line [data-drop="swap"] .hi-card__name { color: var(--ink); text-shadow: none }

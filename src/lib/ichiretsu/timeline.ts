@@ -12,7 +12,11 @@ import { type CardEffects, lineupEffects, position } from './lineup-effects.ts'
 import { statuses } from './statuses.ts'
 import { getUnit, type Unit } from './units.ts'
 
-export type AllyCard = {
+type Planned = {
+  /** Not carried out: every action before a fight, then only those after its end. */
+  planned: boolean
+}
+export type AllyCard = Planned & {
   kind: 'ally'
   turn: number
   slot: number
@@ -22,7 +26,7 @@ export type AllyCard = {
   damage: number
   turnDamage?: string
 }
-export type FoeCard = {
+export type FoeCard = Planned & {
   kind: 'foe'
   turn: number
   at: FoeTiming
@@ -57,11 +61,14 @@ function enemyDamage({ events }: TurnLog) {
 }
 
 /** The lineup and the full battle list must agree on delays, form changes
- * and the two different enemy moves possible on the very last turn. */
+ * and the two different enemy moves possible on the very last turn.
+ * After a defeat, the forecast still shows what was coming. It matches the
+ * battle up to the fatal blow. A defeated enemy has nothing left to do. */
 export function battleTimeline(battle: Battle, order: readonly string[], result?: Result) {
   const units = order.map(getUnit)
-  const log = result?.log ?? previewEffects(battle, units)
+  const log = result?.won ? result.log : previewEffects(battle, units)
   const moves = foeTurns(battle, log.length, log)
+  const acted = result && foeTurns(battle, result.turns, result.log)
   const effects = lineupEffects(log)
   const damage = units.map(() => 0)
   const breakdown = result?.log.map((turn) => {
@@ -79,6 +86,7 @@ export function battleTimeline(battle: Battle, order: readonly string[], result?
       turn,
       at,
       move,
+      planned: !acted?.has(at),
       effects: effects[position(turn, at === 'final' ? 'final' : FOE)],
       partyEffects: at === 'final' ? undefined : log[turn - 1]?.effects[FOE]?.used[US]
     }
@@ -94,6 +102,7 @@ export function battleTimeline(battle: Battle, order: readonly string[], result?
           turn,
           unit,
           slot,
+          planned: !result || turn > result.turns,
           effects: effects[position(turn, US)],
           damage: damage[slot],
           turnDamage: breakdown?.[turn - 1]

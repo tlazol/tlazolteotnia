@@ -132,6 +132,7 @@ const ActionButton = memo(function ActionButton({
   const common = {
     'data-state': state,
     'data-spent': spent || undefined,
+    'data-idle': (phase === 'done' && card.planned) || undefined,
     style: {
       '--role': card.kind === 'ally' ? roles[card.unit.role].color : undefined,
       '--steps': trace === 'dim' ? undefined : trace?.step
@@ -145,7 +146,7 @@ const ActionButton = memo(function ActionButton({
   if (card.kind === 'foe') {
     const { at, move, effects } = card
     const label = `${move.form.name}「${actionName(move.act)}」。${foeSkill(move)}`
-    const timing = phase === 'done' ? '行動' : '行動予定'
+    const timing = card.planned ? '行動予定' : '行動'
     return (
       <button
         type="button"
