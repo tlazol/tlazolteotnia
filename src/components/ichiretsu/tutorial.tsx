@@ -33,6 +33,7 @@ const targets = {
   move: '[data-unit="warrior"]',
   fight: '[data-unit="warrior"]',
   charge: '[data-unit="mentor"]',
+  boost: '[data-unit="priest"]',
   unit: '[data-slot] .hi-card',
   enemy: '.hi-card.is-foe',
   foe: '.hi-field__enemy button',

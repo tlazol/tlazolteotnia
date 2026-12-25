@@ -25,7 +25,8 @@ describe('ichiretsu tutorial', () => {
   })
 
   it('skips the steps the player already did, in any order', () => {
-    const step = (...done: TutorialStep['id'][]) => nextStep('1-2', new Set(done), second.first)?.id
+    const order = ['priest', 'warrior', 'swordsman', 'mentor']
+    const step = (...done: TutorialStep['id'][]) => nextStep('1-2', new Set(done), order)?.id
     expect(step()).toBe('charge')
     expect(step('unit')).toBe('charge')
     expect(step('charge')).toBe('unit')
@@ -47,6 +48,26 @@ describe('ichiretsu tutorial', () => {
       kind: 'swap'
     })
     expect(fight(first, next).won).toBe(true)
+  })
+
+  it('moves the priest ahead of both attackers on 1-2, as every win does', () => {
+    const boost = (order: string[]) => {
+      const step = nextStep('1-2', new Set(['charge']), order)
+      return step?.id === 'boost' ? step : undefined
+    }
+    expect(boost(second.first)).toMatchObject({
+      text: '僧侶もこの位置だと、攻撃力アップの意味がない。\n戦士と剣士より前に動かそう。',
+      waits: true
+    })
+    expect(boost(['warrior', 'priest', 'mentor', 'swordsman'])?.text).toBe(
+      '僧侶がこの位置だと、戦士に攻撃力アップが効かない。\n戦士より前に動かそう。'
+    )
+    const wins: string[][] = []
+    permutations(second.pool, (order) => {
+      if (fight(second, order).won) wins.push([...order])
+    })
+    expect(wins.length).toBeGreaterThan(0)
+    for (const order of wins) expect(boost(order)).toBeUndefined()
   })
 
   it('names only the spells that come too late', () => {
