@@ -101,12 +101,14 @@ export function Victory({
 export function Defeat({
   stage,
   result,
+  lesson,
   close,
   openRecord,
   openHint
 }: {
   stage: Stage
   result: Result
+  lesson?: string
   close: () => void
   openRecord: () => void
   openHint: () => void
@@ -118,6 +120,7 @@ export function Defeat({
       <h2>敗北</h2>
       <div className="hi-result__score">
         <p className="hi-result__cause">{defeatCause(result)}</p>
+        {lesson && <p className="hi-result__lesson">{lesson}</p>}
         <p className="hi-result__left">
           敵の残りHP{stage.battle.forms.length > 1 && '（全形態）'}
           <span>

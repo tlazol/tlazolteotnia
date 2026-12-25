@@ -4,33 +4,38 @@ import { nextStep, type TutorialStep } from '#/lib/ichiretsu/tutorial'
 type StepId = TutorialStep['id']
 
 /** Repeats on every visit until the stage is cleared. */
-export function useTutorial(stage: string, cleared: boolean) {
+export function useTutorial(stage: string, cleared: boolean, order: string[]) {
   const [done, setDone] = useState<ReadonlySet<StepId>>(new Set())
   const finish = useCallback(
     (id: StepId) => setDone((before) => (before.has(id) ? before : new Set(before).add(id))),
     []
   )
-  return { step: cleared ? undefined : nextStep(stage, done), finish }
+  return { step: cleared ? undefined : nextStep(stage, done, order), finish }
 }
 
-type BubbleProps = { text: string; close: () => void }
+type BubbleProps = { text: string; close?: () => void }
 
 export function Bubble({ text, close }: BubbleProps) {
   return (
     <div className="hi-bubble">
       <p role="status">{text}</p>
-      <button type="button" onClick={close}>
-        OK
-      </button>
+      {close && (
+        <button type="button" onClick={close}>
+          OK
+        </button>
+      )}
     </div>
   )
 }
 
 const targets = {
-  foe: '.hi-field__enemy button',
+  goal: '.hi-card.is-foe',
+  move: '[data-unit="warrior"]',
+  fight: '[data-unit="warrior"]',
+  charge: '[data-unit="mentor"]',
   unit: '[data-slot] .hi-card',
-  move: '.hi-line',
   enemy: '.hi-card.is-foe',
+  foe: '.hi-field__enemy button',
   roster: '.hi-reserves',
   round: '.hi-rounds button:last-child'
 }

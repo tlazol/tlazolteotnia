@@ -1,19 +1,69 @@
+import { getUnit } from './units.ts'
+
+type Order = readonly string[]
 export type TutorialStep = {
-  id: 'foe' | 'unit' | 'move' | 'enemy' | 'roster' | 'members' | 'round'
-  text: string
+  id:
+    | 'goal'
+    | 'move'
+    | 'fight'
+    | 'charge'
+    | 'unit'
+    | 'enemy'
+    | 'foe'
+    | 'roster'
+    | 'members'
+    | 'round'
+  text: string | ((order: Order) => string)
+  /** The bubble has no OK button and stays until the order gets there. */
+  until?: (order: Order) => boolean
 }
 
-/** Each step explains one control or rule on the first stage that has it. */
+const spells: Record<string, string> = {
+  priest: '僧侶のバフ（強化）',
+  wizard: '魔法使いのデバフ（弱体化）'
+}
+/** On 1-1, whatever is cast after the warrior has no attack left to help. */
+const wasted = (order: Order) =>
+  order
+    .slice(order.indexOf('warrior') + 1)
+    .map((id) => spells[id])
+    .join('と')
+
+/** Each step explains one control or rule on the first stage that has it.
+ * Only 1-1 gives its answer away. */
 export const tutorials: Record<string, TutorialStep[]> = {
   '1-1': [
-    { id: 'foe', text: '敵をタップすると、HPや弱点がわかる。' },
-    { id: 'unit', text: '味方をタップすると、技の詳細と効果の範囲がわかる。' },
+    {
+      id: 'goal',
+      text: '味方は左から1人ずつ動く。\n「とどめの一撃」が来る前に、敵のHPを0にすれば勝ち。'
+    },
     {
       id: 'move',
-      text: '味方をドラッグして別の味方に重ねると、順番が入れ替わる。隙間に置くと、そこに移る。'
+      text: (order) =>
+        `戦士が先に攻撃すると、${wasted(order)}が効かない。\n戦士をドラッグで${getUnit(order[order.length - 1]).name}に重ねよう。`,
+      until: (order) => !wasted(order)
+    },
+    {
+      id: 'fight',
+      text: 'バフで2倍、デバフでさらに2倍。\n戦士の12ダメージが48になる！\n「戦う」を押そう。',
+      // Winning clears the stage, which ends the tutorial.
+      until: () => false
     }
   ],
-  '1-3': [{ id: 'enemy', text: '赤いカードは敵の番。タップすると、技の詳細がわかる。' }],
+  '1-2': [
+    { id: 'charge', text: '老師の「ためる」は、次に攻撃する1人だけダメージが3倍。誰に使う？' },
+    {
+      id: 'unit',
+      text: '味方をタップすると、技の威力と効果の範囲がわかる。戦士と剣士を比べてみよう。'
+    }
+  ],
+  '1-3': [
+    {
+      id: 'enemy',
+      text: '赤いカードは敵の番。「こん棒」は26ダメージ、味方のHPは24。その前に守ろう。'
+    },
+    { id: 'foe', text: '敵をタップすると、HPや技の詳細がわかる。' }
+  ],
   '3-1': [
     { id: 'roster', text: 'この面からは、戦う味方を自分で選ぶ。「編成」を開いてみよう。' },
     {
@@ -31,6 +81,15 @@ export const tutorials: Record<string, TutorialStep[]> = {
 }
 
 /** Players may use the controls in any order, so skip the steps they already did. */
-export function nextStep(stage: string, done: ReadonlySet<TutorialStep['id']>) {
-  return tutorials[stage]?.find((step) => !done.has(step.id))
+export function nextStep(stage: string, done: ReadonlySet<TutorialStep['id']>, order: Order) {
+  const step = tutorials[stage]?.find(({ id, until }) => !(until ? until(order) : done.has(id)))
+  if (!step) return
+  const { id, text, until } = step
+  return { id, text: typeof text === 'string' ? text : text(order), waits: !!until }
+}
+
+/** A stranger to the genre cannot tell from the turn limit alone what went wrong on 1-1. */
+export function defeatLesson(stage: string, order: Order) {
+  const late = stage === '1-1' && wasted(order)
+  return late ? `戦士が先に攻撃したので、${late}が効かなかった。` : undefined
 }
