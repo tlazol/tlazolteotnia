@@ -53,3 +53,57 @@ describe('ichiretsu battle log boundaries', () => {
     expect(turn.after.hp[FOE]).toBe(15)
   })
 })
+
+describe('ichiretsu action and form boundaries', () => {
+  it('rechecks frog and silence on haste, then mimics the intended skill', () => {
+    const start = { haste: 1, frog: 1, silence: 1 }
+    const battle = { hp: 100, rounds: 1, start, forms: [foe] }
+    const spell = { magic: true, ops: [hit(17, { element: 'ice' })] }
+    const [first, second] = simulate(battle, [spell, skill({ do: 'mimic' })], true).log
+    expect(first.events.slice(1)).toMatchObject([
+      { type: 'note', by: 'frog' },
+      { type: 'hit', amount: 3 },
+      { type: 'note', by: 'haste' },
+      { type: 'blocked', by: 'silence' }
+    ])
+    expect(second.events[1]).toMatchObject({ type: 'hit', element: 'ice', amount: 17 })
+    expect(second.after.statuses[US]).toEqual({ combo: 2 })
+  })
+
+  it('charges the original actor for a charmed attack and reverses only that attempt', () => {
+    const start = { haste: 1, charm: 1, strength: 4 }
+    const battle = { hp: 100, rounds: 1, start, forms: [foe] }
+    const [turn] = simulate(battle, [skill(hit(6)), skill()], true).log
+    expect(turn.events.filter((event) => event.type === 'hit')).toMatchObject([
+      { team: US, amount: 6 },
+      { team: FOE, amount: 10 }
+    ])
+    expect(turn.after.statuses).toEqual([{ strength: 4, combo: 2 }, {}])
+  })
+
+  it('ends a tick at transformation even when the successor has the same statuses', () => {
+    const start = { poison: 2, venom: 1, burn: 3 }
+    const forms = [
+      { ...foe, start, hp: 1 },
+      { ...foe, start }
+    ]
+    const battle = { hp: 100, rounds: 1, forms }
+    const [first, second] = simulate(battle, [skill(), skill()], true).log
+    expect(first.after).toMatchObject({ form: 1, hp: [100, 100], statuses: [{}, start] })
+    expect(second.after.hp[FOE]).toBe(91)
+    expect(second.after.statuses[FOE]).toEqual({ poison: 1, venom: 2, burn: 2 })
+  })
+
+  it('resolves direct HP loss without echoing it or applying damage multipliers', () => {
+    const start = { link: 2, vulnerable: 2, endure: 1, doom: 1 }
+    const battle = { hp: 50, rounds: 1, start, forms: [{ ...foe, start }] }
+    const [turn] = simulate(battle, [skill({ do: 'pay', n: 80 }), skill()], true).log
+    expect(turn.events.filter((event) => event.type === 'hurt')).toMatchObject([
+      { team: US, by: 'pay', amount: 49 },
+      { team: FOE, by: 'doom', amount: 50 },
+      { team: US, by: 'doom', amount: 0 }
+    ])
+    expect(turn.after.hp).toEqual([1, 50])
+    expect(turn.after.statuses[US].endure).toBeUndefined()
+  })
+})

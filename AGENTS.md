@@ -84,8 +84,9 @@ npx wrangler secret put ISLAND_COOKIE_SECRET
 順番だけで勝つ戦闘パズル。画面もデータもブログや島とは独立していて、サーバー側の処理はない（記録は `localStorage`）。
 
 - 戦闘計算の入口は `src/lib/ichiretsu/engine.ts`。`simulate`（実戦・ソルバー）と `previewEffects`（編成時の予測）は同じ手順でターンを進める。どちらも乱数や時計を使わず、戦闘ごとに状態を作る。ソルバーではログを作らない。
-- `engine/` の `model.ts` に戦闘データの型、`state.ts` に HP・変身・ログ記録、`status-set.ts` に状態の値と残り時間、`time.ts` に時間経過時の効果、`actions.ts` に技の実行、`attack.ts` に攻撃の判定とダメージ計算がある。
-- `src/components/ichiretsu/battle.tsx` が戦闘画面を組み立て、`use-battle.ts` が編成・再生・結果の切り替えと描画の準備・後始末を行う。`src/lib/ichiretsu/timeline.ts` が行動順のカードと「戦闘の流れ」に共通の表示データを作る。再生中は決着するターンが先にわからないように予測を表示し、終了時に実戦のログへ切り替える。
+- `engine/` の `model.ts` に戦闘データの型がある。`state.ts` が HP・変身・勝敗を管理し、`record.ts` が行動ごとの状態変化と命中時の様子を記録する。敵の行動間隔は実戦と予測で `schedule.ts` を共用する。
+- `status-set.ts` は状態の値と残り時間、`time.ts` は時間経過時の発動順を扱う。`actions.ts` が行動の可否と再行動を判定し、`operations.ts` が技の各効果を順に実行する。連撃と命中時の効果は `attack.ts`、一撃ごとの計算とその内訳は `damage.ts` にある。変身で連撃は止まるが、味方の技に続きがあれば次の形態に向けて実行する。
+- `src/components/ichiretsu/battle.tsx` が戦闘画面を組み立て、`use-battle.ts` が編成・再生・結果の切り替え、`use-battle-scene.ts` が描画の準備と後始末、`use-lineup-edit.ts` が行動順のドラッグとキー操作を受け持つ。`src/lib/ichiretsu/timeline.ts` が行動順のカードと「戦闘の流れ」に共通の表示データを作る。再生中は決着するターンが先にわからないように予測を表示し、終了時に実戦のログへ切り替える。
 - 行動順のカードの右上には、その人の技が自分で付ける（または倍にする）状態だけを出す（`ownStatuses`）。延長・物真似・奪取などで増えた状態は出さない。選んだときに引く範囲の線には含める。
 - カードの下の状態は、いくつあっても 2 段に収める（`lineup-effects.tsx` の `abreast`）。段が増えると、小さい画面で戦場がつぶれる。再生中は、行動し終えたカードを暗くする。
 - 味方を自分で選ぶ面では、カードを行動順より上へドラッグして離すと外れ、後ろの味方が詰まる。全員で戦う面では外せない。
@@ -99,7 +100,7 @@ npx wrangler secret put ISLAND_COOKIE_SECRET
 - 味方の絵は `unit-art.ts` が実行時に描く。画像ファイルはない。
 - 敵の絵は `scripts/ichiretsu-foes/` の立体を光で照らし、少ない色数のドット絵に焼いた PNG（`src/lib/ichiretsu/foes/`）。形は `beasts.ts`、`fiends.ts`、`spiders.ts`、`wilds.ts`、`fortress.ts`、`heavens.ts`、質感と体の部品は `kit.ts`、描画は `sculpt.ts` にある。変えたら `npm run ichiretsu:foes -- ogre dragon` のように名前を渡して焼き直し、PNG もコミットする（名前を省くと全部、4 コアで 18 分ほど）。PNG を手で描き直さない。既存ゲームの絵は写さない。
 - 味方は島の住民と同じ描き方にそろえる（2 頭身、点の目、平塗りに影 1 色、暗い縁取り 1 本）。頭と体の比率は `island-residents.ts` に合わせてある。見た目は `units.ts` に「髪型 帽子 持ち物 服 髪色 主色 副色 肌」の順で書く。
-- 戦闘の演出は `scene.client.ts` が描画ループとリソースの解放、`scene-clock.ts` が時間と点滅の制限、`scene-stage.client.ts` が配置とカメラ（敵の位置と大きさは、戦場が横長か縦長かで変える）、`scene-actor.client.ts` がキャラクターの描画、`scene-events.client.ts` がイベントごとの動作、`scene-effects.client.ts` が画面効果を受け持つ。
+- 戦闘の演出は `scene.client.ts` が描画ループとリソースの解放、`scene-clock.ts` が時間と点滅の制限、`scene-stage.client.ts` が配置とカメラ（敵の位置と大きさは、戦場が横長か縦長かで変える）、`scene-actor.client.ts` がキャラクターの描画、`scene-events.client.ts` がイベントの進行と中断、`scene-damage.client.ts` が攻撃とダメージの描画、`scene-effects.client.ts` が画面効果を受け持つ。
 - `juice.ts` が威力・揺れ・点滅の判定（純粋関数）、`burst-layer.client.ts` と `burst-art.ts` が画面全体の光と粒子、`lens.client.ts` が色ずれやゆがみ、`ground.client.ts` が地面の波と瓦礫、`shatter.client.ts` が敵の爆散、`tally.client.ts` が HIT 数と合計ダメージを受け持つ。
 - 画面の広い範囲を光らせる演出は、必ず `createFlashGate` を通す（実時間で 0.7 秒に 1 回まで。とどめの一撃と爆散だけは必ず光る）。点滅は毎秒 3 回以内が目安（WCAG 2.3.1）で、ゲートを通らない火花や斬撃も回数に加わるため、4 倍速の連続攻撃では余裕がない。OS の「視差効果を減らす」が有効なときは、揺れと光を出さない。
 - 技、状態、面のどれかを変えたら `npm run ichiretsu -- --write` を実行する（数分かかる）。全面の難しさを表示し、最短の列を `tests/fixtures/ichiretsu-solutions.json`、その手数を `best-turns.json` に保存する。変えた面だけなら `npm run ichiretsu -- 3-5 --write`。技を変えたときは全面に影響するので、面を絞らない。

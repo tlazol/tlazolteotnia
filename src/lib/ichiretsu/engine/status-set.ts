@@ -11,20 +11,21 @@ export const DEBUFFS = indices.filter((i) => isDebuff[i])
 /** Values, first-turn flags and timers always travel together, even during a swap. */
 export class StatusSet {
   readonly amounts = new Int16Array(statusCount)
-  readonly fresh = new Set<number>()
+  private readonly fresh = new Set<number>()
   // Only a few timers are running at once. Keep the end-of-turn scan independent
   // of the size of the glossary, even over millions of solver runs.
   readonly timers: number[] = []
 
-  reset(initial?: StatusAmounts) {
-    this.amounts.fill(0)
-    this.fresh.clear()
-    this.timers.length = 0
+  constructor(initial?: StatusAmounts) {
     for (const id in initial) {
       const i = I[id as StatusId]
       this.amounts[i] = initial[id as StatusId] ?? 0
       if (timed[i]) this.timers.push(i)
     }
+  }
+
+  clear(indices: readonly number[]) {
+    for (const i of indices) this.amounts[i] = 0
   }
 
   set(i: number, n: number) {
@@ -35,14 +36,30 @@ export class StatusSet {
     return value
   }
 
+  // Extending a running effect doesn't restart its first turn.
+  protectFirstTurn(i: number) {
+    if (!this.amounts[i]) this.fresh.add(i)
+  }
+
+  ready(i: number) {
+    return this.amounts[i] > 0 && !this.fresh.has(i)
+  }
+
+  // Stop freezes other timers immediately. The turn that granted it still
+  // ends first-turn protection for everything granted alongside it.
+  tickStop() {
+    if (this.fresh.has(I.stop)) this.fresh.clear()
+    else this.amounts[I.stop]--
+  }
+
   tick() {
     let kept = 0
     for (const i of this.timers) {
-      if (this.amounts[i] && !this.fresh.has(i)) this.amounts[i]--
+      if (this.ready(i)) this.amounts[i]--
       if (this.amounts[i]) this.timers[kept++] = i
     }
     this.timers.length = kept
-    this.fresh.clear()
+    if (this.fresh.size) this.fresh.clear()
   }
 
   snapshot(): StatusAmounts {

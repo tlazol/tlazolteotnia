@@ -16,7 +16,7 @@ import { emblem } from './status-motion.ts'
 import type { StatusId } from './statuses.ts'
 import { createTally } from './tally.client.ts'
 
-type Blow = {
+export type Blow = {
   chain: number
   reserveFlash: boolean
   element?: Element

@@ -1,17 +1,7 @@
-import { statusIndex as I, type StatusId, statusCount, statusIds } from '../statuses.ts'
-import {
-  type ActionEffects,
-  type Battle,
-  type BattleEvent,
-  FOE,
-  type Op,
-  type Outcome,
-  opposite,
-  type Snapshot,
-  type Team,
-  type TurnLog,
-  US
-} from './model.ts'
+import { statusIndex as I, type StatusId, statusIds } from '../statuses.ts'
+import { type Battle, FOE, type Op, opposite, type ResolvedHit, type Team, US } from './model.ts'
+import { TurnRecord } from './record.ts'
+import { EnemySchedule } from './schedule.ts'
 import { isDebuff, StatusSet } from './status-set.ts'
 
 /** One simulation owns all mutable data. The solver skips snapshots and event allocation. */
@@ -21,34 +11,54 @@ export class BattleState {
   readonly mode: 'solve' | 'play' | 'preview'
   record?: TurnRecord
   readonly hp: [number, number]
-  readonly status = [new StatusSet(), new StatusSet()]
+  readonly status: [StatusSet, StatusSet]
 
   form = 0
-  actIndex = 0
-  wait = 0
+  schedule: EnemySchedule
   turn = 0
   dealt = 0
   lastOps: Op[] | null = null
-  over = false
-  won = false
+  private defeated?: Team
+
+  get over() {
+    return this.defeated !== undefined
+  }
+
+  get won() {
+    return this.defeated === FOE
+  }
 
   constructor(battle: Battle, total: number, mode: BattleState['mode']) {
     this.battle = battle
     this.total = total
     this.mode = mode
-    this.hp = [battle.hp, 0]
-    this.enter(0)
-    this.status[US].reset(battle.start)
+    this.schedule = new EnemySchedule(battle.forms[0])
+    this.hp = [battle.hp, this.enemy.hp]
+    this.status = [new StatusSet(battle.start), new StatusSet(this.enemy.start)]
   }
 
-  beginTurn() {
+  beginTurn(slot: number, name?: string) {
     this.turn++
-    if (this.mode !== 'solve') this.record = new TurnRecord(this)
+    if (this.mode !== 'solve') this.record = new TurnRecord(this, slot, name)
     return this.record
   }
 
   get enemy() {
-    return this.battle.forms[this.form]
+    return this.schedule.form
+  }
+
+  /** A hit or tick never crosses a form change, even when it was the party that took damage. */
+  inForm(form: number) {
+    return !this.over && this.form === form
+  }
+
+  /** Allies can keep acting against a successor. A defeated enemy cannot finish its skill. */
+  canAct(team: Team, form: number) {
+    return !this.over && (team === US || this.form === form)
+  }
+
+  scheduledMove() {
+    return this.schedule.advance(this.status[FOE].amounts[I.stop] > 0)
   }
 
   maxHp(team: Team) {
@@ -104,7 +114,6 @@ export class BattleState {
   /** A grant can be resisted and a newly granted status skips its first tick. */
   give(team: Team, i: number, n: number) {
     if (this.over) return
-    const own = this.status[team].amounts
     if (isDebuff[i]) {
       if (this.spend(team, I.immunity)) {
         this.record?.say({ type: 'resist', team, status: statusIds[i], by: 'immunity' })
@@ -114,7 +123,7 @@ export class BattleState {
       this.record?.say({ type: 'resist', team, status: statusIds[i], by: 'fear' })
       return
     }
-    if (!own[i]) this.status[team].fresh.add(i)
+    this.status[team].protectFirstTurn(i)
     this.adjust(team, i, n)
     if (!isDebuff[i] && this.active(team, I.curse)) this.hurt(team, 6, 'curse')
   }
@@ -122,14 +131,13 @@ export class BattleState {
   private enter(next: number) {
     this.record?.changeForm()
     this.form = next
+    this.schedule = new EnemySchedule(this.battle.forms[next])
     this.hp[FOE] = this.enemy.hp
-    this.status[FOE].reset(this.enemy.start)
-    this.actIndex = 0
-    this.wait = this.enemy.acts[0]?.wait ?? 0
+    this.status[FOE] = new StatusSet(this.enemy.start)
   }
 
   // Log the damage between lower and settle, while the old form is still visible at 0 HP.
-  lower(team: Team, amount: number) {
+  private lower(team: Team, amount: number) {
     if (this.over) return 0
     let taken = amount
     if (taken >= this.hp[team]) {
@@ -148,26 +156,56 @@ export class BattleState {
     return taken
   }
 
-  settle(team: Team) {
+  private settle(team: Team) {
     if (this.over || this.hp[team] > 0) return
     if (team === FOE && this.form + 1 < this.battle.forms.length) {
       this.enter(this.form + 1)
       this.record?.say({ type: 'form', form: this.form })
       return
     }
-    this.over = true
-    this.won = team === FOE
+    this.defeated = team
   }
 
   // Check the link on the old form. Only the original victim can echo damage.
-  settleWithLink(team: Team, taken: number) {
+  private settleWithLink(team: Team, taken: number) {
     const linked = this.active(team, I.link) > 0
     this.settle(team)
     if (!linked || !taken || this.over) return
-    const other = opposite(team)
-    const amount = this.lower(other, taken)
-    this.record?.say({ type: 'hurt', team: other, amount, hp: this.hp[other], by: 'link' })
-    this.settle(other)
+    this.loseHp(opposite(team), taken, 'link')
+  }
+
+  // Direct HP loss respects endure but cannot echo or trigger damage modifiers.
+  loseHp(team: Team, amount: number, by: 'doom' | 'link' | 'pay') {
+    const taken = this.lower(team, amount)
+    this.record?.say({ type: 'hurt', team, amount: taken, hp: this.hp[team], by })
+    this.settle(team)
+  }
+
+  pay(team: Team, amount: number) {
+    this.loseHp(team, Math.min(amount, this.hp[team] - 1), 'pay')
+  }
+
+  // The final strike bypasses every defence, including endure.
+  finish(team: Team) {
+    const amount = this.hp[team]
+    this.hp[team] = 0
+    this.record?.say({
+      type: 'hit',
+      team,
+      amount,
+      hp: 0,
+      physical: true,
+      terms: ['防御不可'],
+      result: 'hit'
+    })
+    this.settle(team)
+  }
+
+  takeHit(shot: ResolvedHit) {
+    const taken = this.lower(shot.victim, shot.amount)
+    this.record?.hit(shot, taken)
+    this.settleWithLink(shot.victim, taken)
+    return taken
   }
 
   hurt(team: Team, amount: number, by: StatusId) {
@@ -198,78 +236,6 @@ export class BattleState {
     if (amount && this.active(team, I.debt)) {
       this.status[team].amounts[I.debt] = 0
       this.record?.say({ type: 'note', team, by: 'debt', text: '血の契約を解除' })
-    }
-  }
-}
-
-class TurnRecord {
-  private readonly state: BattleState
-  private action?: ActionEffects
-  private readonly effects: TurnLog['effects']
-  private readonly events: BattleEvent[] = []
-
-  constructor(state: BattleState) {
-    this.state = state
-    this.effects = [this.beginAction()]
-  }
-
-  private statuses(): Snapshot['statuses'] {
-    return [this.state.status[US].snapshot(), this.state.status[FOE].snapshot()]
-  }
-
-  private beginAction(): ActionEffects {
-    this.action = {
-      form: this.state.form,
-      before: this.statuses(),
-      given: [{}, {}],
-      used: [{}, {}]
-    }
-    return this.action
-  }
-
-  beginFoeAction() {
-    this.effects[FOE] = this.beginAction()
-  }
-
-  endActions() {
-    this.action = undefined
-  }
-
-  use(team: Team, i: number, n: number) {
-    // Keep the amount before the first hit, even if later hits spend more charges.
-    if (this.action) this.action.used[team][statusIds[i]] ??= n
-  }
-
-  grant(team: Team, i: number, n: number) {
-    if (this.action && i !== I.combo) this.action.given[team][statusIds[i]] = n
-  }
-
-  changeForm() {
-    if (this.action) this.action.given[FOE] = {}
-  }
-
-  say(event: Outcome) {
-    this.events.push({ ...event, statuses: this.statuses() })
-  }
-
-  swap() {
-    if (!this.action) return
-    const { status } = this.state
-    for (let i = 0; i < statusCount; i++) {
-      const own = status[US].amounts[i]
-      const foe = status[FOE].amounts[i]
-      if (own) this.grant(FOE, i, own)
-      if (foe) this.grant(US, i, foe)
-    }
-  }
-
-  finish(slot: number): TurnLog {
-    const { hp, form, wait, actIndex } = this.state
-    return {
-      slot,
-      events: this.events,
-      effects: this.effects,
-      after: { hp: [hp[US], hp[FOE]], statuses: this.statuses(), form, wait, act: actIndex }
     }
   }
 }

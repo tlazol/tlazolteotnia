@@ -1,3 +1,4 @@
+import { EnemySchedule } from './engine/schedule.ts'
 import {
   type Battle,
   type EnemyAct,
@@ -22,34 +23,31 @@ export function hasFinalStrike(last: TurnLog) {
 /** Actual enemy turns so far, then the current form's schedule if nothing interferes. */
 export function foeTurns(battle: Battle, total: number, played: readonly TurnLog[] = []) {
   const turns = new Map<FoeTiming, FoeTurn>()
-  let form = battle.forms[0]
-  let index = 0
   for (const [i, turn] of played.entries()) {
-    let move: FoeTurn | undefined
+    const action = turn.effects[FOE]
+    if (!action) continue
+
+    // The action snapshot is taken after the ally acts and before poison or counters
+    // can change the form again. Only a continuing form inherits the previous index.
+    const previous = played[i - 1]?.after
+    const index = previous?.form === action.form ? previous.act : 0
+    const form = battle.forms[action.form]
+    const move: FoeTurn = { form, act: form.acts[index] }
     for (const event of turn.events) {
-      // A form can change before the enemy acts or after it, e.g. from poison.
-      if (event.type === 'form' && !move) {
-        form = battle.forms[event.form]
-        index = 0
-      } else if (event.type === 'act' && event.team === FOE && !event.final) {
-        move = { form, act: form.acts[index] }
-      } else if (event.type === 'blocked' && event.team === FOE && move) {
-        move.blocked = event.by
-      }
+      if (event.type === 'blocked' && event.team === FOE) move.blocked = event.by
     }
-    if (move) turns.set(i + 1, move)
-    form = battle.forms[turn.after.form]
-    index = turn.after.act
+    turns.set(i + 1, move)
   }
 
   const last = played.at(-1)
   if (!total || (last && !hasFinalStrike(last))) return turns
-  let wait = last?.after.wait ?? form.acts[0]?.wait
-  for (let at = played.length + 1; form.acts.length && at <= total; at++) {
-    if (--wait > 0) continue
-    turns.set(at, { form, act: form.acts[index] })
-    index = (index + 1) % form.acts.length
-    wait = form.acts[index].wait
+  const form = battle.forms[last?.after.form ?? 0]
+  if (played.length < total) {
+    const schedule = new EnemySchedule(form, last?.after)
+    for (let at = played.length + 1; at <= total; at++) {
+      const act = schedule.advance()
+      if (act) turns.set(at, { form, act })
+    }
   }
   turns.set('final', { form, act: finalStrike })
   return turns
@@ -95,7 +93,32 @@ export function dropIndex(from: number, { index, kind }: DropTarget) {
   return gap > from ? gap - 1 : gap
 }
 
-export function reorder(order: string[], from: number, target: DropTarget) {
+export type LineupDrop = DropTarget | { kind: 'remove' }
+
+/** The indicator and the edit on release must agree, including the gaps that do nothing.
+ * Only stages with a bench supply a removal boundary, just above the lineup heading. */
+export function lineupDrop({
+  slots,
+  count,
+  from,
+  x,
+  y,
+  removeAbove
+}: {
+  slots: readonly Slot[]
+  count: number
+  from: number
+  x: number
+  y: number
+  removeAbove?: number
+}): LineupDrop | null {
+  const target = dropTarget(slots, count, x, y)
+  if (target) return dropIndex(from, target) === from ? null : target
+  return removeAbove !== undefined && y < removeAbove ? { kind: 'remove' } : null
+}
+
+export function reorder(order: string[], from: number, target: LineupDrop) {
+  if (target.kind === 'remove') return order.filter((_, index) => index !== from)
   const to = dropIndex(from, target)
   if (from === to) return order
   const next = [...order]

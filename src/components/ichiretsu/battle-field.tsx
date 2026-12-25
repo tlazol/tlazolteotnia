@@ -6,7 +6,8 @@ import { muteSound, playTap, wakeSound } from '#/lib/ichiretsu/sound'
 import { Icon } from './icon'
 import { activeStatuses, HealthBar, StatusChips } from './parts'
 import { FoeSprite, Sprite } from './sprite'
-import type { BattleProps, FieldRefs } from './use-battle'
+import type { BattleProps } from './use-battle'
+import type { FieldRefs } from './use-battle-scene'
 
 export function SoundToggle({ save, update }: Pick<BattleProps, 'save' | 'update'>) {
   return (

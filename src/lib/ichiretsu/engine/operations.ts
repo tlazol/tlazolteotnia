@@ -1,0 +1,136 @@
+import { statusIndex as I, opposites, statuses } from '../statuses.ts'
+import { attack } from './attack.ts'
+import { type Condition, FOE, type Op, opposite, type Team } from './model.ts'
+import type { BattleState } from './state.ts'
+import { BUFFS, DEBUFFS, isDebuff } from './status-set.ts'
+import { advanceStatuses } from './time.ts'
+
+const flips = opposites.map(([a, b]) => [I[a], I[b]] as const)
+
+function holds(state: BattleState, team: Team, when: Condition) {
+  const on = when.on === 'own' ? team : opposite(team)
+  switch (when.is) {
+    case 'hpAtMost':
+      return state.hp[on] * 100 <= state.maxHp(on) * when.percent
+    case 'hpFull':
+      return state.hp[on] >= state.maxHp(on)
+    case 'has':
+      return when.any.some((id) => state.active(on, I[id]) > 0)
+  }
+}
+
+// Remove each effect before granting it. Resistance and curse apply on the receiving side.
+function transfer(state: BattleState, from: Team, list: readonly number[]) {
+  const form = state.form
+  const amounts = state.status[from].amounts
+  for (const i of list) {
+    const n = amounts[i]
+    if (!n) continue
+    amounts[i] = 0
+    state.give(opposite(from), i, n)
+    if (!state.inForm(form)) return
+  }
+}
+
+function flip(state: BattleState, team: Team) {
+  const { amounts } = state.status[team]
+  for (const [a, b] of flips) {
+    const n = amounts[a]
+    if (!n && !amounts[b]) continue
+    state.set(team, a, amounts[b])
+    state.set(team, b, n)
+  }
+  state.record?.say({ type: 'note', team, text: '対になるバフとデバフを入れ替え' })
+}
+
+/** Interpret the same operations for skills, conditional branches and copied moves.
+ * Read each status set at the point of use. An earlier operation may have swapped them. */
+export function run(state: BattleState, team: Team, ops: readonly Op[]) {
+  const form = state.form
+  const other = opposite(team)
+  for (const op of ops) {
+    if (!state.canAct(team, form)) return
+    switch (op.do) {
+      case 'hit':
+        attack(state, team, op)
+        break
+      case 'finish':
+        state.finish(other)
+        break
+      case 'give':
+        state.give(op.to === 'own' ? team : other, I[op.status], op.n)
+        break
+      case 'heal':
+        state.heal(team, op.n)
+        break
+      case 'pay':
+        state.pay(team, op.n)
+        break
+      case 'cleanse':
+        state.status[team].clear(DEBUFFS)
+        state.record?.say({ type: 'note', team, text: 'デバフをすべて解除' })
+        break
+      case 'dispel':
+        state.status[other].clear(BUFFS)
+        state.record?.say({ type: 'note', team: other, text: 'バフをすべて解除' })
+        break
+      case 'steal':
+        transfer(state, other, BUFFS)
+        if (!state.inForm(form)) return
+        break
+      case 'pass':
+        transfer(state, team, DEBUFFS)
+        break
+      case 'flip':
+        flip(state, other)
+        break
+      case 'swap':
+        state.swap()
+        state.record?.say({ type: 'note', team, text: '敵と味方のバフ・デバフを入れ替え' })
+        break
+      case 'extend': {
+        const side = op.to === 'own' ? team : other
+        const { timers, amounts } = state.status[side]
+        const extendDebuffs = op.to === 'foe'
+        for (const i of timers) {
+          if (isDebuff[i] === extendDebuffs && amounts[i]) state.adjust(side, i, op.n)
+        }
+        break
+      }
+      case 'double': {
+        const side = op.to === 'own' ? team : other
+        const { amounts } = state.status[side]
+        for (const id of op.statuses) {
+          const i = I[id]
+          if (amounts[i]) state.adjust(side, i, Math.min(amounts[i], op.most))
+        }
+        break
+      }
+      case 'burst': {
+        const n = state.active(other, I[op.status])
+        state.status[other].amounts[I[op.status]] = 0
+        if (n) state.hurt(other, n * op.power, op.status)
+        else
+          state.record?.say({ type: 'note', team: other, text: `${statuses[op.status].name}なし` })
+        break
+      }
+      case 'forward':
+        state.record?.say({ type: 'note', team: other, text: `バフ・デバフが${op.n}ターン分発動` })
+        for (let i = 0; i < op.n && !state.over; i++) advanceStatuses(state, other)
+        break
+      case 'delay':
+        if (other === FOE) state.schedule.wait += op.n
+        state.record?.say({ type: 'note', team: other, text: `次の行動が${op.n}ターン遅れる` })
+        break
+      case 'mimic':
+        if (state.lastOps) run(state, team, state.lastOps)
+        else state.record?.say({ type: 'note', team, text: 'まねる技がない' })
+        break
+      case 'if':
+        run(state, team, holds(state, team, op.when) ? op.then : op.else)
+        break
+      default:
+        op satisfies never
+    }
+  }
+}

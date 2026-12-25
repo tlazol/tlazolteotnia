@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { type BattleEvent, FOE, US } from '#/lib/ichiretsu/engine'
 import { createSceneClock } from '#/lib/ichiretsu/scene-clock'
 import type { SceneEffects } from '#/lib/ichiretsu/scene-effects.client'
 import { createSceneEvents } from '#/lib/ichiretsu/scene-events.client'
@@ -92,6 +93,114 @@ function createStage() {
   stage.resize()
   return { stage, clock, decode, target: parts.foeTarget }
 }
+
+async function createFight(calm = false) {
+  const { stage, clock } = createStage()
+  stage.setLine([units[0]])
+  await stage.setFoe('bat')
+  // Keep projectile travel under manual control. Skip the pause after each impact.
+  vi.spyOn(clock, 'wait').mockResolvedValue(undefined)
+  const effects = {
+    fly: vi.fn<SceneEffects['fly']>().mockResolvedValue(undefined),
+    crash: vi.fn<SceneEffects['crash']>().mockReturnValue(false),
+    showStatus: vi.fn(),
+    flash: vi.fn(),
+    pop: vi.fn(),
+    paint: vi.fn(),
+    tally: vi.fn(),
+    gather: vi.fn()
+  }
+  const events = createSceneEvents(stage, effects as unknown as SceneEffects, clock, calm)
+  events.begin({ hp: 40, rounds: 1, forms: [{ name: '的', art: 'bat', hp: 100, acts: [] }] })
+  const contact = vi.fn()
+  const show = (event: BattleEvent) => events.show(event, () => 'bat', contact)
+  return { stage, clock, effects, events, contact, show }
+}
+
+describe('ichiretsu scene contact', () => {
+  const bolt: Extract<BattleEvent, { type: 'hit' }> = {
+    type: 'hit',
+    team: FOE,
+    amount: 10,
+    hp: 90,
+    physical: false,
+    element: 'bolt',
+    result: 'hit',
+    terms: [],
+    statuses: [{}, {}]
+  }
+
+  it('lands a reflected spell only after both flights and applies the new statuses at contact', async () => {
+    const { stage, clock, effects, show, contact } = await createFight()
+    const ally = stage.line[0]
+    effects.fly.mockImplementation(() => clock.tween(1, () => {}))
+    const pending = show({
+      ...bolt,
+      team: US,
+      hp: 30,
+      result: 'reflected',
+      statuses: [{ combo: 2 }, {}]
+    })
+    await stage.arrival
+    expect(effects.fly.mock.calls[0].slice(0, 2)).toEqual([ally, stage.foe])
+    clock.animate(clock.tick(1, 1))
+    await Promise.resolve()
+    expect(effects.fly.mock.calls[1].slice(0, 2)).toEqual([stage.foe, ally])
+    expect(ally.look.combo).toBe(0)
+    expect(contact).not.toHaveBeenCalled()
+    clock.animate(clock.tick(1, 1))
+    await pending
+    expect(contact).toHaveBeenCalledOnce()
+    expect(ally.look.combo).toBe(2)
+    expect(effects.crash.mock.calls[0][0]).toBe(ally)
+    expect(effects.tally).not.toHaveBeenCalled()
+    stage.dispose()
+  })
+
+  it.each<BattleEvent>([
+    { ...bolt, team: US, result: 'reflected' },
+    { type: 'status', team: FOE, status: 'poison', n: 3, statuses: [{}, { poison: 3 }] }
+  ])('cancels a $type in flight before contact and allows a fresh attack', async (event) => {
+    const { stage, clock, effects, show, events, contact } = await createFight()
+    effects.fly.mockImplementationOnce(() => clock.tween(1, () => {}))
+    const pending = show(event)
+    await stage.arrival
+    expect(effects.fly).toHaveBeenCalledOnce()
+    events.reset()
+    clock.reset()
+    await pending
+    expect(contact).not.toHaveBeenCalled()
+    expect(effects.fly).toHaveBeenCalledOnce()
+    expect(effects.gather).not.toHaveBeenCalled()
+    expect(effects.showStatus).not.toHaveBeenCalled()
+    await show(bolt)
+    expect(contact).toHaveBeenCalledOnce()
+    expect(effects.tally).toHaveBeenCalledWith(10)
+    stage.dispose()
+  })
+
+  it.each([true, false])(
+    'distinguishes misses, absorbed hits and the finale (calm = %s)',
+    async (calm) => {
+      const { stage, clock, events, show, effects } = await createFight(calm)
+      events.startTurn(true)
+      await show({ ...bolt, result: 'miss', amount: 0, by: 'veil' })
+      await show(bolt)
+      await show({ ...bolt, amount: 0, by: 'barrier' })
+      expect(clock.tick(0.05, 4).battle).toBe(0.2)
+      await show({ ...bolt, hp: 0 })
+      expect(
+        effects.crash.mock.calls.map(([, , force, blow]) => ({ force, ...blow }))
+      ).toMatchObject([
+        { force: 0.1, chain: 0, reverse: true, reserveFlash: true },
+        { force: 1, chain: 2, reverse: true, reserveFlash: true }
+      ])
+      expect(effects.tally).toHaveBeenCalledTimes(2)
+      expect(clock.tick(0.05, 4).scaled).toBe(calm ? 0.2 : 0.1)
+      stage.dispose()
+    }
+  )
+})
 
 describe('ichiretsu scene actors', () => {
   it.each([true, false])('skips before the last form decodes (won = %s)', async (won) => {

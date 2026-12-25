@@ -1,4 +1,4 @@
-import { act, run } from './engine/actions.ts'
+import { act } from './engine/actions.ts'
 import {
   type Battle,
   FOE,
@@ -8,9 +8,9 @@ import {
   type TurnLog,
   US
 } from './engine/model.ts'
+import { run } from './engine/operations.ts'
 import { BattleState } from './engine/state.ts'
 import { advanceStatuses } from './engine/time.ts'
-import { statusIndex as I } from './statuses.ts'
 
 export { attacks } from './engine/actions.ts'
 export {
@@ -67,30 +67,16 @@ export function previewEffects(battle: Battle, order: readonly Skill[]): TurnLog
   return playTurns(new BattleState(battle, order.length * battle.rounds, 'preview'), order)
 }
 
-// Advance the schedule before acting. Even a blocked enemy spends its turn.
-function scheduledMove(state: BattleState) {
-  const { acts } = state.enemy
-  if (!acts.length) return
-  if (!state.status[FOE].amounts[I.stop]) state.wait--
-  if (state.wait > 0) return
-  const chosen = acts[state.actIndex]
-  state.actIndex = (state.actIndex + 1) % acts.length
-  state.wait = acts[state.actIndex].wait
-  return chosen
-}
-
 function playTurns(state: BattleState, order: readonly Skill[], names?: readonly string[]) {
   const log: TurnLog[] = []
   while (state.turn < state.total && !state.over) {
     const slot = state.turn % order.length
-    const record = state.beginTurn()
-    record?.say({ type: 'act', team: US, slot, name: names?.[slot] })
+    const record = state.beginTurn(slot, names?.[slot])
     act(state, US, order[slot])
 
-    const move = !state.over && scheduledMove(state)
+    const move = !state.over && state.scheduledMove()
     if (move) {
-      record?.beginFoeAction()
-      record?.say({ type: 'act', team: FOE, slot, name: move.name })
+      record?.beginFoeAction(move.name)
       act(state, FOE, move)
     }
 
@@ -105,7 +91,7 @@ function playTurns(state: BattleState, order: readonly Skill[], names?: readonly
       record?.say({ type: 'act', team: FOE, slot, name: finalStrike.name, final: true })
       run(state, FOE, finalStrike.ops)
     }
-    if (record) log.push(record.finish(slot))
+    if (record) log.push(record.finish())
   }
   return log
 }

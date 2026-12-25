@@ -1,6 +1,7 @@
 import { OrthographicCamera, Scene, Vector3 } from 'three'
 import { ease } from './battle-art.ts'
 import { enemyUrl } from './enemy-art.ts'
+import { type Team, US } from './engine.ts'
 import { textureOf } from './pixel-texture.client.ts'
 import { Actor, createShadowTexture, TEXELS, textureOfImage } from './scene-actor.client.ts'
 import type { SceneClock } from './scene-clock.ts'
@@ -337,6 +338,7 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
     get arrival() {
       return arrival
     },
+    actorAt: (team: Team, slot: number) => (team === US ? line[slot] : foe),
     middle: (actor: Actor) => actor.group.position.clone().addScaledVector(up, actor.torso),
     toScreen,
     partyRows,

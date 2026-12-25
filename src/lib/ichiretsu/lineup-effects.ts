@@ -1,12 +1,4 @@
-import {
-  type ActionEffects,
-  FOE,
-  type Op,
-  type StatusAmounts,
-  type Team,
-  type TurnLog,
-  US
-} from './engine.ts'
+import { type ActionEffects, FOE, type Op, type Team, type TurnLog, US } from './engine.ts'
 import { hasFinalStrike } from './lineup.ts'
 import { type StatusId, statuses, statusIds } from './statuses.ts'
 
@@ -49,6 +41,63 @@ export const position = (at: number, slot: Team | 'final') =>
 
 type Pending = { range: EffectRange; ahead: number; left: number }
 
+/** Follow one grant to the current card. For charges, ahead counts the older
+ * charges in front of this grant and left includes those older charges. */
+function trace(
+  pending: Pending,
+  index: number,
+  actor: Team,
+  { before, used }: ActionEffects,
+  after: ActionEffects['before']
+) {
+  const { range } = pending
+  const { team, id } = range
+  const n = before[team][id]
+  if (!n) return false
+  // Enemy debuffs span the intervening allies. Party effects count only allies.
+  if (team === US && actor === FOE) return true
+
+  if (onlyOnUse(team, id)) {
+    if (!used[team][id]) return true
+    const spent = n - (after[team][id] ?? 0)
+    pending.ahead -= spent
+    pending.left -= spent
+    if (pending.ahead >= 0) return true
+  }
+  range.through = index
+  if (used[team][id]) range.targets.push(index)
+  return pending.left > 0
+}
+
+function cardEffects(
+  index: number,
+  actor: Team,
+  { before, used, given }: ActionEffects
+): CardEffects {
+  const marks: Mark[] = []
+  const usedFoeDebuffs: Mark[] = []
+  const grants: EffectRange[] = []
+
+  for (const id of statusIds) {
+    const n = used[actor][id] ?? before[actor][id]
+    if (n && (used[actor][id] || !onlyOnUse(actor, id)))
+      marks.push({ team: actor, id, n, used: !!used[actor][id] })
+
+    const applied = used[FOE][id]
+    if (actor === US && applied && statuses[id].kind === 'debuff')
+      usedFoeDebuffs.push({ team: FOE, id, n: applied, used: true })
+
+    for (const team of [US, FOE] as const) {
+      if (!given[team][id] || isEnemyBuff(team, id)) continue
+      const immediate = team === actor && used[team][id] && !before[team][id]
+      grants.push({ team, id, through: index, targets: immediate ? [index] : [] })
+    }
+  }
+  // Keep effects which actually apply visible first on narrow cards.
+  marks.sort((a, b) => Number(b.used) - Number(a.used))
+  return { index, marks, usedFoeDebuffs, grants }
+}
+
 export function lineupEffects(log: readonly TurnLog[]) {
   const cards: CardEffects[] = []
   let ongoing: Pending[] = []
@@ -57,63 +106,28 @@ export function lineupEffects(log: readonly TurnLog[]) {
     at: number,
     slot: Team | 'final',
     action: ActionEffects,
-    after: [StatusAmounts, StatusAmounts],
+    after: ActionEffects['before'],
     nextForm: number
   ) {
     const index = position(at, slot)
     const actor = slot === 'final' ? FOE : slot
-    const { before, used, given } = action
-    const marks: Mark[] = []
-    const usedFoeDebuffs: Mark[] = []
-    const grants: EffectRange[] = []
+    const card = cardEffects(index, actor, action)
+    cards[index] = card
 
-    ongoing = ongoing.filter((pending) => {
-      const { range } = pending
-      const { team, id } = range
-      const n = before[team][id]
-      if (!n) return false
-      // Enemy debuffs stay in range between enemy moves, even after the last one.
-      // Party effects still count allies only.
-      if (team === US && actor === FOE) return true
-      if (onlyOnUse(team, id)) {
-        if (!used[team][id]) return true
-        // Repeated grants (e.g. a mimicked charge) are spent oldest first.
-        const spent = n - (after[team][id] ?? 0)
-        pending.ahead -= spent
-        pending.left -= spent
-        if (pending.ahead >= 0) return true
-      }
-
-      range.through = index
-      if (used[team][id]) range.targets.push(index)
-      return pending.left > 0
-    })
     // A hit can defeat one form and the next operation can debuff its successor.
-    // Finish the old form's ranges before adding the new grants.
-    if (nextForm !== action.form) ongoing = ongoing.filter(({ range }) => range.team === US)
-
-    for (const id of statusIds) {
-      const n = used[actor][id] ?? before[actor][id]
-      if (n && (used[actor][id] || !onlyOnUse(actor, id)))
-        marks.push({ team: actor, id, n, used: !!used[actor][id] })
-
-      const applied = used[FOE][id]
-      if (actor === US && applied && statuses[id].kind === 'debuff')
-        usedFoeDebuffs.push({ team: FOE, id, n: applied, used: true })
-
-      for (const team of [US, FOE] as const) {
-        const left = given[team][id]
-        if (!left || isEnemyBuff(team, id)) continue
-        const range: EffectRange = { team, id, through: index, targets: [] }
-        if (team === actor && used[team][id] && !before[team][id]) range.targets.push(index)
-        grants.push(range)
-        ongoing.push({ range, ahead: before[team][id] ?? 0, left })
-      }
+    // End old ranges at this card before opening the new form's ranges.
+    const next: Pending[] = []
+    for (const pending of ongoing) {
+      if (!trace(pending, index, actor, action, after)) continue
+      if (pending.range.team === US || nextForm === action.form) next.push(pending)
     }
-
-    // Keep effects which actually apply visible first on narrow cards.
-    marks.sort((a, b) => Number(b.used) - Number(a.used))
-    cards[index] = { index, marks, usedFoeDebuffs, grants }
+    for (const range of card.grants) {
+      const { team, id } = range
+      const ahead = action.before[team][id] ?? 0
+      const left = action.given[team][id] ?? 0
+      next.push({ range, ahead, left })
+    }
+    ongoing = next
   }
 
   for (const [i, { effects, after }] of log.entries()) {

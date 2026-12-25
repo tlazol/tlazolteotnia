@@ -9,83 +9,99 @@ import { opposite, type Team, US } from './model.ts'
 import type { BattleState } from './state.ts'
 import { BUFFS, DEBUFFS } from './status-set.ts'
 
-/** One turn of time for one side: what it carries fires, then counts down. */
+// Forced time is part of a skill. Only effects old enough to tick count as used.
+function live(state: BattleState, team: Team, i: number) {
+  return state.status[team].ready(i) ? state.active(team, i) : 0
+}
+
+function poison(state: BattleState, team: Team, amount: number) {
+  const form = state.form
+  if (live(state, team, I.infection)) state.adjust(team, I.poison, Math.min(10, amount))
+  const { amounts } = state.status[team]
+  state.hurt(team, amounts[I.poison], 'poison')
+  if (state.inForm(form)) amounts[I.poison]--
+}
+
+function venom(state: BattleState, team: Team, amount: number) {
+  const form = state.form
+  state.hurt(team, amount, 'venom')
+  if (state.inForm(form)) state.status[team].amounts[I.venom]++
+}
+
+function leech(state: BattleState, team: Team) {
+  const form = state.form
+  state.hurt(team, LEECH_DAMAGE, 'leech')
+  if (state.inForm(form)) state.heal(opposite(team), LEECH_DAMAGE, 'leech')
+}
+
+type Tick = (state: BattleState, team: Team, amount: number) => void
+
+function onExpiry(apply: (state: BattleState, team: Team) => void): Tick {
+  return (state, team, n) => {
+    if (n === 1) apply(state, team)
+  }
+}
+
+function erode(index: number, amount: number, by: 'mire' | 'rust'): Tick {
+  return (state, team) => {
+    if (state.status[team].amounts[index]) state.adjust(team, index, -amount, by)
+  }
+}
+
+// Order matters. Poison can expire before plague counts debuffs, and newly
+// granted strength and barrier are already present when mire and rust act.
+const ticks: readonly [number, Tick][] = [
+  [I.poison, poison],
+  [I.venom, venom],
+  [I.burn, (state, team) => state.hurt(team, BURN_DAMAGE, 'burn')],
+  [I.plague, (state, team) => state.hurt(team, state.count(team, DEBUFFS) * 3, 'plague')],
+  [I.blight, (state, team) => state.hurt(team, state.count(team, BUFFS) * 4, 'blight')],
+  [I.chill, (state, team, n) => state.hurt(team, n * 3, 'chill')],
+  [I.debt, (state, team, n) => state.hurt(team, n, 'debt')],
+  [I.leech, leech],
+  [I.regen, (state, team) => state.heal(team, 4, 'regen')],
+  [I.momentum, (state, team) => state.give(team, I.strength, 1)],
+  [I.rampart, (state, team) => state.give(team, I.barrier, 5)],
+  [I.mire, erode(I.strength, 2, 'mire')],
+  [I.rust, erode(I.barrier, 5, 'rust')],
+  [I.rot, (state, team) => state.give(team, I.sunder, 2)],
+  [I.focus, onExpiry((state, team) => state.give(team, I.charge, 1))],
+  [I.spring, onExpiry((state, team) => state.heal(team, SPRING_HEAL, 'spring'))],
+  [I.countdown, onExpiry((state, team) => state.give(team, I.stun, 1))]
+]
+
+/** One turn of time for one side. Resolve effects before decrementing timers
+ * so vulnerability on its last turn still applies. */
 export function advanceStatuses(state: BattleState, team: Team) {
   const side = state.status[team]
   const own = side.amounts
-  // Skills can advance time mid-action, in which case ticking a status counts as using it.
-  const live = (i: number) => {
-    if (own[i] <= 0 || side.fresh.has(i)) return false
-    state.record?.use(team, i, own[i])
-    return true
-  }
-  // Time stops from the turn it is given, which is not counted. That turn still ends the
-  // first-turn protection of whatever else was given with it.
+  const form = state.form
+
+  // Stop and antidote work on the turn they are granted.
   if (state.active(team, I.stop)) {
-    if (side.fresh.has(I.stop)) side.fresh.clear()
-    else own[I.stop]--
+    side.tickStop()
     return
   }
-  const here = state.form
-  const gone = () => state.over || state.form !== here
-  // Works from the turn it is given too, unlike the effects below. Waiting a turn would let
-  // the poison it was meant to cure strike once more.
   if (state.active(team, I.antidote) && (own[I.poison] || own[I.venom])) {
     own[I.poison] = own[I.venom] = 0
     state.record?.say({ type: 'note', team, by: 'antidote', text: '解毒で毒と猛毒を解除' })
   }
-  if (live(I.poison)) {
-    if (live(I.infection)) state.adjust(team, I.poison, Math.min(10, own[I.poison]))
-    state.hurt(team, own[I.poison], 'poison')
-    if (gone()) return
-    own[I.poison]--
+  for (const [i, apply] of ticks) {
+    const amount = live(state, team, i)
+    if (!amount) continue
+    apply(state, team, amount)
+    if (!state.inForm(form)) return
   }
-  if (live(I.venom)) {
-    state.hurt(team, own[I.venom], 'venom')
-    if (gone()) return
-    own[I.venom]++
-  }
-  if (live(I.burn)) state.hurt(team, BURN_DAMAGE, 'burn')
-  if (gone()) return
-  if (live(I.plague)) state.hurt(team, state.count(team, DEBUFFS) * 3, 'plague')
-  if (gone()) return
-  if (live(I.blight)) state.hurt(team, state.count(team, BUFFS) * 4, 'blight')
-  if (gone()) return
-  if (live(I.chill)) state.hurt(team, own[I.chill] * 3, 'chill')
-  if (gone()) return
-  if (live(I.debt)) state.hurt(team, own[I.debt], 'debt')
-  if (gone()) return
-  if (live(I.leech)) {
-    state.hurt(team, LEECH_DAMAGE, 'leech')
-    if (gone()) return
-    state.heal(opposite(team), LEECH_DAMAGE, 'leech')
-    if (gone()) return
-  }
-  if (live(I.regen)) state.heal(team, 4, 'regen')
-  if (gone()) return
-  if (live(I.momentum)) state.give(team, I.strength, 1)
-  if (gone()) return
-  if (live(I.rampart)) state.give(team, I.barrier, 5)
-  if (gone()) return
-  if (live(I.mire) && own[I.strength]) state.adjust(team, I.strength, -2, 'mire')
-  if (live(I.rust) && own[I.barrier]) state.adjust(team, I.barrier, -5, 'rust')
-  if (live(I.rot)) state.give(team, I.sunder, 2)
-  if (live(I.focus) && own[I.focus] === 1) state.give(team, I.charge, 1)
-  if (gone()) return
-  if (live(I.spring) && own[I.spring] === 1) state.heal(team, SPRING_HEAL, 'spring')
-  if (gone()) return
-  if (live(I.countdown) && own[I.countdown] === 1) state.give(team, I.stun, 1)
-  const bomb = live(I.bomb) && own[I.bomb] === 1
-  const doom = live(I.doom) && own[I.doom] === 1
-  // Fire before counting down, so a vulnerability on its last turn still counts.
+
+  // Check both timers before either one can remove the current form.
+  const bomb = live(state, team, I.bomb) === 1
+  const doom = live(state, team, I.doom) === 1
   if (bomb) state.hurt(team, BOMB_DAMAGE, 'bomb')
-  if (gone()) return
+  if (!state.inForm(form)) return
   if (doom) {
     own[I.doom] = 0
-    const taken = state.lower(team, team === US ? state.hp[US] : Math.floor(state.hp[team] / 2))
-    state.record?.say({ type: 'hurt', team, amount: taken, hp: state.hp[team], by: 'doom' })
-    state.settle(team)
-    if (gone()) return
+    state.loseHp(team, team === US ? state.hp[US] : Math.floor(state.hp[team] / 2), 'doom')
+    if (!state.inForm(form)) return
   }
   side.tick()
 }

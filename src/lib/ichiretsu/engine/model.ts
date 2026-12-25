@@ -85,6 +85,17 @@ export type Snapshot = {
   wait: number
   act: number
 }
+// After reflection and absorption, before applying endurance or an HP cap.
+export type ResolvedHit = {
+  victim: Team
+  amount: number
+  element?: Element
+  physical: boolean
+  guarded: boolean
+  reflected: boolean
+  terms?: string[]
+}
+
 export type Outcome =
   | { type: 'act'; team: Team; slot: number; name?: string; final?: boolean }
   | { type: 'blocked'; team: Team; by: StatusId }
