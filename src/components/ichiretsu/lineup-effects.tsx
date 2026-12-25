@@ -6,13 +6,7 @@ import {
   statusText
 } from '#/lib/ichiretsu/describe'
 import { type Op, sideNames } from '#/lib/ichiretsu/engine'
-import {
-  type CardEffects,
-  isEnemyBuff,
-  type Mark,
-  onlyOnUse,
-  ownStatuses
-} from '#/lib/ichiretsu/lineup-effects'
+import { type CardEffects, type Mark, onlyOnUse, ownStatuses } from '#/lib/ichiretsu/lineup-effects'
 import { statuses } from '#/lib/ichiretsu/statuses'
 import { StatusIcon } from './icon'
 
@@ -31,11 +25,9 @@ export function effectsText(card?: CardEffects) {
   return marks.length ? `。${marks.map(label).join('、')}` : ''
 }
 
-/** A card has room for two rows, or one per strip when a link sits above enemy buffs. */
-const abreast = (count: number, singleRow: boolean) =>
-  ({
-    '--abreast': Math.max(3, singleRow || count < 5 ? count : Math.ceil(count / 2))
-  }) as CSSProperties
+/** A card has room for two rows. */
+const abreast = (count: number) =>
+  ({ '--abreast': Math.max(3, count < 5 ? count : Math.ceil(count / 2)) }) as CSSProperties
 
 /** The line and the travelling light follow the same path. A missing enemy turn
  * or an empty slot occupies no step, even between two linked actions.
@@ -120,7 +112,6 @@ export function CardContents({
   const own = ops ? ownStatuses(ops) : []
   const flags = card.grants.filter(({ id }) => own.includes(id))
   const linked = link?.marks
-  const buffsBelowLink = linked ? card.marks.filter(({ team, id }) => isEnemyBuff(team, id)) : []
   const marks = linked ?? card.marks
   const extension = link?.extension
 
@@ -154,7 +145,7 @@ export function CardContents({
           className="hi-effects"
           data-dim={trace === 'dim' ? '' : undefined}
           data-link={link?.position}
-          style={abreast(marks.length + (extension ? 1 : 0), buffsBelowLink.length > 0)}
+          style={abreast(marks.length + (extension ? 1 : 0))}
         >
           {link?.trails.map(({ kind, stop }) => (
             <span
@@ -172,13 +163,6 @@ export function CardContents({
             </span>
           )}
         </span>
-        {buffsBelowLink.length > 0 && (
-          <span className="hi-effects" style={abreast(buffsBelowLink.length, true)}>
-            {buffsBelowLink.map(({ id }) => (
-              <StatusIcon key={id} id={id} />
-            ))}
-          </span>
-        )}
       </span>
     </>
   )

@@ -31,9 +31,8 @@ export type CardEffects = {
   flips?: ActionEffects['flips']
 }
 
-// Enemy buffs stay under their holder in the lineup. Details and Flow also show their use.
-export const isEnemyBuff = (team: Team, id: StatusId) =>
-  team === FOE && statuses[id].kind === 'buff'
+// Enemy buffs get no line. They stay under their holder, and Details and Flow also show their use.
+const isEnemyBuff = (team: Team, id: StatusId) => team === FOE && statuses[id].kind === 'buff'
 
 /** The statuses a skill itself gives or doubles. An action can also raise others, by extending,
  * copying or stealing whatever is there, and those say nothing about who is acting. */
