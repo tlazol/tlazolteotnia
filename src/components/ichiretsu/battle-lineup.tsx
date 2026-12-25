@@ -2,7 +2,13 @@ import { memo, type RefObject, useEffect, useMemo, useState } from 'react'
 import { actionName, foeSkill, foeTiming, skillText } from '#/lib/ichiretsu/describe'
 import type { DropTarget } from '#/lib/ichiretsu/lineup'
 import type { Stage } from '#/lib/ichiretsu/stages'
-import type { ActionCard, AllyCard, FoeCard } from '#/lib/ichiretsu/timeline'
+import {
+  type ActionCard,
+  type AllyCard,
+  type FoeCard,
+  type LineupCard,
+  phoneLineup
+} from '#/lib/ichiretsu/timeline'
 import { roles } from '#/lib/ichiretsu/units'
 import type { Panel } from './battle'
 import { Icon } from './icon'
@@ -30,6 +36,7 @@ type LineupProps = CardControls & {
 
 type CardsProps = CardControls &
   Pick<LineupModel, 'cards' | 'active' | 'order'> & {
+    compactFrom: number
     dragging?: string
     targetSlot?: number
     targetKind?: DropTarget['kind']
@@ -52,11 +59,16 @@ export function BattleLineup({
   const { phase } = state
   const picking = stage.pool.length > stage.pick
   const loading = mode === 'loading'
-  const grid = useMemo(() => lineupGrid(cards.length), [cards.length])
+  const grid = useMemo(() => lineupGrid(cards), [cards])
   const target = drag?.drop?.kind === 'remove' ? null : drag?.drop
   return (
     <>
-      <section className="hi-lineup" aria-label="編成と戦闘" style={grid}>
+      <section
+        className="hi-lineup"
+        aria-label="編成と戦闘"
+        style={grid.style}
+        data-dense={grid.dense || undefined}
+      >
         <LineupTools
           stage={stage}
           model={model}
@@ -66,6 +78,7 @@ export function BattleLineup({
           setPanel={setPanel}
         />
         <Cards
+          compactFrom={grid.compactFrom}
           dragging={drag?.id}
           targetSlot={target?.index}
           targetKind={target?.kind}
@@ -199,18 +212,24 @@ const LineupTools = memo(function LineupTools({
   )
 })
 
-function lineupGrid(size: number) {
-  // A new form can add another attack. Keep the field visible even with 20 allies.
-  const rows = {
-    wide: size > 12 ? 2 : 1,
-    middle: Math.ceil(size / 9),
-    narrow: Math.min(4, Math.ceil(size / (size > 18 ? 7 : 6)))
+function lineupGrid(cards: LineupCard[]) {
+  const size = cards.length
+  const wide = size > 12 ? 2 : 1
+  const middle = Math.ceil(size / 9)
+  const phone = phoneLineup(cards)
+  return {
+    dense: phone.rows >= 4,
+    compactFrom: phone.fullRows * phone.columns,
+    style: {
+      '--wide': Math.ceil(size / wide),
+      '--wide-rows': wide,
+      '--middle': Math.ceil(size / middle),
+      '--middle-rows': middle,
+      '--narrow': phone.columns,
+      '--narrow-rows': phone.rows,
+      '--full-rows': phone.fullRows
+    } as React.CSSProperties
   }
-  const grid = Object.entries(rows).flatMap(([shape, count]) => [
-    [`--${shape}`, Math.ceil(size / count)],
-    [`--${shape}-rows`, count]
-  ])
-  return Object.fromEntries(grid)
 }
 
 function DragPreview({ drag }: { drag: Drag }) {
@@ -236,6 +255,7 @@ function DragPreview({ drag }: { drag: Drag }) {
 // Keep pointer coordinates and HP out of this list. Only the drop indicator
 // and acting card change while dragging and during playback, respectively.
 const Cards = memo(function Cards({
+  compactFrom,
   dragging,
   targetSlot,
   targetKind,
@@ -282,16 +302,16 @@ const Cards = memo(function Cards({
     }
   }
 
-  function foeButton(card: FoeCard, spent: boolean) {
+  function foeButton(card: FoeCard, index: number) {
     const { at, move, effects: action } = card
     const label = `${move.form.name}「${actionName(move.act)}」。${foeSkill(move)}`
     return (
-      <li key={at}>
+      <li key={at} data-compact={index >= compactFrom || undefined}>
         <button
           type="button"
           className="hi-card is-foe"
           data-foe-at={at}
-          {...cardState(card, spent)}
+          {...cardState(card, index < now)}
           data-blocked={move.blocked}
           aria-label={`敵の${phase === 'done' ? '行動' : '行動予定'}　${foeTiming(at)}、${label}${effectsText(action)}`}
           title={label}
@@ -345,7 +365,7 @@ const Cards = memo(function Cards({
   return (
     <ol ref={lineRef} className="hi-line" aria-label="行動順">
       {cards.map((card, i) => {
-        if (card.kind === 'foe') return foeButton(card, i < now)
+        if (card.kind === 'foe') return foeButton(card, i)
         if (card.kind === 'ally') return allyButton(card, i < now)
         return (
           <li key={`empty-${card.slot}`} className="hi-slot" data-slot>

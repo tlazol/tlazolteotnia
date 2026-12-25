@@ -9,7 +9,7 @@ import { type LineupDrop, lineupDrop, reorder } from '#/lib/ichiretsu/lineup'
 import { playTap } from '#/lib/ichiretsu/sound'
 
 const DRAG_DISTANCE = 7
-type Press = { pointerId: number; x: number; y: number }
+type Press = { pointerId: number; x: number; y: number; frame?: number }
 export type Drag = { id: string; x: number; y: number; drop: LineupDrop | null }
 
 type Editor = {
@@ -73,22 +73,41 @@ export function useLineupEdit({
       if (selected && selected !== id) inspect(id)
     }
 
-    const drop = lineupDrop({
-      slots: Array.from(line.querySelectorAll('[data-slot]'), (slot) =>
-        slot.getBoundingClientRect()
-      ),
-      count: order.length,
-      from,
-      x,
-      y,
-      removeAbove: picking ? line.closest('.hi-lineup')?.getBoundingClientRect().top : undefined
-    })
-    if (event.type === 'pointerup') {
+    const released = event.type === 'pointerup'
+    if (start.frame !== undefined) cancelAnimationFrame(start.frame)
+    const update = () => {
+      if (press.current !== start || lineRef.current !== line) return
+      // On short screens, reveal the next row while the finger rests near an edge.
+      // A clipped row must never catch a drop above or below the visible list.
+      let inside = true
+      if (line.scrollHeight > line.clientHeight) {
+        const { top, bottom } = line.getBoundingClientRect()
+        inside = y >= top && y <= bottom
+        if (!released && inside) {
+          const previous = line.scrollTop
+          if (y < top + 12) line.scrollTop -= 4
+          else if (y > bottom - 12) line.scrollTop += 4
+          if (line.scrollTop !== previous) start.frame = requestAnimationFrame(update)
+        }
+      }
+      const drop = lineupDrop({
+        slots: inside
+          ? Array.from(line.querySelectorAll('[data-slot]'), (slot) => slot.getBoundingClientRect())
+          : [],
+        count: order.length,
+        from,
+        x,
+        y,
+        removeAbove: picking ? line.closest('.hi-lineup')?.getBoundingClientRect().top : undefined
+      })
+      if (!released) setDrag({ id, x, y, drop })
+      return drop
+    }
+    const drop = update()
+    if (released) {
       clearPress(event)
       playTap('drop')
       if (drop) change(reorder(order, from, drop))
-    } else {
-      setDrag({ id, x, y, drop })
     }
   }
 

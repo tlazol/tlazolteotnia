@@ -801,3 +801,7 @@
   .hi-form .hi-status-name { font-size: 1.7rem }
   .hi-form .hi-glossary dd { font-size: 1.3rem; line-height: 1.45 }
 }
+
+@media (max-aspect-ratio: 1/1) and (max-height: 600px) {
+  .hi-battle:has(.hi-lineup[data-dense]) .hi-inspector[data-side="ally"] { grid-row: top-start / field-end }
+}

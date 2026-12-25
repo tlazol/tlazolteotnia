@@ -108,6 +108,16 @@ export function battleTimeline(battle: Battle, order: readonly string[], result?
 
 export type LineupCard = ActionCard | { kind: 'empty'; slot: number }
 
+/** Balance the rows on an upright phone. If only the enemy is left after four or
+ * more full rows, put its last move and final strike in a shorter row. */
+export function phoneLineup(cards: readonly LineupCard[]) {
+  const rows = Math.ceil(cards.length / 5)
+  const columns = rows ? Math.ceil(cards.length / rows) : 0
+  const last = cards.slice((rows - 1) * columns)
+  const compact = rows > 4 && last.length <= 2 && last.every((card) => card.kind === 'foe')
+  return { columns, rows, fullRows: compact ? rows - 1 : rows }
+}
+
 /** Keep the final strike after all the open slots, even with a partial party. */
 export function lineupCards(round: Turn[], capacity: number) {
   const cards: LineupCard[] = []

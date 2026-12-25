@@ -567,6 +567,106 @@
   .hi-go.is-quiet span { position: absolute; clip-path: inset(50%) }
 }
 
+/* On a phone the row count limits the height of the art, never the width of a name
+   or a drop target. Fill the row even when the cards are wider than they are tall. */
+@media (max-aspect-ratio: 1/1) and (width < 700px) {
+  /* Leave room for the enemy's HP and statuses when the fallback party has many rows. */
+  .hi-fallback {
+    --room: calc(100% - 8.6rem);
+    width: auto;
+    height: clamp(2.4rem, var(--room) - var(--dip, 0px), 27cqw);
+    bottom: clamp(var(--dip, 0px), var(--room) - 27cqw, 22%);
+    aspect-ratio: 1.5;
+    grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+    align-items: center;
+  }
+  .hi-line { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) }
+  .hi-card__name { font-size: min(var(--fit, 20cqw), 1.4rem) }
+  .hi-card__name[data-long] { --fit: 18.5cqw }
+  .hi-card__name[data-long="6"] { --fit: 16.5cqw }
+
+  /* Each row shares two tracks. The effects take the space they need, then the
+     portraits split the remaining height evenly, keeping the field in view. */
+  .hi-lineup[data-dense] {
+    --card: min(30cqh / var(--rows), var(--pitch) * 1.12);
+
+    .hi-line {
+      grid-template-rows: repeat(var(--full-rows), minmax(0, 1fr) max-content);
+      max-height: min(51cqh, 100cqh - 28.5rem);
+      row-gap: 0;
+    }
+    /* A subgrid needs to contribute the size of its contents to the parent. */
+    li:not([data-compact]),
+    li:not([data-compact]) .hi-card {
+      container-type: normal;
+      grid-row: span 2;
+      display: grid;
+      grid-template: subgrid / minmax(0, 1fr);
+      align-items: start;
+      min-height: 0;
+    }
+    .hi-card__face, .hi-slot button {
+      max-height: 100%;
+      min-height: 0;
+      container-type: size;
+    }
+    .hi-slot::after { content: ""; height: 0.5rem }
+    .hi-card__name { bottom: 0.3rem; line-height: 1.05; font-size: min(var(--fit, 18cqw), 1.4rem) }
+    .hi-card__name[data-long] { --fit: 16.5cqw }
+    .hi-card__name[data-long="6"] { --fit: 14.5cqw }
+    .hi-card .hi-sprite { width: min(94cqw, 112cqh); bottom: max(18%, 0.9rem) }
+    .hi-card .hi-face { --level: 35% }
+    .hi-card:is([aria-expanded="true"], [data-state="acting"]) { translate: 0 -0.45rem }
+    @container (height < 3.1rem) {
+      .hi-card__number { top: 0; font-size: clamp(1rem, 42cqh, 1.3rem) }
+      .hi-card__name { line-height: 1 }
+    }
+  }
+
+  /* A last row of enemy moves reads across, with each move's effects beside it. */
+  .hi-line [data-compact] {
+    grid-column: span 2;
+    min-height: 0;
+    &:last-child { grid-column: span 3 }
+    .hi-card {
+      --cut: 0.65rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .hi-card__face {
+      container-type: normal;
+      flex: none;
+      display: flex;
+      align-items: center;
+      width: auto;
+      height: clamp(3.2rem, 4.5cqh, 4.4rem);
+      padding: 0 0.6rem 0 3.3rem;
+    }
+    .hi-card .hi-face { right: auto; width: 3.3rem; --level: 48% }
+    .hi-card__name { position: relative; inset: auto; font-size: 1.2rem }
+    .hi-grant { right: auto; left: 2rem }
+    .hi-card__effects { flex: 1; padding: 0 }
+    .hi-effects { justify-content: start; margin: 0 }
+  }
+}
+
+/* With very little height, keep the numbers clear of the names. Let only the
+   line scroll if it no longer fits. The padding leaves room for a raised card. */
+@media (max-aspect-ratio: 1/1) and (max-height: 600px) {
+  .hi-lineup[data-dense] .hi-line {
+    grid-template-rows: repeat(var(--full-rows), minmax(2.4rem, 1fr) max-content);
+    box-sizing: content-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-anchor: none;
+    scrollbar-width: none;
+    padding: 0.7rem calc(var(--cut) + 0.3rem) 0 0.3rem;
+    margin: -0.7rem calc(-1 * var(--cut) - 0.3rem) 0 -0.3rem;
+  }
+  .hi-battle:has(.hi-inspector) .hi-lineup[data-dense] .hi-line { max-height: min(56cqh, 100cqh - 25rem) }
+}
+
 /* A tablet fits more cards side by side than a phone. */
 @media (max-aspect-ratio: 1/1) and (min-width: 700px) {
   .hi-lineup { --columns: var(--middle); --rows: var(--middle-rows) }

@@ -29,6 +29,7 @@
 /* Flags show the statuses the skill itself gives. The row below shows what is active. */
 .hi-line { --track: clamp(1.9rem, min(3.6dvh, 10dvh / var(--rows)), 3.2rem) }
 .hi-line li { min-height: calc(var(--card) + var(--track)) }
+.hi-card__effects { display: block }
 .hi-grant {
   --badge: clamp(1.4rem, min(25cqw, 3dvh), 2.5rem);
   position: absolute;
@@ -86,5 +87,30 @@
 @media (max-height: 560px) {
   .hi-line { --track: 1.7rem }
   .hi-line .hi-effects { --most: 1.3rem }
+}
+@media (max-aspect-ratio: 1/1) and (width < 700px) {
+  .hi-lineup[data-dense] {
+    .hi-line { --track: clamp(1.5rem, 2.4cqh, 2.2rem) }
+    .hi-grant { top: -1px; --badge: clamp(1.25rem, 1.9cqh, 1.6rem) }
+    .hi-card__effects {
+      container-type: inline-size;
+      min-height: var(--track);
+      padding-bottom: clamp(0.3rem, 1cqh - 0.34rem, 0.5rem);
+    }
+    .hi-effects {
+      --most: clamp(1.2rem, 1.9cqh, 1.5rem);
+      margin-top: 1px;
+      min-height: calc(var(--track) - 1px);
+      row-gap: 1px;
+    }
+    .hi-effects:has(> :nth-child(5)),
+    .hi-card__effects:has(> :nth-child(2)) .hi-effects {
+      --between: 1px;
+      --most: clamp(1rem, 1.65cqh, 1.35rem);
+    }
+    .hi-card__effects:has(> :nth-child(2)) .hi-effects {
+      min-height: calc(var(--most) * 1.17);
+    }
+  }
 }
 .hi-line .is-foe .hi-grant > :nth-child(2) { display: none }

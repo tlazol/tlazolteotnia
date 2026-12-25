@@ -6,7 +6,7 @@ import { EffectStrip, effectsText } from '#/components/ichiretsu/lineup-effects'
 import { type Battle, FOE, previewEffects, simulate, US } from '#/lib/ichiretsu/engine'
 import { lineupEffects, ownStatuses, position } from '#/lib/ichiretsu/lineup-effects'
 import { stages } from '#/lib/ichiretsu/stages'
-import { battleTimeline, lineupCards } from '#/lib/ichiretsu/timeline'
+import { battleTimeline, lineupCards, phoneLineup } from '#/lib/ichiretsu/timeline'
 import { gain, getUnit, hit, inflict } from '#/lib/ichiretsu/units'
 import solutions from './fixtures/ichiretsu-solutions.json'
 
@@ -243,9 +243,10 @@ describe('effects on order cards', () => {
 
   it('keeps enemy buffs below the range arrow and line without tracing them', () => {
     const act = { name: '霧', wait: 1, magic: true, ops: [inflict('weak', 2)] }
+    const start = { guard: 5, ward: 5, might: 5, arcana: 5, regen: 5 }
     const card = line(['wizard', 'warrior'], {
       ...battle,
-      forms: [{ ...target, start: { guard: 5 }, acts: [act] }]
+      forms: [{ ...target, start, acts: [act] }]
     })
     const enemy = card(1, FOE)
     for (const selected of [enemy, card(1)]) {
@@ -253,7 +254,8 @@ describe('effects on order cards', () => {
         createElement(EffectStrip, { card: enemy, selected, ops: act.ops })
       )
       expect(strip).toContain(selected === enemy ? 'data-link="start"' : 'data-link="mid"')
-      expect(strip.match(/data-kind="buff"/g)).toHaveLength(1)
+      expect(strip.match(/data-kind="buff"/g)).toHaveLength(5)
+      expect(strip).toContain('--abreast:5')
     }
     expect(card(2, 'final').marks).toContainEqual({ team: FOE, id: 'guard', n: 3, used: false })
   })
@@ -407,6 +409,34 @@ describe('the whole battle in one list', () => {
 })
 
 describe('the lineup and the full battle list', () => {
+  it('fits at most five actions across on a phone, including enemy moves and open slots', () => {
+    for (const { battle, first, pick } of stages) {
+      for (const round of battleTimeline(battle, first).rounds) {
+        const cards = lineupCards(round, pick)
+        const { rows, columns, fullRows } = phoneLineup(cards)
+        expect(columns).toBeLessThanOrEqual(5)
+        expect(rows).toBe(Math.ceil(cards.length / 5))
+        expect(columns * rows).toBeGreaterThanOrEqual(cards.length)
+        const compact = cards.slice(fullRows * columns)
+        expect(compact.length).toBeLessThanOrEqual(2)
+        expect(compact.every((card) => card.kind === 'foe')).toBe(true)
+      }
+    }
+  })
+
+  it('compacts a final enemy row only when it contains no editable slots', () => {
+    const act = { name: '棒', magic: false, ops: [hit(5)], wait: 1 }
+    const fight = { ...battle, forms: [{ ...target, acts: [act] }] }
+    const { rounds } = battleTimeline(fight, ['knight'])
+    const [ally, foe, final] = lineupCards(rounds[0], 1)
+    const slots = lineupCards([], 25)
+    expect(phoneLineup([...slots, foe, final])).toEqual({ columns: 5, rows: 6, fullRows: 5 })
+    expect(phoneLineup([...slots, ally, final]).fullRows).toBe(6)
+    expect(phoneLineup([...slots, slots[0], final]).fullRows).toBe(6)
+    expect(phoneLineup([...slots, foe, foe, final]).fullRows).toBe(6)
+    expect(phoneLineup([...slots, final]).fullRows).toBe(5)
+  })
+
   it('leaves empty slots before the final strike, after the regular enemy move', () => {
     const act = { name: '棒', magic: false, ops: [hit(5)], wait: 2 }
     const fight = { ...battle, forms: [{ ...target, acts: [act] }], rounds: 2 }
