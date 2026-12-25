@@ -30,7 +30,9 @@ const targets = {
   foe: '.hi-field__enemy button',
   unit: '[data-slot] .hi-card',
   move: '.hi-line',
-  roster: '.hi-reserves'
+  enemy: '.hi-card.is-foe',
+  roster: '.hi-reserves',
+  round: '.hi-rounds button:last-child'
 }
 /** How much room a bubble needs to stand beside its control instead of above it. */
 const BESIDE = 340
@@ -63,10 +65,12 @@ export function Coach({ spot, ...bubble }: BubbleProps & { spot: keyof typeof ta
           : target === targets.roster && from.width > from.height
       const x = beside ? box.left : box.left + box.width / 2
       const roof = target === targets.foe ? (gauge?.getBoundingClientRect().bottom ?? 0) : 0
-      const y = beside
-        ? box.top + box.height / 2
-        : Math.max(box.top, roof + (coach?.offsetHeight ?? 0) + GAP)
-      coach?.setAttribute('data-side', beside ? 'left' : 'above')
+      const middle = box.top + box.height / 2
+      const above = Math.max(box.top, roof + (coach?.offsetHeight ?? 0) + GAP)
+      // On a small phone a long text would hide the whole enemy, so it goes under its feet.
+      const side = beside ? 'left' : above > middle ? 'below' : 'above'
+      const y = { left: middle, above, below: box.bottom }[side]
+      coach?.setAttribute('data-side', side)
       coach?.style.setProperty('--x', `${x - from.left}px`)
       coach?.style.setProperty('--y', `${y - from.top}px`)
     }

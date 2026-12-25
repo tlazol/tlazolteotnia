@@ -12,6 +12,7 @@ type LineupProps = {
   lineRef: RefObject<HTMLOListElement | null>
   selected?: ActionCard
   change: (next: string[]) => void
+  showRound: (next: number) => void
   setPanel: (panel: Panel) => void
   stage: Stage
   model: LineupModel
@@ -24,6 +25,7 @@ export function BattleLineup({
   selected,
   lineRef,
   change,
+  showRound,
   setPanel,
   fight
 }: LineupProps) {
@@ -52,9 +54,9 @@ export function BattleLineup({
         <LineupTools
           stage={stage}
           model={model}
-          selected={selected}
           picking={picking}
           change={change}
+          showRound={showRound}
           setPanel={setPanel}
         />
         <LineupCards
@@ -95,12 +97,12 @@ export function BattleLineup({
 const LineupTools = memo(function LineupTools({
   stage,
   model,
-  selected,
   picking,
   change,
+  showRound,
   setPanel
-}: Omit<LineupProps, 'lineRef' | 'fight'> & { picking: boolean }) {
-  const { order, phase, round, setRound } = model
+}: Omit<LineupProps, 'lineRef' | 'selected' | 'fight'> & { picking: boolean }) {
+  const { order, phase, round } = model
   const atStart =
     order.length === stage.first.length && order.every((id, i) => id === stage.first[i])
   return (
@@ -120,10 +122,7 @@ const LineupTools = memo(function LineupTools({
                 type="button"
                 disabled={phase === 'play'}
                 aria-pressed={round === i}
-                onClick={() => {
-                  if (selected?.kind === 'foe') setPanel(null)
-                  setRound(i)
-                }}
+                onClick={() => showRound(i)}
               >
                 <b>{i + 1}</b>周目
               </button>

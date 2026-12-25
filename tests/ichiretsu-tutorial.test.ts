@@ -3,9 +3,15 @@ import { stages } from '#/lib/ichiretsu/stages'
 import { nextStep, tutorials } from '#/lib/ichiretsu/tutorial'
 
 describe('ichiretsu tutorial', () => {
-  it('explains the lineup on the first stage and the roster on the first one with a bench', () => {
-    const bench = stages.find((stage) => stage.pool.length > stage.pick)
-    expect(Object.keys(tutorials)).toEqual([stages[0].id, bench?.id])
+  it('explains each control or rule on the first stage that has it', () => {
+    const firsts = [
+      stages[0],
+      stages.find(({ battle }) => battle.forms.some((form) => form.acts.length)),
+      stages.find((stage) => stage.pool.length > stage.pick),
+      stages.find(({ battle }) => battle.forms.length > 1),
+      stages.find(({ battle }) => battle.rounds > 1)
+    ]
+    expect(Object.keys(tutorials)).toEqual(firsts.map((stage) => stage?.id))
   })
 
   it('skips the steps the player already did, in any order', () => {
