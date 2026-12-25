@@ -242,13 +242,9 @@
       min-height: calc(var(--track) - 1px);
       row-gap: 1px;
     }
-    .hi-effects:has(> :nth-child(5 of :not(.hi-trail))),
-    .hi-card__effects:has(> :nth-child(2)) .hi-effects {
+    .hi-effects:has(> :nth-child(5 of :not(.hi-trail))) {
       --between: 1px;
       --most: clamp(1rem, 1.65cqh, 1.35rem);
-    }
-    .hi-card__effects:has(> :nth-child(2)) .hi-effects {
-      min-height: calc(var(--most) * 1.17);
     }
   }
 }

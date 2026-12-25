@@ -404,7 +404,7 @@ describe('effects on order cards', () => {
     expect(card(2, FOE).marks).toEqual([{ team: FOE, id: 'combo', n: 1, used: false }])
   })
 
-  it('keeps enemy buffs below the range arrow and line without tracing them', () => {
+  it('shows enemy buffs only while no card is selected', () => {
     const act = { name: '霧', wait: 1, magic: true, ops: [inflict('weak', 2)] }
     const start = { guard: 5, ward: 5, might: 5, arcana: 5, regen: 5 }
     const card = line(['wizard', 'warrior'], {
@@ -412,11 +412,12 @@ describe('effects on order cards', () => {
       forms: [{ ...target, start, acts: [act] }]
     })
     const enemy = card(1, FOE)
+    const idle = renderToStaticMarkup(createElement(CardContents, { card: enemy }))
+    expect(idle.match(/data-kind="buff"/g)).toHaveLength(5)
     for (const selected of [enemy, card(1)]) {
       const strip = trace(selected, enemy, act.ops)
       expect(strip).toContain(selected === enemy ? 'data-link="start"' : 'data-link="mid"')
-      expect(strip.match(/data-kind="buff"/g)).toHaveLength(5)
-      expect(strip).toContain('--abreast:5')
+      expect(strip).not.toContain('data-kind="buff"')
     }
     expect(card(2, 'final').marks).toContainEqual({ team: FOE, id: 'guard', n: 3, used: false })
   })
