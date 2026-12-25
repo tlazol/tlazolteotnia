@@ -29,10 +29,12 @@ export function Roster({
   const list = useRef<HTMLUListElement>(null)
   const full = order.length === limit
   const { members, tabs } = useMemo(() => {
-    const members = pool.map(getUnit)
-    const available = new Set(members.map((unit) => unit.role))
-    const tabs = (Object.keys(roles) as Role[]).filter((key) => available.has(key))
-    return { members, tabs }
+    const available = pool.map(getUnit)
+    // Everyone is listed in the order of the tabs, so that each color stays together.
+    const members = (Object.keys(roles) as Role[]).flatMap((key) =>
+      available.filter((unit) => unit.role === key)
+    )
+    return { members, tabs: [...new Set(members.map((unit) => unit.role))] }
   }, [pool])
   const positions = new Map(order.map((id, index) => [id, index + 1]))
   const remove = (id: string) => change(order.filter((item) => item !== id))
