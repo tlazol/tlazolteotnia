@@ -1,16 +1,85 @@
-# 島の共同編集 実装記録
+# 共有の島の実装と運用
 
-> 2026-11-19: 記事の絵文字リアクションを廃止。以下のリアクション関連の記述は実装当時の記録です。現行の構成と撤去の記録は AGENTS.md を参照してください。
+トップページの島は訪問者全員で編集する。
+実装は `src/lib/island-*.ts` と [use-island.ts](../src/components/use-island.ts) にある。
 
-仕様：`spec.md`（2026-11-11）。実装：2026-11-12。状態：**ローカル検証とdeployのdry-runまで完了。本番には未反映**。
+## 島の保存と復旧
 
-## 開始時の状態
+SQLite を使う Durable Object `IslandRoom` を 1 つだけ使う（バインディング `ISLAND_ROOM`、固定名 `public-island`）。
+保存するのは最新の島、訪問者ごとの編集残量、日次カウンタで、編集履歴は残さない。
+
+[wrangler.jsonc](../wrangler.jsonc) の `migrations` にある `v1-island-room` が Durable Object のクラスを作る。
+テーブルはオブジェクト自身が作成し、バージョンを管理する。
+D1 は使わない。
+
+保存版 3 の島は次の編集確定時に保存版 4 へ移行する。
+切り戻しには両方の保存版に対応した Worker を使う。
+移行や復旧の際は[保存形式と復旧手順](island-recovery.md)に従う。
+
+## デプロイ前の設定
+
+島を含むデプロイの前に `ISLAND_COOKIE_SECRET` を登録しておく。
+未登録の場合、セッション発行と編集が HTTP 503 になるが、サイトのほかの部分は動く。
+
+```bash
+npx wrangler secret put ISLAND_COOKIE_SECRET
+```
+
+`ISLAND_ROOM`、そのマイグレーション、セッション発行と接続のレートリミッタも維持する。
+
+## ブラウザの接続
+
+ブラウザは `POST /api/island/session` で署名付きの匿名 Cookie を受け取ってから、`GET /api/island/ws` で WebSocket に接続する。
+接続できないときは `GET /api/island` で最新の島を読み取り専用で取得する。
+島を描画できないときは接続を止め、記事一覧を表示する。
+
+タブを表示している間は記事を開いても接続を保つ。
+非表示のまま 60 秒経過すると接続を解放し、復帰後は再同期してから編集を再開する。
+ブラウザがタイマーを停止していた場合も、復帰時に経過時間を確認する。
+
+## 編集と接続の上限
+
+IP ごとの制限は `wrangler.jsonc`、それ以外は [src/lib/island-policy.ts](../src/lib/island-policy.ts) で定める。
+
+| 上限 | 値 | 場所 |
+| --- | --- | --- |
+| 個人の編集残量 | 300 マス、6 秒ごとに 1 マス回復（固定の要件） | `ACTOR_MAX_TOKENS`、`ACTOR_REFILL_MS` |
+| 島全体 | UTC の 1 日あたり 16,000 マス | `DAILY_TILE_LIMIT` |
+| 新規訪問者 ID | UTC の 1 日あたり 1,000、合計 32,000 行 | `NEW_ACTORS_PER_DAY`、`MAX_ACTOR_ROWS` |
+| 管理用の書き込み | UTC の 1 日あたり 2,000 行（掃除、アラーム、初期化） | `ADMIN_ROW_BUDGET_PER_DAY` |
+| メッセージ | 4 KiB、バースト 4、接続ごとに毎秒 2 件 | `MAX_MESSAGE_BYTES`、`MESSAGE_*` |
+| 接続数 | 全体で 200、訪問者ごとに 2 | `MAX_CONNECTIONS*` |
+| セッション発行 / 接続リクエスト | IP ごとに毎分 10 回 / 30 回 | `wrangler.jsonc` の `ISLAND_*_RATE_LIMITER` |
+
+島全体の上限は、Workers Free の SQLite 書き込み枠（1 日 100,000 行）の半分を基準にしている。
+編集 1 回の確定で 3 行を書き込むことを、ランタイムテストで `rowsWritten` を測って確認している。
+1 マスずつ確定しても 16,000 × 3 = 48,000 行に収まり、残り 2,000 行を管理用に使える。
+**1 回あたりの書き込み行数が増えたら、`DAILY_TILE_LIMIT` を `floor(48,000 / 行数)` に下げる。**
+
+## ローカルでの検証
+
+`.dev.vars` で `ISLAND_DAILY_TILE_LIMIT`、`ISLAND_NEW_ACTORS_PER_DAY`、`ISLAND_MAX_ACTOR_ROWS` を設定できる。
+既定値より厳しい値だけを受け付ける。
+開発時は `window.__islandDebug` でクライアント側の島と接続状態を確認できる。
+この機能は本番ビルドから除外する。
+
+[ランタイムテスト](../tests/island-runtime.test.ts)は [Wrangler のテストハーネス](../tests/runtime/)で島の Worker と Durable Object を workerd 上に起動する。
+ストレージ、トランザクション、Hibernation、WebSocket を実際に動かして検証する。
+時計の操作と障害注入はテスト用 Worker だけに含める。
+
+## 初回実装時の記録（2026-11-12）
+
+以下は当時の `spec.md`（2026-11-11）に基づく実装と検証の記録。
+この時点ではローカル検証とデプロイの dry-run まで完了していた。
+当時の数値や未実施の作業は、現在の設定や作業状況とは異なる。
+
+### 開始時の状態
 
 - 作業ツリーはクリーン（`spec.md` はコミット `22f2825` に含まれていた）。
 - 既存テスト：`npm test` 18ファイル182件すべて合格。既存の失敗なし。
 - 開発環境：開始時は未起動だったため、ユーザーに起動を依頼。起動後に `playwright-cli` でトップページを確認（コンソールエラーなし）。
 
-## 確認した事実
+### 確認した事実
 
 - 中心 `(40, 30)` の3×3は既定島で「石畳・装飾なし」（歩行可能）。
 - `wrangler` 4.157 の `createTestHarness` で、workerd上のDO、SQLite、WebSocket、`evictDurableObject({ webSockets: 'hibernate' })`、`getDurableObjectStorage().exec()` が使える。Cloudflare対応のテスト環境として採用した。
@@ -18,7 +87,7 @@
 - 初回のスキーマ作成と初期島の作成は8行（管理予算に計上）。
 - `connect-src 'self'` のままで、本番ビルド（`vite preview`）のChromiumから同一Originの `ws:` 接続が成立し、CSP違反は出なかった。
 
-## 判断した事項
+### 判断した事項
 
 | 事項 | 判断 | 理由 |
 | --- | --- | --- |
@@ -32,12 +101,12 @@
 | ローカル保存コード | `loadIsland` / `saveIsland` / `parseIsland`（version 2移行）と `ISLAND_STORAGE_KEY` を削除し、関連テストを厳密な `decodeIsland` に移行 | 仕様10.3「不要なら整理」。旧キーのデータ自体は放置（読みも消しもしない） |
 | テスト用依存 | `ws` と `@types/ws` をdevDependenciesに追加 | 実ランタイムテストでOriginとCookieを付けたWebSocketを張るため。Vite/Vitestには依存しない |
 
-## 見つかった不具合と修正
+### 見つかった不具合と修正
 
 1. **接続直後のsyncでの切断**（クライアント）：サーバーは接続時のsnapshotを最後のsyncとして扱うが、クライアントは接続直後でもsyncを送れた。接続直後にpatchの欠番があると正常なクライアントが4008で切断される。初回snapshot時刻を最後のsyncとして記録するよう修正。回帰テスト：`tests/island-connection.test.ts`「applies patches in order…」。
 2. **上限超過で拒否した接続が閉じ切らない**（サーバー）：Hibernation APIで受け入れた直後（101応答前）に閉じると、closeハンドシェイクが完了せずクライアントがCLOSINGのまま残った（負荷試験で200接続上限と1人2接続上限が効いていないように見えた）。拒否するソケットは通常の `accept()` で受けて閉じるよう修正し、閉じるまで8msになった。クライアント側も、切断が続くエラー（`CONNECTION_LIMIT` など）を受けた時点で接続を終了扱いにする。回帰テスト：`tests/island-runtime.test.ts`「limits connections per visitor」（2秒以内に1013）、`tests/island-connection.test.ts`「treats a refusal before the snapshot…」。
 
-## 検証結果
+### 検証結果
 
 | 対象 | 方法 | 結果 |
 | --- | --- | --- |
@@ -48,7 +117,7 @@
 | 必須チェック | `npm run deploy:dry-run`（check + build + `wrangler deploy --dry-run`） | 合格。22ファイル255件、記事51件、OG画像51件。bindingに `ISLAND_ROOM`、2つの島用Rate Limitを表示 |
 | 本番CSP | 本番ビルドを `vite preview --port 4173` で一時起動し `playwright-cli` で接続（確認後に停止） | 接続成功、CSP違反なし、`__islandDebug` なし |
 
-### Playwright受け入れ確認（第13.3節、`http://localhost:3000`）
+#### Playwright受け入れ確認（第13.3節、`http://localhost:3000`）
 
 | # | 結果 |
 | --- | --- |
@@ -59,7 +128,7 @@
 | 5 | マウスとキーボード（矢印＋Enter）で同じ経路・同じ残量表示 |
 | 6 | 残量ゼロ（空ゲージ・回復カウントダウン・ツール無効）、本日終了（「再開 9:00 JST」）、未接続→接続中→未接続→自動復帰 |
 | 7 | 同じCookieの別タブに残量とactorRevisionが反映 |
-| 8 | カメラ、住人、NEW表示、記事モーダル、リアクションが動作。モーダル開閉で島のWebSocketを作り直さない |
+| 8 | カメラ、住人、NEW表示、記事モーダルが動作。モーダル開閉で島のWebSocketを作り直さない |
 | 9 | 各セッションでコンソールエラー0件、CSP違反なし |
 | 10 | 説明文・確認ダイアログ・トーストなし（結果はスクリーンリーダー向けの短い通知のみ） |
 | 11 | 残量はmeterと数値、状態はアイコン形状と短いラベル。島全体の詳細はキーボード（Enter/Space）とタッチで開閉 |
@@ -70,7 +139,7 @@
 
 開発環境での確認のため `.dev.vars` に一時的に上限値を追加したが、確認後にすべて削除した（残っているのは `ISLAND_COOKIE_SECRET` のみ）。
 
-### 負荷と行数（`npx tsx tests/runtime/island-load.ts`、ローカルworkerd、本番と同じ上限）
+#### 負荷と行数（`npx tsx tests/runtime/island-load.ts`、ローカルworkerd、本番と同じ上限）
 
 | 項目 | 値 |
 | --- | --- |
@@ -86,14 +155,14 @@
 
 無料枠の計算：最大の日でも編集 16,000 × 3 = 48,000行、管理処理は2,000行の予算内で強制（掃除、アラーム、初期化を計上）で、合計50,000行以内。WebSocketのメッセージ数、DOの稼働時間、Workerのリクエスト数は監視目標で、上限による保証ではない。
 
-## 本番反映前に必要な対応（未実施）
+### 初回検証時に残っていた本番反映前の作業
 
 - `npx wrangler secret put ISLAND_COOKIE_SECRET`（未設定だと島のセッションと編集だけが503になる）。
 - 島用Rate Limitのnamespace ID（`2741958301`、`2741958302`）がアカウント内で未使用か確認する。
 - 契約プランは確認していない。本書の上限はWorkers Freeの書き込み枠の半分を基準にしている。
 - 本番デプロイ（`npm run deploy`）は未実行。
 
-## レビュー指摘の修正（2026-11-12）
+### レビュー指摘の修正（2026-11-12）
 
 - **セッション取得が応答しない場合の停止**：`POST /api/island/session` に10秒の期限とAbortControllerを追加した。期限後は既存の60秒以上の待機と閲覧用GETへ移り、GETも失敗した場合は記事一覧を表示する。期限切れ・アンマウントで取得を中断し、遅れて返る成功応答やエラーは無視する。
 - **ドラッグ中の切断で残るプレビュー**：接続が待機状態へ移った時点で、未送信ストローク、直前の入力位置、カーソルを破棄して確定状態を再描画する。再接続後に同じドラッグを終えても送信しない。
