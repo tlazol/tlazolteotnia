@@ -425,9 +425,6 @@
 .hi-card.is-foe { --role: var(--fire) }
 .hi-card.is-foe .hi-card__face { background: linear-gradient(#c32614, #6b0f08) }
 .hi-card.is-foe:not(:disabled) { cursor: pointer }
-/* The blow that ends the battle is printed in black on red. */
-.hi-card[data-final] .hi-card__face { background: var(--fire) }
-.hi-card[data-final] .hi-foe { filter: grayscale(1) contrast(1.5); mix-blend-mode: multiply }
 .hi-card[data-blocked] .hi-foe { filter: grayscale(1); opacity: 0.6 }
 .hi-card[data-blocked] .hi-card__name { text-decoration: line-through }
 

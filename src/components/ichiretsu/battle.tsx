@@ -6,7 +6,6 @@ import { Inspector, useInspector } from './battle-inspector'
 import { BattleLineup } from './battle-lineup'
 import { Defeat, Victory } from './battle-result'
 import { Caption } from './caption'
-import { Encounter } from './encounter'
 import { Flow } from './flow'
 import { markLabel, type StatusList } from './lineup-effects'
 import { Glossary } from './parts'
@@ -28,9 +27,6 @@ export type Panel =
 export function BattleScreen(props: BattleProps) {
   const { stage, save, update, leave, go } = props
   const { step, finish } = useTutorial(stage.id, !!save.best[stage.id])
-  const [arriving, setArriving] = useState(
-    () => !matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
   const [panel, setPanel] = useState<Panel>(null)
   const [statusList, setStatusList] = useState<StatusList | null>(null)
   const openStatus = (status: StatusValue) =>
@@ -120,8 +116,7 @@ export function BattleScreen(props: BattleProps) {
         setPanel={openPanel}
         fight={fight}
       />
-      {arriving && <Encounter stage={stage} done={() => setArriving(false)} />}
-      {step && step.id !== 'members' && !panel && !arriving && phase !== 'play' && (
+      {step && step.id !== 'members' && !panel && phase !== 'play' && (
         <Coach spot={step.id} text={step.text} close={() => finish(step.id)} />
       )}
 

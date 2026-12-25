@@ -289,7 +289,6 @@ const Cards = memo(function Cards({
           data-foe-at={at}
           {...cardState(card, spent)}
           data-blocked={move.blocked}
-          data-final={at === 'final' || undefined}
           aria-label={`敵の${phase === 'done' ? '行動' : '行動予定'}　${foeTiming(at)}、${label}${effectsText(action)}`}
           title={label}
           onClick={() => setPanel(card === selected ? null : { enemy: at })}

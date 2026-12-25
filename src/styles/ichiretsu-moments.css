@@ -29,77 +29,6 @@
 @keyframes hi-cover { from { translate: var(--from) 0 } to { translate: 0 0 } }
 @keyframes hi-uncover { from { translate: 0 0 } to { translate: var(--to) 0 } }
 
-/* The enemy takes the whole screen when a battle opens, then the screen splits along the slant. */
-.hi-encounter {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  overflow: clip;
-  cursor: pointer;
-}
-.hi-encounter > i {
-  position: absolute;
-  inset: -2cqh -30cqw;
-  background: var(--ink);
-  clip-path: polygon(0 0, 100% 0, 100% calc(50% - 16cqw), 0 calc(50% + 16cqw));
-  animation: hi-part-up var(--time) both;
-}
-.hi-encounter > i + i {
-  clip-path: polygon(0 calc(50% + 16cqw), 100% calc(50% - 16cqw), 100% 100%, 0 100%);
-  animation-name: hi-part-down;
-}
-.hi-encounter::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset: calc(50% - 15cqh) -30cqw auto;
-  height: 30cqh;
-  background: var(--corona);
-  transform: skewY(var(--slant));
-  animation: hi-slash var(--time) both;
-}
-.hi-encounter__foe {
-  --room-h: 96cqh;
-  --room-w: 74cqw;
-  position: absolute;
-  z-index: 2;
-  left: 66%;
-  top: 50%;
-  translate: -50% -50%;
-  filter: drop-shadow(1.6cqh 1.4cqh 0 #08070bb3);
-  animation: hi-loom var(--time) both;
-}
-.hi-encounter p {
-  position: absolute;
-  z-index: 3;
-  left: var(--gutter);
-  bottom: 13cqh;
-  font: min(24cqh, calc(56cqw / max(var(--length), 4)))/1.05 var(--display);
-  white-space: nowrap;
-  text-shadow: 0 0 1px var(--ink), 0.03em 0.035em 0 var(--ink);
-  animation: hi-announce var(--time) both;
-}
-.hi-encounter span { display: block; font: 0.62em/1 var(--number) }
-@keyframes hi-part-up { 0%, 72% { translate: 0 0; animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1) } 100% { translate: -14cqw -110cqh } }
-@keyframes hi-part-down { 0%, 72% { translate: 0 0; animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1) } 100% { translate: 14cqw 110cqh } }
-@keyframes hi-slash {
-  0% { clip-path: inset(0 100% 0 0); animation-timing-function: var(--swift) }
-  22%, 70% { clip-path: inset(0); animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1) }
-  90%, 100% { clip-path: inset(0 0 0 100%) }
-}
-@keyframes hi-loom {
-  0% { opacity: 0; transform: translateX(50cqw); animation-timing-function: var(--swift) }
-  26% { opacity: 1; transform: translateX(2cqw) }
-  74% { opacity: 1; transform: translateX(-2cqw); animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1) }
-  94%, 100% { opacity: 0; transform: translateX(6cqw) scale(1.16) }
-}
-@keyframes hi-announce {
-  0%, 8% { opacity: 0; transform: translateX(-40cqw); animation-timing-function: var(--swift) }
-  32% { opacity: 1; transform: translateX(-1cqw) }
-  74% { opacity: 1; transform: translateX(1.4cqw); animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1) }
-  92%, 100% { opacity: 0; transform: translateX(-14cqw) }
-}
-
 /* The outcome. The word stands on a slab from the left edge; the party stays in sight. */
 .hi-battle:has(.hi-result) > :is(.hi-top, .hi-gauge, .hi-lineup, .hi-field) { visibility: hidden }
 .hi .hi-result { animation: none }
@@ -186,10 +115,6 @@
 @keyframes hi-stamp { from { opacity: 0; translate: -30cqh 0 } }
 
 @media (max-aspect-ratio: 1/1) {
-  .hi-encounter__foe { --room-h: 60cqh; --room-w: 118cqw; left: 56%; top: 42% }
-  .hi-encounter::before { inset: calc(50% - 9cqh) -30cqw auto; height: 18cqh }
-  .hi-encounter p { bottom: 16cqh; font-size: min(13cqh, calc(90cqw / max(var(--length), 4))) }
-
   .hi-result::before { background: linear-gradient(transparent 42%, #08070be6 78%) }
   .hi-result h2 {
     inset: 0 0 auto;
