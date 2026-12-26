@@ -54,7 +54,7 @@ describe('ichiretsu tutorial', () => {
     // The hand and the words must agree.
     const [from, onto] = step?.drag ?? ['', '']
     expect(step?.text).toContain(
-      `**${getUnit(from).name}をドラッグで\n${getUnit(onto).name}に重ねよう！**`
+      `**${getUnit(from).name}をドラッグで\n${getUnit(onto).name}に重ねて\n順番を入れ替えよう！**`
     )
     const next = reorder(order, order.indexOf(from), { index: order.indexOf(onto), kind: 'swap' })
     expect(fight(first, next).won).toBe(true)

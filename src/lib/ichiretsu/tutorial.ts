@@ -61,7 +61,7 @@ export const tutorials: Record<string, TutorialStep[]> = {
     {
       id: 'move',
       text: (order) =>
-        `戦士が先に攻撃すると、${wasted(order)}が効かない。\n**戦士をドラッグで\n${getUnit(last(order)).name}に重ねよう！**`,
+        `戦士が先に攻撃すると、${wasted(order)}が効かない。\n**戦士をドラッグで\n${getUnit(last(order)).name}に重ねて\n順番を入れ替えよう！**`,
       drag: (order) => ['warrior', last(order)],
       until: (order) => !wasted(order)
     },
