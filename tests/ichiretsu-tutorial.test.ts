@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOE, simulate } from '#/lib/ichiretsu/engine'
+import { FOE, simulate, US } from '#/lib/ichiretsu/engine'
 import { reorder } from '#/lib/ichiretsu/lineup'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import {
@@ -110,5 +110,23 @@ describe('ichiretsu tutorial', () => {
     expect(nextStep('1-3', new Set(), third.first)?.text).toContain(
       `「${club.name}」は${power}ダメージ、味方のHPは${battle.hp}。`
     )
+  })
+
+  it('points at the shieldbearer on 1-3, whose barrier outlasts one blow but not two', () => {
+    const [club] = third.battle.forms[0].acts
+    const step = (...done: TutorialStep['id'][]) => nextStep('1-3', new Set(done), third.first)
+    expect(step('enemy')).toMatchObject({ id: 'shield', waits: false })
+    expect(step('enemy')?.text).toContain(`「${club.name}」を1回耐えられる`)
+    expect(step('enemy', 'shield')?.id).toBe('foe')
+    expect(step('shield')?.id).toBe('enemy')
+
+    const blows = (order: string[]) =>
+      fight(third, order)
+        .log.flatMap(({ events }) => events)
+        .flatMap((event) => (event.type === 'hit' && event.team === US ? event.hp : []))
+    expect(blows(third.first)).toEqual([0])
+    const [afterFirst, afterSecond] = blows(['shieldbearer', 'warrior', 'lancer', 'priest'])
+    expect(afterFirst).toBeGreaterThan(0)
+    expect(afterSecond).toBe(0)
   })
 })

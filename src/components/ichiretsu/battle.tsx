@@ -51,6 +51,7 @@ export function BattleScreen(props: BattleProps) {
       setPanel(next)
       const kind = next?.kind
       if (kind === 'foe' || kind === 'roster' || kind === 'unit' || kind === 'enemy') finish(kind)
+      if (next?.kind === 'unit' && next.id === 'shieldbearer') finish('shield')
     },
     [finish]
   )
