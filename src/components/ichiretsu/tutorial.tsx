@@ -33,6 +33,8 @@ export function Bubble({ text, close }: BubbleProps) {
 }
 
 const targets = {
+  // The middle of the party. The line itself is wider than its cards on a large screen.
+  intro: '[data-slot]:nth-child(2) .hi-card',
   goal: '.hi-card.is-foe',
   move: '[data-unit="warrior"]',
   fight: '[data-unit="warrior"]',

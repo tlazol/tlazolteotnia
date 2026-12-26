@@ -58,6 +58,7 @@ export function BattleScreen(props: BattleProps) {
     (next: string[]) => {
       if (selected && (selected.kind === 'foe' || !next.includes(selected.unit.id))) setPanel(null)
       setPlaced(undefined)
+      finish('intro')
       finish('goal')
       changeOrder(next)
     },
@@ -77,7 +78,6 @@ export function BattleScreen(props: BattleProps) {
     setPlaced(undefined)
     setPanel(null)
     setStatusList(null)
-    finish('goal')
     if (held) setNudges(nudges + 1)
     else model.fight()
   }

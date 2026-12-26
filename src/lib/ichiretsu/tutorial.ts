@@ -3,6 +3,7 @@ import { getUnit } from './units.ts'
 type Order = readonly string[]
 export type TutorialStep = {
   id:
+    | 'intro'
     | 'goal'
     | 'move'
     | 'fight'
@@ -42,18 +43,22 @@ const unboosted = (order: Order) =>
 export const tutorials: Record<string, TutorialStep[]> = {
   '1-1': [
     {
+      id: 'intro',
+      text: '味方の行動順を決めて戦おう。\n行動順ですべてが決まる！\n攻撃の前に、味方を強く、\n敵を弱くしまくろう！'
+    },
+    {
       id: 'goal',
-      text: '味方は左から1人ずつ動く。\n「とどめの一撃」が来る前に、敵のHPを0にすれば勝ち。'
+      text: 'この「とどめの一撃」の前に、\n敵のHPを0にすれば勝ち！'
     },
     {
       id: 'move',
       text: (order) =>
-        `戦士が先に攻撃すると、${wasted(order)}が効かない。\n戦士をドラッグで${getUnit(order[order.length - 1]).name}に重ねよう。`,
+        `戦士が先に攻撃すると、${wasted(order)}が効かない。\n戦士をドラッグで${getUnit(order[order.length - 1]).name}に重ねよう！`,
       until: (order) => !wasted(order)
     },
     {
       id: 'fight',
-      text: 'バフで2倍、デバフでさらに2倍。\n戦士の12ダメージが48になる！\n「戦う」を押そう。',
+      text: 'バフで2倍、デバフでさらに2倍。\n戦士の12ダメージが48になる！\n「戦う」を押そう！',
       // Winning clears the stage, which ends the tutorial.
       until: () => false
     }
