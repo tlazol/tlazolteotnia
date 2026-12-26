@@ -11,6 +11,7 @@ export type TutorialStep = {
     | 'boost'
     | 'unit'
     | 'enemy'
+    | 'shield'
     | 'foe'
     | 'roster'
     | 'members'
@@ -92,6 +93,10 @@ export const tutorials: Record<string, TutorialStep[]> = {
     {
       id: 'enemy',
       text: '赤いカードは敵の番。「こん棒」は26ダメージ、味方のHPは24。その前に守ろう。'
+    },
+    {
+      id: 'shield',
+      text: '盾兵をタップして、技を見てみよう。障壁があれば、「こん棒」を1回耐えられる。'
     },
     { id: 'foe', text: '敵をタップすると、HPや技の詳細がわかる。' }
   ],

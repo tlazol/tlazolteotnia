@@ -66,6 +66,7 @@ const targets = {
   boost: '[data-unit="priest"]',
   unit: '[data-slot] .hi-card',
   enemy: '.hi-card.is-foe',
+  shield: '[data-unit="shieldbearer"]',
   foe: '.hi-field__enemy button',
   roster: '.hi-reserves',
   round: '.hi-rounds button:last-child'
@@ -77,6 +78,8 @@ const BESIDE = 340
 const GAP = 26
 /** How close to the bottom of the screen a bubble may come. */
 const EDGE = 10
+/** `--reach` of the stylesheet. */
+const REACH = 18
 
 /** A bubble beside a control on the battle screen. CSS keeps it inside the screen.
  * It shakes each time `nudges` goes up. */
@@ -101,10 +104,16 @@ export function Coach({ spot, nudges, ...bubble }: BubbleProps & { spot: Spot; n
       const roof = gauge ? gauge.getBoundingClientRect().bottom : 0
       const middle = box.top + box.height / 2
       const above = Math.max(box.top, roof + coach.offsetHeight + GAP)
+      // Held upright, the cards wrap. Over the second row a bubble would hide where an ally can go.
+      const row = screen.querySelector('[data-slot] .hi-card')?.getBoundingClientRect()
+      const wrapped = spot === 'shield' && !!row && row.bottom <= box.top
       // On a small phone a long text would hide the whole enemy, so it goes under its feet.
-      const side = beside ? 'left' : above > middle ? 'below' : 'above'
+      const side = beside ? 'left' : above > middle || wrapped ? 'below' : 'above'
       const left = Math.min(middle, from.bottom - EDGE - coach.offsetHeight / 2)
-      const y = { left, above, below: box.bottom }[side]
+      // The box of a card includes the statuses under it.
+      const foot = control.querySelector('.hi-card__face')?.getBoundingClientRect().bottom
+      const below = Math.min(foot ?? box.bottom, from.bottom - coach.offsetHeight - REACH)
+      const y = { left, above, below }[side]
       coach.setAttribute('data-side', side)
       coach.style.setProperty('--x', `${x - from.left}px`)
       coach.style.setProperty('--y', `${y - from.top}px`)
