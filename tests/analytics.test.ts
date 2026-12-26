@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { gaMeasurementId, getAnalyticsScripts } from '#/lib/analytics'
+import { gaMeasurementId, getAnalyticsScripts, sendEvent } from '#/lib/analytics'
 
 describe('Google Analytics scripts', () => {
   afterEach(() => {
@@ -18,6 +18,39 @@ describe('Google Analytics scripts', () => {
     expect(getAnalyticsScripts()).toEqual([
       { src: `/gtag-init.js?id=${gaMeasurementId}&host=0rga.org`, defer: true }
     ])
+  })
+})
+
+describe('sendEvent', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function open(readyState: string, gtag?: () => void) {
+    const window: { gtag?: () => void } = { gtag }
+    const listeners: Array<() => void> = []
+    vi.stubGlobal('window', window)
+    vi.stubGlobal('document', { readyState })
+    vi.stubGlobal('addEventListener', (_: string, listener: () => void) => listeners.push(listener))
+    return { window, load: () => listeners.forEach((listener) => void listener()) }
+  }
+
+  it('waits for the bootstrap when the page is still loading', () => {
+    const gtag = vi.fn()
+    const page = open('interactive')
+    sendEvent('level_start', { level_name: '1-2' })
+    page.window.gtag = gtag
+    page.load()
+    expect(gtag.mock.calls).toEqual([['event', 'level_start', { level_name: '1-2' }]])
+  })
+
+  it('sends at once afterwards, and nothing where analytics is off', () => {
+    const gtag = vi.fn()
+    open('complete', gtag)
+    sendEvent('level_end', { level_name: '1-2', success: false })
+    expect(gtag).toHaveBeenCalledTimes(1)
+    open('complete')
+    expect(() => sendEvent('level_start', { level_name: '1-2' })).not.toThrow()
   })
 })
 
