@@ -559,14 +559,14 @@
 .hi-bubble::before { inset: 0; transform: skewX(var(--slant)); box-shadow: 0 1rem 3rem #08070bb3 }
 .hi-bubble::after {
   top: calc(100% - 1px);
-  left: var(--tail, calc(100% - 4rem));
-  width: 2.4rem;
+  left: var(--tail, calc(100% - 5.2rem));
+  width: max(2.4rem, var(--tip, 0.8rem));
   height: 1.4rem;
-  translate: -50% 0;
-  clip-path: polygon(0 0, 100% 0, 34% 100%);
+  clip-path: polygon(0 0, 2.4rem 0, var(--tip, 0.8rem) 100%);
 }
 .hi-bubble p { flex: 1 1 13.5rem; white-space: pre-line; word-break: auto-phrase; text-wrap: pretty }
-.hi-bubble p:has(strong) { font-weight: 500 }
+/* On a narrow phone OK goes under a long text. Beside it, the lines break until they hide the cards. */
+.hi-bubble p:has(strong) { flex-basis: 20rem; font-weight: 500 }
 .hi-bubble strong { font-size: 1.25em; font-weight: 700; line-height: 1.45 }
 .hi-bubble button {
   position: relative;
@@ -596,7 +596,9 @@
 .hi-coach:is([data-side="above"], [data-side="below"]) {
   --width: min(var(--wide, 34rem), 100cqw - 3.6rem);
   --left: clamp(1.8rem, var(--x) - var(--width) / 2, 100cqw - var(--width) - 1.8rem);
-  --tail: calc(var(--x) - var(--left) + 0.4rem);
+  /* The slant pulls the lower right corner in. The tail starts inside it and leans out to its target. */
+  --tail: min(var(--x) - var(--left) - 0.8rem, var(--width) - var(--corner, 0px) - 2.8rem);
+  --tip: calc(var(--x) - var(--left) - var(--tail));
   left: var(--left);
   width: var(--width);
 }
@@ -605,7 +607,7 @@
 .hi-coach[data-side="below"] .hi-bubble::after {
   top: auto;
   bottom: calc(100% - 1px);
-  clip-path: polygon(34% 0, 100% 100%, 0 100%);
+  clip-path: polygon(var(--tip) 0, 2.4rem 100%, 0 100%);
 }
 .hi-coach[data-side="left"] {
   right: calc(100% - var(--x) + var(--reach));

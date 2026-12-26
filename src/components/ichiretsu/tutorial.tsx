@@ -68,6 +68,7 @@ const targets = {
   enemy: '.hi-card.is-foe',
   shield: '[data-unit="shieldbearer"]',
   foe: '.hi-field__enemy button',
+  hint: '.hi-hint',
   roster: '.hi-reserves',
   round: '.hi-rounds button:last-child'
 }
@@ -80,6 +81,8 @@ const GAP = 26
 const EDGE = 10
 /** `--reach` of the stylesheet. */
 const REACH = 18
+/** `--lean` of the stylesheet. */
+const LEAN = 0.2
 
 /** A bubble beside a control on the battle screen. CSS keeps it inside the screen.
  * It shakes each time `nudges` goes up. */
@@ -118,6 +121,7 @@ export function Coach({ spot, nudges, ...bubble }: BubbleProps & { spot: Spot; n
       coach.style.setProperty('--x', `${x - from.left}px`)
       coach.style.setProperty('--y', `${y - from.top}px`)
       coach.style.setProperty('--drop', `${middle - left}px`)
+      coach.style.setProperty('--corner', `${(coach.offsetHeight / 2) * LEAN}px`)
     },
     [spot]
   )
@@ -140,8 +144,6 @@ export const hasLight = (spot: Spot) => spot in lights
 
 /** Room over and under the lit controls. The next card stands right beside them. */
 const MARGIN = 6
-/** `--lean` of the stylesheet. */
-const LEAN = 0.2
 
 /** Everything but what the bubble talks about goes dark and loses its color, and a hand shows what
  * to do there. The dark lets every tap through. */

@@ -190,7 +190,11 @@ const LineupTools = memo(function LineupTools({
                 <Icon name="party" /> 編成
               </button>
             )}
-            <button type="button" className="hi-tool" onClick={() => setPanel({ kind: 'hint' })}>
+            <button
+              type="button"
+              className="hi-tool hi-hint"
+              onClick={() => setPanel({ kind: 'hint' })}
+            >
               <Icon name="hint" /> ヒント
             </button>
           </>

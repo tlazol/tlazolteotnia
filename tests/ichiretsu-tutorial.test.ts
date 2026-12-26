@@ -18,11 +18,12 @@ const orders: string[][] = []
 permutations(first.pool, (order) => orders.push([...order]))
 
 describe('ichiretsu tutorial', () => {
-  it('explains each control or rule on the first stage that has it', () => {
+  it('explains each control or rule on the first stage that has it, and lets go on 1-4', () => {
     const firsts = [
       stages[0],
       stages.find(({ pool }) => pool.includes('mentor')),
       stages.find(({ battle }) => battle.forms.some((form) => form.acts.length)),
+      stages[3],
       stages.find((stage) => stage.pool.length > stage.pick),
       stages.find(({ battle }) => battle.forms.length > 1),
       stages.find(({ battle }) => battle.rounds > 1)
@@ -37,7 +38,7 @@ describe('ichiretsu tutorial', () => {
     expect(step('unit')).toBe('charge')
     expect(step('charge')).toBe('unit')
     expect(step('charge', 'unit')).toBeUndefined()
-    expect(nextStep('1-4', new Set(), [])).toBeUndefined()
+    expect(nextStep('1-5', new Set(), [])).toBeUndefined()
   })
 
   it.each(orders)('leads %s, %s, %s to a win on 1-1', (...order) => {

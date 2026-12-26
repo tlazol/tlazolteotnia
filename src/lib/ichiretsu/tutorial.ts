@@ -13,6 +13,7 @@ export type TutorialStep = {
     | 'enemy'
     | 'shield'
     | 'foe'
+    | 'hint'
     | 'roster'
     | 'members'
     | 'round'
@@ -45,7 +46,8 @@ const unboosted = (order: Order) =>
     .map((id) => getUnit(id).name)
 
 /** Each step explains one control or rule on the first stage that has it.
- * Only 1-1 gives its answer away. 1-2 leaves open whom to charge. */
+ * Only 1-1 gives its answer away. 1-2 leaves open whom to charge.
+ * 1-4 explains no rule. It lets the player go, and shows where the hint is. */
 export const tutorials: Record<string, TutorialStep[]> = {
   '1-1': [
     {
@@ -99,6 +101,12 @@ export const tutorials: Record<string, TutorialStep[]> = {
       text: '盾兵をタップして、技を見てみよう。障壁があれば、「こん棒」を1回耐えられる。'
     },
     { id: 'foe', text: '敵をタップすると、HPや技の詳細がわかる。' }
+  ],
+  '1-4': [
+    {
+      id: 'hint',
+      text: 'ここからは自由に戦おう。\n**味方の技を知り尽くし、\n勝てる順番を探り出せ！**\n行き詰まったら、ここを押すとヒントが見られる。'
+    }
   ],
   '3-1': [
     { id: 'roster', text: 'この面からは、戦う味方を自分で選ぶ。「編成」を開いてみよう。' },
