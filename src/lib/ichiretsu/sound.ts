@@ -1,12 +1,12 @@
 import type { AttackSound } from './attack-style.ts'
 import type { BattleEvent } from './engine.ts'
-import slashUrl from './sounds/slash.mp3?url&no-inline'
+import slashUrl from './sounds/slash.ogg?url&no-inline'
 import strikeUrl from './sounds/strike.mp3?url&no-inline'
 import { statuses } from './statuses.ts'
 
 // Almost everything is synthesized. Only these two are recordings; docs/ichiretsu.md has the sources.
 const recordings: Record<AttackSound, { url: string; volume: number }> = {
-  slash: { url: slashUrl, volume: 0.15 },
+  slash: { url: slashUrl, volume: 0.1 },
   strike: { url: strikeUrl, volume: 0.4 }
 }
 type Take = { buffer: AudioBuffer; from: number }
@@ -41,7 +41,7 @@ async function load(ctx: AudioContext, name: AttackSound) {
     const response = await fetch(recordings[name].url)
     if (!response.ok) throw new Error(`${response.status}`)
     const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
-    // MP3 starts with silence, and how much of it is left depends on the browser.
+    // Skip the silence at the start. How much an MP3 has depends on the browser.
     const first = buffer.getChannelData(0).findIndex((level) => Math.abs(level) > 0.02)
     takes.set(name, { buffer, from: Math.max(0, first) / buffer.sampleRate })
   } catch {

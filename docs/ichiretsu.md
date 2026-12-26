@@ -223,7 +223,7 @@ OS の「視差効果を減らす」が有効なときは、揺れと光を出�
 
 | ファイル | 音 | 出典（どちらも CC0） |
 | --- | --- | --- |
-| `slash.mp3` | 剣撃 | [Freesound 574820](https://freesound.org/s/574820/)「slash2」wenpire |
+| `slash.ogg` | 剣撃 | [Freesound 574820](https://freesound.org/s/574820/)「slash2」wenpire |
 | `strike.mp3` | 打撃 | [Freesound 458867](https://freesound.org/s/458867/)「damage sound effect」raclure |
 
 録音は、効果音をオンにした人が最初にボタンを押したときに読み込む。
@@ -234,7 +234,7 @@ OS の「視差効果を減らす」が有効なときは、揺れと光を出�
 棍棒や太鼓のように、剣と同じ絵で描く刃のない武器は打撃にする。
 
 録音を足すときは CC0 のものを選び、上の表に出典を書く。
-古い Safari は Ogg を再生できないので、MP3 に変換する。
+Ogg も MP3 も変換せずに使う。Ogg を再生できない Safari 18.3 以前は対象外とする。
 
 ## 画面のデザイン
 
