@@ -638,6 +638,11 @@
   .hi-inspector { animation: hi-from-left 0.2s var(--swift) }
   .hi-inspector[data-side="foe"] { animation-name: hi-from-far-right }
   .hi-coach { animation: hi-fade 0.24s 0.2s backwards }
+  .hi-coach[data-nudged] > .hi-bubble { animation: hi-nudge 0.4s }
+}
+@keyframes hi-nudge {
+  20%, 60% { translate: -0.8rem 0 }
+  40%, 80% { translate: 0.8rem 0 }
 }
 @keyframes hi-band { from { clip-path: inset(50% 0) } to { clip-path: inset(-4rem 0) } }
 @keyframes hi-wipe {

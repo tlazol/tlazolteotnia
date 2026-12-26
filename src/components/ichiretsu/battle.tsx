@@ -33,13 +33,14 @@ export function BattleScreen(props: BattleProps) {
       title: markLabel(status),
       entries: [{ id: status.id, text: statusText(status) }]
     })
+  const [nudges, setNudges] = useState(0)
   const model = useBattle(props, () => {
     setStatusList(null)
     setPanel({ kind: 'result' })
   })
   const { state, hud, refs, timeline, lineup, change: changeOrder } = model
   const { phase, round, order } = state
-  const { step, finish } = useTutorial(stage.id, !!save.best[stage.id], order)
+  const { step, held, finish } = useTutorial(stage.id, !!save.best[stage.id], order)
   const { result } = timeline
   const openPanel = useCallback(
     (next: Panel) => {
@@ -77,7 +78,8 @@ export function BattleScreen(props: BattleProps) {
     setPanel(null)
     setStatusList(null)
     finish('goal')
-    model.fight()
+    if (held) setNudges(nudges + 1)
+    else model.fight()
   }
 
   return (
@@ -120,11 +122,14 @@ export function BattleScreen(props: BattleProps) {
         showRound={showRound}
         setPanel={openPanel}
         fight={fight}
+        held={held}
+        ready={step?.id === 'fight'}
       />
       {step && step.id !== 'members' && !panel && phase !== 'play' && (
         <Coach
           spot={step.id}
           text={step.text}
+          nudges={nudges}
           close={step.waits ? undefined : () => finish(step.id)}
         />
       )}

@@ -45,7 +45,11 @@ export function IchiretsuGame() {
     if (!command || !save.sound) return
     wakeSound()
     playTap(
-      command.matches('.hi-go') ? 'go' : command.matches('.hi-back, .hi-close') ? 'back' : 'pick'
+      command.matches('.hi-back, .hi-close, [aria-disabled="true"]')
+        ? 'back'
+        : command.matches('.hi-go')
+          ? 'go'
+          : 'pick'
     )
   }
 

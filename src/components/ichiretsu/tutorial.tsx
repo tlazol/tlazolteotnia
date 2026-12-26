@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { nextStep, type TutorialStep } from '#/lib/ichiretsu/tutorial'
+import { holdsBattle, nextStep, type TutorialStep } from '#/lib/ichiretsu/tutorial'
 
 type StepId = TutorialStep['id']
 
@@ -10,7 +10,11 @@ export function useTutorial(stage: string, cleared: boolean, order: string[]) {
     (id: StepId) => setDone((before) => (before.has(id) ? before : new Set(before).add(id))),
     []
   )
-  return { step: cleared ? undefined : nextStep(stage, done, order), finish }
+  return {
+    step: cleared ? undefined : nextStep(stage, done, order),
+    held: !cleared && holdsBattle(stage, order),
+    finish
+  }
 }
 
 type BubbleProps = { text: string; close?: () => void }
@@ -45,9 +49,15 @@ const BESIDE = 340
 /** Above the enemy it covers part of the picture rather than the HP it talks about. */
 const GAP = 26
 
-/** A bubble beside a control on the battle screen. CSS keeps it inside the screen. */
-export function Coach({ spot, ...bubble }: BubbleProps & { spot: keyof typeof targets }) {
+/** A bubble beside a control on the battle screen. CSS keeps it inside the screen.
+ * It shakes each time `nudges` goes up. */
+export function Coach({
+  spot,
+  nudges,
+  ...bubble
+}: BubbleProps & { spot: keyof typeof targets; nudges: number }) {
   const ref = useRef<HTMLDivElement>(null)
+  const [before] = useState(nudges)
   const target = targets[spot]
   useLayoutEffect(() => {
     const coach = ref.current
@@ -84,8 +94,8 @@ export function Coach({ spot, ...bubble }: BubbleProps & { spot: keyof typeof ta
     return () => cancelAnimationFrame(frame)
   }, [target])
   return (
-    <div className="hi-coach" ref={ref}>
-      <Bubble {...bubble} />
+    <div className="hi-coach" ref={ref} data-nudged={nudges > before || undefined}>
+      <Bubble key={nudges} {...bubble} />
     </div>
   )
 }

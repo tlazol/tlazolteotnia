@@ -24,6 +24,11 @@ function EnglishPrivacyPolicy() {
           collect information that identifies you by name or email address.
         </p>
         <p>
+          In the game “バフ・デ・バフ！”, it also records, along with the stage number, when you
+          open a stage you have not cleared yet and whether you win or lose there. This helps me
+          find and fix stages that are too hard.
+        </p>
+        <p>
           I use this information to understand which posts are read and how visitors use the site,
           so I can improve it. Google handles the information under its own privacy policy.
         </p>

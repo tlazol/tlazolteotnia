@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef
+} from 'react'
+import { sendEvent } from '#/lib/analytics'
 import { type BattleSession, battleSession, planBattle } from '#/lib/ichiretsu/battle-session'
 import { simulate } from '#/lib/ichiretsu/engine'
 import { opening, playBattle } from '#/lib/ichiretsu/playback'
@@ -39,6 +48,12 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
   const [state, dispatch] = useReducer(battleSession, initial, planBattle)
   const { phase, order } = state
   const { units, timeline, cards, hud, active } = useBattleView(stage, state)
+
+  // Replays of a cleared stage would hide where new players stop.
+  const enter = useEffectEvent(() => {
+    if (save.best[stage.id] === undefined) sendEvent('level_start', { level_name: stage.id })
+  })
+  useEffect(() => enter(), [])
 
   // The render loop and playback callbacks follow the live settings, even mid-turn.
   const speed = useRef({ value: save.speed })
@@ -104,6 +119,8 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
       done() {
         playback.current = null
         dispatch({ type: 'finish', result, previousBest: best })
+        if (best === undefined)
+          sendEvent('level_end', { level_name: stage.id, success: result.won })
         onResult()
       }
     })

@@ -11,7 +11,7 @@ export const infoPagePaths = {
 
 export const infoPageUpdatedAt: Record<InfoPage, string> = {
   about: '2026-12-12',
-  privacy: '2026-12-12'
+  privacy: '2026-12-26'
 }
 
 export const infoPageLabels: Record<InfoPage, Record<Locale, string>> = {

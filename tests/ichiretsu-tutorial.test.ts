@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { FOE, simulate } from '#/lib/ichiretsu/engine'
 import { reorder } from '#/lib/ichiretsu/lineup'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
-import { defeatLesson, nextStep, type TutorialStep, tutorials } from '#/lib/ichiretsu/tutorial'
+import {
+  defeatLesson,
+  holdsBattle,
+  nextStep,
+  type TutorialStep,
+  tutorials
+} from '#/lib/ichiretsu/tutorial'
 import { getUnit, units } from '#/lib/ichiretsu/units'
 import { permutations } from '../scripts/ichiretsu-lab'
 
@@ -40,6 +46,7 @@ describe('ichiretsu tutorial', () => {
     const { won } = fight(first, order)
     expect(step).toMatchObject({ id: won ? 'fight' : 'move', waits: true })
     expect(!defeatLesson('1-1', order)).toBe(won)
+    expect(holdsBattle('1-1', order)).toBe(!won)
     if (won) return
 
     const target = units.find(({ name }) => step?.text.includes(`${name}に重ねよう`))
@@ -68,6 +75,10 @@ describe('ichiretsu tutorial', () => {
     })
     expect(wins.length).toBeGreaterThan(0)
     for (const order of wins) expect(boost(order)).toBeUndefined()
+  })
+
+  it('leaves the battle open to a loss from 1-2 on', () => {
+    for (const { id, first } of stages.slice(1)) expect(holdsBattle(id, first)).toBe(false)
   })
 
   it('names only the spells that come too late', () => {

@@ -113,3 +113,6 @@ export function defeatLesson(stage: string, order: Order) {
   const late = stage === '1-1' && wasted(order)
   return late ? `戦士が先に攻撃したので、${late}が効かなかった。` : undefined
 }
+
+/** Losing at once would be a newcomer's first impression, so 1-1 starts only in an order that wins. */
+export const holdsBattle = (stage: string, order: Order) => stage === '1-1' && !!wasted(order)

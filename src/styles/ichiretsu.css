@@ -231,13 +231,13 @@ html:has(.hi) { font-size: max(62.5%, min(100svh / 81, 100vw / 120)) }
   transition: background-size 0.16s var(--swift);
 }
 .hi-tool::before { inset: 0.6rem 0.3rem }
-.hi :is(.hi-tool, .hi-button):is(:focus-visible, :active, [aria-pressed="true"]):not(:disabled) {
+.hi :is(.hi-tool, .hi-button):is(:focus-visible, :active, [aria-pressed="true"]):not(:disabled, [aria-disabled="true"]) {
   --fill: 100%;
   color: var(--ink);
   text-shadow: none;
 }
 @media (hover: hover) {
-  .hi :is(.hi-tool, .hi-button):hover:not(:disabled) {
+  .hi :is(.hi-tool, .hi-button):hover:not(:disabled, [aria-disabled="true"]) {
     --fill: 100%;
     color: var(--ink);
     text-shadow: none;
@@ -273,6 +273,12 @@ html:has(.hi) { font-size: max(62.5%, min(100svh / 81, 100vw / 120)) }
   text-indent: 0.14em;
 }
 .hi .hi-go.is-quiet { font-size: calc(var(--go-h) * 0.24); letter-spacing: 0.06em }
+/* The tutorial holds the battle back until the order can win. */
+.hi .hi-go[aria-disabled="true"] { --face: #1d1a25e8; color: #8d8898 }
+@media (prefers-reduced-motion: no-preference) {
+  .hi-go[data-ready]::before { animation: hi-ready 1.6s ease-in-out infinite }
+}
+@keyframes hi-ready { 50% { filter: brightness(1.35) } }
 .hi-commands {
   position: absolute;
   z-index: 2;
