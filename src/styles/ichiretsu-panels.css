@@ -644,6 +644,13 @@
   backdrop-filter: grayscale(0.85);
   clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--hole, 0 0, 100% 0, 100% 100%, 0 100%, 0 0));
 }
+/* In the dark OK is the main command. On later stages the red one beside it still is. */
+.hi-spotlight + .hi-coach button { color: var(--ink) }
+.hi-spotlight + .hi-coach button::before { background: var(--fire) }
+@media (hover: hover) {
+  .hi-spotlight + .hi-coach button:hover { color: var(--bone) }
+  .hi-spotlight + .hi-coach button:hover::before { background: var(--ink) }
+}
 /* The hand picks an ally up and carries it over, again and again. */
 .hi-hand {
   position: absolute;
