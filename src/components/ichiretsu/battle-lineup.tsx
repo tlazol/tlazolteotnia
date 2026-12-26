@@ -168,7 +168,8 @@ const LineupTools = memo(function LineupTools({
               className="hi-tool"
               disabled={atStart}
               aria-label="初期配置に戻す"
-              onClick={() => change(stage.first)}
+              // The old order is lost for good, unless there is none.
+              onClick={() => (order.length ? setPanel({ kind: 'reset' }) : change(stage.first))}
             >
               <Icon name="reset" /> 初期配置
             </button>

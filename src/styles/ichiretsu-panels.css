@@ -68,6 +68,8 @@
   word-break: auto-phrase;
   text-wrap: pretty;
 }
+.hi-answers { display: flex; justify-content: flex-end; gap: 1.6rem; margin-top: 2.4rem }
+.hi-answers .hi-button { min-width: 12rem }
 .hi .hi-share {
   box-sizing: border-box;
   width: 100%;

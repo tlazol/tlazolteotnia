@@ -17,7 +17,7 @@ import { FoeInfo, RecordBook, Window } from './windows'
 
 export type Panel =
   | null
-  | { kind: 'flow' | 'foe' | 'hint' | 'result' | 'roster' }
+  | { kind: 'flow' | 'foe' | 'hint' | 'reset' | 'result' | 'roster' }
   | { kind: 'unit'; id: string }
   | { kind: 'enemy'; at: FoeTiming }
   | { kind: 'record'; index: number }
@@ -148,6 +148,27 @@ export function BattleScreen(props: BattleProps) {
       {panel?.kind === 'hint' && (
         <Window title="ヒント" close={close}>
           <p>{stage.hint}</p>
+        </Window>
+      )}
+      {panel?.kind === 'reset' && (
+        <Window title="初期配置に戻す" close={close}>
+          <p>今の行動順は消えます。戻しますか？</p>
+          <div className="hi-answers">
+            {/* First, so that it opens with the focus and Enter never loses the order. */}
+            <button type="button" className="hi-button is-quiet hi-back" onClick={close}>
+              いいえ
+            </button>
+            <button
+              type="button"
+              className="hi-button"
+              onClick={() => {
+                change(stage.first)
+                close()
+              }}
+            >
+              はい
+            </button>
+          </div>
         </Window>
       )}
       {selected && (
