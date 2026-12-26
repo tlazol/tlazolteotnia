@@ -1,8 +1,8 @@
 // Each painting is a single frame, in pixels relative to a point on the stage.
 // t runs from 0 to 1 on the same clock as the sprites, even during a speed change.
+import type { AttackStyle } from './attack-style.ts'
 import type { Element } from './engine.ts'
 import { type StatusId, statuses } from './statuses.ts'
-import type { Look } from './unit-art.ts'
 
 type Pen = CanvasRenderingContext2D
 export type Painting = (pen: Pen, t: number) => void
@@ -166,47 +166,6 @@ export function impact(c: Pen, t: number, ink: Ink, heavy = false) {
   }
 }
 
-export function enemyWeapon(art: string) {
-  switch (art) {
-    case 'imp':
-    case 'golem':
-    case 'colossus':
-    case 'minotaur':
-    case 'hydra-stone':
-      return 'smash'
-    case 'king':
-    case 'dullahan':
-    case 'castellan':
-    case 'ogre':
-      return 'slash'
-    case 'castle':
-    case 'clam':
-    case 'spider':
-      return 'shot'
-    default:
-      return 'claw'
-  }
-}
-
-export function weapon(gear: Look['gear']) {
-  switch (gear) {
-    case 'bow':
-    case 'gun':
-    case 'boomerang':
-      return 'shot'
-    case 'spear':
-    case 'lance':
-    case 'rapier':
-      return 'thrust'
-    case 'fists':
-    case 'shield':
-    case 'flail':
-      return 'smash'
-    default:
-      return 'slash'
-  }
-}
-
 // Long, tapered streaks in the periphery carry the force beyond the sprite.
 export function shockwave(c: Pen, t: number, ink: Ink) {
   c.save()
@@ -232,13 +191,7 @@ function crescent(c: Pen, color: string, length: number, width: number) {
   c.fill()
 }
 
-export function strike(
-  c: Pen,
-  t: number,
-  ink: Ink,
-  style: ReturnType<typeof weapon | typeof enemyWeapon>,
-  reverse: boolean
-) {
+export function strike(c: Pen, t: number, ink: Ink, style: AttackStyle, reverse: boolean) {
   c.save()
   if (style === 'smash') {
     c.scale(1, 0.6)

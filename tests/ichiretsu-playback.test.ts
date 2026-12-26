@@ -23,7 +23,7 @@ function screen() {
     },
     speed: { value: 1 },
     display: vi.fn<(frame: Frame) => void>(),
-    cue: vi.fn<(event: BattleEvent, chain: number) => void>(),
+    cue: vi.fn<(event: BattleEvent, chain: number, before: Frame) => void>(),
     record: vi.fn(),
     cheer: vi.fn(),
     done: vi.fn()
@@ -60,6 +60,14 @@ describe('ichiretsu playback', () => {
     expect(view.scene.newRound).toHaveBeenCalledOnce()
     expect(view.cue.mock.calls.filter(([e]) => e.type === 'hit').map(([, n]) => n)).toEqual([
       0, 0, 1, 2
+    ])
+    // The sound of a hit depends on who is acting and on the enemy's current form.
+    const blows = view.cue.mock.calls.filter(([event]) => event.type === 'hit')
+    expect(blows.map(([, , { actor, turn, hud }]) => [actor, turn, hud.form])).toEqual([
+      ['ally', 1, 0],
+      ['ally', 2, 1],
+      ['ally', 2, 1],
+      ['ally', 2, 1]
     ])
     expect(view.record).toHaveBeenCalledOnce()
     expect(view.cheer).toHaveBeenCalledWith(false)

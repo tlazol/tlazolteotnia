@@ -38,7 +38,8 @@ type Playback = {
   scene: Scene | null
   speed: Speed
   display: (frame: Frame) => void
-  cue: (event: BattleEvent, chain: number) => void
+  /** `before` is what the screen shows until this event lands. */
+  cue: (event: BattleEvent, chain: number, before: Frame) => void
   record: () => void
   cheer: (skipped: boolean) => void
   done: () => void
@@ -118,7 +119,7 @@ export function playBattle(battle: Battle, result: Result, playback: Playback) {
         const land = () => {
           if (state !== 'playing') return
           if (event.type === 'act') chain = 0
-          cue(event, chain)
+          cue(event, chain, frame)
           if (event.type === 'hit') chain++
           frame = contact(battle, frame, event)
           display(frame)

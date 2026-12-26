@@ -8,6 +8,7 @@ import {
   useRef
 } from 'react'
 import { sendEvent } from '#/lib/analytics'
+import { enemySound, weaponSound } from '#/lib/ichiretsu/attack-style'
 import { type BattleSession, battleSession, planBattle } from '#/lib/ichiretsu/battle-session'
 import { simulate } from '#/lib/ichiretsu/engine'
 import { opening, playBattle } from '#/lib/ichiretsu/playback'
@@ -15,6 +16,7 @@ import type { SavedGame } from '#/lib/ichiretsu/save'
 import { muteSound, playEnd, playEvent, wakeSound } from '#/lib/ichiretsu/sound'
 import type { Stage } from '#/lib/ichiretsu/stages'
 import { battleTimeline, lineupCards } from '#/lib/ichiretsu/timeline'
+import { readLook } from '#/lib/ichiretsu/unit-art'
 import { useBattleScene } from './use-battle-scene'
 
 export type BattleProps = SavedGame & {
@@ -102,8 +104,13 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
       display(frame) {
         dispatch({ type: 'display', frame })
       },
-      cue(event, chain) {
-        if (sound.current) playEvent(event, speed.current.value, chain)
+      cue(event, chain, { actor, turn, hud }) {
+        if (!sound.current) return
+        const attack =
+          actor === 'ally'
+            ? weaponSound(readLook(units[(turn - 1) % units.length].look).gear)
+            : enemySound(battle.forms[hud.form].art)
+        playEvent(event, speed.current.value, chain, attack)
       },
       record() {
         update({ stage: stage.id, turns: result.turns })
