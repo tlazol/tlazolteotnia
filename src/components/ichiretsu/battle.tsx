@@ -17,7 +17,7 @@ import { FoeInfo, RecordBook, Window } from './windows'
 
 export type Panel =
   | null
-  | { kind: 'flow' | 'foe' | 'hint' | 'reset' | 'result' | 'roster' }
+  | { kind: 'flow' | 'foe' | 'hint' | 'result' | 'roster' }
   | { kind: 'unit'; id: string }
   | { kind: 'enemy'; at: FoeTiming }
   | { kind: 'record'; index: number }
@@ -27,6 +27,8 @@ export function BattleScreen(props: BattleProps) {
   const [panel, setPanel] = useState<Panel>(null)
   // The ally just moved. Its reach shows on the cards without opening the details.
   const [placed, setPlaced] = useState<string>()
+  // The order wiped by one tap. Any other edit gives it up.
+  const [wiped, setWiped] = useState<string[]>()
   const [statusList, setStatusList] = useState<StatusList | null>(null)
   const openStatus = (status: StatusValue) =>
     setStatusList({
@@ -42,6 +44,7 @@ export function BattleScreen(props: BattleProps) {
   const { phase, round, order } = state
   const { step, held, finish } = useTutorial(stage.id, !!save.best[stage.id], order)
   const { result } = timeline
+  const undo = wiped?.join() === order.join() ? undefined : wiped
   // The bubble about the roster stands inside it.
   const spot = step && step.id !== 'members' && !panel && phase !== 'play' ? step.id : undefined
   const lit = !!spot && hasLight(spot)
@@ -63,11 +66,20 @@ export function BattleScreen(props: BattleProps) {
     (next: string[]) => {
       if (selected && (selected.kind === 'foe' || !next.includes(selected.unit.id))) setPanel(null)
       setPlaced(undefined)
+      setWiped(undefined)
       finish('intro')
       finish('goal')
       changeOrder(next)
     },
     [changeOrder, finish, selected]
+  )
+  // Clearing the party and then resetting it still leads back to the order made by hand.
+  const wipe = useCallback(
+    (next: string[]) => {
+      change(next)
+      setWiped(wiped ?? order)
+    },
+    [change, wiped, order]
   )
   const { setRound } = lineup
   const showRound = useCallback(
@@ -126,6 +138,8 @@ export function BattleScreen(props: BattleProps) {
         place={setPlaced}
         lineRef={lineRef}
         change={change}
+        wipe={wipe}
+        undo={undo}
         showRound={showRound}
         setPanel={openPanel}
         fight={fight}
@@ -148,27 +162,6 @@ export function BattleScreen(props: BattleProps) {
       {panel?.kind === 'hint' && (
         <Window title="ヒント" close={close}>
           <p>{stage.hint}</p>
-        </Window>
-      )}
-      {panel?.kind === 'reset' && (
-        <Window title="初期配置に戻す" close={close}>
-          <p>今の行動順は消えます。戻しますか？</p>
-          <div className="hi-answers">
-            {/* First, so that it opens with the focus and Enter never loses the order. */}
-            <button type="button" className="hi-button is-quiet hi-back" onClick={close}>
-              いいえ
-            </button>
-            <button
-              type="button"
-              className="hi-button"
-              onClick={() => {
-                change(stage.first)
-                close()
-              }}
-            >
-              はい
-            </button>
-          </div>
         </Window>
       )}
       {selected && (
@@ -201,6 +194,8 @@ export function BattleScreen(props: BattleProps) {
             step?.id === 'members' && <Bubble text={step.text} close={() => finish('members')} />
           }
           change={change}
+          wipe={wipe}
+          undo={undo}
           close={() => {
             finish('members')
             close()
