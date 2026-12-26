@@ -214,9 +214,28 @@ describe('ichiretsu stages', () => {
     expect(new Set(stages.slice(0, -1).flatMap((stage) => stage.pool))).toEqual(
       new Set(units.map((unit) => unit.id))
     )
-    expect(stages.at(-1)).toMatchObject({ pick: 20, chapter: chapters.length - 1 })
+    expect(stages.at(-1)).toMatchObject({ pick: 10, chapter: chapters.length - 1 })
     expect(stages.at(-1)?.pool).toEqual(units.map((unit) => unit.id))
     expect(new Set(stages.map((stage) => stage.id)).size).toBe(stages.length)
+  })
+
+  it('never asks for more than 10 allies, or a choice from more than 30 before the final stage', () => {
+    expect(stages.filter(({ pick }) => pick > 10)).toEqual([])
+    expect(stages.slice(0, -1).filter(({ pool }) => pool.length > 30)).toEqual([])
+  })
+
+  it('leaves time for every move of a lone enemy before the last turn', () => {
+    for (const { id, pick, battle } of stages) {
+      const { forms, rounds } = battle
+      if (forms.length > 1) continue
+      const seen = new Set<string>()
+      let turn = 0
+      for (const { name, wait } of forms[0].acts) {
+        turn += wait
+        if (turn < pick * rounds) seen.add(name)
+      }
+      expect(seen, id).toEqual(new Set(forms[0].acts.map(({ name }) => name)))
+    }
   })
 
   it.each(stages.map((stage) => [stage.id, stage] as const))('%s can be won', (id, stage) => {

@@ -211,12 +211,12 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
     (t) => t.given[US].evade && t.given[US].endure && t.given[US].immunity
   ],
   '5-1': [
-    '最初の20人で5形態を攻略する',
-    (t) => t.form === 0 && t.us.fervor,
+    '最初の10人で5形態を攻略する',
+    (t) => t.form === 0 && t.us.strength && t.hits > 1,
     (t) => t.form === 1 && t.given[US].reflect,
     (t) => t.form === 2 && t.enemy === '霧散' && t.blocked === 'silence',
-    (t) => t.form === 3 && t.us.pierce && t.foe.judgment,
-    (t) => t.form === 4 && t.delayed
+    (t) => t.form === 3 && t.foe.judgment && t.hits,
+    (t) => t.form === 4 && t.us.charge && t.us.strength && t.hits > 1
   ]
 }
 
@@ -224,16 +224,15 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
 // hints that the solver's best lines miss. A shorter party changes the round length.
 const examples: Record<string, string> = {
   '3-11': 'architect fencer mason juggler priest twins shieldbreaker',
-  '4-2': 'bomber wizard strategist exorcist mentor twins hypnotist priest berserker',
-  '4-3': 'petrifier gardener torturer drummer mentor twins bard bannerman priest dragoon',
-  '4-4':
-    'glazier frostsmith monk chronoburner mentor thief flamesmith drummer reaper strategist snowmaker fortuneteller twins oilman skater',
-  '4-6': 'electrician mime sapper trapper weaver wizard coroner skater juggler',
-  '4-11': 'icecarver necromancer snowmaker priest sage spiritist skater seraph',
-  '4-14': 'thief oilman spiritist beastmaster sage comet yogi librarian',
-  '4-15': 'bogwitch mentor exorcist echoist beastmaster scribe warlock blackknight',
-  '5-1':
-    'coach falconer monk juggler thief priest swordsman librarian firebreather oilman pyromancer judge sage locksmith hero gravitist fortuneteller mentor twins berserker'
+  '4-2': 'friar bomber plaguedoctor monk mentor fortuneteller priest wizard berserker',
+  '4-3': 'bannerman twins priest mentor wizard juggler phoenix petrifier',
+  '4-4': 'glazier dancer blizzard snowmaker mentor hypnotist sage skater',
+  '4-6': 'warder trapper magnetist mime sapper wizard coroner tempest thunderbird',
+  '4-8': 'potter outlaw priest gravekeeper gladiator trickshot brawler',
+  '4-9': 'desertguide ratcatcher exorcist torturer librarian wizard coroner gasman',
+  '4-14': 'gardener cavalry yogi spiritist sage beastmaster oilman comet pyromancer',
+  '4-15': 'astronomer yogi potter stargazer herald exorcist blackknight',
+  '5-1': 'avenger strategist drummer juggler thief yogi judge bishop monk librarian'
 }
 
 export function checkLesson(
