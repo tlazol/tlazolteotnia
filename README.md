@@ -31,13 +31,24 @@ RSS（`/rss.xml`）と Atom（`/atom.xml`）で購読できます。
 
 ## ライセンス
 
-出典を明記すれば、自由にコピー・改変・再配布できます。
+作者の表示を残せば、自由にコピー・改変・再配布できます。
 
-- **記事・画像などのコンテンツ**（`content/`、`public/images/`）: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)
-  - 「0rga / Tlazolteotnia（https://0rga.org/）」のように、作者名とサイト名または元の URL を記載してください。
-- **ソースコード**: [MIT License](./LICENSE)
+- **ソースコード**（`/app/ichiretsu` のゲーム「バフ・デ・バフ！」と、その敵の絵も含む）: [MIT License](./LICENSE)
   - 著作権表示とライセンス文を残してください。
+- **記事・画像などのコンテンツ**（`content/`、`public/images/`）: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)（[適用範囲](./content/LICENSE)）
+  - 「0rga / Tlazolteotnia（https://0rga.org/）」のように、作者名とサイト名または元の URL を記載してください。
 
-記事内で引用している他者の文章・画像・スクリーンショットなどは、それぞれの権利者のものであり、このライセンスの対象外です。
+### フォークや改造版を公開する方へ
+
+サイトやゲームを公開するときは、画面のどこかに「0rga」の名前と https://0rga.org/ へのリンクを載せてもらえるとうれしいです。これはお願いで、ライセンス上の義務ではありません。
+
+### 対象外のもの
+
+次のものはそれぞれの権利者のもので、上のライセンスの対象外です。
+
+- 記事内で引用している他者の文章・画像・スクリーンショットなど
+- `scripts/assets/` のフォント: SIL Open Font License 1.1（ライセンス文は同じフォルダにあります）
+- `src/lib/ichiretsu/sounds/` の効果音: CC0（[出典](./docs/ichiretsu.md#効果音)）
+- `worker-configuration.d.ts` に含まれる Cloudflare と Microsoft の型定義: Apache License 2.0
 
 © 2026 0rga

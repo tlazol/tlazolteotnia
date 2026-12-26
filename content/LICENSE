@@ -1,0 +1,11 @@
+Articles, images and other media under `content/` and `public/images/` are
+licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+Attribution: "0rga / Tlazolteotnia (https://0rga.org/)"
+
+Third-party material quoted in articles (text, images, screenshots, etc.)
+belongs to its respective owners and is not covered by this license.
+
+Everything else in this repository is under the MIT License in `/LICENSE`,
+except the bundled third-party files listed in `/README.md`.
