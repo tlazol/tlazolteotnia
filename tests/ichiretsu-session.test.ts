@@ -34,6 +34,19 @@ describe('battle session', () => {
     expect(battleSession(previous, { type: 'edit', order: [] })).toEqual(planBattle([]))
   })
 
+  it('restarts from the first round with the same order, keeping the last result until an edit', () => {
+    const playing = battleSession(planBattle(order), { type: 'display', frame })
+    expect(battleSession(playing, { type: 'restart' })).toBe(playing)
+    const done = battleSession(playing, { type: 'finish', result })
+    expect(done).toMatchObject({ phase: 'done', round: 1 })
+    const again = battleSession(done, { type: 'restart' })
+    expect(again).toEqual(planBattle(order, 0, result))
+    expect(battleSession(again, { type: 'round', round: 1 })).toEqual(planBattle(order, 1, result))
+    expect(battleSession(again, { type: 'display', frame })).toEqual(playing)
+    const next = [...order].reverse()
+    expect(battleSession(again, { type: 'edit', order: next })).toEqual(planBattle(next))
+  })
+
   it('announces a personal best only when an earlier win was slower', () => {
     expect(result.won).toBe(true)
     const loss = simulate(battle, [getUnit('priest')], true)

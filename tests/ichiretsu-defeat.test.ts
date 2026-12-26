@@ -20,6 +20,7 @@ it('shows remaining HP across all enemy forms on defeat', () => {
       stage: { ...stages[0], battle: fight },
       result,
       close: () => {},
+      restart: () => {},
       openRecord: () => {},
       openHint: () => {}
     })

@@ -698,6 +698,24 @@ describe('the lineup and the full battle list', () => {
     expect(early).toBeGreaterThan(0)
   })
 
+  it('goes back to the forecast on a restart, except for the damage dealt last time', () => {
+    const act = { name: '棒', magic: false, ops: [hit(5)], wait: 1 }
+    const fight = { ...battle, hp: 6, forms: [{ ...target, acts: [act] }] }
+    const order = ['warrior', 'swordsman', 'priest']
+    const result = simulate(fight, order.map(getUnit), true)
+    expect(result).toMatchObject({ won: false, turns: 2 })
+    const played = battleTimeline(fight, order, result)
+    const again = battleTimeline(fight, order, result, true)
+    const dealt = ({ rounds }: typeof again) =>
+      rounds[0].map(({ ally }) => [ally.damage, ally.turnDamage])
+    expect(dealt(again)).toEqual(dealt(played))
+    expect(again.rounds[0][0].ally.damage).toBeGreaterThan(0)
+    const plain = again.rounds.map((round) =>
+      round.map((turn) => ({ ...turn, ally: { ...turn.ally, damage: 0, turnDamage: undefined } }))
+    )
+    expect({ ...again, rounds: plain }).toEqual(battleTimeline(fight, order))
+  })
+
   it('counts the final strike as carried out only when time runs out', () => {
     const act = { name: '棒', magic: false, ops: [hit(5)], wait: 1 }
     const fight = { ...battle, forms: [{ ...target, acts: [act] }] }

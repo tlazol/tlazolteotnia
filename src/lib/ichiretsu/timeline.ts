@@ -63,15 +63,22 @@ function enemyDamage({ events }: TurnLog) {
 /** The lineup and the full battle list must agree on delays, form changes
  * and the two different enemy moves possible on the very last turn.
  * After a defeat, the forecast still shows what was coming. It matches the
- * battle up to the fatal blow. A defeated enemy has nothing left to do. */
-export function battleTimeline(battle: Battle, order: readonly string[], result?: Result) {
+ * battle up to the fatal blow. A defeated enemy has nothing left to do.
+ * After a restart it is all a forecast again, except for the damage dealt last time. */
+export function battleTimeline(
+  battle: Battle,
+  order: readonly string[],
+  fought?: Result,
+  restarted = false
+) {
+  const result = restarted ? undefined : fought
   const units = order.map(getUnit)
   const log = result?.won ? result.log : previewEffects(battle, units)
   const moves = foeTurns(battle, log.length, log)
   const acted = result && foeTurns(battle, result.turns, result.log)
   const effects = lineupEffects(log)
   const damage = units.map(() => 0)
-  const breakdown = result?.log.map((turn) => {
+  const breakdown = fought?.log.map((turn) => {
     const { direct, detail } = enemyDamage(turn)
     damage[turn.slot] += direct
     return detail

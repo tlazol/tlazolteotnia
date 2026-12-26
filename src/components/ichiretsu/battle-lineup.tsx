@@ -21,7 +21,9 @@ type LineupProps = {
   setPanel: (panel: Panel) => void
   stage: Stage
   model: LineupModel
+  /** Starts the fight, or after a defeat sets the stage again. */
   fight: () => void
+  lost: boolean
   held: boolean
   ready: boolean
 }
@@ -39,6 +41,7 @@ export function BattleLineup({
   showRound,
   setPanel,
   fight,
+  lost,
   held,
   ready
 }: LineupProps) {
@@ -103,7 +106,7 @@ export function BattleLineup({
             aria-disabled={held || undefined}
             data-ready={ready || undefined}
           >
-            {phase === 'done' ? '再戦' : '戦う'}
+            {lost ? 'やり直す' : phase === 'done' ? '再戦' : '戦う'}
           </button>
         )}
       </section>
@@ -123,7 +126,10 @@ const LineupTools = memo(function LineupTools({
   undo,
   showRound,
   setPanel
-}: Omit<LineupProps, 'lineRef' | 'selected' | 'placed' | 'place' | 'fight' | 'held' | 'ready'> & {
+}: Omit<
+  LineupProps,
+  'lineRef' | 'selected' | 'placed' | 'place' | 'fight' | 'lost' | 'held' | 'ready'
+> & {
   picking: boolean
 }) {
   const { order, phase, round } = model
@@ -155,8 +161,10 @@ const LineupTools = memo(function LineupTools({
             ))}
           </div>
         )}
-        {phase === 'done' && model.cards.some((card) => card.kind === 'ally' && card.damage) && (
-          <span className="hi-damage-key">直接攻撃{stage.battle.rounds > 1 && '（全周）'}</span>
+        {model.cards.some((card) => card.kind === 'ally' && card.damage) && (
+          <span className="hi-damage-key">
+            {phase === 'plan' && '前回の'}直接攻撃{stage.battle.rounds > 1 && '（全周）'}
+          </span>
         )}
         {!order.length && (
           <p className="hi-linebar__empty">「編成」か「＋」で味方を追加してください。</p>

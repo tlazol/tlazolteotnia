@@ -103,6 +103,7 @@ export function Defeat({
   result,
   lesson,
   close,
+  restart,
   openRecord,
   openHint
 }: {
@@ -110,6 +111,7 @@ export function Defeat({
   result: Result
   lesson?: string
   close: () => void
+  restart: () => void
   openRecord: () => void
   openHint: () => void
 }) {
@@ -139,8 +141,8 @@ export function Defeat({
           <Icon name="hint" /> ヒント
         </button>
       </div>
-      <button type="button" className="hi-button hi-go" onClick={close}>
-        並べ直す
+      <button type="button" className="hi-button hi-go" onClick={restart}>
+        やり直す
       </button>
     </Modal>
   )

@@ -513,6 +513,8 @@
   .hi-linebar { grid-area: label; height: 4.6rem; margin: 0 }
   .hi-linebar :is(h2, .hi-linebar__count) { position: absolute; clip-path: inset(50%) }
   .hi-damage-key, .hi-linebar__empty { position: absolute; bottom: calc(100% + 4.6rem - var(--sink)) }
+  /* Wrap the longest wording before it reaches the party. */
+  .hi-damage-key { max-width: 13rem; white-space: normal; word-break: keep-all }
   .hi-rounds { margin-left: -0.4rem }
   .hi-rounds button { padding: 0 1rem }
   .hi-line { grid-area: line }
