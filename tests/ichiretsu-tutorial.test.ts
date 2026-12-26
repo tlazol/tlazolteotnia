@@ -41,8 +41,9 @@ describe('ichiretsu tutorial', () => {
   })
 
   it.each(orders)('leads %s, %s, %s to a win on 1-1', (...order) => {
-    expect(nextStep('1-1', new Set(), order)).toMatchObject({ id: 'goal', waits: false })
-    const step = nextStep('1-1', new Set(['goal']), order)
+    expect(nextStep('1-1', new Set(), order)).toMatchObject({ id: 'intro', waits: false })
+    expect(nextStep('1-1', new Set(['intro']), order)).toMatchObject({ id: 'goal', waits: false })
+    const step = nextStep('1-1', new Set(['intro', 'goal']), order)
     const { won } = fight(first, order)
     expect(step).toMatchObject({ id: won ? 'fight' : 'move', waits: true })
     expect(!defeatLesson('1-1', order)).toBe(won)
@@ -96,7 +97,7 @@ describe('ichiretsu tutorial', () => {
       fight(first, order)
         .log.flatMap(({ events }) => events)
         .flatMap((event) => (event.type === 'hit' && event.team === FOE ? event.amount : []))
-    const text = nextStep('1-1', new Set(['goal']), ['priest', 'wizard', 'warrior'])?.text
+    const text = nextStep('1-1', new Set(['intro', 'goal']), ['priest', 'wizard', 'warrior'])?.text
     expect(text).toContain(
       `${damage(first.first)}ダメージが${damage(['priest', 'wizard', 'warrior'])}になる`
     )
