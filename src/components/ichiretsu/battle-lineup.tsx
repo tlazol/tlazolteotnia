@@ -19,6 +19,8 @@ type LineupProps = {
   stage: Stage
   model: LineupModel
   fight: () => void
+  held: boolean
+  ready: boolean
 }
 
 export function BattleLineup({
@@ -31,7 +33,9 @@ export function BattleLineup({
   change,
   showRound,
   setPanel,
-  fight
+  fight,
+  held,
+  ready
 }: LineupProps) {
   const { order, phase, mode, cards, active, skip } = model
   const picking = stage.pool.length > stage.pick
@@ -88,6 +92,9 @@ export function BattleLineup({
             className="hi-button hi-go"
             onClick={fight}
             disabled={loading || !order.length}
+            // Still answers a tap, so that the tutorial can say what to do first.
+            aria-disabled={held || undefined}
+            data-ready={ready || undefined}
           >
             {phase === 'done' ? '再戦' : '戦う'}
           </button>
@@ -107,7 +114,7 @@ const LineupTools = memo(function LineupTools({
   change,
   showRound,
   setPanel
-}: Omit<LineupProps, 'lineRef' | 'selected' | 'placed' | 'place' | 'fight'> & {
+}: Omit<LineupProps, 'lineRef' | 'selected' | 'placed' | 'place' | 'fight' | 'held' | 'ready'> & {
   picking: boolean
 }) {
   const { order, phase, round } = model
