@@ -7,6 +7,7 @@ export type TutorialStep = {
     | 'move'
     | 'fight'
     | 'charge'
+    | 'boost'
     | 'unit'
     | 'enemy'
     | 'foe'
@@ -29,8 +30,15 @@ const wasted = (order: Order) =>
     .map((id) => spells[id])
     .join('と')
 
+/** On 1-2, whoever attacks before the priest misses the boost. Every win has both after it. */
+const unboosted = (order: Order) =>
+  order
+    .slice(0, order.indexOf('priest'))
+    .filter((id) => id !== 'mentor')
+    .map((id) => getUnit(id).name)
+
 /** Each step explains one control or rule on the first stage that has it.
- * Only 1-1 gives its answer away. */
+ * Only 1-1 gives its answer away. 1-2 leaves open whom to charge. */
 export const tutorials: Record<string, TutorialStep[]> = {
   '1-1': [
     {
@@ -52,6 +60,18 @@ export const tutorials: Record<string, TutorialStep[]> = {
   ],
   '1-2': [
     { id: 'charge', text: '老師の「ためる」は、次に攻撃する1人だけダメージが3倍。誰に使う？' },
+    {
+      id: 'boost',
+      text: (order) => {
+        const missed = unboosted(order)
+        const waste =
+          missed.length > 1
+            ? '僧侶もこの位置だと、攻撃力アップの意味がない。'
+            : `僧侶がこの位置だと、${missed[0]}に攻撃力アップが効かない。`
+        return `${waste}\n${missed.join('と')}より前に動かそう。`
+      },
+      until: (order) => !unboosted(order).length
+    },
     {
       id: 'unit',
       text: '味方をタップすると、技の威力と効果の範囲がわかる。戦士と剣士を比べてみよう。'
