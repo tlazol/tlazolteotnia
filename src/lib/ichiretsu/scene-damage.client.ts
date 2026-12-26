@@ -1,15 +1,5 @@
-import {
-  ease,
-  enemyWeapon,
-  impact,
-  inks,
-  shockwave,
-  sparks,
-  spell,
-  statusInk,
-  strike,
-  weapon
-} from './battle-art.ts'
+import { enemyWeapon, weapon } from './attack-style.ts'
+import { ease, impact, inks, shockwave, sparks, spell, statusInk, strike } from './battle-art.ts'
 import { type BattleEvent, FOE, type Team, US } from './engine.ts'
 import { BIG, forceOf, HUGE } from './juice.ts'
 import type { Actor } from './scene-actor.client.ts'

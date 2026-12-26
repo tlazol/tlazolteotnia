@@ -1,5 +1,16 @@
+import type { AttackSound } from './attack-style.ts'
 import type { BattleEvent } from './engine.ts'
+import slashUrl from './sounds/slash.ogg?url&no-inline'
+import strikeUrl from './sounds/strike.mp3?url&no-inline'
 import { statuses } from './statuses.ts'
+
+// Almost everything is synthesized. Only these two are recordings; docs/ichiretsu.md has the sources.
+const recordings: Record<AttackSound, { url: string; volume: number }> = {
+  slash: { url: slashUrl, volume: 0.1 },
+  strike: { url: strikeUrl, volume: 0.4 }
+}
+type Take = { buffer: AudioBuffer; from: number }
+const takes = new Map<AttackSound, Take | 'loading'>()
 
 let context: AudioContext | null = null
 let noise: AudioBuffer | null = null
@@ -18,6 +29,23 @@ export function wakeSound() {
     noise = context.createBuffer(1, context.sampleRate, context.sampleRate)
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  }
+  for (const name of ['slash', 'strike'] as const) void load(context, name)
+}
+
+/** Players with the sound off never download these. A failed download retries on the next tap. */
+async function load(ctx: AudioContext, name: AttackSound) {
+  if (takes.has(name)) return
+  takes.set(name, 'loading')
+  try {
+    const response = await fetch(recordings[name].url)
+    if (!response.ok) throw new Error(`${response.status}`)
+    const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+    // Skip the silence at the start. How much an MP3 has depends on the browser.
+    const first = buffer.getChannelData(0).findIndex((level) => Math.abs(level) > 0.02)
+    takes.set(name, { buffer, from: Math.max(0, first) / buffer.sampleRate })
+  } catch {
+    takes.delete(name)
   }
 }
 
@@ -75,13 +103,30 @@ function cue(ctx: AudioContext, bus: GainNode, hiss: AudioBuffer, speed: number)
     for (const [i, pitch] of pitches.entries())
       sound('triangle', pitch, pitch, span, volume, i * step)
   }
-  return { sound, notes }
+
+  /** Returns false until the recording has loaded. */
+  function play(name: AttackSound, pitch: number, force: number) {
+    const take = takes.get(name)
+    if (!take || take === 'loading') return false
+    const gain = ctx.createGain()
+    gain.gain.value = recordings[name].volume * force * Math.sqrt(scale)
+    const source = ctx.createBufferSource()
+    source.buffer = take.buffer
+    source.playbackRate.value = pitch * scale ** -0.3
+    source.connect(gain).connect(bus)
+    source.start(start, take.from)
+    return true
+  }
+  return { sound, notes, play }
 }
 
-/** `chain` counts the hits already landed in this action. Each one rings a step higher. */
-export function playEvent(event: BattleEvent, speed = 1, chain = 0) {
+/**
+ * `chain` counts the hits already landed in this action. Each one rings a step higher.
+ * `attack` is the recording for whoever is acting. Only physical hits use it.
+ */
+export function playEvent(event: BattleEvent, speed = 1, chain = 0, attack?: AttackSound) {
   if (!context || !noise || !output) return
-  const { sound, notes } = cue(context, output, noise, speed)
+  const { sound, notes, play } = cue(context, output, noise, speed)
   switch (event.type) {
     case 'act':
       if (event.team === 0) return sound('triangle', 340, 620, 0.09, 0.026)
@@ -96,7 +141,8 @@ export function playEvent(event: BattleEvent, speed = 1, chain = 0) {
       sound('sine', heavy ? 165 : 240, 44, heavy ? 0.4 : 0.19, 0.09)
       if (heavy) sound('noise', 900, 60, 0.55, 0.13)
       if (chain) notes([587 * 2 ** (Math.min(chain, 16) / 6)], 0, 0.16, 0.05)
-      if (event.physical) {
+      const pitch = (heavy ? 0.85 : 1) * 1.02 ** Math.min(chain, 16)
+      if (event.physical && !(attack && play(attack, pitch, heavy ? 1.4 : 1))) {
         sound('noise', 4500, 700, 0.13, 0.11)
         sound('square', heavy ? 145 : 310, 60, heavy ? 0.25 : 0.11, 0.038)
       }
