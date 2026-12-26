@@ -74,18 +74,27 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
     []
   )
 
+  const resetScene = useCallback(() => {
+    void scene?.setFoe(battle.forms[0].art)
+    scene?.reset()
+  }, [scene, battle])
+
   const change = useCallback(
     (next: string[]) => {
       if (playback.current || phase === 'play') return
-      if (phase === 'done') {
-        void scene?.setFoe(battle.forms[0].art)
-        scene?.reset()
-      }
+      if (phase === 'done') resetScene()
       dispatch({ type: 'edit', order: next })
       update({ stage: stage.id, order: next })
     },
-    [phase, scene, battle, stage.id, update]
+    [phase, resetScene, stage.id, update]
   )
+
+  /** Back to the plan with the same order. It would only lose again, so no fight starts by itself. */
+  function restart() {
+    if (phase !== 'done') return
+    resetScene()
+    dispatch({ type: 'restart' })
+  }
 
   function fight() {
     if (!order.length || mode === 'loading' || playback.current) return
@@ -149,7 +158,7 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
     [phase, round, order, mode, cards, active]
   )
 
-  return { state, hud, refs, timeline, lineup, change, fight }
+  return { state, hud, refs, timeline, lineup, change, restart, fight }
 }
 
 export type LineupModel = ReturnType<typeof useBattle>['lineup']

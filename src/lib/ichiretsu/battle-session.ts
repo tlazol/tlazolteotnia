@@ -14,6 +14,7 @@ type Action =
   | { type: 'round'; round: number }
   | { type: 'display'; frame: Frame }
   | { type: 'finish'; result: Result; previousBest?: number }
+  | { type: 'restart' }
 
 export function planBattle(order: string[], round = 0): BattleSession {
   return { phase: 'plan', order, round }
@@ -39,5 +40,7 @@ export function battleSession(state: BattleSession, action: Action): BattleSessi
         record: result.won && previousBest !== undefined && result.turns < previousBest
       }
     }
+    case 'restart':
+      return state.phase === 'done' ? planBattle(order) : state
   }
 }

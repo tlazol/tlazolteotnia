@@ -91,12 +91,22 @@ export function BattleScreen(props: BattleProps) {
     [setRound, finish, selected]
   )
 
-  function fight() {
+  function clearDetails() {
     setPlaced(undefined)
     setPanel(null)
     setStatusList(null)
+  }
+
+  function fight() {
+    clearDetails()
     if (held) setNudges(nudges + 1)
     else model.fight()
+  }
+
+  const lost = state.phase === 'done' && !state.result.won
+  function restart() {
+    clearDetails()
+    model.restart()
   }
 
   return (
@@ -142,7 +152,7 @@ export function BattleScreen(props: BattleProps) {
         undo={undo}
         showRound={showRound}
         setPanel={openPanel}
-        fight={fight}
+        fight={lost ? restart : fight}
         held={held}
         ready={step?.id === 'fight'}
       />
@@ -226,6 +236,7 @@ export function BattleScreen(props: BattleProps) {
             result={state.result}
             lesson={defeatLesson(stage.id, order)}
             close={close}
+            restart={restart}
             openRecord={() => setPanel({ kind: 'record', index: state.result.turns - 1 })}
             openHint={() => openPanel({ kind: 'hint' })}
           />
