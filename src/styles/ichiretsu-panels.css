@@ -566,7 +566,8 @@
   clip-path: polygon(0 0, 100% 0, 34% 100%);
 }
 .hi-bubble p { flex: 1 1 13.5rem; white-space: pre-line; word-break: auto-phrase; text-wrap: pretty }
-.hi-bubble p:has(strong) { font-weight: 500 }
+/* On a narrow phone OK goes under a long text. Beside it, the lines break until they hide the cards. */
+.hi-bubble p:has(strong) { flex-basis: 20rem; font-weight: 500 }
 .hi-bubble strong { font-size: 1.25em; font-weight: 700; line-height: 1.45 }
 .hi-bubble button {
   position: relative;

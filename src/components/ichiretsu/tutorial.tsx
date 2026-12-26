@@ -68,6 +68,7 @@ const targets = {
   enemy: '.hi-card.is-foe',
   shield: '[data-unit="shieldbearer"]',
   foe: '.hi-field__enemy button',
+  hint: '.hi-hint',
   roster: '.hi-reserves',
   round: '.hi-rounds button:last-child'
 }

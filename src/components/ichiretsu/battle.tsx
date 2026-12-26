@@ -50,7 +50,8 @@ export function BattleScreen(props: BattleProps) {
       setPlaced(undefined)
       setPanel(next)
       const kind = next?.kind
-      if (kind === 'foe' || kind === 'roster' || kind === 'unit' || kind === 'enemy') finish(kind)
+      if (kind === 'foe' || kind === 'hint' || kind === 'roster') finish(kind)
+      if (kind === 'unit' || kind === 'enemy') finish(kind)
       if (next?.kind === 'unit' && next.id === 'shieldbearer') finish('shield')
     },
     [finish]
@@ -210,7 +211,7 @@ export function BattleScreen(props: BattleProps) {
             lesson={defeatLesson(stage.id, order)}
             close={close}
             openRecord={() => setPanel({ kind: 'record', index: state.result.turns - 1 })}
-            openHint={() => setPanel({ kind: 'hint' })}
+            openHint={() => openPanel({ kind: 'hint' })}
           />
         ))}
     </main>
