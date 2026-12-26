@@ -57,6 +57,9 @@ const marks = {
   record: (
     <path d="M4 2h13.5L20 4.6V22H4zm3.2 5v2.2h9.6V7zm0 4.6v2.2h9.6v-2.2zm0 4.6v2.2h6v-2.2z" />
   ),
+  hand: (
+    <path d="M9 1.4a2 2 0 0 1 2 2v6l7.4 1.7a3 3 0 0 1 2.3 3.4l-1.2 8H9.7L3 14.8a1.9 1.9 0 0 1 2.7-2.6L7 13.4v-10a2 2 0 0 1 2-2" />
+  ),
   link: (
     <path
       {...line}

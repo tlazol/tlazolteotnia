@@ -9,7 +9,7 @@ import {
   type TutorialStep,
   tutorials
 } from '#/lib/ichiretsu/tutorial'
-import { getUnit, units } from '#/lib/ichiretsu/units'
+import { getUnit } from '#/lib/ichiretsu/units'
 import { permutations } from '../scripts/ichiretsu-lab'
 
 const [first, second, third] = stages
@@ -50,11 +50,12 @@ describe('ichiretsu tutorial', () => {
     expect(holdsBattle('1-1', order)).toBe(!won)
     if (won) return
 
-    const target = units.find(({ name }) => step?.text.includes(`${name}に重ねよう`))
-    const next = reorder(order, order.indexOf('warrior'), {
-      index: order.indexOf(target?.id ?? ''),
-      kind: 'swap'
-    })
+    // The hand and the words must agree.
+    const [from, onto] = step?.drag ?? ['', '']
+    expect(step?.text).toContain(
+      `**${getUnit(from).name}をドラッグで\n${getUnit(onto).name}に重ねよう！**`
+    )
+    const next = reorder(order, order.indexOf(from), { index: order.indexOf(onto), kind: 'swap' })
     expect(fight(first, next).won).toBe(true)
   })
 
