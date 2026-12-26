@@ -14,6 +14,9 @@ type LineupProps = {
   placed?: string
   place: (id?: string) => void
   change: (next: string[]) => void
+  /** Replaces the whole order at once, and keeps the old one as `undo`. */
+  wipe: (next: string[]) => void
+  undo?: string[]
   showRound: (next: number) => void
   setPanel: (panel: Panel) => void
   stage: Stage
@@ -31,6 +34,8 @@ export function BattleLineup({
   place,
   lineRef,
   change,
+  wipe,
+  undo,
   showRound,
   setPanel,
   fight,
@@ -65,6 +70,8 @@ export function BattleLineup({
           model={model}
           picking={picking}
           change={change}
+          wipe={wipe}
+          undo={undo}
           showRound={showRound}
           setPanel={setPanel}
         />
@@ -112,6 +119,8 @@ const LineupTools = memo(function LineupTools({
   model,
   picking,
   change,
+  wipe,
+  undo,
   showRound,
   setPanel
 }: Omit<LineupProps, 'lineRef' | 'selected' | 'placed' | 'place' | 'fight' | 'held' | 'ready'> & {
@@ -120,6 +129,8 @@ const LineupTools = memo(function LineupTools({
   const { order, phase, round } = model
   const atStart =
     order.length === stage.first.length && order.every((id, i) => id === stage.first[i])
+  // The way back takes the place of a button that has nothing left to do.
+  const back = atStart ? undo : undefined
   return (
     <>
       <div className="hi-linebar">
@@ -166,11 +177,11 @@ const LineupTools = memo(function LineupTools({
             <button
               type="button"
               className="hi-tool"
-              disabled={atStart}
-              aria-label="初期配置に戻す"
-              onClick={() => change(stage.first)}
+              disabled={atStart && !back}
+              aria-label={back ? '行動順を元に戻す' : '初期配置に戻す'}
+              onClick={() => (back ? change(back) : wipe(stage.first))}
             >
-              <Icon name="reset" /> 初期配置
+              <Icon name={back ? 'undo' : 'reset'} /> {back ? '元に戻す' : '初期配置'}
             </button>
             <button
               type="button"

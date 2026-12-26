@@ -15,6 +15,8 @@ export function Roster({
   limit,
   guide,
   change,
+  wipe,
+  undo,
   close
 }: {
   pool: string[]
@@ -22,12 +24,15 @@ export function Roster({
   limit: number
   guide: ReactNode
   change: (order: string[]) => void
+  wipe: (order: string[]) => void
+  undo?: string[]
   close: () => void
 }) {
   const [role, setRole] = useState<Role | 'all'>('all')
   const [detail, setDetail] = useState<Unit | null>(null)
   const list = useRef<HTMLUListElement>(null)
   const full = order.length === limit
+  const back = order.length ? undefined : undo
   const { members, tabs } = useMemo(() => {
     const available = pool.map(getUnit)
     // Everyone is listed in the order of the tabs, so that each color stays together.
@@ -47,10 +52,10 @@ export function Roster({
         <button
           type="button"
           className="hi-tool"
-          disabled={!order.length}
-          onClick={() => change([])}
+          disabled={!order.length && !back}
+          onClick={() => (back ? change(back) : wipe([]))}
         >
-          全部外す
+          {back ? '元に戻す' : '全部外す'}
         </button>
       }
     >
