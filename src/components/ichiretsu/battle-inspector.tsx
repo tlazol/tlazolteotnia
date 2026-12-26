@@ -102,6 +102,7 @@ export function Inspector({
           )}
           {card.turnDamage && (
             <p className="hi-detail__damage">
+              {!result && '前回、'}
               {card.turn}ターン目の敵へのダメージ　{card.turnDamage}
             </p>
           )}

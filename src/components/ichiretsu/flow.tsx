@@ -89,7 +89,9 @@ export function Flow({
             </b>
             {skillText(unit.ops, card)}
             {turnDamage && (
-              <span className="hi-row__damage">このターンの敵へのダメージ　{turnDamage}</span>
+              <span className="hi-row__damage">
+                {!result && '前回、'}このターンの敵へのダメージ　{turnDamage}
+              </span>
             )}
           </span>
           <Grants card={card} />

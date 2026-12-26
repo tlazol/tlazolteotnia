@@ -2,9 +2,10 @@ import type { Result } from './engine.ts'
 import type { Frame } from './playback.ts'
 
 /** The displayed round is selectable before and after a fight. During playback
- * it follows the turn, even if a shortened party leaves empty slots. */
+ * it follows the turn, even if a shortened party leaves empty slots.
+ * `last` stays after a restart until the order changes. */
 export type BattleSession = { order: string[]; round: number } & (
-  | { phase: 'plan' }
+  | { phase: 'plan'; last?: Result }
   | { phase: 'play'; frame: Frame }
   | { phase: 'done'; result: Result; record: boolean }
 )
@@ -16,8 +17,8 @@ type Action =
   | { type: 'finish'; result: Result; previousBest?: number }
   | { type: 'restart' }
 
-export function planBattle(order: string[], round = 0): BattleSession {
-  return { phase: 'plan', order, round }
+export function planBattle(order: string[], round = 0, last?: Result): BattleSession {
+  return { phase: 'plan', order, round, last }
 }
 
 export function battleSession(state: BattleSession, action: Action): BattleSession {
@@ -41,6 +42,6 @@ export function battleSession(state: BattleSession, action: Action): BattleSessi
       }
     }
     case 'restart':
-      return state.phase === 'done' ? planBattle(order) : state
+      return state.phase === 'done' ? planBattle(order, 0, state.result) : state
   }
 }

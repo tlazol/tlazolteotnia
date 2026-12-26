@@ -142,7 +142,7 @@ export function Defeat({
         </button>
       </div>
       <button type="button" className="hi-button hi-go" onClick={restart}>
-        再戦
+        やり直す
       </button>
     </Modal>
   )

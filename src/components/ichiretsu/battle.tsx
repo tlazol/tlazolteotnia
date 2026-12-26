@@ -153,6 +153,7 @@ export function BattleScreen(props: BattleProps) {
         showRound={showRound}
         setPanel={openPanel}
         fight={lost ? restart : fight}
+        lost={lost}
         held={held}
         ready={step?.id === 'fight'}
       />

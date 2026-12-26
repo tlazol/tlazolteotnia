@@ -33,10 +33,11 @@ function useBattleView({ battle, pick }: Stage, state: BattleSession) {
   const forecast = useMemo(() => battleTimeline(battle, order), [battle, order])
   const { units } = forecast
   const result = state.phase === 'done' ? state.result : undefined
-  const timeline = useMemo(
-    () => (result ? battleTimeline(battle, order, result) : forecast),
-    [battle, order, result, forecast]
-  )
+  const last = state.phase === 'plan' ? state.last : undefined
+  const timeline = useMemo(() => {
+    if (result) return battleTimeline(battle, order, result)
+    return last ? battleTimeline(battle, order, last, true) : forecast
+  }, [battle, order, result, last, forecast])
   const turns = timeline.rounds[round]
   const cards = useMemo(() => lineupCards(turns, pick), [turns, pick])
   const frame = state.phase === 'play' ? state.frame : undefined

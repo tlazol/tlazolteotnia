@@ -106,10 +106,11 @@ export const LineupCards = memo(function LineupCards({
   )
 })
 
-function allyLabel({ turn, unit, effects, damage, turnDamage }: AllyCard) {
+function allyLabel({ turn, unit, effects, damage, turnDamage }: AllyCard, restarted: boolean) {
   const skill = skillText(unit.ops, effects)
-  const total = damage ? `。直接攻撃で敵に合計${damage}ダメージ` : ''
-  const detail = turnDamage ? `。このターンの内訳は${turnDamage}` : ''
+  const when = restarted ? '前回、' : ''
+  const total = damage ? `。${when}直接攻撃で敵に合計${damage}ダメージ` : ''
+  const detail = turnDamage ? `。${when}このターンの内訳は${turnDamage}` : ''
   return `${turn}番目 ${actionName(unit)}。${skill}${effectsText(effects)}${total}${detail}`
 }
 
@@ -182,7 +183,7 @@ const ActionButton = memo(function ActionButton({
       className="hi-card"
       data-unit={unit.id}
       {...common}
-      aria-label={allyLabel(card)}
+      aria-label={allyLabel(card, phase === 'plan')}
       {...controls(slot)}
     >
       <CardContents card={effects} trace={trace} ops={damage ? undefined : unit.ops}>
