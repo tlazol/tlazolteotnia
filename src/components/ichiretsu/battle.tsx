@@ -11,7 +11,7 @@ import { Flow } from './flow'
 import { markLabel, type StatusList } from './lineup-effects'
 import { Glossary } from './parts'
 import { Roster } from './roster'
-import { Bubble, Coach, useTutorial } from './tutorial'
+import { Bubble, Coach, hasLight, Spotlight, useTutorial } from './tutorial'
 import { type BattleProps, useBattle } from './use-battle'
 import { FoeInfo, RecordBook, Window } from './windows'
 
@@ -42,6 +42,9 @@ export function BattleScreen(props: BattleProps) {
   const { phase, round, order } = state
   const { step, held, finish } = useTutorial(stage.id, !!save.best[stage.id], order)
   const { result } = timeline
+  // The bubble about the roster stands inside it.
+  const spot = step && step.id !== 'members' && !panel && phase !== 'play' ? step.id : undefined
+  const lit = !!spot && hasLight(spot)
   const openPanel = useCallback(
     (next: Panel) => {
       setPlaced(undefined)
@@ -95,6 +98,8 @@ export function BattleScreen(props: BattleProps) {
         ) {
           setPlaced(undefined)
           if (selected) leaveInspector(null)
+          // A lost player taps around in the dark.
+          if (lit && !event.target.closest('.hi-coach')) setNudges(nudges + 1)
         }
       }}
     >
@@ -125,12 +130,15 @@ export function BattleScreen(props: BattleProps) {
         held={held}
         ready={step?.id === 'fight'}
       />
-      {step && step.id !== 'members' && !panel && phase !== 'play' && (
+      {spot && lit && <Spotlight spot={spot} drag={step?.drag} />}
+      {step && spot && (
         <Coach
-          spot={step.id}
+          // Every new text makes an entrance.
+          key={step.text}
+          spot={spot}
           text={step.text}
           nudges={nudges}
-          close={step.waits ? undefined : () => finish(step.id)}
+          close={step.waits ? undefined : () => finish(spot)}
         />
       )}
 

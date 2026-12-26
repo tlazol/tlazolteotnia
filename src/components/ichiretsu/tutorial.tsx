@@ -1,5 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { holdsBattle, nextStep, type TutorialStep } from '#/lib/ichiretsu/tutorial'
+import { Icon } from './icon'
+import { Sprite } from './sprite'
 
 type StepId = TutorialStep['id']
 
@@ -22,7 +24,10 @@ type BubbleProps = { text: string; close?: () => void }
 export function Bubble({ text, close }: BubbleProps) {
   return (
     <div className="hi-bubble">
-      <p role="status">{text}</p>
+      <p role="status">
+        {/* Every other part stood between two marks. */}
+        {text.split('**').map((part, i) => (i % 2 ? <strong key={part}>{part}</strong> : part))}
+      </p>
       {close && (
         <button type="button" onClick={close}>
           OK
@@ -30,6 +35,25 @@ export function Bubble({ text, close }: BubbleProps) {
       )}
     </div>
   )
+}
+
+/** Runs before every frame. The scene places the enemy with a transform, which no observer
+ * reports. */
+function useFollow<T extends HTMLElement>(place: (follower: T, screen: Element) => void) {
+  const ref = useRef<T>(null)
+  useLayoutEffect(() => {
+    const follower = ref.current
+    const screen = follower?.offsetParent
+    if (!follower || !screen) return
+    let frame = 0
+    function follow() {
+      frame = requestAnimationFrame(follow)
+      if (follower && screen) place(follower, screen)
+    }
+    follow()
+    return () => cancelAnimationFrame(frame)
+  }, [place])
+  return ref
 }
 
 const targets = {
@@ -46,58 +70,117 @@ const targets = {
   roster: '.hi-reserves',
   round: '.hi-rounds button:last-child'
 }
+type Spot = keyof typeof targets
 /** How much room a bubble needs to stand beside its control instead of above it. */
 const BESIDE = 340
 /** Above the enemy it covers part of the picture rather than the HP it talks about. */
 const GAP = 26
+/** How close to the bottom of the screen a bubble may come. */
+const EDGE = 10
 
 /** A bubble beside a control on the battle screen. CSS keeps it inside the screen.
  * It shakes each time `nudges` goes up. */
-export function Coach({
-  spot,
-  nudges,
-  ...bubble
-}: BubbleProps & { spot: keyof typeof targets; nudges: number }) {
-  const ref = useRef<HTMLDivElement>(null)
+export function Coach({ spot, nudges, ...bubble }: BubbleProps & { spot: Spot; nudges: number }) {
   const [before] = useState(nudges)
-  const target = targets[spot]
-  useLayoutEffect(() => {
-    const coach = ref.current
-    const screen = coach?.offsetParent
-    if (!coach || !screen) return
-    const gauge = screen.querySelector('.hi-gauge.is-foe')
-    let frame = 0
-    // The scene places the enemy with a transform, which no observer reports.
-    function follow() {
-      frame = requestAnimationFrame(follow)
-      const control = screen?.querySelector(target)
-      const visible = control?.checkVisibility({ visibilityProperty: true })
-      coach?.style.setProperty('visibility', visible ? 'visible' : 'hidden')
-      if (!screen || !control || !visible) return
+  const place = useCallback(
+    (coach: HTMLDivElement, screen: Element) => {
       const from = screen.getBoundingClientRect()
+      const wide = from.width > from.height
+      // Held upright, a bubble over the main command would hide the cards.
+      const go = spot === 'fight' && wide
+      const control = screen.querySelector(go ? '.hi-go' : targets[spot])
+      const visible = control?.checkVisibility({ visibilityProperty: true })
+      coach.style.setProperty('visibility', visible ? 'visible' : 'hidden')
+      if (!control || !visible) return
       const box = control.getBoundingClientRect()
       // On a wide screen the enemy stands in the middle, and the commands climb the right edge.
       const beside =
-        target === targets.foe
-          ? box.left - from.left > BESIDE
-          : target === targets.roster && from.width > from.height
+        go || (spot === 'foe' ? box.left - from.left > BESIDE : spot === 'roster' && wide)
       const x = beside ? box.left : box.left + box.width / 2
-      const roof = target === targets.foe ? (gauge?.getBoundingClientRect().bottom ?? 0) : 0
+      const gauge = spot === 'foe' && screen.querySelector('.hi-gauge.is-foe')
+      const roof = gauge ? gauge.getBoundingClientRect().bottom : 0
       const middle = box.top + box.height / 2
-      const above = Math.max(box.top, roof + (coach?.offsetHeight ?? 0) + GAP)
+      const above = Math.max(box.top, roof + coach.offsetHeight + GAP)
       // On a small phone a long text would hide the whole enemy, so it goes under its feet.
       const side = beside ? 'left' : above > middle ? 'below' : 'above'
-      const y = { left: middle, above, below: box.bottom }[side]
-      coach?.setAttribute('data-side', side)
-      coach?.style.setProperty('--x', `${x - from.left}px`)
-      coach?.style.setProperty('--y', `${y - from.top}px`)
-    }
-    follow()
-    return () => cancelAnimationFrame(frame)
-  }, [target])
+      const left = Math.min(middle, from.bottom - EDGE - coach.offsetHeight / 2)
+      const y = { left, above, below: box.bottom }[side]
+      coach.setAttribute('data-side', side)
+      coach.style.setProperty('--x', `${x - from.left}px`)
+      coach.style.setProperty('--y', `${y - from.top}px`)
+      coach.style.setProperty('--drop', `${middle - left}px`)
+    },
+    [spot]
+  )
+  const ref = useFollow(place)
   return (
     <div className="hi-coach" ref={ref} data-nudged={nudges > before || undefined}>
       <Bubble key={nudges} {...bubble} />
+    </div>
+  )
+}
+
+/** What stays lit on 1-1. */
+const lights: Partial<Record<Spot, string>> = {
+  intro: '[data-slot] .hi-card',
+  goal: '.hi-card.is-foe',
+  move: '[data-slot] .hi-card',
+  fight: '.hi-go'
+}
+export const hasLight = (spot: Spot) => spot in lights
+
+/** Room over and under the lit controls. The next card stands right beside them. */
+const MARGIN = 6
+/** `--lean` of the stylesheet. */
+const LEAN = 0.2
+
+/** Everything but what the bubble talks about goes dark and loses its color, and a hand shows what
+ * to do there. The dark lets every tap through. */
+export function Spotlight({ spot, drag }: { spot: Spot; drag?: [from: string, onto: string] }) {
+  const [from, onto] = drag ?? []
+  const place = useCallback(
+    (spotlight: HTMLDivElement, screen: Element) => {
+      const origin = screen.getBoundingClientRect()
+      const boxes = Array.from(screen.querySelectorAll(lights[spot] ?? ''), (control) => {
+        const box = control.getBoundingClientRect()
+        // A card stands on its box and leans out of it. A command leans about its middle.
+        const face = control.querySelector('.hi-card__face')?.getBoundingClientRect()
+        const foot = face ? face.bottom : (box.top + box.bottom) / 2
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, foot }
+      })
+      if (!boxes.length) return
+      const top = Math.min(...boxes.map((box) => box.top)) - MARGIN
+      const bottom = Math.max(...boxes.map((box) => box.bottom)) + MARGIN
+      const left = Math.min(...boxes.map((box) => box.left))
+      const right = Math.max(...boxes.map((box) => box.right))
+      const corner = (x: number, y: number) =>
+        `${x + (boxes[0].foot - y) * LEAN - origin.left}px ${y - origin.top}px`
+      const first = corner(left, top)
+      spotlight.style.setProperty(
+        '--hole',
+        [first, corner(right, top), corner(right, bottom), corner(left, bottom), first].join()
+      )
+
+      const center = (id?: string) =>
+        screen.querySelector(`[data-unit="${id}"] .hi-card__face`)?.getBoundingClientRect()
+      const [start, end] = [center(from), center(onto)]
+      if (!start || !end) return
+      spotlight.style.setProperty('--x', `${start.left + start.width / 2 - origin.left}px`)
+      spotlight.style.setProperty('--y', `${start.top + start.height / 2 - origin.top}px`)
+      spotlight.style.setProperty('--away', `${end.left - start.left}px`)
+    },
+    [spot, from, onto]
+  )
+  const ref = useFollow(place)
+  return (
+    <div className="hi-spotlight" ref={ref} aria-hidden="true">
+      <i />
+      {from && (
+        <span key={`${from} ${onto}`} className="hi-hand">
+          <Sprite id={from} />
+          <Icon name="hand" />
+        </span>
+      )}
     </div>
   )
 }

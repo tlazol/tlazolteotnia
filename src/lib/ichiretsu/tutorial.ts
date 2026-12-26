@@ -15,7 +15,10 @@ export type TutorialStep = {
     | 'roster'
     | 'members'
     | 'round'
+  /** The part between ** stands out, for those who only glance at the bubble. */
   text: string | ((order: Order) => string)
+  /** Whom to drag, and onto whom. A hand shows it. */
+  drag?: (order: Order) => [from: string, onto: string]
   /** The bubble has no OK button and stays until the order gets there. */
   until?: (order: Order) => boolean
 }
@@ -31,6 +34,8 @@ const wasted = (order: Order) =>
     .map((id) => spells[id])
     .join('と')
 
+const last = (order: Order) => order[order.length - 1]
+
 /** On 1-2, whoever attacks before the priest misses the boost. Every win has both after it. */
 const unboosted = (order: Order) =>
   order
@@ -44,21 +49,22 @@ export const tutorials: Record<string, TutorialStep[]> = {
   '1-1': [
     {
       id: 'intro',
-      text: '味方の行動順を決めて戦おう。\n行動順ですべてが決まる！\n攻撃の前に、味方を強く、\n敵を弱くしまくろう！'
+      text: '味方の行動順を決めて戦おう。\n**行動順ですべてが決まる！**\n攻撃の前に、味方を強く、\n敵を弱くしまくろう！'
     },
     {
       id: 'goal',
-      text: 'この「とどめの一撃」の前に、\n敵のHPを0にすれば勝ち！'
+      text: 'この「とどめの一撃」の前に、\n**敵のHPを0にすれば勝ち！**'
     },
     {
       id: 'move',
       text: (order) =>
-        `戦士が先に攻撃すると、${wasted(order)}が効かない。\n戦士をドラッグで${getUnit(order[order.length - 1]).name}に重ねよう！`,
+        `戦士が先に攻撃すると、${wasted(order)}が効かない。\n**戦士をドラッグで\n${getUnit(last(order)).name}に重ねよう！**`,
+      drag: (order) => ['warrior', last(order)],
       until: (order) => !wasted(order)
     },
     {
       id: 'fight',
-      text: 'バフで2倍、デバフでさらに2倍。\n戦士の12ダメージが48になる！\n「戦う」を押そう！',
+      text: 'バフで2倍、デバフでさらに2倍。\n戦士の12ダメージが48になる！\n**「戦う」を押そう！**',
       // Winning clears the stage, which ends the tutorial.
       until: () => false
     }
@@ -109,8 +115,13 @@ export const tutorials: Record<string, TutorialStep[]> = {
 export function nextStep(stage: string, done: ReadonlySet<TutorialStep['id']>, order: Order) {
   const step = tutorials[stage]?.find(({ id, until }) => !(until ? until(order) : done.has(id)))
   if (!step) return
-  const { id, text, until } = step
-  return { id, text: typeof text === 'string' ? text : text(order), waits: !!until }
+  const { id, text, drag, until } = step
+  return {
+    id,
+    text: typeof text === 'string' ? text : text(order),
+    drag: drag?.(order),
+    waits: !!until
+  }
 }
 
 /** A stranger to the genre cannot tell from the turn limit alone what went wrong on 1-1. */
