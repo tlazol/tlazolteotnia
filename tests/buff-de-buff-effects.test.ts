@@ -761,11 +761,14 @@ describe('the lineup and the full battle list', () => {
     expect(paused.rounds[0][1].foe?.planned).toBe(false)
     expect(paused.rounds[1][2].foe?.planned).toBe(true)
     expect(paused.final?.planned).toBe(true)
-    // Damage follows whoever dealt it to their new place.
-    const dealt = Object.fromEntries(
-      paused.rounds[1].map(({ ally }) => [ally.unit.id, ally.damage])
-    )
-    expect(dealt).toEqual({ priest: 0, swordsman: 15, warrior: 12 })
+    // What they dealt so far would read as what they are about to deal.
+    const dealt = ({ rounds }: typeof paused) =>
+      Object.fromEntries(rounds[1].map(({ ally }) => [ally.unit.id, ally.damage]))
+    expect(dealt(paused)).toEqual({ priest: 0, swordsman: 0, warrior: 0 })
+    // Once it is over, damage follows whoever dealt it to their new place.
+    const result = simulate(fight, line(next), true, past.map(line))
+    const over = battleTimeline(fight, next, result, false, past)
+    expect(dealt(over)).toEqual({ priest: 0, swordsman: 75, warrior: 60 })
   })
 
   it('counts the turns left as if the order of the round went on', () => {
