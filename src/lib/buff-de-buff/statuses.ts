@@ -14,6 +14,8 @@ type StatusSpec = {
   family: StatusFamily
   /** Told by the side that has it. 相手 is the other side; `statusText` names it when known. */
   text: string
+  /** Neither time nor use lowers it, so a skill that grants it says so. */
+  permanent?: true
 }
 
 export const BOMB_DAMAGE = 80
@@ -30,7 +32,7 @@ const table = {
   // ---- Buffs: attack
   might: s('攻撃力アップ', 'buff', 'turn', '攻撃', '物理攻撃のダメージが2倍'),
   arcana: s('魔力アップ', 'buff', 'turn', '攻撃', '属性攻撃のダメージが2倍'),
-  strength: s('力', 'buff', 'stack', '攻撃', '攻撃1発ごとの威力に力の数を足す'),
+  strength: permanent('力', 'buff', '攻撃', '攻撃1発ごとの威力に力の数を足す'),
   charge: s('ためる', 'buff', 'use', '攻撃', '次の攻撃のダメージが3倍'),
   crit: s('会心', 'buff', 'use', '攻撃', '次の攻撃のダメージが2倍。守備アップ・結界・障壁を無視'),
   multi: s('連撃', 'buff', 'use', '攻撃', '次の攻撃の発数が2倍'),
@@ -57,10 +59,9 @@ const table = {
   ),
   evade: s('回避', 'buff', 'use', '守り', '必中以外の攻撃を1発よける'),
   reflect: s('反射', 'buff', 'use', '守り', '属性攻撃を1発跳ね返す'),
-  thorns: s(
+  thorns: permanent(
     'とげ',
     'buff',
-    'stack',
     '守り',
     '物理攻撃を1発受けるたび、相手にとげの数と同じダメージ'
   ),
@@ -91,10 +92,9 @@ const table = {
     '守り',
     '攻撃や毒、爆弾などで受けるダメージが2倍になる。道連れと死の宣告は対象外'
   ),
-  sunder: s(
+  sunder: permanent(
     '鎧くだき',
     'debuff',
-    'stack',
     '守り',
     '受ける攻撃1発ごとの威力が、鎧くだきの数だけ上がる'
   ),
@@ -241,20 +241,19 @@ const table = {
   // ---- Elements
   holyblade: s('聖付与', 'buff', 'turn', '属性', '無属性の物理攻撃に聖属性を追加'),
   darkblade: s('闇付与', 'buff', 'turn', '属性', '無属性の物理攻撃に闇属性を追加'),
-  ember: s('火種', 'buff', 'stack', '属性', '炎攻撃1発ごとの威力に火種の数を足す'),
-  sleet: s('みぞれ', 'buff', 'stack', '属性', '氷攻撃1発ごとの威力にみぞれの数を足す'),
-  spark: s('電荷', 'buff', 'stack', '属性', '雷攻撃1発ごとの威力に電荷の数を足す'),
-  radiance: s('光輝', 'buff', 'stack', '属性', '聖攻撃1発ごとの威力に光輝の数を足す'),
-  abyss: s('深淵', 'buff', 'stack', '属性', '闇攻撃1発ごとの威力に深淵の数を足す'),
+  ember: permanent('火種', 'buff', '属性', '炎攻撃1発ごとの威力に火種の数を足す'),
+  sleet: permanent('みぞれ', 'buff', '属性', '氷攻撃1発ごとの威力にみぞれの数を足す'),
+  spark: permanent('電荷', 'buff', '属性', '雷攻撃1発ごとの威力に電荷の数を足す'),
+  radiance: permanent('光輝', 'buff', '属性', '聖攻撃1発ごとの威力に光輝の数を足す'),
+  abyss: permanent('深淵', 'buff', '属性', '闇攻撃1発ごとの威力に深淵の数を足す'),
   // ---- Reactions and defences
   shred: s('削り刃', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに相手の鎧くだきが1増える'),
   serration: s('のこぎり刃', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに相手の出血が2増える'),
   bolster: s('盾の舞', 'buff', 'turn', '守り', '攻撃が1発当たるたびに障壁が3増える'),
   fervor: s('熱気', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに力が1増える'),
-  armor: s(
+  armor: permanent(
     '装甲',
     'buff',
-    'stack',
     '守り',
     '攻撃1発で受けるダメージから装甲の数を引く。貫通にも有効'
   ),
@@ -267,10 +266,9 @@ const table = {
     '守り',
     '毒や爆弾などで受けるダメージが半分。道連れと死の宣告は対象外'
   ),
-  counter: s(
+  counter: permanent(
     '反撃',
     'buff',
-    'stack',
     '守り',
     '相手の攻撃を1発受けるたび、相手に反撃の数と同じダメージ'
   ),
@@ -318,7 +316,7 @@ const table = {
   shatter: s('霜割れ', 'debuff', 'turn', '属性', '氷攻撃を1発受けるたびに、鎧くだきが5増える'),
   static: s('帯電', 'debuff', 'turn', '属性', '雷攻撃を1発受けるたびに、感電が1回増える'),
   // ---- Attack and action penalties
-  attrition: s('消耗', 'debuff', 'stack', '攻撃', '攻撃1発ごとの威力が、消耗の数だけ下がる'),
+  attrition: permanent('消耗', 'debuff', '攻撃', '攻撃1発ごとの威力が、消耗の数だけ下がる'),
   haze: s('かすみ', 'debuff', 'turn', '攻撃', '属性攻撃で与えるダメージが半分になる'),
   backfire: s(
     '反動',
@@ -382,6 +380,10 @@ function s(
   text: string
 ): StatusSpec {
   return { name, kind, decay, family, text }
+}
+
+function permanent(name: string, kind: StatusKind, family: StatusFamily, text: string): StatusSpec {
+  return { ...s(name, kind, 'stack', family, `${text}。解除されるまで続く`), permanent: true }
 }
 
 export type StatusId = keyof typeof table

@@ -37,13 +37,13 @@ describe('buff-de-buff descriptions', () => {
   })
 
   it('names each debuff and its amount in the order applied', () => {
-    expect(skill('armorsmith')).toBe('敵に鎧くだき4のデバフを付与')
+    expect(skill('armorsmith')).toBe('敵に鎧くだき4のデバフを付与（永続）')
     expect(skill('poisoner')).toBe('敵に毒8を付与')
     expect(skill('snaker')).toBe('敵に猛毒3を付与')
     expect(skill('beekeeper')).toBe('敵に毒3と出血3を順に付与')
     expect(skillText([inflict('bleed', 5), inflict('poison', 3)])).toBe('敵に出血5と毒3を順に付与')
     expect(enemyActText([inflict('weak', 4), inflict('vulnerable', 4), inflict('sunder', 6)])).toBe(
-      '相手に「脱力」と「脆弱」を順にかける（各4ターン）。相手に鎧くだき6のデバフを付与'
+      '相手に「脱力」と「脆弱」を順にかける（各4ターン）。相手に鎧くだき6のデバフを付与（永続）'
     )
     expect(skill('pharmacist')).toBe('敵の毒、猛毒、出血を2倍にする（増加量はそれぞれ最大12）')
     expect(skill('gasman')).toBe('敵の毒をすべて消費し、1つにつき4ダメージを与える')
@@ -72,11 +72,34 @@ describe('buff-de-buff descriptions', () => {
     expect(glossary('pharmacist')).toEqual([poison, venom, bleed])
     expect(glossary('gasman')).toEqual([poison])
     expect(skillGlossary([inflict('poison', 6)], FOE)).toEqual([{ id: 'poison', text: poison }])
-    expect(glossary('armorsmith')).toEqual(['受ける攻撃1発ごとの威力が、鎧くだきの数だけ上がる'])
-    expect(glossary('bailiff')).toEqual(['攻撃1発ごとの威力が、消耗の数だけ下がる'])
+    expect(glossary('armorsmith')).toEqual([
+      '受ける攻撃1発ごとの威力が、鎧くだきの数だけ上がる。解除されるまで続く'
+    ])
+    expect(glossary('bailiff')).toEqual([
+      '攻撃1発ごとの威力が、消耗の数だけ下がる。解除されるまで続く'
+    ])
     expect(glossary('lender')).toEqual([
       '毎ターン、血の契約の数のダメージを受ける。HPが回復すると解除される'
     ])
+  })
+
+  it('says which statuses are permanent, and never for one that runs down', () => {
+    expect(skill('strategist')).toBe('味方の力を3増やす（永続）')
+    expect(skill('drummer')).toBe('味方の力を2倍にする（増加量は最大4）。味方の力を1増やす（永続）')
+    expect(skill('shieldbearer')).toBe('味方の障壁を14増やす')
+    expect(skillText([gain('thorns', 3), gain('counter', 3)])).toBe(
+      '味方のとげと反撃を順に3ずつ増やす（永続）'
+    )
+    expect(skillText([inflict('sunder', 4), inflict('attrition', 3)])).toBe(
+      '敵に鎧くだき4と消耗3のデバフを順に付与（永続）'
+    )
+    // One label can't cover both.
+    expect(skillText([gain('strength', 5), gain('barrier', 5)])).toBe(
+      '味方の力を5増やす（永続）。味方の障壁を5増やす'
+    )
+    expect(statusText({ id: 'strength', team: US })).toBe(
+      '攻撃1発ごとの威力に力の数を足す。解除されるまで続く'
+    )
   })
 
   it('explains doom and stop only for the side that has them', () => {
@@ -93,14 +116,14 @@ describe('buff-de-buff descriptions', () => {
     expect(glossary('toxicologist')).toBe('攻撃が1発当たるたびに敵の毒が2増える')
     expect(glossary('gardener')).toBe('毎ターン、6ダメージを受け、味方のHPが6回復する')
     expect(skillGlossary([gain('thorns', 3)], FOE)[0].text).toBe(
-      '物理攻撃を1発受けるたび、相手にとげの数と同じダメージ'
+      '物理攻撃を1発受けるたび、相手にとげの数と同じダメージ。解除されるまで続く'
     )
     expect(skillGlossary([inflict('leech', 3)], FOE)[0].text).toBe(
       '毎ターン、6ダメージを受け、技の使い手のHPが6回復する'
     )
     // A status opened from the field is titled 敵 or 味方, so its text uses the same names.
     expect(statusText({ id: 'thorns', team: FOE })).toBe(
-      '物理攻撃を1発受けるたび、味方にとげの数と同じダメージ'
+      '物理攻撃を1発受けるたび、味方にとげの数と同じダメージ。解除されるまで続く'
     )
   })
 
