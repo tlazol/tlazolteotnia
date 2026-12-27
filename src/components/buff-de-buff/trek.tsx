@@ -5,9 +5,13 @@ import type { SavedGame } from '#/lib/buff-de-buff/save'
 import { amountText, type StatusId, statuses } from '#/lib/buff-de-buff/statuses'
 import {
   BATTLES,
+  FOUNDERS,
+  hold,
+  LINE,
   maxHp,
   newTrek,
   type Relic,
+  ROUNDS,
   readTrek,
   recruit,
   recruits,
@@ -53,7 +57,8 @@ export function TrekScreen({
 
   if (!trek) return <Gate paused={paused} depart={depart} resume={advance} leave={leave} />
   const step = trekStep(trek)
-  const key = `${trek.seed}/${trek.won}/${step}`
+  // A run from before five set out can take two in a row.
+  const key = `${trek.seed}/${trek.won}/${step}/${trek.party.length}`
   if (step === 'fight')
     return (
       <TrekFight
@@ -92,6 +97,7 @@ function TrekFight({
   const [shown, setShown] = useState(trek)
   const { lights, won } = shown
   const battle: TrekBattle = {
+    past: trek.past,
     lights,
     command:
       won > trek.won
@@ -102,6 +108,7 @@ function TrekFight({
             ? '仲間を選ぶ'
             : undefined,
     arrange: (order) => commit({ ...latest(), order }),
+    hold: () => commit(hold(latest())),
     settle: (result) => commit(settle(latest(), result)),
     reveal: () => setShown(latest()),
     next: () => advance(latest())
@@ -140,10 +147,17 @@ function Gate({
         </h1>
         <ul>
           <li>
-            <b>{BATTLES}</b>戦を続けて勝ち抜く。始まりの3人も、敵も、仲間の候補も毎回変わる。
+            <b>{BATTLES}</b>戦を続けて勝ち抜く。始まりの{FOUNDERS}
+            人も、敵も、仲間の候補も毎回変わる。
           </li>
-          <li>戦う前に、5人の中から仲間を1人選ぶ。3戦勝つごとに形見も1つ選ぶ。</li>
-          <li>全員が動いても敵が残っていれば「重い一撃」を受けて、もう1周する。</li>
+          <li>
+            1戦終えるごとに、5人の中から仲間を1人選ぶ。戦えるのは{LINE}
+            人までで、残りは控えに回る。3戦勝つごとに形見も1つ選ぶ。
+          </li>
+          <li>
+            全員が動いても敵が残っていれば「重い一撃」を受け、編成と行動順を変えて次の周へ進む。
+            {ROUNDS}周で倒せないと負ける。
+          </li>
           <li>減ったHPは次の戦いに持ち越す。</li>
           <li>
             負けると灯が1つ消え、HPが全回復し、仲間をもう1人加えて再戦する。灯がない時に負けると終わり。

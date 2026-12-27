@@ -95,6 +95,7 @@
   color: var(--ink);
   font: 2.4rem/1.2 var(--display);
 }
+.bdb-flow__mark small { margin-left: 0.8em; font: 700 0.55em/1 "Noto Sans JP", sans-serif }
 .bdb-flow__mark::before {
   content: "";
   position: absolute;

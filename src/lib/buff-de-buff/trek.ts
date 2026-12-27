@@ -4,29 +4,31 @@ import {
   type EnemyAct,
   type Op,
   type Result,
-  type StatusAmounts
+  type StatusAmounts,
+  simulate
 } from './engine.ts'
 import { randomFrom, shuffled } from './random.ts'
 import { type Stage, stages } from './stages.ts'
-import { hit, type Role, roles, units } from './units.ts'
+import { getUnit, hit, type Role, roles, units } from './units.ts'
 
-// 出撃: ten battles in a row. The party grows by one ally before each, and carries its wounds from
-// one to the next. An enemy still standing once everyone has acted strikes hard and the order
-// starts over, so a slow win costs HP instead of the battle. A loss costs a light. The party
-// recovers, and one more ally joins before the same enemy is fought again.
+// 出撃: ten battles in a row. Five set out, one more joins after each battle, and no more than eight
+// act at a time. Wounds stay from one battle to the next. An enemy still standing once everyone has
+// acted strikes hard. Then the battle waits for the order of the next round, so that a plan can
+// follow what has become of the last one. A loss costs a light. The party recovers, and one more
+// ally joins before the same enemy is fought again.
 // Skills never grow. Whatever a player learned about someone on the stages stays true here, so
 // the party grows as a whole instead: in number, in HP and through what it carries from the start.
 
 export const BATTLES = 10
-/** How many of the party act in one battle. */
-const LINE = 10
+/** How many of the party act in one round. */
+export const LINE = 8
 const LIGHTS = 3
 const RELIC_EVERY = 3
 /** The strike that ends a round. It grows by as much each time, so no party can heal forever. */
-const TOLL = 40
-/** Only what stops every strike lasts this long. The last round ends as it does on the stages. */
-const ROUNDS = 5
-const FOUNDERS = 3
+const TOLL = 20
+/** The last round ends as it does on the stages. More of them would ask for a new plan too often. */
+export const ROUNDS = 3
+export const FOUNDERS = 5
 
 /** Something the party carries from then on. */
 export type Relic = {
@@ -69,79 +71,79 @@ export const packs: Pack[] = [
     from: 0,
     to: 2,
     foes: {
-      '1-1': [32, 80],
-      '1-2': [32, 80],
+      '1-1': [44, 96],
+      '1-2': [44, 96],
       '1-3': [20, 32],
-      '1-4': [32, 80],
-      '1-5': [32, 80],
-      '1-6': [32, 68],
-      '1-7': [28, 60],
-      '1-8': [28, 56],
-      '1-9': [20, 80]
+      '1-4': [44, 96],
+      '1-5': [44, 96],
+      '1-6': [36, 92],
+      '1-7': [28, 64],
+      '1-8': [32, 60],
+      '1-9': [44, 136]
     }
   },
   {
     from: 1,
     to: 8,
     foes: {
-      '2-1': [24, 172],
-      '2-2': [44, 632],
-      '2-4': [44, 584],
-      '2-5': [40, 640],
-      '2-6': [40, 504],
-      '2-7': [40, 964],
-      '2-8': [40, 472],
-      '2-9': [40, 700],
-      '2-10': [40, 552],
-      '2-11': [36, 464],
-      '2-12': [48, 480]
+      '2-1': [28, 284],
+      '2-2': [80, 508],
+      '2-4': [72, 448],
+      '2-5': [48, 488],
+      '2-6': [56, 432],
+      '2-7': [60, 632],
+      '2-8': [48, 404],
+      '2-9': [52, 524],
+      '2-10': [44, 416],
+      '2-11': [44, 488],
+      '2-12': [60, 480]
     }
   },
   {
     from: 3,
     to: 8,
     foes: {
-      '3-1': [84, 484],
-      '3-2': [100, 652],
-      '3-3': [76, 448],
-      '3-4': [80, 240],
-      '3-7': [160, 1012],
-      '3-11': [108, 516]
+      '3-1': [116, 416],
+      '3-2': [164, 460],
+      '3-3': [100, 356],
+      '3-4': [96, 316],
+      '3-7': [236, 548],
+      '3-11': [112, 524]
     }
   },
   {
     from: 5,
     to: 8,
     foes: {
-      '2-3': [172, 660],
-      '3-5': [124, 244],
-      '3-6': [96, 284],
-      '3-8': [88, 176],
-      '3-9': [112, 512],
-      '3-10': [160, 596],
-      '3-12': [76, 164]
+      '2-3': [212, 392],
+      '3-5': [188, 284],
+      '3-6': [168, 420],
+      '3-8': [136, 240],
+      '3-9': [152, 324],
+      '3-10': [232, 432],
+      '3-12': [84, 240]
     }
   },
   {
     from: 9,
     to: 9,
     foes: {
-      '4-1': [1020, 1020],
-      '4-2': [312, 312],
-      '4-3': [660, 660],
-      '4-4': [768, 768],
-      '4-5': [332, 332],
-      '4-6': [568, 568],
-      '4-7': [568, 568],
-      '4-8': [804, 804],
-      '4-9': [292, 292],
-      '4-10': [560, 560],
-      '4-11': [536, 536],
-      '4-12': [1020, 1020],
-      '4-13': [364, 364],
-      '4-14': [648, 648],
-      '4-15': [724, 724],
-      '4-16': [280, 280]
+      '4-1': [512, 512],
+      '4-2': [236, 236],
+      '4-3': [360, 360],
+      '4-4': [452, 452],
+      '4-5': [364, 364],
+      '4-6': [368, 368],
+      '4-7': [412, 412],
+      '4-8': [440, 440],
+      '4-9': [280, 280],
+      '4-10': [352, 352],
+      '4-11': [312, 312],
+      '4-12': [516, 516],
+      '4-13': [308, 308],
+      '4-14': [396, 396],
+      '4-15': [412, 412],
+      '4-16': [204, 204]
     }
   }
 ]
@@ -158,12 +160,14 @@ export type Trek = {
   hurt: number
   /** Who acts, in turn. */
   order: string[]
+  /** The orders of the rounds already fought against the enemy ahead. */
+  past: string[][]
   relics: string[]
 }
 
 export function newTrek(seed: number): Trek {
   const party = founders(seed)
-  return { seed, won: 0, lights: LIGHTS, party, hurt: 0, order: party, relics: [] }
+  return { seed, won: 0, lights: LIGHTS, party, hurt: 0, order: party, past: [], relics: [] }
 }
 
 export type TrekStep = 'recruit' | 'relic' | 'fight' | 'cleared' | 'lost'
@@ -173,13 +177,13 @@ export function trekStep(trek: Trek): TrekStep {
   if (lights < 0) return 'lost'
   if (won >= BATTLES) return 'cleared'
   if (relics.length < Math.floor(won / RELIC_EVERY)) return 'relic'
-  if (party.length <= before(trek)) return 'recruit'
+  if (party.length < due(trek)) return 'recruit'
   return 'fight'
 }
 
-/** The party without whoever joins for the battle ahead: one more for every battle so far, lost
- * ones too. Without a new face the same party might have no way past the same enemy. */
-function before({ won, lights, relics }: Trek) {
+/** How many the party counts in the battle ahead: one more for every battle so far, lost ones too.
+ * Without a new face the same party might have no way past the same enemy. */
+function due({ won, lights, relics }: Trek) {
   const lit = LIGHTS + relicsFrom(relics).reduce((sum, { lights = 0 }) => sum + lights, 0)
   return FOUNDERS + won + lit - lights
 }
@@ -188,13 +192,16 @@ function before({ won, lights, relics }: Trek) {
 const draw = (seed: number, kind: number, count: number) =>
   randomFrom(seed ^ Math.imul(kind * 100 + count + 1, 0x9e3779b1))
 
-/** Someone who strikes, someone who strengthens and someone who hinders. Three of a kind could end
- * a run before anything was chosen. */
+/** Someone who strikes, someone who strengthens and someone who hinders, then others with roles of
+ * their own. Five of a kind could end a run before anything was chosen. */
 function founders(seed: number) {
-  const parts: Role[][] = [['blade', 'spell'], ['boost'], ['trick']]
+  const random = draw(seed, 0, 0)
+  const core: Role[] = [...shuffled<Role>(['blade', 'spell'], 1, random), 'boost', 'trick']
+  const others = (Object.keys(roles) as Role[]).filter((role) => !core.includes(role))
+  const parts = [...core, ...shuffled(others, FOUNDERS - core.length, random)]
   return parts.map((part, i) => {
-    const fit = units.filter(({ role, ops }) => part.includes(role) && (i > 0 || attacks(ops)))
-    return shuffled(fit, 1, draw(seed, 0, i))[0].id
+    const fit = units.filter(({ role, ops }) => role === part && (i > 0 || attacks(ops)))
+    return shuffled(fit, 1, random)[0].id
   })
 }
 
@@ -227,10 +234,13 @@ export const relicsOf = (trek: Trek) => relicsFrom(trek.relics)
 export const maxHp = (trek: Trek) =>
   partyHp(trek.won) + relicsOf(trek).reduce((sum, { hp = 0 }) => sum + hp, 0)
 
+/** A round is over and the enemy still stands. */
+export const hold = (trek: Trek): Trek => ({ ...trek, past: [...trek.past, trek.order] })
+
 export function settle(trek: Trek, { won, hp }: Pick<Result, 'won' | 'hp'>): Trek {
   return won
-    ? { ...trek, won: trek.won + 1, hurt: maxHp(trek) - hp }
-    : { ...trek, lights: trek.lights - 1, hurt: 0 }
+    ? { ...trek, won: trek.won + 1, hurt: maxHp(trek) - hp, past: [] }
+    : { ...trek, lights: trek.lights - 1, hurt: 0, past: [] }
 }
 
 /** Who waits in each battle up to this one. No one turns up twice. */
@@ -253,7 +263,7 @@ function foeHp(id: string, battle: number) {
   return Math.round(first * (last / first) ** way)
 }
 
-const partyHp = (battle: number) => 44 + 4 * (FOUNDERS + battle + 1)
+const partyHp = (battle: number) => 60 + 4 * battle
 
 /** Some enemies only wait for the end of the round. Here everyone has a blow of its own. */
 const charge: EnemyAct = { name: '体当たり', wait: 3, magic: false, ops: [hit(12)] }
@@ -315,6 +325,16 @@ const KEY = 'buff-de-buff-trek'
 const strings = (value: unknown) =>
   Array.isArray(value) ? [...new Set(value.filter((item) => typeof item === 'string'))] : []
 
+/** The rules may have changed since the rounds were fought. If they no longer lead to where the
+ * battle paused, it begins again. */
+function stillFighting(trek: Trek, past: string[][]) {
+  if (!past.length || past.length >= ROUNDS || past.some(({ length }) => !length || length > LINE))
+    return false
+  const lines = past.map((line) => line.map(getUnit))
+  const { turns } = simulate(trekStage(trek).battle, lines[lines.length - 1], false, lines)
+  return trekStep(trek) === 'fight' && turns > past.flat().length
+}
+
 /** A run that can still go on. Anything else starts over. */
 export function readTrek(): Trek | undefined {
   try {
@@ -323,7 +343,8 @@ export function readTrek(): Trek | undefined {
     const { seed, won, lights } = stored
     const party = strings(stored.party).filter((id) => known.has(id))
     const carried = strings(stored.relics).filter((id) => relics.some((relic) => relic.id === id))
-    const order = strings(stored.order).filter((id) => party.includes(id))
+    const inParty = (value: unknown) => strings(value).filter((id) => party.includes(id))
+    const order = inParty(stored.order)
     if (![seed, won, lights].every(Number.isSafeInteger) || won < 0) return
     if (carried.length > won / RELIC_EVERY) return
     // Until there is a bench, everyone has to be in line.
@@ -331,11 +352,14 @@ export function readTrek(): Trek | undefined {
     const line = benched || order.length === party.length ? order.slice(0, LINE) : party
     // Runs from before wounds were kept go on unhurt.
     const { hurt = 0 } = stored
-    const trek = { seed, won, lights, party, hurt, order: line, relics: carried }
+    const trek = { seed, won, lights, party, hurt, order: line, past: [], relics: carried }
     if (!Number.isSafeInteger(hurt) || hurt < 0 || hurt >= maxHp(trek)) return
-    const joined = party.length - before(trek)
-    if (joined < 0 || joined > 1) return
-    return ['cleared', 'lost'].includes(trekStep(trek)) ? undefined : trek
+    // Runs from when three set out are up to two short. They choose more than once.
+    const missing = due(trek) - party.length
+    if (missing < 0 || missing > 2) return
+    if (['cleared', 'lost'].includes(trekStep(trek))) return
+    const past = Array.isArray(stored.past) ? stored.past.map(inParty) : []
+    return stillFighting(trek, past) ? { ...trek, past } : trek
   } catch {
     return
   }

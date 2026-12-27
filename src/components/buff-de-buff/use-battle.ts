@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { sendEvent } from '#/lib/analytics'
 import { enemySound, weaponSound } from '#/lib/buff-de-buff/attack-style'
-import { type BattleSession, battleSession, planBattle } from '#/lib/buff-de-buff/battle-session'
+import { type BattleSession, battleSession, planRound } from '#/lib/buff-de-buff/battle-session'
 import { type Result, simulate } from '#/lib/buff-de-buff/engine'
 import { opening, playBattle } from '#/lib/buff-de-buff/playback'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
@@ -17,15 +17,21 @@ import { muteSound, playEnd, playEvent, wakeSound } from '#/lib/buff-de-buff/sou
 import type { Stage } from '#/lib/buff-de-buff/stages'
 import { battleTimeline, lineupCards } from '#/lib/buff-de-buff/timeline'
 import { readLook } from '#/lib/buff-de-buff/unit-art'
+import { getUnit } from '#/lib/buff-de-buff/units'
 import { useBattleScene } from './use-battle-scene'
 
-/** A battle on a 出撃. It keeps its own record and decides what comes next. */
+/** A battle on a 出撃. It keeps its own record and decides what comes next.
+ * It also pauses after every round, for a new order. */
 export type TrekBattle = {
+  /** The orders of the rounds fought before the player walked out. */
+  past: string[][]
   /** Losses the party can still take. The last one leaves it below zero. */
   lights: number
   /** What to press once this battle is over. It is fought only once: even a loss leads on. */
   command?: string
   arrange: (order: string[]) => void
+  /** Like `settle`, for a round that leaves both sides standing. */
+  hold: () => void
   /** Called before the playback starts, so that walking out of a lost battle still costs a light. */
   settle: (result: Result) => void
   /** Called once the screen may give the result away. */
@@ -42,23 +48,26 @@ export type BattleProps = SavedGame & {
 }
 
 function useBattleView({ battle, pick }: Stage, state: BattleSession) {
-  const { round, order } = state
+  const { past, round, order } = state
   // The planned line stays mounted for the entire fight. Only the finished
   // battle can reveal the deciding turn. A rematch reuses the same forecast.
-  const forecast = useMemo(() => battleTimeline(battle, order), [battle, order])
-  const { units } = forecast
+  const forecast = useMemo(
+    () => battleTimeline(battle, order, undefined, false, past),
+    [battle, order, past]
+  )
+  const { units, actors, standing } = forecast
   const result = state.phase === 'done' ? state.result : undefined
   const last = state.phase === 'plan' ? state.last : undefined
   const timeline = useMemo(() => {
-    if (result) return battleTimeline(battle, order, result)
+    if (result) return battleTimeline(battle, order, result, false, past)
     return last ? battleTimeline(battle, order, last, true) : forecast
-  }, [battle, order, result, last, forecast])
+  }, [battle, order, past, result, last, forecast])
   const turns = timeline.rounds[round]
   const cards = useMemo(() => lineupCards(turns, pick), [turns, pick])
   const frame = state.phase === 'play' ? state.frame : undefined
-  const hud = frame?.hud ?? result?.log.at(-1)?.after ?? opening(battle)
-  const active = frame && turns[(frame.turn - 1) % order.length]?.[frame.actor]
-  return { units, timeline, cards, hud, active }
+  const hud = frame?.hud ?? result?.log.at(-1)?.after ?? standing ?? opening(battle)
+  const active = frame && turns.find(({ ally }) => ally.turn === frame.turn)?.[frame.actor]
+  return { units, actors, timeline, cards, hud, active }
 }
 
 export function useBattle(
@@ -66,9 +75,11 @@ export function useBattle(
   onResult: () => void
 ) {
   const { battle } = stage
-  const [state, dispatch] = useReducer(battleSession, initial, planBattle)
-  const { phase, order } = state
-  const { units, timeline, cards, hud, active } = useBattleView(stage, state)
+  const [state, dispatch] = useReducer(battleSession, initial, (order) =>
+    planRound(trek?.past ?? [], order)
+  )
+  const { phase, past, order } = state
+  const { units, actors, timeline, cards, hud, active } = useBattleView(stage, state)
 
   // Replays of a cleared stage would hide where new players stop.
   const enter = useEffectEvent(() => {
@@ -84,7 +95,7 @@ export function useBattle(
     speed.current.value = save.speed
     sound.current = save.sound
   }, [save.speed, save.sound])
-  const { scene, mode, refs } = useBattleScene(stage, units, speed)
+  const { scene, mode, refs } = useBattleScene(stage, hud.form, units, speed)
   const playback = useRef<ReturnType<typeof playBattle> | null>(null)
   useEffect(
     () => () => {
@@ -120,18 +131,20 @@ export function useBattle(
   function fight() {
     if (!order.length || mode === 'loading' || playback.current) return
     if (sound.current) wakeSound()
-    const result = simulate(
-      battle,
-      units,
-      true,
-      units.map((unit) => unit.name)
-    )
+    const earlier = past.map((line) => line.map(getUnit))
+    const result = simulate(battle, units, true, earlier)
     const best = save.best[stage.id]
-    trek?.settle(result)
+    const held = earlier.flat().length
+    const until = trek ? Math.min(result.turns, held + units.length) : result.turns
+    const pausing = until < result.turns
+    if (pausing) trek?.hold()
+    else trek?.settle(result)
 
     playback.current = playBattle(battle, result, {
       scene,
       speed: speed.current,
+      held,
+      until,
       display(frame) {
         dispatch({ type: 'display', frame })
       },
@@ -139,7 +152,7 @@ export function useBattle(
         if (!sound.current) return
         const attack =
           actor === 'ally'
-            ? weaponSound(readLook(units[(turn - 1) % units.length].look).gear)
+            ? weaponSound(readLook(actors[turn - 1].look).gear)
             : enemySound(battle.forms[hud.form].art)
         playEvent(event, speed.current.value, chain, attack)
       },
@@ -156,6 +169,10 @@ export function useBattle(
       },
       done() {
         playback.current = null
+        if (pausing) {
+          dispatch({ type: 'pause' })
+          return
+        }
         dispatch({ type: 'finish', result, previousBest: best })
         if (trek) trek.reveal()
         else if (best === undefined)
@@ -170,6 +187,7 @@ export function useBattle(
   const lineup = useMemo(
     () => ({
       phase,
+      past,
       round,
       order,
       mode,
@@ -178,7 +196,7 @@ export function useBattle(
       skip: () => playback.current?.skip(),
       setRound: (round: number) => dispatch({ type: 'round', round })
     }),
-    [phase, round, order, mode, cards, active]
+    [phase, past, round, order, mode, cards, active]
   )
 
   return { state, hud, refs, timeline, lineup, change, restart, fight }

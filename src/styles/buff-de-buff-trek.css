@@ -146,7 +146,13 @@
 
 @media (max-aspect-ratio: 1/1) {
   .bdb-stride { flex: 1; width: auto }
-  .bdb-trek__gate { top: 13cqh; width: auto; right: var(--gutter) }
+  /* The rules can outgrow the smallest phones. They scroll above the button. */
+  .bdb-trek__gate {
+    inset: 13cqh var(--gutter) calc(var(--go-h) + var(--below)) var(--gutter);
+    width: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   .bdb-trek__gate h1 { font-size: min(22cqw, 13cqh) }
   .bdb-trek__gate > :is(p, ul:not(.bdb-trek__party)) { font-size: clamp(1.5rem, 2.1cqh, 2.4rem) }
   .bdb-choice {
@@ -176,8 +182,16 @@
   .bdb-choice > .bdb-trek__party .bdb-sprite { width: 4.4rem }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  .bdb-trek__gate { top: 14cqh }
-  .bdb-trek__gate > ul:not(.bdb-trek__party) { line-height: 1.6 }
+  /* Here they scroll beside the button. */
+  .bdb-trek__gate {
+    inset: 14cqh auto 0 0;
+    width: 68cqw;
+    padding-left: var(--gutter);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .bdb-trek__gate > ul:not(.bdb-trek__party) { line-height: 1.5 }
+  .bdb-trek__gate > ul:not(.bdb-trek__party) > li { margin-bottom: 0.3em }
   .bdb-choice > .bdb-draft__list { --tall: 7rem }
   .bdb-choice__art { --room-h: 38cqh; height: 40cqh }
   .bdb-choice__art .bdb-sun { height: 36cqh }

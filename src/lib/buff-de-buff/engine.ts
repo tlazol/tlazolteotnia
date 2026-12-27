@@ -3,6 +3,7 @@ import {
   type Battle,
   FOE,
   finalStrike,
+  type Past,
   type Result,
   type Skill,
   type TurnLog,
@@ -28,6 +29,7 @@ export {
   type Nature,
   natureNames,
   type Op,
+  type Past,
   type Result,
   type Scale,
   type Skill,
@@ -41,14 +43,15 @@ export {
 } from './engine/model.ts'
 
 // The solver and the screen resolve the same battle. No clock, randomness or shared state.
+/** The order repeats for every round after those in the past. */
 export function simulate(
   battle: Battle,
   order: readonly Skill[],
   withLog = false,
-  names?: readonly string[]
+  past: Past = []
 ): Result {
-  const state = new BattleState(battle, order.length * battle.rounds, withLog ? 'play' : 'solve')
-  const log = playTurns(state, order, names)
+  const state = new BattleState(battle, withLog ? 'play' : 'solve')
+  const log = playTurns(state, order, past)
   const whole = battle.forms.reduce((sum, item) => sum + item.hp, 0)
   let left = state.hp[FOE]
   for (let i = state.form + 1; i < battle.forms.length; i++) left += battle.forms[i].hp
@@ -64,35 +67,46 @@ export function simulate(
 }
 
 /** Keep both sides alive through the planned order, allowing earlier forms to fall. */
-export function previewEffects(battle: Battle, order: readonly Skill[]): TurnLog[] {
-  return playTurns(new BattleState(battle, order.length * battle.rounds, 'preview'), order)
+export function previewEffects(
+  battle: Battle,
+  order: readonly Skill[],
+  past: Past = []
+): TurnLog[] {
+  return playTurns(new BattleState(battle, 'preview'), order, past)
 }
 
-function playTurns(state: BattleState, order: readonly Skill[], names?: readonly string[]) {
+function playTurns(state: BattleState, order: readonly Skill[], past: Past) {
   const log: TurnLog[] = []
-  while (state.turn < state.total && !state.over) {
-    const slot = state.turn % order.length
-    const record = state.beginTurn(slot, names?.[slot])
-    act(state, US, order[slot])
-
-    const move = !state.over && state.scheduledMove()
-    if (move) {
-      record?.beginFoeAction(move.name)
-      act(state, FOE, move)
+  while (state.round < state.battle.rounds && !state.over) {
+    const line = past[state.round] ?? order
+    state.beginRound(line.length)
+    for (let slot = 0; slot < line.length && !state.over; slot++) {
+      playTurn(state, slot, line[slot])
+      if (state.record) log.push(state.record.finish())
     }
-
-    // End-of-turn effects belong to neither card.
-    record?.endActions()
-    if (!state.over) advanceStatuses(state, FOE)
-    if (!state.over) advanceStatuses(state, US)
-
-    // Poison and counters can still win on the last turn. Only then does the enemy
-    // strike, outside its normal schedule and regardless of statuses.
-    if (!state.over && state.turn === state.total && state.mode !== 'preview') {
-      record?.say({ type: 'act', team: FOE, slot, name: finalStrike.name, final: true })
-      run(state, FOE, finalStrike.ops)
-    }
-    if (record) log.push(record.finish())
   }
   return log
+}
+
+function playTurn(state: BattleState, slot: number, skill: Skill) {
+  const record = state.beginTurn(slot, skill.name)
+  act(state, US, skill)
+
+  const move = !state.over && state.scheduledMove()
+  if (move) {
+    record?.beginFoeAction(move.name)
+    act(state, FOE, move)
+  }
+
+  // End-of-turn effects belong to neither card.
+  record?.endActions()
+  if (!state.over) advanceStatuses(state, FOE)
+  if (!state.over) advanceStatuses(state, US)
+
+  // Poison and counters can still win on the last turn. Only then does the enemy
+  // strike, outside its normal schedule and regardless of statuses.
+  if (!state.over && !state.left && state.mode !== 'preview') {
+    record?.say({ type: 'act', team: FOE, slot, name: finalStrike.name, final: true })
+    run(state, FOE, finalStrike.ops)
+  }
 }

@@ -1,4 +1,4 @@
-import { memo, type RefObject, useMemo } from 'react'
+import { memo, type ReactNode, type RefObject, useMemo } from 'react'
 import { moveNote } from '#/lib/buff-de-buff/helpers'
 import type { Stage } from '#/lib/buff-de-buff/stages'
 import { type ActionCard, type LineupCard, phoneLineup } from '#/lib/buff-de-buff/timeline'
@@ -27,6 +27,8 @@ type LineupProps = {
   command: string
   held: boolean
   ready: boolean
+  /** The battle waits after every round for the order of the next, so there is only one to show. */
+  pausing: boolean
 }
 
 export function BattleLineup({
@@ -44,9 +46,10 @@ export function BattleLineup({
   fight,
   command,
   held,
-  ready
+  ready,
+  pausing
 }: LineupProps) {
-  const { order, phase, mode, cards, active, skip } = model
+  const { order, past, phase, mode, cards, active, skip } = model
   const picking = stage.pool.length > stage.pick
   const loading = mode === 'loading'
   const grid = useMemo(() => lineupGrid(cards), [cards])
@@ -79,6 +82,7 @@ export function BattleLineup({
           showRound={showRound}
           setPanel={setPanel}
           placed={selected ? undefined : placed}
+          pausing={pausing}
         />
         <LineupCards
           compactFrom={grid.compactFrom}
@@ -92,6 +96,7 @@ export function BattleLineup({
           placed={placed}
           active={active}
           phase={phase}
+          resumed={past.length > 0}
           setPanel={setPanel}
         />
         {phase === 'play' ? (
@@ -128,13 +133,15 @@ const LineupTools = memo(function LineupTools({
   undo,
   showRound,
   setPanel,
-  placed
+  placed,
+  pausing
 }: Omit<LineupProps, 'lineRef' | 'selected' | 'place' | 'fight' | 'command' | 'held' | 'ready'> & {
   picking: boolean
 }) {
-  const { order, phase, round } = model
-  const atStart =
-    order.length === stage.first.length && order.every((id, i) => id === stage.first[i])
+  const { order, past, phase, round } = model
+  const { rounds } = stage.battle
+  const first = past.at(-1) ?? stage.first
+  const atStart = order.length === first.length && order.every((id, i) => id === first[i])
   // The way back takes the place of a button that has nothing left to do.
   const back = atStart ? undo : undefined
   return (
@@ -146,9 +153,16 @@ const LineupTools = memo(function LineupTools({
             <b>{order.length}</b>/{stage.pick}人
           </span>
         )}
-        {stage.battle.rounds > 1 && (
+        {pausing && (
+          <p className="bdb-rounds">
+            <span>
+              <b>{round + 1}</b>/{rounds}周目
+            </span>
+          </p>
+        )}
+        {!pausing && rounds > 1 && (
           <div className="bdb-rounds">
-            {Array.from({ length: stage.battle.rounds }, (_, i) => (
+            {Array.from({ length: rounds }, (_, i) => (
               <button
                 key={i}
                 type="button"
@@ -159,20 +173,26 @@ const LineupTools = memo(function LineupTools({
               >
                 {/* Many rounds leave room for one label. */}
                 <b>{i + 1}</b>
-                {(stage.battle.rounds < 3 || round === i) && '周目'}
+                {(rounds < 3 || round === i) && '周目'}
               </button>
             ))}
           </div>
         )}
-        {model.cards.some((card) => card.kind === 'ally' && card.damage) && (
+        {phase !== 'play' && model.cards.some((card) => card.kind === 'ally' && card.damage) && (
           <span className="bdb-damage-key">
-            {phase === 'plan' && '前回の'}直接攻撃{stage.battle.rounds > 1 && '（全周）'}
+            {past.length > 0 && phase === 'plan'
+              ? 'ここまでの直接攻撃'
+              : `${phase === 'plan' ? '前回の' : ''}直接攻撃${rounds > 1 ? '（全周）' : ''}`}
           </span>
         )}
         {!order.length && (
           <p className="bdb-linebar__empty">「編成」か「＋」で味方を追加してください。</p>
         )}
-        <MovedNote cards={model.cards} placed={placed} />
+        <MovedNote cards={model.cards} placed={placed}>
+          {phase === 'plan' && past.length > 0 && atStart && (
+            <span>ここで{picking && '編成と'}行動順を変えられる</span>
+          )}
+        </MovedNote>
       </div>
       <div className="bdb-commands">
         {phase !== 'play' && (
@@ -190,10 +210,13 @@ const LineupTools = memo(function LineupTools({
               type="button"
               className="bdb-tool"
               disabled={atStart && !back}
-              aria-label={back ? '行動順を元に戻す' : '初期配置に戻す'}
-              onClick={() => (back ? change(back) : wipe(stage.first))}
+              aria-label={
+                back ? '行動順を元に戻す' : past.length ? '前の周の行動順に戻す' : '初期配置に戻す'
+              }
+              onClick={() => (back ? change(back) : wipe(first))}
             >
-              <Icon name={back ? 'undo' : 'reset'} /> {back ? '元に戻す' : '初期配置'}
+              <Icon name={back ? 'undo' : 'reset'} />{' '}
+              {back ? '元に戻す' : past.length ? '前の順番' : '初期配置'}
             </button>
             <button
               type="button"
@@ -229,8 +252,17 @@ const LineupTools = memo(function LineupTools({
   )
 })
 
-/** Says in words what the ally just moved does from the new place. */
-function MovedNote({ cards, placed }: { cards: LineupCard[]; placed?: string }) {
+/** Says in words what the ally just moved does from the new place. Until then, whatever else
+ * there is to say. */
+function MovedNote({
+  cards,
+  placed,
+  children
+}: {
+  cards: LineupCard[]
+  placed?: string
+  children: ReactNode
+}) {
   const party = cards.filter((card) => card.kind === 'ally')
   const card = party.find(({ unit }) => unit.id === placed)
   const note =
@@ -243,11 +275,13 @@ function MovedNote({ cards, placed }: { cards: LineupCard[]; placed?: string }) 
   // The empty element stays, so that a screen reader hears the next text.
   return (
     <p className="bdb-moved" role="status">
-      {note && (
+      {note ? (
         <span key={note.map(({ text }) => text).join('')}>
           <UnitFace id={card.unit.id} />
           <span>{note.map(({ text, strong }) => (strong ? <b key={text}>{text}</b> : text))}</span>
         </span>
+      ) : (
+        children
       )}
     </p>
   )

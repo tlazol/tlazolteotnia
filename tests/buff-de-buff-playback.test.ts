@@ -154,6 +154,58 @@ describe('buff-de-buff playback', () => {
     expect(view.display.mock.calls.at(-1)?.[0]).toMatchObject({ turn: 2, actor: 'ally' })
   })
 
+  it('stops between two rounds and goes on from there, without an ending', async () => {
+    const orders = [['swordsman'], ['priest', 'swordsman']].map((line) => line.map(getUnit))
+    const forms = [first, { ...second, hp: 60, start: undefined }]
+    const fight = { ...battle, rounds: 3, forms }
+    const result = simulate(fight, orders[1], true, [orders[0]])
+    expect(result.turns).toBe(5)
+
+    const view = screen()
+    const end = pause()
+    view.done.mockImplementation(end.resume)
+    playBattle(fight, result, { ...view, until: 1 })
+    await end.pending
+    expect(view.display.mock.calls.at(-1)?.[0]).toMatchObject({ turn: 1, hud: result.log[0].after })
+    expect(view.scene.finish).not.toHaveBeenCalled()
+    // Whoever has acted is ready again.
+    expect(view.scene.newRound).toHaveBeenCalledOnce()
+
+    const next = screen()
+    const stop = pause()
+    next.done.mockImplementation(stop.resume)
+    playBattle(fight, result, { ...next, held: 1, until: 3 })
+    await stop.pending
+    expect(next.scene.setFoe.mock.calls[0]).toEqual(['bat'])
+    expect(next.scene.begin).toHaveBeenCalledWith(fight, 1)
+    const frames = next.display.mock.calls.map(([frame]) => frame)
+    expect(frames[0]).toEqual({ turn: 2, actor: 'ally', hud: result.log[0].after })
+    expect(frames.at(-1)).toMatchObject({ turn: 3, hud: result.log[2].after })
+    for (const { record, cheer } of [view, next]) {
+      expect(record).not.toHaveBeenCalled()
+      expect(cheer).not.toHaveBeenCalled()
+    }
+  })
+
+  it('skips to the pause, not to the end of the battle', async () => {
+    const foe = { ...second, hp: 200, start: undefined }
+    const fight = { ...battle, forms: [foe] }
+    const line = ['swordsman', 'warrior'].map(getUnit)
+    const result = simulate(fight, line, true)
+    const view = screen()
+    view.scene.show.mockImplementation(() => new Promise(() => {}))
+    const run = playBattle(fight, result, { ...view, until: 2 })
+    await run.skip()
+    expect(view.display).toHaveBeenLastCalledWith({
+      turn: 2,
+      actor: 'ally',
+      hud: result.log[1].after
+    })
+    expect(view.scene.finish).not.toHaveBeenCalled()
+    expect(view.cheer).not.toHaveBeenCalled()
+    expect(view.done).toHaveBeenCalledOnce()
+  })
+
   it('cancels on navigation even when a fallback timer or skip is pending', async () => {
     vi.useFakeTimers()
     const view = screen()

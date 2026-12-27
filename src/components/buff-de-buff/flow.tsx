@@ -13,11 +13,14 @@ import { Sheet, Window } from './windows'
 export function Flow({
   timeline: { rounds, result },
   round,
+  pausing,
   onPick,
   close
 }: {
   timeline: Timeline
   round: number
+  /** Whoever fights round by round can still change what comes after this one. */
+  pausing?: boolean
   onPick: (status: StatusValue) => void
   close: () => void
 }) {
@@ -90,7 +93,7 @@ export function Flow({
             {skillText(unit.ops, card)}
             {turnDamage && (
               <span className="bdb-row__damage">
-                {!result && '前回、'}このターンの敵へのダメージ　{turnDamage}
+                {planned && '前回、'}このターンの敵へのダメージ　{turnDamage}
               </span>
             )}
           </span>
@@ -107,6 +110,7 @@ export function Flow({
       rows.push(
         <li key={`round-${index}`} className="bdb-flow__mark" data-round={index}>
           {index + 1}周目
+          {pausing && !result && index > round && <small>同じ順番を続けた場合</small>}
         </li>
       )
     }

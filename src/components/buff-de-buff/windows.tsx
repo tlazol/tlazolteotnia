@@ -153,37 +153,38 @@ export function FoeInfo({
 
 export function RecordBook({
   log,
-  units,
+  actors,
   battle,
   initial,
   close
 }: {
   log: TurnLog[]
-  units: readonly Unit[]
+  /** Who acts in each turn. */
+  actors: readonly Unit[]
   battle: Battle
   initial: number
   close: () => void
 }) {
   const [index, setIndex] = useState(initial)
   const item = log[index]
-  const unit = units[item.slot]
+  const unit = actors[index]
   const names = battle.forms.map((form) => form.name)
   return (
     <Sheet title="戦闘記録" close={close} className="bdb-record">
       <ol className="bdb-record__turns" aria-label="ターン">
-        {log.map((turn, i) => (
+        {log.map((_, i) => (
           <li key={i}>
             <button
               type="button"
               aria-pressed={i === index}
-              aria-label={`${i + 1}ターン目 ${units[turn.slot].name}`}
+              aria-label={`${i + 1}ターン目 ${actors[i].name}`}
               ref={(button) => {
                 if (i === index) button?.scrollIntoView({ block: 'nearest', inline: 'center' })
               }}
               onClick={() => setIndex(i)}
             >
               <b>{i + 1}</b>
-              <Sprite id={units[turn.slot].id} />
+              <Sprite id={actors[i].id} />
             </button>
           </li>
         ))}

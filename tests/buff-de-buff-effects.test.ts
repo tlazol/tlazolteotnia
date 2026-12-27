@@ -4,7 +4,15 @@ import { describe, expect, it } from 'vitest'
 import { Flow } from '#/components/buff-de-buff/flow'
 import { CardContents, effectsText, traceEffects } from '#/components/buff-de-buff/lineup-effects'
 import { UnitDetail } from '#/components/buff-de-buff/parts'
-import { type Battle, FOE, type Op, previewEffects, simulate, US } from '#/lib/buff-de-buff/engine'
+import {
+  type Battle,
+  FOE,
+  type Op,
+  previewEffects,
+  type Skill,
+  simulate,
+  US
+} from '#/lib/buff-de-buff/engine'
 import {
   type CardEffects,
   lineupEffects,
@@ -14,7 +22,7 @@ import {
 import { stages } from '#/lib/buff-de-buff/stages'
 import { statuses, statusIds } from '#/lib/buff-de-buff/statuses'
 import { battleTimeline, lineupCards, phoneLineup } from '#/lib/buff-de-buff/timeline'
-import { gain, getUnit, hit, inflict } from '#/lib/buff-de-buff/units'
+import { gain, getUnit, hit, inflict, units } from '#/lib/buff-de-buff/units'
 import solutions from './fixtures/buff-de-buff-solutions.json'
 
 const target = { name: '的', art: 'slime', hp: 1000, acts: [] }
@@ -714,6 +722,68 @@ describe('the lineup and the full battle list', () => {
       round.map((turn) => ({ ...turn, ally: { ...turn.ally, damage: 0, turnDamage: undefined } }))
     )
     expect({ ...again, rounds: plain }).toEqual(battleTimeline(fight, order))
+  })
+
+  it('keeps the rounds before a pause as they were fought and plans the rest anew', () => {
+    const act = { name: '棒', magic: false, ops: [hit(5)], wait: 2 }
+    const fight = { ...battle, forms: [{ ...target, acts: [act] }], rounds: 3, toll: 10 }
+    const first = ['warrior', 'swordsman']
+    const next = ['priest', 'swordsman', 'warrior']
+    const past = [first]
+    const line = (order: string[]) => order.map(getUnit)
+    const before = simulate(fight, line(first), true).log.slice(0, 2)
+    const { log } = simulate(fight, line(next), true, past.map(line))
+    expect(log.slice(0, 2)).toEqual(before)
+    expect(previewEffects(fight, line(next), past.map(line)).slice(0, 2)).toEqual(before)
+
+    const paused = battleTimeline(fight, next, undefined, false, past)
+    expect(paused.standing).toEqual(before[1].after)
+    expect(paused.actors.map(({ id }) => id)).toEqual([...first, ...next, ...next])
+    expect(paused.rounds.map((round) => round.map(({ ally }) => ally.turn))).toEqual([
+      [1, 2],
+      [3, 4, 5],
+      [6, 7, 8]
+    ])
+    // The heavy blow ends each round, wherever that falls, and grows with every one.
+    const blows = paused.rounds.map((round) => round.map(({ foe }) => foe?.move.toll))
+    expect(blows).toEqual([
+      [undefined, true],
+      [undefined, undefined, true],
+      [undefined, undefined, undefined]
+    ])
+    expect(paused.rounds[1][2].foe?.move.act.ops).toEqual([hit(20)])
+    const planned = paused.rounds.map((round) => round.map(({ ally }) => ally.planned))
+    expect(planned).toEqual([
+      [false, false],
+      [true, true, true],
+      [true, true, true]
+    ])
+    expect(paused.rounds[0][1].foe?.planned).toBe(false)
+    expect(paused.rounds[1][2].foe?.planned).toBe(true)
+    expect(paused.final?.planned).toBe(true)
+    // Damage follows whoever dealt it to their new place.
+    const dealt = Object.fromEntries(
+      paused.rounds[1].map(({ ally }) => [ally.unit.id, ally.damage])
+    )
+    expect(dealt).toEqual({ priest: 0, swordsman: 15, warrior: 12 })
+  })
+
+  it('counts the turns left as if the order of the round went on', () => {
+    const hourglass = getUnit(
+      units.find(({ ops }) => JSON.stringify(ops).includes('"left"'))?.id ?? ''
+    )
+    const fight = { ...battle, forms: [target], rounds: 3 }
+    const strike = (past: Skill[][], order: Skill[]) => {
+      const [event] = simulate(fight, order, true, past).log[past.flat().length].events.filter(
+        ({ type }) => type === 'hit'
+      )
+      return event.type === 'hit' ? event.amount : 0
+    }
+    const idle = { ops: [], magic: false }
+    const alone = strike([], [hourglass])
+    expect(strike([], [hourglass, idle])).toBe(alone + 3)
+    // Two of three rounds are left, whatever the first one was like.
+    expect(strike([[idle, idle, idle]], [hourglass, idle])).toBe(alone + 1)
   })
 
   it('counts the final strike as carried out only when time runs out', () => {

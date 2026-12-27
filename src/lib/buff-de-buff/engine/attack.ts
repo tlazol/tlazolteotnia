@@ -39,7 +39,7 @@ function scaled(state: BattleState, team: Team, scale: Scale) {
     case 'turn':
       return scale.add * state.turn
     case 'left':
-      return scale.add * (state.total - state.turn)
+      return scale.add * state.left
     case 'combo':
       return scale.add * state.use(team, I.combo)
     case 'barrier':

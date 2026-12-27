@@ -15,7 +15,8 @@ import { statuses } from './statuses.ts'
 import { getUnit, type Unit } from './units.ts'
 
 type Planned = {
-  /** Not carried out: every action before a fight, then only those after its end. */
+  /** Not carried out: every action before a fight, then only those after its end. In a pause
+   * between two rounds, every action still to come. */
   planned: boolean
 }
 export type AllyCard = Planned & {
@@ -25,7 +26,7 @@ export type AllyCard = Planned & {
   unit: Unit
   effects?: CardEffects
   helpers: Helper[]
-  /** Direct hits across all rounds. Status damage belongs to a turn, not to this unit. */
+  /** Direct hits across all rounds so far. Status damage belongs to a turn, not to this unit. */
   damage: number
   turnDamage?: string
 }
@@ -68,23 +69,37 @@ function enemyDamage({ events }: TurnLog) {
  * and the two different enemy moves possible on the very last turn.
  * After a defeat, the forecast still shows what was coming. It matches the
  * battle up to the fatal blow. A defeated enemy has nothing left to do.
- * After a restart it is all a forecast again, except for the damage dealt last time. */
+ * After a restart it is all a forecast again, except for the damage dealt last time.
+ * The rounds of the past stay as they were fought. The order only tells the rest. */
 export function battleTimeline(
   battle: Battle,
   order: readonly string[],
   fought?: Result,
-  restarted = false
+  restarted = false,
+  past: readonly (readonly string[])[] = []
 ) {
   const result = restarted ? undefined : fought
   const units = order.map(getUnit)
-  const log = result?.won ? result.log : previewEffects(battle, units)
-  const moves = foeTurns(battle, log.length, log, units.length)
-  const acted = result && foeTurns(battle, result.turns, result.log, units.length)
+  const earlier = past.map((line) => line.map(getUnit))
+  const lines = Array.from({ length: battle.rounds }, (_, round) => earlier[round] ?? units)
+  /** Who acts in each turn of the battle. */
+  const actors = lines.flat()
+  let end = 0
+  const ends = lines.map((line) => {
+    end += line.length
+    return end
+  })
+  const held = earlier.flat().length
+  const played = result?.turns ?? held
+
+  const log = result?.won ? result.log : previewEffects(battle, units, earlier)
+  const moves = foeTurns(battle, log.length, log, ends)
+  const acted = foeTurns(battle, played, result?.log ?? log.slice(0, held), ends)
   const effects = lineupEffects(log)
-  const damage = units.map(() => 0)
-  const breakdown = fought?.log.map((turn) => {
+  const damage = new Map<Unit, number>()
+  const breakdown = (fought?.log ?? log.slice(0, held)).map((turn, i) => {
     const { direct, detail } = enemyDamage(turn)
-    damage[turn.slot] += direct
+    damage.set(actors[i], (damage.get(actors[i]) ?? 0) + direct)
     return detail
   })
 
@@ -93,9 +108,7 @@ export function battleTimeline(
     if (!card) return []
     return helpersOf(card, actor, (index) => {
       const turn = Math.floor(index / 2)
-      return index % 2 === US
-        ? units[turn % units.length]
-        : battle.forms[log[turn].effects[FOE]?.form ?? 0]
+      return index % 2 === US ? actors[turn] : battle.forms[log[turn].effects[FOE]?.form ?? 0]
     })
   }
 
@@ -109,7 +122,8 @@ export function battleTimeline(
       turn,
       at,
       move,
-      planned: !acted?.has(at),
+      // In a pause between two rounds there is still time before the final strike.
+      planned: !acted.has(at) || (at === 'final' && !result),
       effects: card,
       helpers: helpers(FOE, card),
       partyEffects: at === 'final' ? undefined : log[turn - 1]?.effects[FOE]?.used[US]
@@ -117,9 +131,9 @@ export function battleTimeline(
   }
 
   const final = enemy('final')
-  const rounds = Array.from({ length: battle.rounds }, (_, round) =>
-    units.map((unit, slot): Turn => {
-      const turn = round * units.length + slot + 1
+  const rounds = lines.map((line, round) =>
+    line.map((unit, slot): Turn => {
+      const turn = ends[round] - line.length + slot + 1
       const card = effects[position(turn, US)]
       return {
         ally: {
@@ -127,18 +141,20 @@ export function battleTimeline(
           turn,
           unit,
           slot,
-          planned: !result || turn > result.turns,
+          planned: turn > played,
           effects: card,
           helpers: helpers(US, card),
-          damage: damage[slot],
-          turnDamage: breakdown?.[turn - 1]
+          damage: damage.get(unit) ?? 0,
+          turnDamage: breakdown[turn - 1]
         },
         foe: enemy(turn),
         final: turn === final?.turn ? final : undefined
       }
     })
   )
-  return { units, rounds, final, result }
+  /** Where the past has left both sides. */
+  const standing = held ? log[held - 1].after : undefined
+  return { units, actors, rounds, final, result, standing }
 }
 
 export type LineupCard = ActionCard | { kind: 'empty'; slot: number }

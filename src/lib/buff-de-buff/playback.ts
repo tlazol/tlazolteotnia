@@ -42,6 +42,10 @@ type Playback = {
   scene: Scene | null
   speed: Speed
   display: (frame: Frame) => void
+  /** The log also holds the rounds before a pause. Only what follows these turns is played. */
+  held?: number
+  /** Stop here for the next order, with the battle still undecided. */
+  until?: number
   /** `before` is what the screen shows until this event lands. */
   cue: (event: BattleEvent, chain: number, before: Frame) => void
   record: () => void
@@ -52,9 +56,11 @@ type Playback = {
 /** One logged fight. Skip can interrupt a hit, a form change or even the ending.
  * Disposing the screen cancels all callbacks, including contacts still in flight. */
 export function playBattle(battle: Battle, result: Result, playback: Playback) {
-  const { scene, speed, display, cue, record, cheer, done } = playback
-  const { log, won, turns } = result
-  const last = log.at(-1)
+  const { scene, speed, held = 0, display, cue, record, cheer, done } = playback
+  const { log, won } = result
+  const turns = playback.until ?? result.turns
+  const pausing = turns < result.turns
+  const last = log[turns - 1]
   if (!last) throw new Error('Playback requires a non-empty battle log')
   const { after: finalHud, events: finalEvents } = last
   const artOf = (form: number) => battle.forms[form].art
@@ -89,6 +95,17 @@ export function playBattle(battle: Battle, result: Result, playback: Playback) {
       const actor = finalEvents.reduce<Frame['actor']>(acting, 'ally')
       display({ turn: turns, actor, hud: finalHud })
     }
+    if (pausing) {
+      // Everyone is ready again. A skip may still have to load the form it ends on.
+      if (scene) {
+        scene.newRound()
+        await scene.setFoe(artOf(finalHud.form))
+      }
+      if (state !== ending) return
+      state = 'closed'
+      done()
+      return
+    }
     if (first && won) record()
 
     const land = () => {
@@ -106,16 +123,17 @@ export function playBattle(battle: Battle, result: Result, playback: Playback) {
   }
 
   async function play() {
-    void scene?.setFoe(artOf(0))
+    let hud = held ? log[held - 1].after : opening(battle)
+    void scene?.setFoe(artOf(hud.form))
     scene?.reset()
-    scene?.begin(battle)
-    let hud = opening(battle)
-    for (const [i, { slot, events, after }] of log.entries()) {
+    scene?.begin(battle, hud.form)
+    for (let i = held; i < turns; i++) {
+      const { slot, events, after } = log[i]
       if (state !== 'playing') return
       let frame: Frame = { hud, turn: i + 1, actor: 'ally' }
       display(frame)
       if (slot === 0 && i) scene?.newRound()
-      scene?.startTurn(won && i === log.length - 1)
+      scene?.startTurn(won && i === result.turns - 1)
 
       let chain = 0
       for (const [j, event] of events.entries()) {

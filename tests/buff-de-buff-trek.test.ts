@@ -18,6 +18,8 @@ import { battleTimeline, lineupCards } from '#/lib/buff-de-buff/timeline'
 import {
   BATTLES,
   borrowedFoe,
+  FOUNDERS,
+  hold,
   maxHp,
   newTrek,
   packs,
@@ -56,7 +58,7 @@ function runTo(won: number, seed = 1) {
 }
 
 describe('buff-de-buff trek', () => {
-  it('adds one ally before each battle and a relic after every third win', () => {
+  it('sets out with five and adds one ally after each battle, a relic after every third win', () => {
     const steps: string[] = []
     let trek = newTrek(1)
     for (;;) {
@@ -67,10 +69,19 @@ describe('buff-de-buff trek', () => {
       else if (step === 'fight') trek = win(trek)
       else break
     }
-    const battle = ['recruit', 'fight']
-    const three = [...battle, ...battle, ...battle, 'relic']
-    expect(steps).toEqual([...three, ...three, ...three, ...battle, 'cleared'])
-    expect(trek.party).toHaveLength(3 + BATTLES)
+    const next = ['recruit', 'fight']
+    const three = ['relic', ...next, ...next, ...next]
+    expect(steps).toEqual([
+      'fight',
+      ...next,
+      ...next,
+      ...three,
+      ...three,
+      'relic',
+      ...next,
+      'cleared'
+    ])
+    expect(trek.party).toHaveLength(5 + BATTLES - 1)
     expect(new Set(trek.party).size).toBe(trek.party.length)
     expect(trek.relics).toHaveLength(3)
   })
@@ -143,12 +154,12 @@ describe('buff-de-buff trek', () => {
     expect(trekStep({ ...trek, relics: ['lamp'] })).toBe('fight')
   })
 
-  it('sends out everyone until there are more than ten, then leaves the rest on the bench', () => {
+  it('sends out everyone until there are more than eight, then leaves the rest on the bench', () => {
     for (let won = 0; won < BATTLES; won++) {
       const trek = runTo(won)
       const stage = trekStage(trek)
-      expect(stage.pool).toHaveLength(4 + won)
-      expect(stage.pick).toBe(Math.min(10, 4 + won))
+      expect(stage.pool).toHaveLength(5 + won)
+      expect(stage.pick).toBe(Math.min(8, 5 + won))
       expect(trek.order).toHaveLength(stage.pick)
     }
   })
@@ -170,7 +181,7 @@ describe('buff-de-buff trek', () => {
   })
 
   it('shows the same enemy while recruiting as in the battle, whatever the party', () => {
-    for (let won = 0; won < BATTLES; won++) {
+    for (let won = 1; won < BATTLES; won++) {
       const trek = { ...runTo(won), relics: [] }
       const before = { ...trek, party: trek.party.slice(0, -1) }
       expect(trekStep(before)).not.toBe('fight')
@@ -178,15 +189,29 @@ describe('buff-de-buff trek', () => {
     }
   })
 
-  it('starts with someone who strikes, someone who strengthens and someone who hinders', () => {
+  it('starts with someone who strikes, someone who strengthens, someone who hinders and two others', () => {
     const seen = new Set<string>()
     for (let seed = 0; seed < 200; seed++) {
-      const [striker, booster, trickster] = newTrek(seed).party.map(getUnit)
+      const party = newTrek(seed).party.map(getUnit)
+      const [striker, booster, trickster] = party
       expect(attacks(striker.ops)).toBe(true)
       expect([booster.role, trickster.role]).toEqual(['boost', 'trick'])
-      for (const { id } of [striker, booster, trickster]) seen.add(id)
+      expect(party).toHaveLength(FOUNDERS)
+      expect(new Set(party.map(({ role }) => role)).size).toBe(FOUNDERS)
+      for (const { id } of party) seen.add(id)
     }
-    expect(seen.size).toBeGreaterThan(100)
+    expect(seen.size).toBeGreaterThan(150)
+  })
+
+  it('keeps the orders of the rounds until the battle is decided', () => {
+    const trek = runTo(4)
+    const first = trek.order
+    const second = [...first].reverse()
+    const paused = hold({ ...hold(trek), order: second })
+    expect(paused.past).toEqual([first, second])
+    expect(trekStep(paused)).toBe('fight')
+    expect(win(paused).past).toEqual([])
+    expect(lose(paused).past).toEqual([])
   })
 
   it('draws every enemy sooner or later, never the same one twice in a run', () => {
@@ -226,15 +251,26 @@ describe('buff-de-buff trek', () => {
     const random = randomFrom(9)
     const { forms } = borrowedFoe(stage, won)
     let beaten = 0
-    for (let seed = 0; seed < 15; seed++) {
+    // Fewer parties than this say more about their luck than about the enemy.
+    for (let seed = 0; seed < 40; seed++) {
       let trek = runTo(won, seed)
       while (trek.lights > 0) trek = toFight(lose(trek))
       const { battle, pool, pick } = trekStage(trek)
-      const wins = () =>
-        simulate({ ...battle, forms }, shuffled(pool, pick, random).map(getUnit)).won
-      if (Array.from({ length: 200 }, wins).includes(true)) beaten++
+      // Before each round they weigh some orders against the last one, and take what does most harm.
+      const past: Skill[][] = []
+      while (past.length < battle.rounds) {
+        const fresh = Array.from({ length: 50 }, () => shuffled(pool, pick, random).map(getUnit))
+        const tries = [...past.slice(-1), ...fresh].map((line) => ({
+          line,
+          ...simulate({ ...battle, forms }, line, false, past)
+        }))
+        const best = tries.sort((a, b) => b.progress - a.progress)[0]
+        if (best.won) beaten++
+        if (best.won || best.turns <= past.flat().length + best.line.length) break
+        past.push(best.line)
+      }
     }
-    expect(beaten).toBeGreaterThanOrEqual(3)
+    expect(beaten).toBeGreaterThanOrEqual(8)
   })
 
   it('has a face for every enemy', () => {
@@ -309,6 +345,15 @@ describe('buff-de-buff toll', () => {
 describe('buff-de-buff trek save', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  /** A battle whose first round decides nothing. */
+  function pausedTrek() {
+    for (let seed = 0; ; seed++) {
+      const trek = runTo(5, seed)
+      const line = trek.order.map(getUnit)
+      if (simulate(trekStage(trek).battle, line).turns > 2 * line.length) return hold(trek)
+    }
+  }
+
   function stubStorage(value?: unknown) {
     const store = new Map<string, string>()
     if (value !== undefined) store.set('buff-de-buff-trek', JSON.stringify(value))
@@ -330,6 +375,44 @@ describe('buff-de-buff trek save', () => {
     expect([...store.keys()]).toEqual(['buff-de-buff-trek'])
   })
 
+  it('resumes between two rounds, with whoever was put in line for the next', () => {
+    const store = stubStorage()
+    const paused = pausedTrek()
+    const bench = paused.party.filter((id) => !paused.order.includes(id))
+    expect(bench.length).toBeGreaterThan(0)
+    const next = { ...paused, order: [bench[0], ...paused.order.slice(1)] }
+    writeTrek(next)
+    expect(readTrek()).toEqual(next)
+    // Orders that no longer lead to a pause: the battle begins again, and the run goes on.
+    const { order } = paused
+    for (const past of [
+      [[]],
+      [order, order, order],
+      [['nobody']],
+      [[...order, bench[0]]],
+      'x',
+      3
+    ]) {
+      store.set('buff-de-buff-trek', JSON.stringify({ ...next, past }))
+      expect(readTrek()).toEqual({ ...next, past: [] })
+    }
+    // Everyone has passed out by now.
+    const beaten = { ...next, hurt: maxHp(next) - 1, relics: next.relics }
+    store.set('buff-de-buff-trek', JSON.stringify(beaten))
+    expect(readTrek()?.past).toEqual([])
+  })
+
+  it('lets a run from when three set out choose until it is as large as the others', () => {
+    for (const short of [1, 2]) {
+      const trek = runTo(4)
+      const { past, ...old } = { ...trek, party: trek.party.slice(0, -short) }
+      stubStorage(old)
+      const read = readTrek()
+      expect(read).toMatchObject({ party: old.party, past: [] })
+      expect(read && toFight(read).party).toHaveLength(trek.party.length)
+    }
+  })
+
   it('does not resume a run that has ended', () => {
     stubStorage()
     writeTrek(win(runTo(9)))
@@ -347,7 +430,7 @@ describe('buff-de-buff trek save', () => {
     { ...runTo(2), party: ['warrior'] },
     { ...runTo(2), party: null },
     { ...runTo(2), lights: 4 },
-    { ...runTo(2), lights: 1 },
+    { ...runTo(2), lights: 0 },
     { ...runTo(2), hurt: -1 },
     { ...runTo(2), hurt: maxHp(runTo(2)) },
     { ...runTo(2), relics: ['ring', 'cup'] }
