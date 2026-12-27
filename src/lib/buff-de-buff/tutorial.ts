@@ -7,6 +7,7 @@ export type TutorialStep = {
     | 'intro'
     | 'goal'
     | 'move'
+    | 'effects'
     | 'fight'
     | 'charge'
     | 'boost'
@@ -73,6 +74,11 @@ export const tutorials: Record<string, TutorialStep[]> = {
         `戦士が先に攻撃すると、${wasted(order)}が効かない。\n**戦士をドラッグで\n${getUnit(last(order)).name}に重ねて\n順番を入れ替えよう！**`,
       drag: (order) => ['warrior', last(order)],
       until: (order) => !wasted(order)
+    },
+    {
+      // In the opening order the warrior has no face underneath yet.
+      id: 'effects',
+      text: 'かかっているバフとデバフは\n**カードの下に出る！**\n緑の枠はバフ、紫はデバフ。\n顔は、それをかけた人。'
     },
     {
       id: 'fight',
