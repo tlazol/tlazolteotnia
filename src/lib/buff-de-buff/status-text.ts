@@ -85,8 +85,9 @@ export function grantText({ to, status: id, n }: Grant, actor: Team) {
   const status = statuses[id]
   if (isAilment(id)) return `${recipient}に${status.name}${n}を付与`
   if (status.decay === 'stack') {
-    if (status.kind === 'debuff') return `${recipient}に${status.name}${n}のデバフを付与`
-    return `${recipient}の${status.name}を${n}増やす`
+    const lasting = status.permanent ? '（永続）' : ''
+    if (status.kind === 'debuff') return `${recipient}に${status.name}${n}のデバフを付与${lasting}`
+    return `${recipient}の${status.name}を${n}増やす${lasting}`
   }
   if (id === 'bomb') return `${n}ターン後に爆発する爆弾を${recipient}に仕掛ける`
 
@@ -107,13 +108,14 @@ export function pairedGrants(first: Grant, second: Grant, actor: Team) {
   const firstAilment = isAilment(first.status)
   if (firstAilment !== isAilment(second.status)) return
   if (firstAilment) return `${to}に${a.name}${first.n}と${b.name}${second.n}を順に付与`
-  if (a.kind !== b.kind || a.decay !== b.decay) return
+  if (a.kind !== b.kind || a.decay !== b.decay || a.permanent !== b.permanent) return
+  const lasting = a.permanent ? '（永続）' : ''
   if (a.decay === 'stack' && a.kind === 'debuff') {
-    return `${to}に${a.name}${first.n}と${b.name}${second.n}のデバフを順に付与`
+    return `${to}に${a.name}${first.n}と${b.name}${second.n}のデバフを順に付与${lasting}`
   }
   if (first.n !== second.n) return
   if (a.decay === 'stack') {
-    return `${to}の${a.name}と${b.name}を順に${first.n}ずつ増やす`
+    return `${to}の${a.name}と${b.name}を順に${first.n}ずつ増やす${lasting}`
   }
   if (a.decay === 'turn' && a.kind === 'debuff') {
     return `${to}に「${a.name}」と「${b.name}」を順にかける（各${first.n}ターン）`

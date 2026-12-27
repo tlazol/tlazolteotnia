@@ -8,6 +8,7 @@ import {
   simulate,
   US
 } from '#/lib/buff-de-buff/engine'
+import { statuses, statusIds } from '#/lib/buff-de-buff/statuses'
 import { gain, heal, hit, inflict } from '#/lib/buff-de-buff/units'
 
 const foe = { hp: 1000, name: '的', art: 'slime', acts: [] }
@@ -203,5 +204,29 @@ describe('buff-de-buff timers and healing', () => {
     expect(log[0].after.statuses[US]).toEqual({ rust: 2 })
     expect(log[1].after.statuses[FOE]).toEqual({ rampart: 1, barrier: 5 })
     expect(log[2].after.statuses[FOE]).toEqual({ barrier: 10 })
+  })
+})
+
+describe('buff-de-buff permanent statuses', () => {
+  const permanent = statusIds.filter((id) => statuses[id].permanent)
+  const elements = [undefined, 'fire', 'ice', 'bolt', 'holy', 'dark'] as const
+  const strike = (element: (typeof elements)[number]) => hit(1, { element })
+
+  it.each(permanent)('%s keeps its number through attacks, hits and turns', (id) => {
+    const start = { [id]: 3 }
+    const acts = [{ name: '連打', wait: 1, magic: false, ops: elements.map(strike) }]
+    const battle = { hp: 1000, rounds: 1, start, forms: [{ ...foe, start, acts }] }
+    const turns = Array.from({ length: 4 }, () => skill(elements.map(strike)))
+    const { log } = simulate(battle, turns, true)
+    expect(log).toHaveLength(4)
+    for (const { after } of log) {
+      expect(after.statuses[US][id]).toBe(3)
+      expect(after.statuses[FOE][id]).toBe(3)
+    }
+  })
+
+  it('covers every number that nothing in its text brings to an end', () => {
+    const rest = statusIds.filter((id) => statuses[id].decay === 'stack' && !permanent.includes(id))
+    expect(rest).toEqual(['combo', 'barrier', 'poison', 'venom', 'bleed', 'debt'])
   })
 })
