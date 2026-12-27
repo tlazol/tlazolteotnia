@@ -6,6 +6,7 @@ import {
   statusText
 } from '#/lib/buff-de-buff/describe'
 import { type Op, sideNames } from '#/lib/buff-de-buff/engine'
+import type { Helper } from '#/lib/buff-de-buff/helpers'
 import {
   type CardEffects,
   type Mark,
@@ -14,6 +15,7 @@ import {
 } from '#/lib/buff-de-buff/lineup-effects'
 import { statuses } from '#/lib/buff-de-buff/statuses'
 import { StatusIcon } from './icon'
+import { FoeFace, UnitFace } from './sprite'
 
 /** The window that explains effects: one picked on its own, or all of a card's. */
 export type StatusList = { title: string; entries: GlossaryEntry[] }
@@ -24,15 +26,27 @@ export function markLabel(mark: StatusValue) {
   return `${label(mark)} ${remainingText(mark.team, mark.id, mark.n)}`
 }
 
-export function effectsText(card?: CardEffects) {
+/** The statuses held or used here, each of the holder's own with whoever gave it. */
+export function effectsText(card?: CardEffects, helpers: readonly Helper[] = []) {
   if (!card) return ''
-  const marks = card.marks.concat(card.usedFoeStatuses)
-  return marks.length ? `。${marks.map(label).join('、')}` : ''
+  const held = card.marks.map((mark) => {
+    const givers = helpers.filter(({ given }) => given.includes(mark.id))
+    return (
+      label(mark) +
+      (givers.length ? `（${givers.map(({ giver }) => giver.name).join('、')}から）` : '')
+    )
+  })
+  const marks = held.concat(card.usedFoeStatuses.map(label))
+  return marks.length ? `。${marks.join('、')}` : ''
 }
 
 /** A card has room for two rows. */
-const abreast = (count: number) =>
-  ({ '--abreast': Math.max(3, count < 5 ? count : Math.ceil(count / 2)) }) as CSSProperties
+const abreast = (count: number, faces: number) =>
+  ({
+    '--count': count,
+    '--faces': faces,
+    '--abreast': Math.max(3, count < 5 ? count : Math.ceil(count / 2))
+  }) as CSSProperties
 
 /** The line and the travelling light follow the same path. A missing enemy turn
  * or an empty slot occupies no step, even between two linked actions.
@@ -100,13 +114,36 @@ function linkEffects(card: CardEffects, ranges: CardEffects['grants'], source: b
   }
 }
 
+/** The face of whoever put a status there. Nobody has to know its icon to see who helps whom. */
+function HelperFace({
+  helper: { giver, kind, idle },
+  above
+}: {
+  helper: Helper
+  /** Where faces overlap, whoever helps this action stays in front. */
+  above: number
+}) {
+  return (
+    <span
+      className="bdb-helper"
+      data-kind={kind}
+      data-idle={idle || undefined}
+      style={{ zIndex: above }}
+    >
+      {'art' in giver ? <FoeFace art={giver.art} /> : <UnitFace id={giver.id} />}
+    </span>
+  )
+}
+
 export function CardContents({
   card,
+  helpers = [],
   trace,
   ops,
   children
 }: {
   card?: CardEffects
+  helpers?: Helper[]
   trace?: CardLink
   /** The skill of whoever acts. Omit it to leave out the flags. */
   ops?: Op[]
@@ -117,8 +154,15 @@ export function CardContents({
   const own = ops ? ownStatuses(ops) : []
   const flags = card.grants.filter(({ id }) => own.includes(id))
   const linked = link?.marks
-  const marks = linked ?? card.marks
+  // An open card names its own skill, so the cards show icons. Otherwise a face stands for
+  // every status it gave, and only what nobody gave keeps its icon.
+  const faces = trace && (trace === 'dim' || linked) ? [] : helpers
+  const marks = (linked ?? card.marks).filter(
+    ({ id }) => !faces.some(({ given }) => given.includes(id))
+  )
   const extension = link?.extension
+
+  const count = faces.length + marks.length + (extension ? 1 : 0)
 
   return (
     <>
@@ -150,7 +194,8 @@ export function CardContents({
           className="bdb-effects"
           data-dim={trace === 'dim' ? '' : undefined}
           data-link={link?.position}
-          style={abreast(marks.length + (extension ? 1 : 0))}
+          data-five={count === 5 || undefined}
+          style={abreast(count, faces.length)}
         >
           {link?.trails.map(({ kind, stop }) => (
             <span
@@ -158,6 +203,13 @@ export function CardContents({
               className="bdb-trail"
               data-kind={kind}
               data-stop={stop || undefined}
+            />
+          ))}
+          {faces.map((helper, i) => (
+            <HelperFace
+              key={helper.giver.name + helper.kind}
+              helper={helper}
+              above={faces.length - i}
             />
           ))}
           {(!linked || link?.position !== 'start') &&

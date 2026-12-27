@@ -1178,3 +1178,17 @@ export function paintUnit(unit: Pick<Unit, 'look'>) {
   }
   return p
 }
+
+/** The part of the art to keep where only the head fits: from the top of the hat, or of the
+ * head itself, down to the shoulders. What stands beside the head does not count. */
+export const FACE_SIZE = 16
+export function faceCorner(art: Pixels) {
+  let y = 0
+  while (y < UNIT_HEIGHT - FACE_SIZE) {
+    let wide = 0
+    for (let x = LEFT + 2; x <= LEFT + 13; x++) if (art.filled(x, y + 1)) wide++
+    if (wide > 2) break
+    y++
+  }
+  return { x: LEFT - 1, y }
+}

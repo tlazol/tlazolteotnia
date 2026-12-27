@@ -22,10 +22,14 @@ type EffectRange = Status & {
   /** Poison and bleeding lose points as they deal damage. Show only what was added. */
   extraStacks?: number
 }
+/** Whose card a status came from. One status can have several sources. */
+export type Source = Status & { from: number; used: boolean }
 export type CardEffects = {
   index: number
   marks: Mark[]
   usedFoeStatuses: Mark[]
+  /** Where the statuses held or used here came from, in the order they were given. */
+  sources: Source[]
   grants: EffectRange[]
   extensions?: ActionEffects['extensions']
   flips?: ActionEffects['flips']
@@ -59,18 +63,20 @@ export const position = (at: number, slot: Team | 'final') =>
 
 // A charge waits behind earlier grants. A timed status shares one clock
 // across its sources. Ordinary grants only need their visible range.
-type Source = {
+type Active = {
+  from: number
   range: EffectRange
   charges?: { ahead: number; left: number }
   timer?: Duration
 }
 
-function startRange(range: EffectRange, active: Source[], action: ActionEffects): Source {
+function startRange(range: EffectRange, active: Active[], action: ActionEffects): Active {
   const { team, id } = range
+  const from = range.through
   const before = action.before[team][id] ?? 0
   const given = action.given[team][id] ?? 0
-  if (onlyOnUse(team, id)) return { range, charges: { ahead: before, left: given } }
-  if (statuses[id].decay !== 'turn') return { range }
+  if (onlyOnUse(team, id)) return { from, range, charges: { ahead: before, left: given } }
+  if (statuses[id].decay !== 'turn') return { from, range }
 
   // Reapplying a timed status lengthens the original duration as well.
   // Only an explicit extension makes the two displayed totals differ.
@@ -83,7 +89,7 @@ function startRange(range: EffectRange, active: Source[], action: ActionEffects)
     range.duration = timer
     for (const source of sources) source.range.duration = timer
   }
-  return { range, timer }
+  return { from, range, timer }
 }
 
 type Step = {
@@ -120,7 +126,7 @@ function* actionSteps(log: readonly TurnLog[]): Generator<Step> {
 }
 
 /** Advance an existing range before adding any grants from this action. */
-function trace({ range, charges }: Source, { index, actor, action, after }: Step) {
+function trace({ range, charges }: Active, { index, actor, action, after }: Step) {
   const { team, id } = range
   const n = action.before[team][id]
   if (!n) return false
@@ -161,7 +167,7 @@ function cardEffects(
   index: number,
   actor: Team,
   { before, used, given, extensions, flips }: ActionEffects
-): CardEffects {
+): Omit<CardEffects, 'sources'> {
   const marks: Mark[] = []
   const usedFoeStatuses: Mark[] = []
   const grants: EffectRange[] = []
@@ -187,11 +193,17 @@ function cardEffects(
 
 export function lineupEffects(log: readonly TurnLog[]) {
   const cards: CardEffects[] = []
-  let active: Source[] = []
+  let active: Active[] = []
   for (const step of actionSteps(log)) {
-    const card = cardEffects(step.index, step.actor, step.action)
-    cards[step.index] = card
-    active = active.filter((source) => trace(source, step))
+    const { index, actor, action } = step
+    const before = active
+    active = before.filter((source) => trace(source, step))
+    const sources = before.flatMap(({ from, range: { team, id, through } }): Source[] => {
+      const used = !!action.used[team][id]
+      return through === index && (team === actor || used) ? [{ team, id, from, used }] : []
+    })
+    const card = { ...cardEffects(index, actor, action), sources }
+    cards[index] = card
     for (const grant of card.grants) active.push(startRange(grant, active, step.action))
   }
   return cards

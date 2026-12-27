@@ -2,7 +2,13 @@ import { memo, useEffect, useRef } from 'react'
 import { enemyUrl } from '#/lib/buff-de-buff/enemy-art'
 import { foeFaces } from '#/lib/buff-de-buff/foe-faces'
 import type { Pixels } from '#/lib/buff-de-buff/pixels'
-import { paintUnit, UNIT_HEIGHT, UNIT_WIDTH } from '#/lib/buff-de-buff/unit-art'
+import {
+  FACE_SIZE,
+  faceCorner,
+  paintUnit,
+  UNIT_HEIGHT,
+  UNIT_WIDTH
+} from '#/lib/buff-de-buff/unit-art'
 import { getUnit } from '#/lib/buff-de-buff/units'
 
 const painted = new Map<string, Pixels>()
@@ -37,6 +43,18 @@ export const Sprite = memo(function Sprite({ id }: { id: string }) {
       tabIndex={-1}
     />
   )
+})
+
+/** Only the head of an ally, for tiles too small for the body. */
+export const UnitFace = memo(function UnitFace({ id }: { id: string }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const art = pixelsOf(id)
+    const { x, y } = faceCorner(art)
+    const image = new ImageData(art.data, art.width, art.height)
+    ref.current?.getContext('2d')?.putImageData(image, -x, -y)
+  }, [id])
+  return <canvas ref={ref} width={FACE_SIZE} height={FACE_SIZE} aria-hidden="true" tabIndex={-1} />
 })
 
 /** An enemy's pixel art, decorative too. */

@@ -1,11 +1,13 @@
 /* Statuses. The frame points up for a buff and down for a debuff. */
 .bdb-status-icon,
+.bdb-helper,
 .bdb-trail,
 .bdb-effects__extra,
 .bdb-impact {
   --tint: var(--buff);
 }
 .bdb-status-icon[data-kind="debuff"],
+.bdb-helper[data-kind="debuff"],
 .bdb-trail[data-kind="debuff"],
 .bdb-effects__extra[data-kind="debuff"],
 .bdb-impact[data-use="debuff"] {
@@ -30,6 +32,26 @@
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--badge-tip)), 50% 100%, 0 calc(100% - var(--badge-tip)));
 }
 
+/* The face of whoever gave a status. Up to four fill the height the row already has, and more
+   stay as tall as the icons, which take two rows. Either way it counts as one icon in height,
+   so that the row does not grow and a line runs through the middle. */
+.bdb-helper {
+  --face: min(var(--tall), 100cqw / var(--abreast) - var(--between));
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--face);
+  height: var(--face);
+  margin-block: calc(var(--badge) * 0.585 - var(--face) / 2);
+  border: max(1.5px, calc(var(--face) * 0.07)) solid var(--tint);
+  background: #2a2735;
+  overflow: hidden;
+}
+.bdb-helper canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated }
+.bdb-line .bdb-helper .bdb-face { --level: 50%; inset: 0; width: auto }
+/* This action does nothing with the status. Opaque, or a line would show through. */
+.bdb-helper[data-idle] { filter: grayscale(0.8) brightness(0.42) }
+
 /* Flags show the statuses the skill itself gives. The row below shows what is active. */
 .bdb-line { --track: clamp(1.9rem, min(3.6dvh, 10dvh / var(--rows)), 3.2rem) }
 .bdb-line li { min-height: calc(var(--card) + var(--track)) }
@@ -48,6 +70,7 @@
   --between: min(2px, 2cqw);
   --full: clamp(1.4rem, min(22cqw, 2.8dvh), 2.4rem);
   --badge: min(var(--most, var(--full)), 100cqw / var(--abreast) - var(--between));
+  --tall: max(var(--badge) * 1.17, var(--track) - 0.5rem);
   position: relative;
   margin-top: 0.5rem;
   min-height: calc(var(--track) - 0.5rem);
@@ -58,7 +81,20 @@
   gap: 0.3rem var(--between);
   isolation: isolate;
 }
-.bdb-effects:has(> :nth-child(5 of :not(.bdb-trail))) { --most: min(var(--full), clamp(1.3rem, 18cqw, 1.7rem)) }
+.bdb-effects:has(> :nth-child(5 of :not(.bdb-trail))) {
+  --most: min(var(--full), clamp(1.3rem, 18cqw, 1.7rem));
+  --tall: calc(var(--badge) * 1.17);
+  --each: calc(var(--tall) + var(--between));
+  /* Split six faces into three and three, not five and one. */
+  padding-inline: max(0px, min(999 * (var(--count) * var(--each) - 100cqw), 50cqw - var(--abreast) * var(--each) / 2));
+}
+/* Five stay in one row, or many lineups would grow. They overlap as far as they have to. */
+.bdb-effects[data-five] {
+  flex-wrap: nowrap;
+  padding-inline: 0;
+  --row: calc((5 + 0.17 * var(--faces)) * var(--badge) + 5 * var(--between));
+  > :not(.bdb-trail, :last-child) { margin-inline-end: min(0px, (100cqw - var(--row)) / 4) }
+}
 .bdb-line .bdb-card:has([data-link]):not(:disabled) { translate: none; transition: none }
 .bdb-effects[data-dim] { opacity: 0.3 }
 /* The link keeps one height across a row of cards, whatever each of them shows.
@@ -110,7 +146,7 @@
   clip-path: polygon(0 0, 28% 0, 60% 50%, 28% 100%, 0 100%, 32% 50%, 0 0, 40% 0, 70% 0, 100% 50%, 70% 100%, 40% 100%, 72% 50%, 40% 0);
 }
 /* After a drop the card keeps its own icons, and the line starts from them instead. */
-[data-link="start"]:has(.bdb-status-icon) .bdb-trail::before { display: none }
+[data-link="start"]:has(.bdb-status-icon, .bdb-helper) .bdb-trail::before { display: none }
 .bdb-effects__extra {
   background: var(--ink);
   color: var(--tint);

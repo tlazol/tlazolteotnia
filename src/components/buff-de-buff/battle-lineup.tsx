@@ -1,10 +1,11 @@
 import { memo, type RefObject, useMemo } from 'react'
+import { moveNote } from '#/lib/buff-de-buff/helpers'
 import type { Stage } from '#/lib/buff-de-buff/stages'
 import { type ActionCard, type LineupCard, phoneLineup } from '#/lib/buff-de-buff/timeline'
 import type { Panel } from './battle'
 import { Icon } from './icon'
 import { LineupCards } from './lineup-cards'
-import { Sprite } from './sprite'
+import { Sprite, UnitFace } from './sprite'
 import type { LineupModel } from './use-battle'
 import { type Drag, useLineupEdit } from './use-lineup-edit'
 
@@ -77,6 +78,7 @@ export function BattleLineup({
           undo={undo}
           showRound={showRound}
           setPanel={setPanel}
+          placed={selected ? undefined : placed}
         />
         <LineupCards
           compactFrom={grid.compactFrom}
@@ -125,11 +127,9 @@ const LineupTools = memo(function LineupTools({
   wipe,
   undo,
   showRound,
-  setPanel
-}: Omit<
-  LineupProps,
-  'lineRef' | 'selected' | 'placed' | 'place' | 'fight' | 'lost' | 'held' | 'ready'
-> & {
+  setPanel,
+  placed
+}: Omit<LineupProps, 'lineRef' | 'selected' | 'place' | 'fight' | 'lost' | 'held' | 'ready'> & {
   picking: boolean
 }) {
   const { order, phase, round } = model
@@ -169,6 +169,7 @@ const LineupTools = memo(function LineupTools({
         {!order.length && (
           <p className="bdb-linebar__empty">「編成」か「＋」で味方を追加してください。</p>
         )}
+        <MovedNote cards={model.cards} placed={placed} />
       </div>
       <div className="bdb-commands">
         {phase !== 'play' && (
@@ -222,6 +223,30 @@ const LineupTools = memo(function LineupTools({
     </>
   )
 })
+
+/** Says in words what the ally just moved does from the new place. */
+function MovedNote({ cards, placed }: { cards: LineupCard[]; placed?: string }) {
+  const party = cards.filter((card) => card.kind === 'ally')
+  const card = party.find(({ unit }) => unit.id === placed)
+  const note =
+    card?.effects &&
+    moveNote(
+      card.unit,
+      card.effects,
+      party.map(({ unit }) => unit)
+    )
+  // The empty element stays, so that a screen reader hears the next text.
+  return (
+    <p className="bdb-moved" role="status">
+      {note && (
+        <span key={note.map(({ text }) => text).join('')}>
+          <UnitFace id={card.unit.id} />
+          <span>{note.map(({ text, strong }) => (strong ? <b key={text}>{text}</b> : text))}</span>
+        </span>
+      )}
+    </p>
+  )
+}
 
 function lineupGrid(cards: LineupCard[]) {
   const size = cards.length

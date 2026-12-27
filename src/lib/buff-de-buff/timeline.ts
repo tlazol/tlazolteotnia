@@ -4,10 +4,12 @@ import {
   previewEffects,
   type Result,
   type StatusAmounts,
+  type Team,
   type TurnLog,
   US
 } from './engine.ts'
 import { type FoeTiming, type FoeTurn, foeTurns } from './foe-turns.ts'
+import { type Helper, helpersOf } from './helpers.ts'
 import { type CardEffects, lineupEffects, position } from './lineup-effects.ts'
 import { statuses } from './statuses.ts'
 import { getUnit, type Unit } from './units.ts'
@@ -22,6 +24,7 @@ export type AllyCard = Planned & {
   slot: number
   unit: Unit
   effects?: CardEffects
+  helpers: Helper[]
   /** Direct hits across all rounds. Status damage belongs to a turn, not to this unit. */
   damage: number
   turnDamage?: string
@@ -32,6 +35,7 @@ export type FoeCard = Planned & {
   at: FoeTiming
   move: FoeTurn
   effects: CardEffects
+  helpers: Helper[]
   partyEffects?: StatusAmounts
 }
 export type ActionCard = AllyCard | FoeCard
@@ -84,17 +88,30 @@ export function battleTimeline(
     return detail
   })
 
+  // The enemy moves after the ally of the same turn. Its final strike gives nothing.
+  function helpers(actor: Team, card?: CardEffects) {
+    if (!card) return []
+    return helpersOf(card, actor, (index) => {
+      const turn = Math.floor(index / 2)
+      return index % 2 === US
+        ? units[turn % units.length]
+        : battle.forms[log[turn].effects[FOE]?.form ?? 0]
+    })
+  }
+
   function enemy(at: FoeTiming): FoeCard | undefined {
     const move = moves.get(at)
     if (!move) return
     const turn = at === 'final' ? log.length : at
+    const card = effects[position(turn, at === 'final' ? 'final' : FOE)]
     return {
       kind: 'foe',
       turn,
       at,
       move,
       planned: !acted?.has(at),
-      effects: effects[position(turn, at === 'final' ? 'final' : FOE)],
+      effects: card,
+      helpers: helpers(FOE, card),
       partyEffects: at === 'final' ? undefined : log[turn - 1]?.effects[FOE]?.used[US]
     }
   }
@@ -103,6 +120,7 @@ export function battleTimeline(
   const rounds = Array.from({ length: battle.rounds }, (_, round) =>
     units.map((unit, slot): Turn => {
       const turn = round * units.length + slot + 1
+      const card = effects[position(turn, US)]
       return {
         ally: {
           kind: 'ally',
@@ -110,7 +128,8 @@ export function battleTimeline(
           unit,
           slot,
           planned: !result || turn > result.turns,
-          effects: effects[position(turn, US)],
+          effects: card,
+          helpers: helpers(US, card),
           damage: damage[slot],
           turnDamage: breakdown?.[turn - 1]
         },

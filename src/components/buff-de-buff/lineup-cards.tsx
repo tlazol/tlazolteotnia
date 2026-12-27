@@ -106,12 +106,15 @@ export const LineupCards = memo(function LineupCards({
   )
 })
 
-function allyLabel({ turn, unit, effects, damage, turnDamage }: AllyCard, restarted: boolean) {
+function allyLabel(
+  { turn, unit, effects, helpers, damage, turnDamage }: AllyCard,
+  restarted: boolean
+) {
   const skill = skillText(unit.ops, effects)
   const when = restarted ? '前回、' : ''
   const total = damage ? `。${when}直接攻撃で敵に合計${damage}ダメージ` : ''
   const detail = turnDamage ? `。${when}このターンの内訳は${turnDamage}` : ''
-  return `${turn}番目 ${actionName(unit)}。${skill}${effectsText(effects)}${total}${detail}`
+  return `${turn}番目 ${actionName(unit)}。${skill}${effectsText(effects, helpers)}${total}${detail}`
 }
 
 type ButtonProps = Controls & {
@@ -149,7 +152,7 @@ const ActionButton = memo(function ActionButton({
   }
 
   if (card.kind === 'foe') {
-    const { at, move, effects } = card
+    const { at, move, effects, helpers } = card
     const label = `${move.form.name}「${actionName(move.act)}」。${foeSkill(move)}`
     const timing = card.planned ? '行動予定' : '行動'
     return (
@@ -159,11 +162,11 @@ const ActionButton = memo(function ActionButton({
         data-foe-at={at}
         {...common}
         data-blocked={move.blocked}
-        aria-label={`敵の${timing}　${foeTiming(at)}、${label}${effectsText(effects)}`}
+        aria-label={`敵の${timing}　${foeTiming(at)}、${label}${effectsText(effects, helpers)}`}
         title={label}
         onClick={() => setPanel(expanded ? null : { kind: 'enemy', at })}
       >
-        <CardContents card={effects} trace={trace} ops={move.act.ops}>
+        <CardContents card={effects} helpers={helpers} trace={trace} ops={move.act.ops}>
           <FoeFace art={move.form.art} />
           <span
             className="bdb-card__name"
@@ -176,7 +179,7 @@ const ActionButton = memo(function ActionButton({
     )
   }
 
-  const { unit, turn, damage, slot, effects } = card
+  const { unit, turn, damage, slot, effects, helpers } = card
   return (
     <button
       type="button"
@@ -186,7 +189,12 @@ const ActionButton = memo(function ActionButton({
       aria-label={allyLabel(card, phase === 'plan')}
       {...controls(slot)}
     >
-      <CardContents card={effects} trace={trace} ops={damage ? undefined : unit.ops}>
+      <CardContents
+        card={effects}
+        helpers={helpers}
+        trace={trace}
+        ops={damage ? undefined : unit.ops}
+      >
         <span className="bdb-card__number">{turn}</span>
         <Sprite id={unit.id} />
         <span className="bdb-card__name" data-long={unit.name.length > 4 || undefined}>
