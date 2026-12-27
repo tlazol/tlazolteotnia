@@ -259,6 +259,21 @@ describe('buff-de-buff scene actors', () => {
     stage.dispose()
   })
 
+  it('takes the shadow away with a beaten enemy and brings it back for a rematch', async () => {
+    const { stage } = createStage()
+    await stage.setFoe('bat')
+    const foe = stage.foe
+    if (!foe) throw new Error('Expected the foe to arrive')
+    foe.melt = 1
+    expect(foe.shadow.material.opacity).toBe(0)
+    await stage.setFoe('bat')
+    expect(foe.shadow.material.opacity).toBe(1)
+    foe.melt = 1
+    stage.reset()
+    expect(foe.shadow.material.opacity).toBe(1)
+    stage.dispose()
+  })
+
   it('retries a failed preload and ignores images decoded after unmount', async () => {
     const { stage, decode } = createStage()
     decode.mockRejectedValueOnce(new Error('Offline'))
