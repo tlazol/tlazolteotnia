@@ -1,4 +1,4 @@
-import { memo, type ReactNode, type RefObject, useMemo } from 'react'
+import { memo, type RefObject, useMemo } from 'react'
 import { moveNote } from '#/lib/buff-de-buff/helpers'
 import type { Stage } from '#/lib/buff-de-buff/stages'
 import { type ActionCard, type LineupCard, phoneLineup } from '#/lib/buff-de-buff/timeline'
@@ -178,21 +178,16 @@ const LineupTools = memo(function LineupTools({
             ))}
           </div>
         )}
-        {phase !== 'play' && model.cards.some((card) => card.kind === 'ally' && card.damage) && (
-          <span className="bdb-damage-key">
-            {past.length > 0 && phase === 'plan'
-              ? 'ここまでの直接攻撃'
-              : `${phase === 'plan' ? '前回の' : ''}直接攻撃${rounds > 1 ? '（全周）' : ''}`}
-          </span>
-        )}
+        {(phase === 'done' || (phase === 'plan' && !past.length)) &&
+          model.cards.some((card) => card.kind === 'ally' && card.damage) && (
+            <span className="bdb-damage-key">
+              {phase === 'plan' && '前回の'}直接攻撃{rounds > 1 && '（全周）'}
+            </span>
+          )}
         {!order.length && (
           <p className="bdb-linebar__empty">「編成」か「＋」で味方を追加してください。</p>
         )}
-        <MovedNote cards={model.cards} placed={placed}>
-          {phase === 'plan' && past.length > 0 && atStart && (
-            <span>ここで{picking && '編成と'}行動順を変えられる</span>
-          )}
-        </MovedNote>
+        <MovedNote cards={model.cards} placed={placed} />
       </div>
       <div className="bdb-commands">
         {phase !== 'play' && (
@@ -252,17 +247,8 @@ const LineupTools = memo(function LineupTools({
   )
 })
 
-/** Says in words what the ally just moved does from the new place. Until then, whatever else
- * there is to say. */
-function MovedNote({
-  cards,
-  placed,
-  children
-}: {
-  cards: LineupCard[]
-  placed?: string
-  children: ReactNode
-}) {
+/** Says in words what the ally just moved does from the new place. */
+function MovedNote({ cards, placed }: { cards: LineupCard[]; placed?: string }) {
   const party = cards.filter((card) => card.kind === 'ally')
   const card = party.find(({ unit }) => unit.id === placed)
   const note =
@@ -275,13 +261,11 @@ function MovedNote({
   // The empty element stays, so that a screen reader hears the next text.
   return (
     <p className="bdb-moved" role="status">
-      {note ? (
+      {note && (
         <span key={note.map(({ text }) => text).join('')}>
           <UnitFace id={card.unit.id} />
           <span>{note.map(({ text, strong }) => (strong ? <b key={text}>{text}</b> : text))}</span>
         </span>
-      ) : (
-        children
       )}
     </p>
   )
