@@ -154,9 +154,12 @@ const LineupTools = memo(function LineupTools({
                 type="button"
                 disabled={phase === 'play'}
                 aria-pressed={round === i}
+                aria-label={`${i + 1}周目`}
                 onClick={() => showRound(i)}
               >
-                <b>{i + 1}</b>周目
+                {/* Many rounds leave room for one label. */}
+                <b>{i + 1}</b>
+                {(stage.battle.rounds < 3 || round === i) && '周目'}
               </button>
             ))}
           </div>

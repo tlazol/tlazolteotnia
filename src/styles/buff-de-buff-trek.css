@@ -1,4 +1,4 @@
-/* 遠征. The next enemy stands on the right, where the stages show theirs, and the choice lies on
+/* 出撃. The next enemy stands on the right, where the stages show theirs, and the choice lies on
    the left. Held upright, the enemy looks over the list instead. */
 .bdb-lights {
   display: inline-flex;
@@ -9,6 +9,19 @@
 }
 .bdb-lights .bdb-icon { width: 1.8rem; height: 1.8rem; color: #ffc06a }
 .bdb-lights b { font: 2.2rem/1 var(--number) }
+.bdb-health {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2rem;
+  padding: 0 0.4rem;
+  font: 1.3rem/1 var(--number);
+  text-shadow: var(--shade);
+}
+.bdb-health .bdb-icon { align-self: center; width: 1.5rem; height: 1.5rem; color: var(--corona) }
+.bdb-health b { font: 2.2rem/1 var(--number) }
+.bdb-result__score > .bdb-health { font-size: 2rem }
+.bdb-result__score > .bdb-health b { font-size: 3.6rem }
+.bdb-result__score > .bdb-health .bdb-icon { width: 2.2rem; height: 2.2rem }
 .bdb-result__lights {
   display: flex;
   align-items: center;
@@ -18,6 +31,7 @@
   font-weight: 700;
 }
 .bdb-result__lights .bdb-icon { color: #ffc06a }
+.bdb-result__lights + .bdb-result__lights { margin-top: 0.8rem }
 
 .bdb-trek { overflow: clip }
 .bdb-trek > .bdb-scenery { filter: brightness(0.5) saturate(0.85) }
@@ -49,6 +63,7 @@
   font: clamp(5.2rem, 15cqh, 15rem)/1.1 var(--display);
   white-space: nowrap;
 }
+.bdb-trek__gate h1 small { font: 700 0.3em/1 "Noto Sans JP", sans-serif }
 .bdb-trek__gate > :is(p, ul:not(.bdb-trek__party)) {
   font: clamp(1.5rem, 2.7cqh, 2.4rem)/1.8 var(--display);
   text-wrap: pretty;

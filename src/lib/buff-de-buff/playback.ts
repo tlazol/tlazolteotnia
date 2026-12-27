@@ -6,7 +6,11 @@ export type Frame = { hud: Hud; turn: number; actor: 'ally' | 'foe' | 'final' }
 
 export function opening(battle: Battle): Hud {
   const [form] = battle.forms
-  return { hp: [battle.hp, form.hp], statuses: [{ ...battle.start }, { ...form.start }], form: 0 }
+  return {
+    hp: [battle.hp - (battle.hurt ?? 0), form.hp],
+    statuses: [{ ...battle.start }, { ...form.start }],
+    form: 0
+  }
 }
 
 function acting(actor: Frame['actor'], event: BattleEvent): Frame['actor'] {

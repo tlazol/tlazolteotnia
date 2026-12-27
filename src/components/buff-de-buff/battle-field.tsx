@@ -40,6 +40,16 @@ export function Lights({ count }: { count: number }) {
   )
 }
 
+/** What the party has left for the battles ahead. */
+export function Health({ hp, max }: { hp: number; max: number }) {
+  return (
+    <span className="bdb-health" role="img" aria-label={`味方のHP ${max}のうち${hp}`}>
+      <Icon name="heart" />
+      <b>{hp}</b>/{max}
+    </span>
+  )
+}
+
 export function BattleBar({
   stage,
   save,
@@ -53,7 +63,7 @@ export function BattleBar({
       <button
         type="button"
         className="bdb-tool bdb-back"
-        aria-label={lights === undefined ? '面を選ぶ' : '遠征を中断'}
+        aria-label={lights === undefined ? '面を選ぶ' : '出撃を中断'}
         onClick={leave}
       >
         <Icon name="back" />

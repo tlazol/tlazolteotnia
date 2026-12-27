@@ -3,6 +3,7 @@ import { defeatCause } from '#/lib/buff-de-buff/defeat'
 import type { Result } from '#/lib/buff-de-buff/engine'
 import { encodeLine, stageProgress } from '#/lib/buff-de-buff/save'
 import { type Stage, stages } from '#/lib/buff-de-buff/stages'
+import { Health } from './battle-field'
 import { Icon } from './icon'
 import type { BattleProps } from './use-battle'
 import { Modal, Window } from './windows'
@@ -98,13 +99,15 @@ export function Victory({
   )
 }
 
-/** On a 遠征 only the way on matters: there is no best to beat and no line to share. */
+/** On a 出撃 only the way on matters: there is no best to beat and no line to share. */
 export function TrekVictory({
-  turns,
+  result: { turns, hp },
+  maxHp,
   close,
   next
 }: {
-  turns: number
+  result: Result
+  maxHp: number
   close: () => void
   next: () => void
 }) {
@@ -115,6 +118,7 @@ export function TrekVictory({
         <p className="bdb-result__turns">
           <b>{turns}</b>ターン
         </p>
+        <Health hp={hp} max={maxHp} />
       </div>
       <button type="button" className="bdb-button bdb-go" onClick={next}>
         進む
@@ -168,7 +172,13 @@ export function Defeat({
               ? '最後の灯が消えた'
               : lights
                 ? `灯が1つ消えた。残り${lights}つ`
-                : '灯が消えた。次に負けると遠征は終わる'}
+                : '灯が消えた。次に負けると終わり'}
+          </p>
+        )}
+        {lights !== undefined && lights >= 0 && (
+          <p className="bdb-result__lights">
+            <Icon name="heart" />
+            HPは全回復した
           </p>
         )}
       </div>

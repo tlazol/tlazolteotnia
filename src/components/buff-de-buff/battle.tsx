@@ -233,7 +233,12 @@ export function BattleScreen(props: BattleProps) {
       {panel?.kind === 'result' &&
         state.phase === 'done' &&
         (state.result.won && trek ? (
-          <TrekVictory turns={state.result.turns} close={close} next={trek.next} />
+          <TrekVictory
+            result={state.result}
+            maxHp={stage.battle.hp}
+            close={close}
+            next={trek.next}
+          />
         ) : state.result.won ? (
           <Victory
             stage={stage}

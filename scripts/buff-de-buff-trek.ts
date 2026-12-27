@@ -1,6 +1,6 @@
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
-import type { Battle } from '../src/lib/buff-de-buff/engine.ts'
+import { type Battle, type Skill, simulate } from '../src/lib/buff-de-buff/engine.ts'
 import {
   BATTLES,
   borrowedFoe,
@@ -15,10 +15,10 @@ import {
   trekStage,
   trekStep
 } from '../src/lib/buff-de-buff/trek.ts'
-import { randomFrom, score, shuffled, skills } from './buff-de-buff-lab.ts'
+import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
 // npm run buff-de-buff:trek -- [--fit]
-// Play whole runs of 遠征 with three imaginary players and report how far each gets.
+// Play whole runs of 出撃 with three imaginary players and report how far each gets.
 // --fit prints the HP that beats the middle player as often as planned, to paste into trek.ts.
 
 /** `looks` is how many orders someone weighs before pressing Fight. It is a stand-in for thought:
@@ -29,31 +29,32 @@ const players = [
   { name: 'じっくり', looks: 60, drafts: 12 }
 ]
 type Player = (typeof players)[number]
-/** How often the middle player should win at the first try, from the first battle to the last. */
-const firstTry = (battle: number) => 0.9 - (0.55 * battle) / (BATTLES - 1)
+/** How often the middle player should win with this much HP left, from the first battle to the last. */
+const SPARED = 0.6
+const firstTry = (battle: number) => 0.78 - (0.55 * battle) / (BATTLES - 1)
 
-const dummy: Battle = {
-  hp: 60,
-  rounds: 1,
-  forms: [{ name: '的', art: 'slime', hp: 100_000, acts: [] }]
-}
-
-function draft(trek: Trek, { drafts }: Player, random: () => number) {
-  const offers = recruits(trek)
-  let pick = offers[Math.floor(random() * offers.length)]
-  let top = 0
-  for (const id of drafts ? offers : []) {
-    const party = [...trek.party, id]
-    for (let i = 0; i < drafts; i++) {
-      const line = shuffled(party, Math.min(10, party.length), random)
-      const value = score(dummy, skills(line))
-      if (value > top) {
-        top = value
-        pick = id
-      }
+/** The best of some orders: a win with the most HP left, or else the most harm done. */
+function attempt(battle: Battle, party: string[], looks: number, random: () => number) {
+  let best = simulate(battle, [])
+  let top = -1
+  for (let i = 0; i < looks; i++) {
+    const result = simulate(battle, skills(shuffled(party, Math.min(10, party.length), random)))
+    const value = result.won ? 1 + result.hp : result.progress
+    if (value > top) {
+      top = value
+      best = result
     }
   }
-  return recruit(trek, pick)
+  return { result: best, value: top }
+}
+
+/** Picks whoever does best against the enemy ahead. */
+function draft(trek: Trek, { drafts }: Player, random: () => number) {
+  const offers = recruits(trek)
+  if (!drafts) return recruit(trek, offers[Math.floor(random() * offers.length)])
+  const { battle } = trekStage(trek)
+  const values = offers.map((id) => attempt(battle, [...trek.party, id], drafts, random).value)
+  return recruit(trek, offers[values.indexOf(Math.max(...values))])
 }
 
 function prepare(start: Trek, player: Player, random: () => number) {
@@ -73,16 +74,14 @@ function play(seed: number, player: Player) {
   for (;;) {
     trek = prepare(trek, player, random)
     if (trekStep(trek) !== 'fight') return { won: trek.won, losses }
-    const { battle, pool, pick } = trekStage(trek)
-    let victory = false
-    for (let i = 0; i < player.looks && !victory; i++)
-      victory = score(battle, skills(shuffled(pool, pick, random))) > 1
-    if (!victory) losses[trek.won]++
-    trek = settle(trek, victory)
+    const { result } = attempt(trekStage(trek).battle, trek.party, player.looks, random)
+    if (!result.won) losses[trek.won]++
+    trek = settle(trek, result)
   }
 }
 
-/** The most HP a player could still have beaten, by enemy, in the first and last battle it is in. */
+/** The most HP a player could still have beaten without losing much, by enemy, in the first and
+ * the last battle it is in. */
 function limits(seed: number, player: Player) {
   const random = randomFrom(seed ^ 0x5bd1e995)
   const found: Record<string, number[]> = {}
@@ -95,14 +94,18 @@ function limits(seed: number, player: Player) {
       if (at !== from && at !== to) continue
       for (const id of Object.keys(foes)) {
         let low = 0
-        for (let step = 256; step >= 4; step /= 2) {
+        for (let step = 512; step >= 4; step /= 2) {
           const { forms } = borrowedFoe(id, at, low + step)
-          if (lines.some((line) => score({ ...battle, forms }, line) > 1)) low += step
+          const spared = (line: Skill[]) => {
+            const { won, hp } = simulate({ ...battle, forms }, line)
+            return won && hp >= SPARED * battle.hp
+          }
+          if (lines.some(spared)) low += step
         }
         found[id] = [...(found[id] ?? []), low]
       }
     }
-    trek = settle(trek, true)
+    trek = settle(trek, { won: true, hp: battle.hp })
   }
   return found
 }

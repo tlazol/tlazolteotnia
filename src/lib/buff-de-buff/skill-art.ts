@@ -331,6 +331,7 @@ export const foeSkills: Record<string, SkillArt> = {
   吸い上げ: ['gather', 'leaf', 'heal'],
   万象: ['halo', 'crown', 'dark'],
   終焉: ['gather', 'skull', 'foe'],
+  重い一撃: ['crash', 'skull', 'foe'],
   とどめの一撃: ['cleave', 'skull', 'foe']
 }
 
