@@ -1,0 +1,94 @@
+/* Full-screen battle effects. The scene drives every transform, so they follow the battle
+   speed and stop on a skip. The sheets share the battle screen's own stacking order. */
+.bdb-fx { display: contents }
+.bdb-gloom, .bdb-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Above the scenery, below the island. */
+.bdb-gloom {
+  z-index: -2;
+  background: #040717;
+  opacity: 0;
+}
+/* Above the cards and the sky, below the gauges and numbers. */
+.bdb-burst {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  mix-blend-mode: plus-lighter;
+}
+.bdb-battle[data-phase="play"] { will-change: transform }
+.bdb-show {
+  position: absolute;
+  grid-area: field;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Opposite the band of whoever strikes. */
+.bdb-tally {
+  position: absolute;
+  right: var(--gutter);
+  top: 6cqh;
+  display: grid;
+  justify-items: end;
+  color: var(--bone);
+  font-family: var(--number);
+  line-height: 0.86;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.12em var(--ink);
+}
+.bdb-tally__count {
+  font-size: clamp(5.6rem, min(15.5cqh, 8.6cqw), 15rem);
+  transform-origin: 70% 60%;
+}
+.bdb-tally__count::after {
+  content: "HIT";
+  margin-left: 0.1em;
+  font-size: 0.4em;
+}
+.bdb-tally__total { font-size: clamp(2.2rem, min(4.8cqh, 2.7cqw), 4.6rem); margin-top: 0.16em }
+.bdb-tally__total::before { content: "合計"; margin-right: 0.4em; font: 700 0.5em/1 "Noto Sans JP", sans-serif; vertical-align: 0.2em }
+.bdb-tally[data-rank="1"] .bdb-tally__count { color: #ffe08a }
+.bdb-tally[data-rank="2"] .bdb-tally__count { color: #ffb13d }
+.bdb-tally[data-rank="3"] .bdb-tally__count { color: #ff7f3f }
+.bdb-tally[data-rank="4"] .bdb-tally__count { color: #ff5a35 }
+@media (max-aspect-ratio: 1/1) {
+  .bdb-tally { left: var(--gutter); right: auto; top: calc(3cqh - var(--rise)); justify-items: start }
+  .bdb-tally__count { font-size: clamp(4.8rem, 8.6cqh, 10rem) }
+  .bdb-tally__total { font-size: clamp(2rem, 3cqh, 3.6rem) }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .bdb-tally { top: 1rem }
+}
+
+.bdb-pop.is-damage { gap: 0 }
+.bdb-pop.is-damage .bdb-status-icon { margin-right: 0.6rem }
+.bdb-pop.is-damage b { display: inline-block }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bdb-tally[data-rank="4"] .bdb-tally__count,
+  .bdb-pop.is-damage.is-huge:not(.is-ours) b {
+    animation: bdb-embers 1.2s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * -0.1s);
+  }
+  @keyframes bdb-embers {
+    0%, 100% { color: #fff3ca }
+    30%, 70% { color: #ffbf5d }
+    50% { color: #ff8263 }
+  }
+  /* The card whose turn it is comes forward. */
+  .bdb-line .bdb-card[data-state="acting"] {
+    z-index: 1;
+    animation: bdb-card-up 0.34s ease-out;
+  }
+  @keyframes bdb-card-up {
+    0% { filter: brightness(1.9) }
+    35% { scale: 1.17 }
+    70% { scale: 0.97 }
+  }
+}

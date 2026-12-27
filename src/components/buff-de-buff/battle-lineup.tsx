@@ -1,0 +1,264 @@
+import { memo, type RefObject, useMemo } from 'react'
+import type { Stage } from '#/lib/buff-de-buff/stages'
+import { type ActionCard, type LineupCard, phoneLineup } from '#/lib/buff-de-buff/timeline'
+import type { Panel } from './battle'
+import { Icon } from './icon'
+import { LineupCards } from './lineup-cards'
+import { Sprite } from './sprite'
+import type { LineupModel } from './use-battle'
+import { type Drag, useLineupEdit } from './use-lineup-edit'
+
+type LineupProps = {
+  lineRef: RefObject<HTMLOListElement | null>
+  selected?: ActionCard
+  placed?: string
+  place: (id?: string) => void
+  change: (next: string[]) => void
+  /** Replaces the whole order at once, and keeps the old one as `undo`. */
+  wipe: (next: string[]) => void
+  undo?: string[]
+  showRound: (next: number) => void
+  setPanel: (panel: Panel) => void
+  stage: Stage
+  model: LineupModel
+  /** Starts the fight, or after a defeat sets the stage again. */
+  fight: () => void
+  lost: boolean
+  held: boolean
+  ready: boolean
+}
+
+export function BattleLineup({
+  stage,
+  model,
+  selected,
+  placed,
+  place,
+  lineRef,
+  change,
+  wipe,
+  undo,
+  showRound,
+  setPanel,
+  fight,
+  lost,
+  held,
+  ready
+}: LineupProps) {
+  const { order, phase, mode, cards, active, skip } = model
+  const picking = stage.pool.length > stage.pick
+  const loading = mode === 'loading'
+  const grid = useMemo(() => lineupGrid(cards), [cards])
+  const { drag, controls } = useLineupEdit({
+    lineRef,
+    order,
+    picking,
+    playing: phase === 'play',
+    selected: selected?.kind === 'ally' ? selected.unit.id : undefined,
+    inspect: setPanel,
+    change,
+    place
+  })
+  const target = drag?.drop?.kind === 'remove' ? null : drag?.drop
+  return (
+    <>
+      <section
+        className="bdb-lineup"
+        aria-label="編成と戦闘"
+        style={grid.style}
+        data-dense={grid.dense || undefined}
+      >
+        <LineupTools
+          stage={stage}
+          model={model}
+          picking={picking}
+          change={change}
+          wipe={wipe}
+          undo={undo}
+          showRound={showRound}
+          setPanel={setPanel}
+        />
+        <LineupCards
+          compactFrom={grid.compactFrom}
+          dragging={drag?.id}
+          targetSlot={target?.index}
+          targetKind={target?.kind}
+          controls={controls}
+          lineRef={lineRef}
+          cards={cards}
+          selected={selected}
+          placed={placed}
+          active={active}
+          phase={phase}
+          setPanel={setPanel}
+        />
+        {phase === 'play' ? (
+          <button type="button" className="bdb-button is-quiet bdb-go" onClick={skip}>
+            <Icon name="skip" /> <span>結果へ</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="bdb-button bdb-go"
+            onClick={fight}
+            disabled={loading || !order.length}
+            // Still answers a tap, so that the tutorial can say what to do first.
+            aria-disabled={held || undefined}
+            data-ready={ready || undefined}
+          >
+            {lost ? 'やり直す' : phase === 'done' ? '再戦' : '戦う'}
+          </button>
+        )}
+      </section>
+      {/* The floating sprite must sit above the inspector, outside the isolated card grid. */}
+      {drag && <DragPreview drag={drag} />}
+    </>
+  )
+}
+
+// Dragging only changes the floating sprite and the drop indicator.
+const LineupTools = memo(function LineupTools({
+  stage,
+  model,
+  picking,
+  change,
+  wipe,
+  undo,
+  showRound,
+  setPanel
+}: Omit<
+  LineupProps,
+  'lineRef' | 'selected' | 'placed' | 'place' | 'fight' | 'lost' | 'held' | 'ready'
+> & {
+  picking: boolean
+}) {
+  const { order, phase, round } = model
+  const atStart =
+    order.length === stage.first.length && order.every((id, i) => id === stage.first[i])
+  // The way back takes the place of a button that has nothing left to do.
+  const back = atStart ? undo : undefined
+  return (
+    <>
+      <div className="bdb-linebar">
+        <h2>行動順</h2>
+        {picking && (
+          <span className="bdb-linebar__count">
+            <b>{order.length}</b>/{stage.pick}人
+          </span>
+        )}
+        {stage.battle.rounds > 1 && (
+          <div className="bdb-rounds">
+            {Array.from({ length: stage.battle.rounds }, (_, i) => (
+              <button
+                key={i}
+                type="button"
+                disabled={phase === 'play'}
+                aria-pressed={round === i}
+                onClick={() => showRound(i)}
+              >
+                <b>{i + 1}</b>周目
+              </button>
+            ))}
+          </div>
+        )}
+        {model.cards.some((card) => card.kind === 'ally' && card.damage) && (
+          <span className="bdb-damage-key">
+            {phase === 'plan' && '前回の'}直接攻撃{stage.battle.rounds > 1 && '（全周）'}
+          </span>
+        )}
+        {!order.length && (
+          <p className="bdb-linebar__empty">「編成」か「＋」で味方を追加してください。</p>
+        )}
+      </div>
+      <div className="bdb-commands">
+        {phase !== 'play' && (
+          <>
+            {phase === 'done' && (
+              <button
+                type="button"
+                className="bdb-tool"
+                onClick={() => setPanel({ kind: 'result' })}
+              >
+                <Icon name="record" /> 結果
+              </button>
+            )}
+            <button
+              type="button"
+              className="bdb-tool"
+              disabled={atStart && !back}
+              aria-label={back ? '行動順を元に戻す' : '初期配置に戻す'}
+              onClick={() => (back ? change(back) : wipe(stage.first))}
+            >
+              <Icon name={back ? 'undo' : 'reset'} /> {back ? '元に戻す' : '初期配置'}
+            </button>
+            <button
+              type="button"
+              className="bdb-tool"
+              disabled={!order.length}
+              aria-label="戦闘の流れ"
+              onClick={() => setPanel({ kind: 'flow' })}
+            >
+              <Icon name="flow" /> 流れ
+            </button>
+            {picking && (
+              <button
+                type="button"
+                className="bdb-tool bdb-reserves"
+                onClick={() => setPanel({ kind: 'roster' })}
+              >
+                <Icon name="party" /> 編成
+              </button>
+            )}
+            <button
+              type="button"
+              className="bdb-tool bdb-hint"
+              onClick={() => setPanel({ kind: 'hint' })}
+            >
+              <Icon name="hint" /> ヒント
+            </button>
+          </>
+        )}
+      </div>
+    </>
+  )
+})
+
+function lineupGrid(cards: LineupCard[]) {
+  const size = cards.length
+  const wide = size > 12 ? 2 : 1
+  const middle = Math.ceil(size / 9)
+  const phone = phoneLineup(cards)
+  return {
+    dense: phone.rows >= 4,
+    compactFrom: phone.fullRows * phone.columns,
+    style: {
+      '--wide': Math.ceil(size / wide),
+      '--wide-rows': wide,
+      '--middle': Math.ceil(size / middle),
+      '--middle-rows': middle,
+      '--narrow': phone.columns,
+      '--narrow-rows': phone.rows,
+      '--full-rows': phone.fullRows
+    } as React.CSSProperties
+  }
+}
+
+function DragPreview({ drag }: { drag: Drag }) {
+  const removing = drag.drop?.kind === 'remove'
+  return (
+    <>
+      {removing && <div className="bdb-removal" aria-hidden="true" />}
+      <div
+        className="bdb-ghost"
+        style={{
+          left: `clamp(4.8rem, ${drag.x}px, 100% - 4.8rem)`,
+          top: `max(15rem, ${drag.y}px)`
+        }}
+        aria-hidden="true"
+      >
+        <Sprite id={drag.id} />
+        {removing && <b>外す</b>}
+      </div>
+    </>
+  )
+}

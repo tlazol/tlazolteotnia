@@ -31,7 +31,7 @@ describe('sitemap', () => {
       '/privacy',
       '/en/about',
       '/en/privacy',
-      '/app/ichiretsu'
+      '/app/buff-de-buff'
     ]) {
       expect(xml).toContain(`<loc>https://0rga.org${path}</loc>`)
     }

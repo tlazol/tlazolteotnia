@@ -1,14 +1,14 @@
-import { ichiretsuPath } from '#/lib/ichiretsu/page'
+import { buffDeBuffPath } from '#/lib/buff-de-buff/page'
 
 /**
  * The game has icons of its own. A child route can only add to the links of the root, so
  * the root picks them by route.
  */
 export function getIconLinks(routeId: string | undefined) {
-  if (routeId === ichiretsuPath) {
+  if (routeId === buffDeBuffPath) {
     return [
-      { rel: 'icon', href: '/images/ichiretsu/favicon.ico', sizes: '16x16 32x32 48x48' },
-      { rel: 'apple-touch-icon', href: '/images/ichiretsu/apple-touch-icon.png' }
+      { rel: 'icon', href: '/images/buff-de-buff/favicon.ico', sizes: '16x16 32x32 48x48' },
+      { rel: 'apple-touch-icon', href: '/images/buff-de-buff/apple-touch-icon.png' }
     ]
   }
   return [

@@ -1,0 +1,908 @@
+/* Whatever opens over a screen covers all of it: a band of black for a few lines of text, or
+   a sheet with the enemy, the party or the record on it. */
+.bdb dialog {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+.bdb :is(.bdb-window, .bdb-sheet, .bdb-result) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  overflow: clip;
+  isolation: isolate;
+}
+.bdb dialog::backdrop { background: none }
+
+/* Band */
+.bdb .bdb-window { background: #08070bbf }
+.bdb-band {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  background: #0e0c13;
+  border-block: 0.3rem solid var(--corona);
+}
+.bdb-band > h2 {
+  /* Fit the title, including letter spacing and padding, beside the close button. */
+  --room: calc(100cqw - 2 * var(--gutter) - 4.6rem);
+  --fit: calc(var(--room) / (var(--length) * 1.06 + 1.8));
+  position: absolute;
+  bottom: calc(100% - 0.72em);
+  left: calc(var(--gutter) + 0.6rem);
+  z-index: 1;
+  padding: 0.12em 0.9em 0.2em;
+  font: min(var(--fit), clamp(2rem, 3.8cqh, 3.2rem))/1.2 var(--display);
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.bdb-band > h2::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--corona);
+}
+/* The fading mask lifts scrolling text into a layer of its own, which would swallow the taps. */
+.bdb .bdb-close { position: absolute; z-index: 1 }
+.bdb-close .bdb-icon { width: 1.8rem; height: 1.8rem }
+.bdb-band .bdb-close { top: 0.6rem; right: calc(var(--gutter) - 1.4rem) }
+.bdb-band__body {
+  max-height: 74cqh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  width: min(100%, 86rem);
+  margin: 0 auto;
+  padding: clamp(4rem, 7cqh, 6.6rem) calc(var(--gutter) + 2.6rem) clamp(2.8rem, 5.5cqh, 5.4rem) var(--gutter);
+}
+.bdb-band__body > p {
+  font: clamp(1.7rem, 2.9cqh, 2.4rem)/1.9 var(--display);
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+.bdb .bdb-share {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 1.8rem;
+  padding: 1.2rem 1.4rem;
+  border: 0;
+  background: var(--bone);
+  color: var(--ink);
+  font-size: 1.6rem;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.bdb-glossary { display: grid; gap: 1.8rem }
+.bdb-glossary > div {
+  --badge: 3.8rem;
+  position: relative;
+  padding-left: 5.4rem;
+}
+.bdb-status-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  font: 2rem/1.35 var(--display);
+}
+.bdb-status-name .bdb-status-icon { position: absolute; left: 0; top: 2px }
+.bdb-status-name small { font: 700 1.3rem/1 "Noto Sans JP", sans-serif; color: var(--dust) }
+.bdb-glossary dd { font-size: 1.4rem; line-height: 1.6; color: #d9d3cb; text-wrap: pretty }
+
+/* A skill gets the whole band, with whoever uses it as large as the band is high. */
+.bdb-band__body:has(> .bdb-detail) { width: auto; padding-block: 0 }
+.bdb-band:has(> * > .bdb-detail) > h2 { clip-path: inset(50%) }
+.bdb-band .bdb-detail {
+  overflow: visible;
+  display: grid;
+  grid-template-columns: clamp(20rem, 25cqw, 40rem) minmax(0, 40em);
+  align-content: center;
+  position: relative;
+  column-gap: clamp(3rem, 5cqw, 8rem);
+  min-height: clamp(23rem, 38cqh, 40rem);
+  padding: 0;
+}
+.bdb-band .bdb-detail__head { display: contents }
+.bdb-band .bdb-detail__head > :last-child { grid-column: 2; padding-top: 3.4rem }
+/* Out of the flow, so the picture fills the band without making it any higher. */
+.bdb-band .bdb-detail__art { position: absolute; grid-column: 1 / 2; inset: 0; width: auto; height: auto; overflow-y: clip }
+/* Pivot near the top: however high the band, the slab never leans as far as the words. */
+.bdb-band .bdb-detail__art.is-foe,
+.bdb-band .bdb-detail__art:not(.is-foe)::before,
+.bdb-band .bdb-detail__art > .bdb-face { transform-origin: 50% min(50%, 10rem) }
+.bdb-band .bdb-detail__art > .bdb-sprite { width: clamp(18.2rem, 24cqw, 39rem); bottom: -2cqh }
+.bdb-band .bdb-detail > :not(.bdb-detail__head) { grid-column: 2 }
+.bdb-band .bdb-detail > :last-child { padding-bottom: 3rem }
+
+/* Sheet */
+.bdb .bdb-sheet {
+  background: #0b0a0f;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.bdb-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--scenery, var(--valley) center / cover) no-repeat;
+  filter: brightness(0.4) saturate(0.8);
+}
+.bdb-sheet > .bdb-top { justify-content: start; align-items: center }
+.bdb-sheet > .bdb-top h2 { font: clamp(2rem, 3.4cqh, 2.8rem)/1 var(--display); text-shadow: var(--shade) }
+.bdb-sheet > .bdb-top .bdb-top__tools { margin-left: auto }
+
+/* The enemy's sheet */
+.bdb-dossier__art { position: absolute; inset: 0; z-index: -1; pointer-events: none }
+.bdb-dossier__art::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -20cqh;
+  z-index: 1;
+  width: calc(46cqw + 20cqh);
+  transform: skewX(var(--slant));
+  background: #08070be0;
+  border-right: 2px solid color-mix(in srgb, var(--corona) 70%, transparent);
+}
+.bdb-dossier .bdb-sun {
+  height: min(112cqh, 66cqw);
+  left: 72%;
+  top: 48%;
+  translate: -50% -50%;
+}
+.bdb-dossier__foe {
+  --room-h: 88cqh;
+  --room-w: 58cqw;
+  position: absolute;
+  z-index: 2;
+  left: 72%;
+  bottom: 2cqh;
+  translate: -50% 0;
+  filter: drop-shadow(1.6cqh 1.4cqh 0 #08070b99);
+}
+.bdb-form {
+  align-self: start;
+  box-sizing: border-box;
+  max-height: calc(100% - 16cqh);
+  width: 47cqw;
+  margin-top: 5.5cqh;
+  padding: 0 1.2rem 1rem var(--gutter);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.bdb-form h3 {
+  margin-left: -0.03em;
+  font: min(13cqh, calc(41cqw / max(var(--length), 4)))/1.1 var(--display);
+  white-space: nowrap;
+}
+.bdb-lore {
+  max-width: 31em;
+  margin: 1.1em 0 1.5em;
+  font: clamp(1.4rem, 2.3cqh, 2rem)/1.95 var(--display);
+  color: #d9d3cb;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+.bdb-form__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem 3.4rem;
+}
+.bdb-form__facts > div { display: flex; align-items: baseline; gap: 1rem }
+.bdb-form__facts dt { font-size: 1.4rem; font-weight: 700; color: var(--dust) }
+.bdb-form__facts dd { font: clamp(2.2rem, 4.2cqh, 3.6rem)/1.1 var(--display) }
+.bdb-form__facts dd b { font: 1.7em/0.8 var(--number) }
+.bdb-form__facts small { margin-left: 0.5em; font: 700 1.4rem/1 "Noto Sans JP", sans-serif; color: var(--corona) }
+.bdb-form .bdb-glossary { margin-top: 3.6cqh; max-width: 36em }
+.bdb-dossier .bdb-strip { left: calc(var(--gutter) + 0.8rem); right: auto; width: 38cqw; --strip: clamp(5.6rem, 11cqh, 10rem) }
+
+/* Center the skill in the field, leaving the line free even when the text needs to scroll. */
+.bdb .bdb-inspector {
+  --panel: #0e0c13;
+  position: absolute;
+  grid-area: field;
+  inset: 0;
+  z-index: 3;
+  isolation: isolate;
+  box-sizing: border-box;
+  height: fit-content;
+  max-height: 100%;
+  margin: auto;
+  display: flex;
+}
+.bdb-inspector[data-side="foe"] { --panel: #5f0f08 }
+/* Pivot on the lower corner, so that the edge leans away from the words. */
+.bdb-inspector::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 calc(var(--figure) / 2);
+  z-index: -1;
+  transform: skewX(var(--slant));
+  transform-origin: 0 100%;
+  background: var(--panel);
+  border-right: 0.6rem solid var(--role, var(--fire));
+}
+.bdb-inspector .bdb-close { top: 0.6rem; right: 0.4rem }
+.bdb-detail {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.bdb-inspector .bdb-detail { padding: 0 2.4rem 1.6rem var(--gutter) }
+.bdb-inspector .bdb-detail__name { padding-right: 3.6rem }
+.bdb-detail__head {
+  display: flex;
+  align-items: center;
+  gap: 2.4rem;
+}
+/* The slab of color runs in from the edge unless the portrait floats over the field. */
+.bdb-detail__art {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  width: 14.2rem;
+  height: 11.8rem;
+}
+.bdb-detail__art::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -16rem;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--role);
+}
+.bdb-detail__art > .bdb-sprite { position: absolute; left: 50%; bottom: -0.4rem; translate: -50% 0; width: 13rem }
+.bdb-detail__art.is-foe { overflow: hidden; transform: skewX(var(--slant)); background: var(--ink) }
+.bdb-detail__art.is-foe::before { display: none }
+.bdb-detail__art > .bdb-face { inset: 0 -12%; transform: skewX(calc(-1 * var(--slant))) }
+.bdb-detail h3 { font: clamp(2.8rem, 5.2cqh, 4.2rem)/1.15 var(--display); white-space: nowrap }
+.bdb-detail__name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.4rem }
+.bdb-role { font-size: 1.3rem; font-weight: 700; color: var(--role) }
+.bdb-detail__head .bdb-note b { color: var(--bone); font-weight: 700 }
+.bdb-detail__skill {
+  margin: 1.6rem 0 0;
+  font-size: clamp(1.5rem, 2.2cqh, 1.8rem);
+  font-weight: 700;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.bdb-detail__skill .bdb-status-name { --badge: 2.4rem; align-items: center; margin-bottom: 0.4rem }
+.bdb-detail__skill .bdb-status-icon { position: static }
+.bdb-detail .bdb-glossary { margin-top: 1.6rem; gap: 1.2rem }
+.bdb-detail .bdb-glossary > div { --badge: 3rem; padding-left: 4.2rem }
+.bdb-detail .bdb-status-name { font-size: 1.7rem }
+/* The window over the field is small, so the meaning follows on the line of the name. */
+.bdb-inspector .bdb-glossary { gap: 0.9rem }
+.bdb-inspector .bdb-glossary > div { --badge: 2.4rem; min-height: 2.9rem; align-content: center; padding-left: 3.6rem; text-wrap: pretty }
+.bdb-inspector .bdb-status-name { font-size: 1.6rem }
+.bdb-inspector .bdb-glossary :is(dt, dd, .bdb-status-name) { display: inline }
+.bdb-inspector .bdb-glossary :is(small, dd) { margin-left: 0.7em }
+.bdb-detail__extensions { --badge: 1.8rem; font-weight: 700 }
+.bdb-detail__extensions > span { display: flex; gap: 0.5rem; align-items: center }
+.bdb-detail__extensions,
+.bdb-detail__foe-effects { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1.2rem }
+.bdb-effect { --badge: 2.6rem }
+.bdb-detail > .bdb-tool { margin: 1rem 0 0 -1.2rem }
+.bdb-detail__damage { margin-top: 1rem; font-size: 1.4rem; font-weight: 700; line-height: 1.6 }
+.bdb-detail__flips { margin-top: 0.8rem; font-weight: 700; line-height: 1.6 }
+.bdb-detail__flips .bdb-note { margin-right: 0.8em }
+.bdb-flip-pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+  gap: 0.4rem 1rem;
+  margin-top: 0.8rem;
+}
+.bdb-flip-pairs li { display: grid; grid-template-columns: 6em auto 1fr; column-gap: 0.4em; font-weight: 700 }
+.bdb-flip-pairs li > :first-child { color: var(--buff); text-align: right }
+.bdb-flip-pairs li > :last-child { color: var(--debuff) }
+.bdb-skill-list { margin-top: 0.8rem; font-size: 1.4rem; line-height: 1.6 }
+.bdb-skill-list summary { cursor: pointer; width: fit-content; padding: 0.8rem 0; font-weight: 700; color: var(--debuff) }
+.bdb-skill-list dl > div { display: grid; grid-template-columns: 4em 1fr; margin-bottom: 0.6rem }
+.bdb-skill-list dt { color: var(--dust); font-weight: 700 }
+.bdb-skill-list dd { display: flex; flex-wrap: wrap; column-gap: 0.9em }
+.bdb-skill-list dd span { white-space: nowrap }
+.bdb-skill-list [data-active] { color: var(--debuff); font-weight: 700 }
+.bdb-skill-list p { color: var(--dust) }
+@media (max-height: 700px) {
+  .bdb-skill-list { line-height: 1.45 }
+  .bdb-flip-pairs { font-size: 1.3rem }
+  .bdb-skill-list dl > div { margin-bottom: 0.3rem }
+}
+
+/* The party's sheet */
+.bdb .bdb-draft { grid-template: "top" auto "tabs" auto "guide" auto "list" minmax(0, 1fr) "foot" auto / minmax(0, 1fr) }
+.bdb-draft::before { filter: brightness(0.24) saturate(0.7) }
+.bdb-tabs {
+  grid-area: tabs;
+  display: flex;
+  gap: clamp(0.4rem, 1.2cqw, 2rem);
+  padding: 0 calc(var(--gutter) - 0.8rem) 0.8rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bdb-tabs button {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  min-height: 4.4rem;
+  padding: 0 1.4rem;
+  font: clamp(1.6rem, 2.6cqh, 2.1rem)/1 var(--display);
+  color: var(--dust);
+  white-space: nowrap;
+}
+.bdb-tabs button::before {
+  content: "";
+  position: absolute;
+  inset: 0.5rem 2px;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: linear-gradient(var(--role, var(--bone)) 0 0) left / var(--fill, 0%) 100% no-repeat;
+  border-bottom: 0.3rem solid var(--role, var(--bone));
+  transition: background-size 0.18s var(--swift);
+}
+.bdb-tabs button[aria-pressed="true"] { --fill: 100%; color: var(--ink) }
+.bdb-draft__list {
+  --tall: 7.8rem;
+  --aside: calc(var(--tall) * 0.115);
+  grid-area: list;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 35rem), 1fr));
+  grid-auto-rows: max-content;
+  gap: 0.8rem 0.6rem;
+  align-content: start;
+  padding: 0.6rem calc(var(--gutter) - 2px) 2.4rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #4a4552 transparent;
+  scrollbar-width: thin;
+}
+/* On a wide screen a short list grows to fill its room. */
+@media (min-aspect-ratio: 8/5) and (min-height: 600px) {
+  .bdb-draft__list[data-few] {
+    --tall: clamp(7.8rem, (86cqh - 17.4rem) / var(--rows) - 0.8rem, 13rem);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* A long list skips the rows out of sight, which clips the others to their boxes. Leave room for
+   the lean. */
+.bdb-draft__list > li {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: var(--tall);
+  padding: 0 var(--aside);
+}
+.bdb-draft__list:not([data-few]) > li { content-visibility: auto; contain-intrinsic-size: auto var(--tall) }
+.bdb-draft__list > li::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--aside);
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: #1d1a24;
+}
+.bdb-draft__unit {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  padding-right: 0.4rem;
+  text-align: left;
+}
+.bdb-draft__unit .bdb-bust { width: calc(var(--tall) + 0.2rem) }
+.bdb-draft__unit .bdb-sprite { width: 7.8rem }
+@supports (width: round(1px, 1px)) {
+  .bdb-draft__unit .bdb-sprite { width: round(var(--tall), 2.6rem) }
+}
+.bdb-draft__unit > span:not(.bdb-bust) {
+  padding: 0.7rem 0 0.8rem;
+  font-size: calc(0.86rem + var(--tall) * 0.05);
+  line-height: 1.45;
+  color: #d3cdc6;
+  text-wrap: pretty;
+}
+.bdb-draft__unit b { display: block; font: calc(1.2rem + var(--tall) * 0.09)/1.35 var(--display); color: var(--bone) }
+.bdb-draft__toggle {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  width: calc(5.8rem + var(--tall) * 0.18);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.bdb-draft__toggle::before {
+  content: "";
+  position: absolute;
+  inset: 0 -2px 0 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: #37323fcc;
+}
+.bdb-draft__toggle b { font: calc(1.6rem + var(--tall) * 0.18)/0.86 var(--number) }
+.bdb-draft__toggle:disabled { opacity: 0.3 }
+.bdb-draft__list > [data-in] { color: var(--ink) }
+.bdb-draft__list > [data-in]::before { background: var(--bone) }
+.bdb-draft__list > [data-in] .bdb-draft__unit :is(span, b) { color: var(--ink) }
+.bdb-draft__list > [data-in] .bdb-draft__toggle { color: var(--bone) }
+.bdb-draft__list > [data-in] .bdb-draft__toggle::before { background: var(--ash) }
+@media (hover: hover) {
+  .bdb-draft__list .bdb-draft__toggle:hover:not(:disabled)::before { background: var(--fire) }
+  .bdb-draft__list .bdb-draft__toggle:hover:not(:disabled) { color: var(--ink) }
+  .bdb-draft__unit:hover b { text-decoration: underline 2px; text-underline-offset: 0.4rem }
+}
+.bdb-draft__foot {
+  grid-area: foot;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.8rem;
+  height: clamp(8.4rem, 14cqh, 11.8rem);
+  padding-left: var(--gutter);
+  background: #08070b;
+  border-top: 2px solid #f4f0e62e;
+}
+.bdb-draft__foot p { font-size: 1.5rem; font-weight: 700; white-space: nowrap }
+.bdb-draft__foot p b { font: 4.4rem/1 var(--number) }
+.bdb-draft__foot ol { flex: 1; min-width: 0; display: flex; gap: 0.4rem; padding-left: 0.8rem }
+.bdb-draft__foot li { flex: 1 1 0; max-width: 6.6rem; min-width: 0 }
+.bdb-draft__foot li:empty::before,
+.bdb-draft__foot li button {
+  content: "";
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 5.8rem;
+  overflow: hidden;
+  transform: skewX(var(--slant));
+  background: #211e29;
+  border-bottom: 0.3rem solid #f4f0e640;
+}
+.bdb-draft__foot li button { background: #3b3643; border-color: var(--bone) }
+.bdb-draft__foot li .bdb-sprite { position: absolute; left: 50%; bottom: 0; width: 6rem; translate: -50% 0; transform: skewX(calc(-1 * var(--slant))) }
+.bdb-draft__foot .bdb-button {
+  align-self: stretch;
+  width: clamp(15rem, 20cqw, 32rem);
+  margin: 1rem -4rem 1rem 0;
+  padding: 0 4rem 0 0;
+  font-size: clamp(2.4rem, 4.6cqh, 4rem);
+}
+
+/* The record */
+.bdb .bdb-record { grid-template: "top" auto "page" minmax(0, 1fr) "turns" auto / minmax(0, 1fr) }
+.bdb-record::before { filter: brightness(0.3) saturate(0.7) }
+.bdb-record__turns {
+  grid-area: turns;
+  display: flex;
+  gap: 0.5rem;
+  padding: 1rem calc(var(--gutter) + 0.8rem) clamp(1.4rem, 3.4cqh, 3.4rem);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bdb-record__turns li { flex: 1 0 6.2rem; max-width: 11rem }
+.bdb-record__turns button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: clamp(5.8rem, 9.5cqh, 8rem);
+  overflow: hidden;
+  transform: skewX(var(--slant));
+  background: #1d1a25e8;
+  border-bottom: 0.3rem solid #f4f0e640;
+}
+.bdb-record__turns button > * { position: absolute; transform: skewX(calc(-1 * var(--slant))) }
+.bdb-record__turns .bdb-sprite { width: 7.2rem; left: 50%; bottom: 0; translate: -50% 0 }
+.bdb-record__turns b { z-index: 1; left: 1.2rem; top: 0.3rem; font: 1.9rem/1 var(--number); text-shadow: 0 0 0.3rem var(--ink), 0 0 0.3rem var(--ink) }
+.bdb-record__turns button[aria-pressed="true"] { background: var(--bone); border-color: var(--corona) }
+.bdb-record__turns button[aria-pressed="true"] b { color: var(--ink); text-shadow: none }
+.bdb-record__page {
+  grid-area: page;
+  display: grid;
+  grid-template: "bust name" auto "bust hp" auto "bust list" minmax(0, 1fr) / 31cqw minmax(0, 1fr);
+  gap: 2.2cqh calc(3cqw + 4cqh);
+  padding: 2.4cqh var(--gutter) 0 0;
+}
+.bdb-record__page > .bdb-bust { grid-area: bust; margin-top: -2.4cqh }
+.bdb-record__page > .bdb-bust::before { left: -20cqh }
+.bdb-record__page > .bdb-bust .bdb-sprite { width: min(58cqh, 31cqw); left: 47% }
+.bdb-record__page h3 { grid-area: name; font: clamp(3.4rem, 8.4cqh, 7.6rem)/1.15 var(--display); white-space: nowrap }
+.bdb-record__page small { display: block; font: 700 1.5rem/1 "Noto Sans JP", sans-serif }
+.bdb-record__page small b { font: 3.6em/0.9 var(--number); color: var(--corona); margin-right: 0.3rem }
+.bdb-record__page ul {
+  grid-area: list;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: clamp(1.5rem, 2.7cqh, 2.4rem);
+  font-weight: 700;
+}
+.bdb-record__page li { padding: 0.5em 0 0.55em; border-bottom: 1px solid #f4f0e626 }
+.bdb-record__page li b { font-weight: 700; color: var(--corona) }
+.bdb-record__hp { grid-area: hp; display: flex; flex-wrap: wrap; gap: 0.6rem 2.6rem; align-content: start; font-size: clamp(1.4rem, 2.1cqh, 2rem); font-weight: 700; color: var(--dust) }
+.bdb-record__hp b { font: clamp(3rem, 4.6cqh, 5rem)/1 var(--number); color: var(--bone); margin-left: 0.3rem }
+
+/* A word from the tutorial, pointing at what it talks about. */
+.bdb-bubble {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.8rem 1.4rem;
+  padding: 1.2rem 2rem 1.3rem 2.2rem;
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.bdb-bubble::before,
+.bdb-bubble::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  background: var(--bone);
+}
+.bdb-bubble::before { inset: 0; transform: skewX(var(--slant)); box-shadow: 0 1rem 3rem #08070bb3 }
+.bdb-bubble::after {
+  top: calc(100% - 1px);
+  left: var(--tail, calc(100% - 5.2rem));
+  width: max(2.4rem, var(--tip, 0.8rem));
+  height: 1.4rem;
+  clip-path: polygon(0 0, 2.4rem 0, var(--tip, 0.8rem) 100%);
+}
+.bdb-bubble p { flex: 1 1 13.5rem; white-space: pre-line; word-break: auto-phrase; text-wrap: pretty }
+/* On a narrow phone OK goes under a long text. Beside it, the lines break until they hide the cards. */
+.bdb-bubble p:has(strong) { flex-basis: 20rem; font-weight: 500 }
+.bdb-bubble strong { font-size: 1.25em; font-weight: 700; line-height: 1.45 }
+.bdb-bubble button {
+  position: relative;
+  isolation: isolate;
+  min-height: 4rem;
+  padding: 0 2rem;
+  color: var(--bone);
+  font: 1.9rem/1 var(--number);
+}
+.bdb-bubble button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--ink);
+}
+@media (hover: hover) {
+  .bdb-bubble button:hover { color: var(--ink) }
+  .bdb-bubble button:hover::before { background: var(--fire) }
+}
+.bdb-coach {
+  --reach: 1.8rem;
+  position: absolute;
+  z-index: 3;
+}
+.bdb-coach:is([data-side="above"], [data-side="below"]) {
+  --width: min(var(--wide, 34rem), 100cqw - 3.6rem);
+  --left: clamp(1.8rem, var(--x) - var(--width) / 2, 100cqw - var(--width) - 1.8rem);
+  /* The slant pulls the lower right corner in. The tail starts inside it and leans out to its target. */
+  --tail: min(var(--x) - var(--left) - 0.8rem, var(--width) - var(--corner, 0px) - 2.8rem);
+  --tip: calc(var(--x) - var(--left) - var(--tail));
+  left: var(--left);
+  width: var(--width);
+}
+.bdb-coach[data-side="above"] { bottom: calc(100% - var(--y) + var(--reach)) }
+.bdb-coach[data-side="below"] { top: calc(var(--y) + var(--reach)) }
+.bdb-coach[data-side="below"] .bdb-bubble::after {
+  top: auto;
+  bottom: calc(100% - 1px);
+  clip-path: polygon(var(--tip) 0, 2.4rem 100%, 0 100%);
+}
+.bdb-coach[data-side="left"] {
+  right: calc(100% - var(--x) + var(--reach));
+  top: var(--y);
+  width: max-content;
+  max-width: min(var(--wide, 30rem), var(--x) - var(--reach) - 1.8rem);
+  translate: 0 -50%;
+}
+.bdb-coach[data-side="left"] .bdb-bubble::after {
+  left: calc(100% - 0.5rem);
+  top: calc(50% + var(--drop, 0px));
+  width: 2rem;
+  height: 2.2rem;
+  translate: 0 -50%;
+  clip-path: polygon(0 0, 100% 62%, 0 100%);
+}
+/* From the size of a desktop, the bubble is far from where the player looks first. */
+@media (min-width: 900px) and (min-height: 521px) and (min-aspect-ratio: 1/1) {
+  .bdb-coach { --wide: 42rem }
+  .bdb-coach .bdb-bubble { font-size: 1.8rem; padding: 1.6rem 2.6rem 1.8rem 2.8rem }
+}
+
+/* On 1-1 the rest of the screen goes dark, and the light closes in on the next control. It starts
+   as large as the screen. */
+.bdb-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: clip;
+  pointer-events: none;
+}
+.bdb-spotlight > i {
+  position: absolute;
+  inset: 0;
+  background: #08070ba6;
+  backdrop-filter: grayscale(0.85);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--hole, 0 0, 100% 0, 100% 100%, 0 100%, 0 0));
+}
+/* In the dark OK is the main command. On later stages the red one beside it still is. */
+.bdb-spotlight + .bdb-coach button { color: var(--ink) }
+.bdb-spotlight + .bdb-coach button::before { background: var(--fire) }
+@media (hover: hover) {
+  .bdb-spotlight + .bdb-coach button:hover { color: var(--bone) }
+  .bdb-spotlight + .bdb-coach button:hover::before { background: var(--ink) }
+}
+/* The hand picks an ally up and carries it over, again and again. */
+.bdb-hand {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+}
+.bdb-hand > * { position: absolute }
+.bdb-hand .bdb-sprite { width: 8rem; translate: -50% -58%; opacity: 0 }
+.bdb-hand .bdb-icon {
+  left: -1.7rem;
+  top: 0.6rem;
+  width: 4.6rem;
+  height: 4.6rem;
+  fill: var(--bone);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  paint-order: stroke;
+  overflow: visible;
+}
+.bdb-battle:has(.bdb-ghost) .bdb-hand { display: none }
+.bdb-draft > .bdb-bubble { grid-area: guide; width: fit-content; margin: 2px calc(var(--gutter) + 0.8rem) 1.8rem }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bdb-window { animation: bdb-fade 0.12s }
+  .bdb-band { animation: bdb-band 0.2s var(--swift) }
+  .bdb-band > h2 { animation: bdb-from-left 0.24s 0.05s var(--swift) backwards }
+  .bdb-record__page > .bdb-bust { animation: bdb-from-left 0.2s var(--swift) }
+  .bdb-record__page > .bdb-bust ~ * { animation: bdb-from-far-right 0.24s 0.04s var(--swift) backwards }
+  .bdb-band__body { animation: bdb-from-left 0.26s 0.07s var(--swift) backwards, bdb-more linear both; animation-timeline: auto, scroll(self) }
+  .bdb-sheet { animation: bdb-wipe 0.3s cubic-bezier(0.3, 0.7, 0.2, 1) }
+  .bdb-dossier__foe { animation: bdb-foe-right 0.42s var(--swift) }
+  .bdb-form > * { animation: bdb-from-left 0.36s var(--swift) backwards }
+  .bdb-form > :nth-child(2) { animation-delay: 0.05s }
+  .bdb-form > :nth-child(3) { animation-delay: 0.1s }
+  .bdb-form > :nth-child(4) { animation-delay: 0.15s }
+  .bdb-inspector { animation: bdb-from-left 0.2s var(--swift) }
+  .bdb-inspector[data-side="foe"] { animation-name: bdb-from-far-right }
+  .bdb-bubble { animation: bdb-speak 0.34s 0.2s cubic-bezier(0.2, 1.5, 0.4, 1) backwards }
+  .bdb-coach[data-nudged] > .bdb-bubble { animation: bdb-nudge 0.4s }
+  .bdb-spotlight > i { transition: clip-path 0.45s var(--swift) }
+  .bdb-hand { animation: bdb-carry 2.4s 0.8s cubic-bezier(0.5, 0, 0.3, 1) infinite backwards }
+  .bdb-hand .bdb-sprite { animation: bdb-lift 2.4s 0.8s infinite backwards }
+  .bdb-hand .bdb-icon { animation: bdb-grab 2.4s 0.8s infinite backwards }
+}
+@keyframes bdb-speak { from { opacity: 0; translate: 0 2.4rem; scale: 0.9 } }
+@keyframes bdb-carry {
+  0% { opacity: 0; translate: 0 }
+  10%, 22% { opacity: 1; translate: 0 }
+  62%, 78% { opacity: 1; translate: var(--away) 0 }
+  90%, 100% { opacity: 0; translate: var(--away) 0 }
+}
+@keyframes bdb-lift { 0%, 16% { opacity: 0 } 22%, 66% { opacity: 0.9 } 72%, 100% { opacity: 0 } }
+@keyframes bdb-grab { 0%, 10% { scale: 1.15 } 18%, 66% { scale: 0.92 } 74%, 100% { scale: 1.15 } }
+@keyframes bdb-nudge {
+  20%, 60% { translate: -0.8rem 0 }
+  40%, 80% { translate: 0.8rem 0 }
+}
+@keyframes bdb-band { from { clip-path: inset(50% 0) } to { clip-path: inset(-4rem 0) } }
+@keyframes bdb-wipe {
+  from { clip-path: polygon(calc(100% + 20vh) 0, calc(100% + 20vh) 0, 100% 100%, 100% 100%) }
+  to { clip-path: polygon(-20vh 0, calc(100% + 20vh) 0, calc(100% + 20vh) 100%, -40vh 100%) }
+}
+
+/* More below: whatever scrolls fades out at the bottom edge until its end is reached. */
+@property --fade { syntax: "<length>"; inherits: false; initial-value: 0px }
+@supports (animation-timeline: scroll()) {
+  .bdb-form, .bdb-inspector .bdb-detail, .bdb-band__body, .bdb-record__page ul, .bdb-codex__page {
+    mask:
+      linear-gradient(#000 0 0) 0 0 / var(--clear, 0px) 100% no-repeat,
+      linear-gradient(#000 calc(100% - var(--fade)), transparent);
+    animation: bdb-more linear both;
+    animation-timeline: scroll(self);
+  }
+}
+@keyframes bdb-more { from, 92% { --fade: 4.6rem } to { --fade: 0px } }
+
+/* Held upright, the picture is over the words. Otherwise it stands beside them, as high as the
+   window, and only the words scroll. */
+@media not all and (max-aspect-ratio: 1/1) {
+  .bdb .bdb-inspector {
+    --figure: clamp(9.6rem, min(17cqh, 9.6cqw), 18rem);
+    width: clamp(48rem, 45cqw, 80rem);
+    min-height: min(100%, var(--figure) * 1.35);
+  }
+  .bdb-inspector .bdb-detail {
+    --clear: calc(var(--gutter) + var(--figure) + 2.2rem);
+    display: grid;
+    grid-template-columns: var(--figure) minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    column-gap: 2.8rem;
+  }
+  .bdb-inspector .bdb-detail__head { display: contents }
+  .bdb-inspector .bdb-detail__head > :last-child { grid-column: 2; padding-top: clamp(0.9rem, 2cqh, 2.4rem) }
+  .bdb-inspector .bdb-detail > :not(.bdb-detail__head) { grid-column: 2 }
+  .bdb-inspector .bdb-detail__art { position: absolute; inset: 0 auto 0 var(--gutter); width: calc(var(--figure) - 1.6rem); height: auto }
+  .bdb-inspector .bdb-detail__art::before { inset: 0 }
+  .bdb-inspector .bdb-detail__art > .bdb-sprite { width: calc(var(--figure) * 1.35); bottom: 50%; translate: -50% 50% }
+  .bdb-inspector .bdb-detail__skill { margin-top: clamp(0.8rem, 1.6cqh, 1.8rem) }
+  .bdb-inspector .bdb-glossary { margin-top: clamp(0.8rem, 1.5cqh, 1.6rem); gap: 0.6rem }
+  @supports (width: round(1px, 1px)) {
+    .bdb-inspector .bdb-detail__art > .bdb-sprite { width: round(up, var(--figure) * 1.3, 2.6rem) }
+  }
+}
+
+/* Leave room for HP above long skills. The status icons below it can run behind the picture. */
+@media (aspect-ratio > 1/1) and (height > 520px) {
+  .bdb .bdb-inspector { max-height: calc(100% - 2.4rem) }
+  .bdb-battle:has(> .bdb-inspector .bdb-glossary) .bdb-gauge .bdb-chips,
+  .bdb-battle:has(> .bdb-inspector .bdb-skill-list[open]) .bdb-gauge.is-party { visibility: hidden }
+}
+
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .bdb .bdb-inspector { width: clamp(36rem, 68cqw, 62rem) }
+  .bdb-inspector .bdb-detail { padding: 0 1.6rem 0.6rem var(--gutter) }
+  .bdb-skill-list { font-size: 1.3rem }
+  .bdb-inspector .bdb-detail__skill .bdb-status-name { display: inline-flex; vertical-align: middle; font-size: 1.4rem; gap: 0.5rem; margin: 0 0.6rem 0 0 }
+  .bdb-battle:has(> .bdb-inspector) .bdb-gauge { visibility: hidden }
+  .bdb-detail h3 { font-size: 2.4rem }
+  .bdb-detail .bdb-detail__skill { margin-top: 0.5rem; font-size: 1.4rem; line-height: 1.5 }
+  .bdb-detail .bdb-glossary { margin-top: 0.6rem }
+  .bdb-detail .bdb-status-name { font-size: 1.5rem }
+  .bdb-glossary dd { font-size: 1.3rem; line-height: 1.5 }
+
+  /* Name and HP share a line, so what the enemy starts with stays in view. */
+  .bdb-form {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-content: start;
+    align-items: baseline;
+    column-gap: 2.8rem;
+    max-height: 100%;
+    margin-top: 0;
+    padding-right: 3rem;
+  }
+  .bdb-dossier:has(.bdb-strip) .bdb-form { max-height: calc(100% - 5.8rem) }
+  .bdb-form > *, .bdb-form__facts > * { grid-column: 1 / -1 }
+  .bdb-form h3 { grid-column: 1; font-size: min(4.2rem, calc(32cqw / max(var(--length), 4))) }
+  .bdb-form__facts { display: contents }
+  .bdb-form__facts > :first-child { grid-area: 1 / 2 }
+  .bdb-form__facts dd { font-size: 1.8rem }
+  .bdb-form .bdb-lore { max-width: none; margin: 0.5rem 0 0.9rem; font-size: 1.3rem; line-height: 1.6 }
+  .bdb-form .bdb-glossary { margin-top: 2px; gap: 0.6rem }
+  .bdb-form .bdb-glossary > div { --badge: 3.2rem; padding-left: 4.4rem }
+  .bdb-form .bdb-status-name { font-size: 1.5rem }
+  .bdb-dossier .bdb-strip { --strip: 4.4rem; bottom: 0.9rem }
+
+  /* The tabs share the row of the heading, which leaves the list one more row. */
+  .bdb .bdb-draft { grid-template: "top" auto "guide" auto "list" minmax(0, 1fr) "foot" auto / minmax(0, 1fr) }
+  .bdb-draft > .bdb-top { grid-area: top }
+  .bdb-draft > .bdb-tabs {
+    grid-area: top;
+    z-index: 4;
+    place-self: end;
+    max-width: calc(100% - 23.4rem);
+    margin-right: 8.6rem;
+    gap: 0;
+    padding: 0;
+  }
+  .bdb-draft > .bdb-tabs button { padding: 0 1rem }
+  .bdb-draft__foot { height: 6.4rem }
+  .bdb-draft__foot .bdb-button { margin-block: 0.7rem }
+  .bdb-draft__foot li:empty::before, .bdb-draft__foot li button { height: 4.6rem }
+  .bdb-draft__foot li .bdb-sprite { width: 5.2rem }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .bdb-band__body { padding: clamp(3.8rem, 6cqh, 6rem) calc(var(--gutter) + 0.8rem) clamp(2.6rem, 4cqh, 4.4rem) }
+  .bdb-band__body > p { font-size: clamp(1.7rem, 2.3cqh, 2.6rem) }
+  .bdb-band .bdb-close { top: -4.6rem }
+
+  /* The words take the room they need, and the enemy all that is left. */
+  .bdb .bdb-dossier { grid-template-rows: auto minmax(0, 1fr) auto }
+  .bdb-dossier__art { position: relative; inset: auto; container-type: size }
+  .bdb-dossier__art::before {
+    inset: calc(100% - 7cqw) -10cqw auto;
+    width: auto;
+    height: 100vh;
+    transform: skewY(var(--slant));
+    transform-origin: left top;
+    border-right: 0;
+    border-top: 2px solid color-mix(in srgb, var(--corona) 70%, transparent);
+  }
+  .bdb-dossier .bdb-sun { height: min(108cqh, 104cqw); left: 56%; top: 47% }
+  .bdb-dossier__foe { --room-h: 108cqh; --room-w: 92cqw; left: 56%; bottom: -3cqw }
+  .bdb-form {
+    width: auto;
+    max-height: 58cqh;
+    margin: 0 0 var(--under, 3cqh);
+    padding: 0 var(--gutter) 0.6rem;
+  }
+  .bdb-form h3 { font-size: min(7.6cqh, calc(88cqw / max(var(--length), 5))) }
+  .bdb-lore { margin: 0.6em 0 1em; font-size: clamp(1.4rem, 1.9cqh, 2.1rem); line-height: 1.75 }
+  .bdb-form__facts dd { font-size: clamp(2rem, 3cqh, 3.4rem) }
+  .bdb-form .bdb-glossary { margin-top: 2cqh; gap: 1.2rem }
+  .bdb-dossier:has(.bdb-strip) { --under: calc(clamp(5.6rem, 8.5cqh, 9rem) + 4.4cqh) }
+  .bdb-dossier .bdb-strip { left: 0; right: 0; width: auto; bottom: 2.4cqh; --strip: clamp(5.6rem, 8.5cqh, 9rem) }
+
+  .bdb .bdb-inspector {
+    width: auto;
+    background: var(--panel);
+    border-bottom: 0.5rem solid var(--role, var(--fire));
+  }
+  .bdb .bdb-inspector::before { display: none }
+  .bdb-battle:has(> .bdb-inspector) .bdb-gauge.is-foe,
+  .bdb-battle:has(> .bdb-inspector):has(.bdb-rounds) .bdb-gauge.is-party { visibility: hidden }
+  .bdb .bdb-inspector .bdb-close { top: 0.6rem; right: 0 }
+  .bdb-inspector .bdb-detail { padding: 0 var(--gutter) 1.6rem }
+  .bdb-inspector .bdb-detail__head > :last-child { padding-top: 0.9rem }
+  .bdb-inspector .bdb-detail__art.is-foe { margin-left: calc(-1 * var(--gutter)); flex: 0 1 14rem; transform-origin: 0 0 }
+  .bdb-detail h3 { font-size: clamp(2.6rem, 3.8cqh, 4.4rem) }
+  .bdb-detail__head { gap: 1.8rem }
+  .bdb-detail__art { width: 10.4rem; height: 10.4rem }
+  .bdb-detail__art > .bdb-sprite { width: 10.4rem }
+  .bdb-band .bdb-detail { grid-template-columns: 38cqw minmax(0, 1fr); column-gap: 2.6rem; min-height: clamp(19rem, 27cqh, 34rem) }
+  .bdb-band .bdb-detail:has(.bdb-flip-pairs) > :is(.bdb-skill-list, .bdb-detail__flips, .bdb-glossary) { grid-column: 1 / -1 }
+  .bdb-band .bdb-detail:has(.bdb-flip-pairs) .bdb-detail__art { grid-row: 1 / 3 }
+  .bdb-band .bdb-detail__art > .bdb-sprite { width: clamp(16.9rem, 44cqw, 39rem); left: auto; right: -1rem; translate: none }
+  .bdb-detail__skill { font-size: clamp(1.4rem, 1.9cqh, 1.9rem) }
+
+  .bdb-tabs { justify-content: space-between; gap: 0 }
+  .bdb-tabs button { padding: 0 0.9rem; font-size: clamp(1.4rem, 4cqw, 2.2rem) }
+  .bdb-draft__list { grid-template-columns: minmax(0, 1fr); padding-inline: calc(var(--gutter) - 0.3rem) }
+  .bdb-draft__foot { height: clamp(7.6rem, 10cqh, 10.8rem) }
+  .bdb-draft__foot ol { display: none }
+  .bdb-draft__foot .bdb-button { flex: 1; font-size: clamp(2.6rem, 4cqh, 4.4rem) }
+
+  .bdb-record__page { grid-template: "bust name" auto "bust hp" auto "list list" minmax(0, 1fr) / 38cqw minmax(0, 1fr); gap: 1.6cqh 2.6rem; padding-top: 1.6cqh }
+  .bdb-record__page > .bdb-bust { margin-top: -1.6cqh }
+  .bdb-record__page > .bdb-bust .bdb-sprite { width: 40cqw }
+  .bdb-record__page h3 { font-size: clamp(3.2rem, 4.8cqh, 6rem) }
+  .bdb-record__page ul { padding-left: var(--gutter) }
+  .bdb-record__hp { padding-bottom: 1.4cqh }
+}
+
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .bdb-inspector .bdb-detail__art { width: 8.2rem; height: 7.2rem }
+  .bdb-inspector .bdb-detail__art.is-foe { height: 9.6rem }
+  .bdb-inspector .bdb-detail__art > .bdb-sprite { width: 7.8rem }
+  .bdb-inspector .bdb-detail__name { padding-right: 2.6rem; gap: 0.2rem 1rem }
+  .bdb-inspector .bdb-detail__skill { margin-top: 1rem; line-height: 1.5 }
+  .bdb-inspector .bdb-glossary { margin-top: 0.8rem; gap: 0.4rem }
+  .bdb-inspector .bdb-glossary dd { font-size: 1.3rem; line-height: 1.45 }
+  .bdb-form { max-height: 61cqh }
+  .bdb-lore { margin: 0.5em 0 0.7em; font-size: 1.35rem; line-height: 1.6 }
+  .bdb-form .bdb-glossary { margin-top: 1.4cqh; gap: 0.7rem }
+  .bdb-form .bdb-glossary > div { --badge: 3.2rem; padding-left: 4.6rem }
+  .bdb-form .bdb-status-name { font-size: 1.7rem }
+  .bdb-form .bdb-glossary dd { font-size: 1.3rem; line-height: 1.45 }
+}
+
+@media (max-aspect-ratio: 1/1) and (max-height: 600px) {
+  .bdb-battle:has(.bdb-lineup[data-dense]) .bdb-inspector { grid-row: top-start / field-end }
+}

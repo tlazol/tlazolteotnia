@@ -39,7 +39,7 @@ declare module 'virtual:title-fonts' {
   export default fonts
 }
 
-declare module 'virtual:ichiretsu-fonts' {
+declare module 'virtual:buff-de-buff-fonts' {
   const fonts: Record<'display' | 'number', string>
   export default fonts
 }
