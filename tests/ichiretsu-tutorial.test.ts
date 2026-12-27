@@ -3,6 +3,7 @@ import { FOE, simulate, US } from '#/lib/ichiretsu/engine'
 import { reorder } from '#/lib/ichiretsu/lineup'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import {
+  chargesAttack,
   defeatLesson,
   holdsBattle,
   nextStep,
@@ -97,6 +98,15 @@ describe('ichiretsu tutorial', () => {
     }
     expect(follow('swordsman')).toBe(true)
     expect(follow('warrior')).toBe(false)
+  })
+
+  it('takes the mentor right before either attacker for the move asked on 1-2', () => {
+    expect(chargesAttack(second.first)).toBe(false)
+    expect(chargesAttack(['warrior', 'mentor', 'swordsman', 'priest'])).toBe(true)
+    expect(chargesAttack(['mentor', 'warrior', 'swordsman', 'priest'])).toBe(true)
+    expect(chargesAttack(['mentor', 'priest', 'swordsman', 'warrior'])).toBe(false)
+    expect(chargesAttack(['priest', 'warrior', 'swordsman', 'mentor'])).toBe(false)
+    expect(chargesAttack(first.first)).toBe(false)
   })
 
   it('leaves the battle open to a loss from 1-2 on', () => {

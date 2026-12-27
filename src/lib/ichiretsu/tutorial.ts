@@ -1,3 +1,4 @@
+import { attacks } from './engine.ts'
 import { getUnit } from './units.ts'
 
 type Order = readonly string[]
@@ -44,6 +45,13 @@ const unboosted = (order: Order) =>
     .slice(0, order.indexOf('priest'))
     .filter((id) => id !== 'mentor')
     .map((id) => getUnit(id).name)
+
+/** On 1-2, the mentor moved where the bubble says. Before the weaker attacker counts too: the next
+ * bubble has the player compare the two. */
+export const chargesAttack = (order: Order) => {
+  const next = order.includes('mentor') && order[order.indexOf('mentor') + 1]
+  return !!next && attacks(getUnit(next).ops)
+}
 
 /** Each step explains one control or rule on the first stage that has it.
  * Only 1-1 gives its answer away. 1-2 says how to choose whom to charge, but not the name.

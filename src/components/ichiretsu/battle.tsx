@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { type StatusValue, statusText } from '#/lib/ichiretsu/describe'
 import type { FoeTiming } from '#/lib/ichiretsu/foe-turns'
-import { defeatLesson } from '#/lib/ichiretsu/tutorial'
+import { chargesAttack, defeatLesson } from '#/lib/ichiretsu/tutorial'
 import { BattleBar, BattleField } from './battle-field'
 import { Inspector, useInspector } from './battle-inspector'
 import { BattleLineup } from './battle-lineup'
@@ -69,6 +69,7 @@ export function BattleScreen(props: BattleProps) {
       setWiped(undefined)
       finish('intro')
       finish('goal')
+      if (chargesAttack(next)) finish('charge')
       changeOrder(next)
     },
     [changeOrder, finish, selected]
