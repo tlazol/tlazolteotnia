@@ -33,7 +33,7 @@ RSS（`/rss.xml`）と Atom（`/atom.xml`）で購読できます。
 
 作者の表示を残せば、自由にコピー・改変・再配布できます。
 
-- **ソースコード**（`/app/ichiretsu` のゲーム「バフ・デ・バフ！」と、その敵の絵も含む）: [MIT License](./LICENSE)
+- **ソースコード**（`/app/buff-de-buff` のゲーム「バフ・デ・バフ！」と、その敵の絵も含む）: [MIT License](./LICENSE)
   - 著作権表示とライセンス文を残してください。
 - **記事・画像などのコンテンツ**（`content/`、`public/images/`）: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)（[適用範囲](./content/LICENSE)）
   - 「0rga / Tlazolteotnia（https://0rga.org/）」のように、作者名とサイト名または元の URL を記載してください。
@@ -48,7 +48,7 @@ RSS（`/rss.xml`）と Atom（`/atom.xml`）で購読できます。
 
 - 記事内で引用している他者の文章・画像・スクリーンショットなど
 - `scripts/assets/` のフォント: SIL Open Font License 1.1（ライセンス文は同じフォルダにあります）
-- `src/lib/ichiretsu/sounds/` の効果音: CC0（[出典](./docs/ichiretsu.md#効果音)）
+- `src/lib/buff-de-buff/sounds/` の効果音: CC0（[出典](./docs/buff-de-buff.md#効果音)）
 - `worker-configuration.d.ts` に含まれる Cloudflare と Microsoft の型定義: Apache License 2.0
 
 © 2026 0rga

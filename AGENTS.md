@@ -13,7 +13,7 @@
 - [ブログ記事の公開と翻訳](docs/blog.md)（`content/blog/`、公開 URL、OG 画像、住人の登録）
 - [共有の島の実装と運用](docs/island-implementation-notes.md)（接続、編集上限、SQLite、シークレット）
 - [島の保存形式と復旧手順](docs/island-recovery.md)（保存版の変更や本番の切り戻し）
-- [バフ・デ・バフ！](docs/ichiretsu.md)（`/app/ichiretsu` の戦闘、難易度、画像生成、画面設計と動作確認）
+- [バフ・デ・バフ！](docs/buff-de-buff.md)（`/app/buff-de-buff` の戦闘、難易度、画像生成、画面設計と動作確認）
 
 ## ローカル開発
 

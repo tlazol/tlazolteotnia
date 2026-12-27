@@ -1,7 +1,7 @@
 import type { MetaDescriptor } from '@tanstack/react-router'
 import type { MetaHTMLAttributes } from 'react'
 import type { BlogPost } from '#/lib/blog-post'
-import { ichiretsuPath, ichiretsuTitle } from '#/lib/ichiretsu/page'
+import { buffDeBuffPath, buffDeBuffTitle } from '#/lib/buff-de-buff/page'
 import { type InfoPage, infoPageLabels, infoPagePaths } from '#/lib/info-pages'
 import { type Locale, localeRoutes, locales, otherLocale } from '#/lib/locale'
 import { getBlogPostModifiedDate } from '#/lib/post-dates'
@@ -29,7 +29,7 @@ const homeImageAlt = {
   ja: `${siteName} — 記事の住人がいる島`,
   en: `${siteName} — an island of blog posts`
 }
-const ichiretsuImageAlt = `${ichiretsuTitle} — 黒い太陽を背にした竜と、順番に並んで挑む7人の味方`
+const buffDeBuffImageAlt = `${buffDeBuffTitle} — 黒い太陽を背にした竜と、順番に並んで挑む7人の味方`
 const ogLocales = { ja: 'ja_JP', en: 'en_US' }
 
 const person = {
@@ -207,9 +207,9 @@ export function getInfoPageHead(page: InfoPage, locale: Locale) {
   })
 }
 
-export function getIchiretsuHead() {
-  const url = getAbsoluteUrl(ichiretsuPath)
-  const title = `${ichiretsuTitle} | ${siteName}`
+export function getBuffDeBuffHead() {
+  const url = getAbsoluteUrl(buffDeBuffPath)
+  const title = `${buffDeBuffTitle} | ${siteName}`
   const description =
     '黒い太陽が昇る王国で、味方の行動順を決めて魔物を倒す、全50面の戦闘パズル。味方は先頭から1人ずつ技を使うので、バフとデバフをかける順番が勝敗を分けます。ブラウザで無料で遊べます。'
   const head = getPageHead({
@@ -223,7 +223,7 @@ export function getIchiretsuHead() {
     ...head,
     meta: [
       ...head.meta,
-      ...getImageMeta(getAbsoluteUrl('/images/og-ichiretsu.png'), ichiretsuImageAlt)
+      ...getImageMeta(getAbsoluteUrl('/images/og-buff-de-buff.png'), buffDeBuffImageAlt)
     ]
   }
 }

@@ -17,7 +17,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TownIndexRouteImport } from './routes/_town.index'
-import { Route as AppIchiretsuRouteImport } from './routes/app.ichiretsu'
+import { Route as AppBuffDeBuffRouteImport } from './routes/app.buff-de-buff'
 import { Route as EnTownRouteImport } from './routes/en._town'
 import { Route as EnAboutRouteImport } from './routes/en.about'
 import { Route as EnPrivacyRouteImport } from './routes/en.privacy'
@@ -64,9 +64,9 @@ const TownIndexRoute = TownIndexRouteImport.update({
   path: '/',
   getParentRoute: () => TownRoute,
 } as any)
-const AppIchiretsuRoute = AppIchiretsuRouteImport.update({
-  id: '/app/ichiretsu',
-  path: '/app/ichiretsu',
+const AppBuffDeBuffRoute = AppBuffDeBuffRouteImport.update({
+  id: '/app/buff-de-buff',
+  path: '/app/buff-de-buff',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EnTownRoute = EnTownRouteImport.update({
@@ -108,7 +108,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/app/ichiretsu': typeof AppIchiretsuRoute
+  '/app/buff-de-buff': typeof AppBuffDeBuffRoute
   '/en': typeof EnTownRouteWithChildren
   '/en/about': typeof EnAboutRoute
   '/en/privacy': typeof EnPrivacyRoute
@@ -123,7 +123,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/app/ichiretsu': typeof AppIchiretsuRoute
+  '/app/buff-de-buff': typeof AppBuffDeBuffRoute
   '/en/about': typeof EnAboutRoute
   '/en/privacy': typeof EnPrivacyRoute
   '/': typeof TownIndexRoute
@@ -140,7 +140,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/app/ichiretsu': typeof AppIchiretsuRoute
+  '/app/buff-de-buff': typeof AppBuffDeBuffRoute
   '/en/_town': typeof EnTownRouteWithChildren
   '/en/about': typeof EnAboutRoute
   '/en/privacy': typeof EnPrivacyRoute
@@ -159,7 +159,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/rss.xml'
     | '/sitemap.xml'
-    | '/app/ichiretsu'
+    | '/app/buff-de-buff'
     | '/en'
     | '/en/about'
     | '/en/privacy'
@@ -174,7 +174,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/rss.xml'
     | '/sitemap.xml'
-    | '/app/ichiretsu'
+    | '/app/buff-de-buff'
     | '/en/about'
     | '/en/privacy'
     | '/'
@@ -190,7 +190,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/rss.xml'
     | '/sitemap.xml'
-    | '/app/ichiretsu'
+    | '/app/buff-de-buff'
     | '/en/_town'
     | '/en/about'
     | '/en/privacy'
@@ -208,7 +208,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RssDotxmlRoute: typeof RssDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  AppIchiretsuRoute: typeof AppIchiretsuRoute
+  AppBuffDeBuffRoute: typeof AppBuffDeBuffRoute
   EnTownRoute: typeof EnTownRouteWithChildren
   EnAboutRoute: typeof EnAboutRoute
   EnPrivacyRoute: typeof EnPrivacyRoute
@@ -272,11 +272,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TownIndexRouteImport
       parentRoute: typeof TownRoute
     }
-    '/app/ichiretsu': {
-      id: '/app/ichiretsu'
-      path: '/app/ichiretsu'
-      fullPath: '/app/ichiretsu'
-      preLoaderRoute: typeof AppIchiretsuRouteImport
+    '/app/buff-de-buff': {
+      id: '/app/buff-de-buff'
+      path: '/app/buff-de-buff'
+      fullPath: '/app/buff-de-buff'
+      preLoaderRoute: typeof AppBuffDeBuffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/en/_town': {
@@ -357,7 +357,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RssDotxmlRoute: RssDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
-  AppIchiretsuRoute: AppIchiretsuRoute,
+  AppBuffDeBuffRoute: AppBuffDeBuffRoute,
   EnTownRoute: EnTownRouteWithChildren,
   EnAboutRoute: EnAboutRoute,
   EnPrivacyRoute: EnPrivacyRoute,

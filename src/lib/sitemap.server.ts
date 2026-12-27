@@ -1,5 +1,5 @@
 import { getPublishedPosts } from '#/lib/blog.server'
-import { ichiretsuPath, ichiretsuUpdatedAt } from '#/lib/ichiretsu/page'
+import { buffDeBuffPath, buffDeBuffUpdatedAt } from '#/lib/buff-de-buff/page'
 import { infoPagePaths, infoPages, infoPageUpdatedAt } from '#/lib/info-pages'
 import { localeRoutes, locales } from '#/lib/locale'
 import { getBlogPostModifiedDate, getLatestPostModifiedDate } from '#/lib/post-dates'
@@ -36,7 +36,7 @@ function buildSitemap() {
     }))
   )
 
-  const apps = [{ loc: getAbsoluteUrl(ichiretsuPath), lastmod: ichiretsuUpdatedAt }]
+  const apps = [{ loc: getAbsoluteUrl(buffDeBuffPath), lastmod: buffDeBuffUpdatedAt }]
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

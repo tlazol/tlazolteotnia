@@ -1,0 +1,337 @@
+@import "./buff-de-buff-title.css";
+@import "./buff-de-buff-stages.css";
+@import "./buff-de-buff-battle.css";
+@import "./buff-de-buff-panels.css";
+@import "./buff-de-buff-moments.css";
+@import "./buff-de-buff-codex.css";
+@import "./buff-de-buff-effects.css";
+@import "./buff-de-buff-flow.css";
+@import "./buff-de-buff-burst.css";
+
+/* One rem is ten pixels of a 1440 x 810 window and grows with the window, so a big screen shows
+   the same picture, only larger. Phones keep the ten pixels. */
+html:has(.hi) { font-size: max(62.5%, min(100svh / 81, 100vw / 120)) }
+@media (max-aspect-ratio: 1/1) {
+  html:has(.hi) { font-size: max(62.5%, min(100svh / 90, 100vw / 60)) }
+}
+
+/* Black, bone and one hot red. Every edge leans at the same angle, and words sit straight on
+   the scenery instead of inside boxes. */
+.hi {
+  --ink: #08070b;
+  --ash: #2b2834;
+  --bone: #f4f0e6;
+  --dust: #bdb6b0;
+  --fire: #ff3b1d;
+  --blood: #98170c;
+  --buff: #3df2b5;
+  --debuff: #c583ff;
+  --corona: #ff4a22;
+  --slant: -11.3deg;
+  /* The same angle for clip paths: how far an edge leans for each pixel of height. */
+  --lean: 0.2;
+  --display: "Buff de Buff Display", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  --number: "Buff de Buff Number", "Arial Narrow", sans-serif;
+  --swift: cubic-bezier(0.16, 0.9, 0.24, 1);
+  --gutter: clamp(1.4rem, 3.6vw, 6rem);
+  /* The main command takes the same corner on every screen. */
+  --go-w: clamp(22rem, 23cqw, 40rem);
+  --go-h: clamp(5.8rem, 14.5cqh, 13.2rem);
+  --below: clamp(1.2rem, 4.2cqh, 4.4rem);
+  --shade: 0 0 2px #08070b, 0 0 1rem #08070be6;
+  --valley: url("./buff-de-buff-valley.webp");
+  --chapters: url("./buff-de-buff-chapters.webp");
+  position: relative;
+  isolation: isolate;
+  height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--ink);
+  overflow: clip;
+  color: var(--bone);
+  font: 1.4rem/1.5 "Noto Sans JP", sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  /* Lines end between phrases, never inside a word. */
+  word-break: auto-phrase;
+}
+.hi > main {
+  position: relative;
+  height: 100%;
+  container-type: size;
+}
+
+/* The scenery of each chapter, and the color its black sun burns in. */
+.hi [data-chapter="1"] { --corona: #ff4a22 }
+.hi [data-chapter="2"] { --scenery: var(--chapters) left top / 203% 203%; --corona: #35e6a8 }
+.hi [data-chapter="3"] { --scenery: var(--chapters) right top / 203% 203%; --corona: #ffa52e }
+.hi [data-chapter="4"] { --scenery: var(--chapters) left bottom / 203% 203%; --corona: #ff2e3c }
+.hi [data-chapter="5"] { --scenery: var(--chapters) right bottom / 203% 203%; --corona: #a868ff }
+.hi-scenery {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--scenery, var(--valley) center / cover) no-repeat;
+  pointer-events: none;
+}
+@media (max-aspect-ratio: 5/4) {
+  .hi { --valley: url("./buff-de-buff-valley-tall.webp") }
+}
+@media (max-aspect-ratio: 1/1) {
+  .hi {
+    --gutter: clamp(1.2rem, 3.4vw, 4rem);
+    --go-w: calc(100cqw - var(--gutter) - var(--go-h) * var(--lean) / 2);
+    --go-h: clamp(5.4rem, 7.6cqh, 9.2rem);
+    --below: clamp(1.2rem, 2.2cqh, 3rem);
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .hi { --go-w: clamp(15rem, 24cqw, 23rem); --below: 1.2rem }
+}
+/* A single 2 x 2 sheet. Crop just inside each scene to keep the seam offscreen. */
+[data-chapter]:not([data-chapter="1"]) > .hi-scenery {
+  inset: 20% auto auto 50%;
+  translate: -50% -20%;
+  width: max(100%, 125cqh);
+  height: max(100%, 49cqw);
+}
+
+:where(.hi) :where(button, input) {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+:where(.hi) :where(button, a) {
+  border: 0;
+  border-radius: 0;
+  text-decoration: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+}
+:where(.hi) :where(button:disabled) { cursor: default }
+.hi :focus { outline: none }
+.hi :focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: 0.3rem;
+}
+:where(.hi) :where(h1, h2, h3, p, ul, ol, dl, dt, dd, fieldset) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+  min-width: 0;
+  font-weight: inherit;
+  font-size: inherit;
+}
+.hi legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hi-sprite {
+  display: block;
+  image-rendering: pixelated;
+  width: 100%;
+  height: auto;
+}
+.hi-foe {
+  image-rendering: pixelated;
+  max-width: 100%;
+  max-height: 100%;
+}
+/* The picture is enlarged and shifted until its face sits in the middle of the tile. */
+.hi-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+}
+.hi-face .hi-foe {
+  position: absolute;
+  left: 50%;
+  top: var(--level, 50%);
+  width: calc(var(--zoom) * min(100cqw, 125cqh));
+  height: auto;
+  max-width: none;
+  max-height: none;
+  transform: translate(calc(var(--x) * -1%), calc(var(--y) * -1%));
+}
+/* Whoever acts, in front of a slab of their own color. An enemy fills a slanted window. */
+.hi-bust {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  align-self: stretch;
+}
+.hi-bust::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--role);
+}
+.hi-bust .hi-sprite { position: absolute; left: 50%; bottom: -0.3rem; translate: -50% 0 }
+.hi-bust.is-foe { overflow: hidden; transform: skewX(var(--slant)); background: var(--ink) }
+.hi-bust.is-foe::before { display: none }
+.hi-bust .hi-face { inset: 0 -12%; transform: skewX(calc(-1 * var(--slant))) }
+.hi-icon {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  fill: currentColor;
+}
+
+/* Commands. A slab of bone slides in behind the one under the pointer. */
+.hi-tool,
+.hi-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  white-space: nowrap;
+}
+.hi-tool {
+  min-height: 4.4rem;
+  padding: 0 1.4rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-shadow: var(--shade);
+}
+.hi-button {
+  --face: var(--fire);
+  min-height: 5.2rem;
+  padding: 0 3rem;
+  color: var(--ink);
+  font: 2rem/1 var(--display);
+  letter-spacing: 0.08em;
+}
+.hi-button.is-quiet {
+  --face: #2b2834f2;
+  color: var(--bone);
+}
+.hi-tool::before,
+.hi-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: linear-gradient(var(--bone) 0 0) left / var(--fill, 0%) 100% no-repeat, var(--face, transparent);
+  transition: background-size 0.16s var(--swift);
+}
+.hi-tool::before { inset: 0.6rem 0.3rem }
+.hi :is(.hi-tool, .hi-button):is(:focus-visible, :active, [aria-pressed="true"]):not(:disabled, [aria-disabled="true"]) {
+  --fill: 100%;
+  color: var(--ink);
+  text-shadow: none;
+}
+@media (hover: hover) {
+  .hi :is(.hi-tool, .hi-button):hover:not(:disabled, [aria-disabled="true"]) {
+    --fill: 100%;
+    color: var(--ink);
+    text-shadow: none;
+  }
+}
+.hi :is(.hi-tool, .hi-button):disabled { opacity: 0.38 }
+.hi-note { color: var(--dust); font-size: 1.3rem }
+
+.hi-top {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  padding: clamp(0.4rem, 1.4dvh, 1.6rem) calc(var(--gutter) - 1.4rem) 0;
+  pointer-events: none;
+}
+.hi-top > * { pointer-events: auto }
+.hi-top__tools { display: flex; align-items: center }
+
+/* The main command, and the smaller ones stacked over it. */
+.hi .hi-go {
+  position: absolute;
+  z-index: 2;
+  right: -4rem;
+  bottom: var(--below);
+  width: calc(var(--go-w) + 4rem);
+  height: var(--go-h);
+  padding: 0 4rem 0 0;
+  font-size: calc(var(--go-h) * 0.47);
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+}
+.hi .hi-go.is-quiet { font-size: calc(var(--go-h) * 0.24); letter-spacing: 0.06em }
+/* The tutorial holds the battle back until the order can win. */
+.hi .hi-go[aria-disabled="true"] { --face: #1d1a25e8; color: #8d8898 }
+@media (prefers-reduced-motion: no-preference) {
+  .hi-go[data-ready]::before { animation: hi-ready 1.6s ease-in-out infinite }
+}
+@keyframes hi-ready { 50% { filter: brightness(1.35) } }
+.hi-commands {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--gutter) - 1.4rem);
+  bottom: calc(var(--below) + var(--go-h) + 1.4rem);
+  display: grid;
+  justify-items: end;
+}
+.hi-commands .hi-tool {
+  min-height: clamp(3.6rem, 5.4cqh, 4.8rem);
+  gap: 0.6em;
+  font: clamp(1.5rem, 2.5cqh, 2.1rem)/1 var(--display);
+  letter-spacing: 0.06em;
+}
+.hi-commands .hi-icon { width: 1em; height: 1em }
+@media (max-aspect-ratio: 1/1) {
+  .hi-commands { right: calc(var(--gutter) - 0.7rem); display: flex }
+  .hi-commands .hi-tool {
+    min-height: 4.6rem;
+    min-width: min(5rem, 14cqw);
+    padding: 0 0.7rem;
+    flex-direction: column;
+    gap: 0.5rem;
+    font: 700 1.05rem/1 "Noto Sans JP", sans-serif;
+    letter-spacing: 0;
+  }
+  .hi-commands .hi-icon { width: 1.7rem; height: 1.7rem }
+}
+
+/* The black sun that every enemy stands before. */
+.hi-sun {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--ink) 0 74%, var(--corona) 74.6% 77.5%, color-mix(in srgb, var(--corona) 42%, transparent) 82%, color-mix(in srgb, var(--corona) 14%, transparent) 90%, transparent);
+  pointer-events: none;
+}
+.hi-sun::before,
+.hi-sun::after {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  background: conic-gradient(from 20deg, transparent, var(--corona) 3%, transparent 8% 17%, var(--corona) 21%, transparent 24% 38%, var(--corona) 43%, transparent 49% 58%, var(--corona) 60%, transparent 66% 79%, var(--corona) 85%, transparent 91%);
+  mask: radial-gradient(closest-side, transparent 60%, #000 62%, transparent 92%);
+  opacity: 0.75;
+}
+.hi-sun::after { rotate: 140deg; opacity: 0.5 }
+@media (prefers-reduced-motion: no-preference) {
+  .hi-sun::before { animation: hi-spin 70s linear infinite }
+  .hi-sun::after { animation: hi-spin 46s linear infinite reverse }
+}
+@keyframes hi-spin { to { transform: rotate(1turn) } }
+@keyframes hi-fade { from { opacity: 0 } }
+@keyframes hi-from-left { from { opacity: 0; translate: -4.2rem 0 } }
+@keyframes hi-from-far-right { from { opacity: 0; translate: 6rem 0 } }
