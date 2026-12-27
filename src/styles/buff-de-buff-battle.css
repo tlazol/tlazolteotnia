@@ -303,6 +303,28 @@
 }
 .bdb-linebar__count b { font: 2.4rem/1 var(--number); margin-right: 1px }
 .bdb-linebar__empty { color: var(--dust); font-weight: 500 }
+.bdb-moved > span {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.3rem 1.6rem 0.3rem 1rem;
+  color: var(--ink);
+  font-size: 1.5rem;
+  line-height: 1.25;
+  text-shadow: none;
+}
+.bdb-moved > span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+  background: var(--bone);
+}
+.bdb-moved canvas { flex: none; width: 2.6rem; image-rendering: pixelated }
+.bdb-moved b { font-size: 1.15em }
 .bdb-damage-key::before {
   content: "";
   display: inline-block;
@@ -513,6 +535,20 @@
   .bdb-linebar { grid-area: label; height: 4.6rem; margin: 0 }
   .bdb-linebar :is(h2, .bdb-linebar__count) { position: absolute; clip-path: inset(50%) }
   .bdb-damage-key, .bdb-linebar__empty { position: absolute; bottom: calc(100% + 4.6rem - var(--sink)) }
+  /* On the lower edge of the field. The party stands on the left. */
+  .bdb-moved {
+    position: absolute;
+    z-index: 2;
+    right: var(--gutter);
+    bottom: calc(100% + 0.4rem);
+    max-width: calc(100cqw - 2 * var(--gutter));
+    white-space: normal;
+  }
+  /* With several rounds the HP stands beside it. */
+  .bdb-rounds ~ .bdb-moved {
+    max-width: 58cqw;
+    > span { gap: 0.6rem; padding-inline: 0.8rem 1.2rem; font-size: 1.3rem }
+  }
   /* Wrap the longest wording before it reaches the party. */
   .bdb-damage-key { max-width: 13rem; white-space: normal; word-break: keep-all }
   .bdb-rounds { margin-left: -0.4rem }
@@ -650,7 +686,7 @@
     .bdb-card__name { position: relative; inset: auto; font-size: 1.2rem }
     .bdb-grant { right: auto; left: 2rem }
     .bdb-card__effects { flex: 1; padding: 0 }
-    .bdb-effects { justify-content: start; margin: 0 }
+    .bdb-effects { justify-content: start; margin: 0; padding-inline: 0 }
   }
 }
 
@@ -694,6 +730,8 @@
   .bdb-cutin p[data-long] { padding: 0.2rem 0 0.4rem; font-size: 1.1rem; line-height: 1.34 }
   [data-side="foe"] .bdb-cutin { padding-right: var(--gutter) }
   [data-side="foe"] .bdb-cutin .bdb-bust { width: 9.6rem; margin-block: 0.3rem }
+  .bdb-moved { white-space: normal }
+  .bdb-moved > span { font-size: 1.2rem }
   /* The party stands where its statuses would be, so while the battle plays they take the
      place of the heading. */
   [data-phase="play"] .bdb-linebar :is(h2, .bdb-linebar__count) { display: none }

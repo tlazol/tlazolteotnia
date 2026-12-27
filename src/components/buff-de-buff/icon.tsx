@@ -6,7 +6,6 @@ export const StatusIcon = memo(function StatusIcon({ id }: { id: StatusId }) {
   return (
     <canvas
       className="bdb-status-icon"
-      data-status={id}
       data-kind={statuses[id].kind}
       aria-hidden="true"
       tabIndex={-1}
