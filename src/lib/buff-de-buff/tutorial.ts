@@ -76,7 +76,7 @@ export const tutorials: Record<string, TutorialStep[]> = {
       until: (order) => !wasted(order)
     },
     {
-      // Only now does the warrior have a face underneath.
+      // In the opening order the warrior has no face underneath yet.
       id: 'effects',
       text: 'かかっているバフとデバフは\n**カードの下に出る！**\n緑の枠はバフ、紫はデバフ。\n顔は、それをかけた人。'
     },
