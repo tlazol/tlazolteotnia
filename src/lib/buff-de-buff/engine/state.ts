@@ -1,7 +1,7 @@
 import { statusIndex as I, type StatusId, statusIds } from '../statuses.ts'
 import { type Battle, FOE, type Op, opposite, type ResolvedHit, type Team, US } from './model.ts'
 import { TurnRecord } from './record.ts'
-import { EnemySchedule } from './schedule.ts'
+import { EnemySchedule, tollAt } from './schedule.ts'
 import { isDebuff, StatusSet } from './status-set.ts'
 
 /** One simulation owns all mutable data. The solver skips snapshots and event allocation. */
@@ -33,7 +33,7 @@ export class BattleState {
     this.total = total
     this.mode = mode
     this.schedule = new EnemySchedule(battle.forms[0])
-    this.hp = [battle.hp, this.enemy.hp]
+    this.hp = [battle.hp - (battle.hurt ?? 0), this.enemy.hp]
     this.status = [new StatusSet(battle.start), new StatusSet(this.enemy.start)]
   }
 
@@ -58,7 +58,8 @@ export class BattleState {
   }
 
   scheduledMove() {
-    return this.schedule.advance(this.status[FOE].get(I.stop) > 0)
+    const toll = tollAt(this.battle, this.turn, this.total / this.battle.rounds)
+    return toll ?? this.schedule.advance(this.status[FOE].get(I.stop) > 0)
   }
 
   maxHp(team: Team) {

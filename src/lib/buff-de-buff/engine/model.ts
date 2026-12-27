@@ -68,6 +68,10 @@ export type Battle = {
   rounds: number
   forms: EnemyForm[]
   start?: StatusAmounts
+  /** HP the party has already lost when the battle begins. */
+  hurt?: number
+  /** The power of a blow that ends every round but the last, and grows by as much each time. */
+  toll?: number
 }
 
 export type Team = 0 | 1

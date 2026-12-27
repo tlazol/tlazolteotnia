@@ -78,8 +78,8 @@ export function battleTimeline(
   const result = restarted ? undefined : fought
   const units = order.map(getUnit)
   const log = result?.won ? result.log : previewEffects(battle, units)
-  const moves = foeTurns(battle, log.length, log)
-  const acted = result && foeTurns(battle, result.turns, result.log)
+  const moves = foeTurns(battle, log.length, log, units.length)
+  const acted = result && foeTurns(battle, result.turns, result.log, units.length)
   const effects = lineupEffects(log)
   const damage = units.map(() => 0)
   const breakdown = fought?.log.map((turn) => {
@@ -153,15 +153,16 @@ export function phoneLineup(cards: readonly LineupCard[]) {
   return { columns, rows, fullRows: compact ? rows - 1 : rows }
 }
 
-/** Keep the final strike after all the open slots, even with a partial party. */
+/** Keep what ends the round after all the open slots, even with a partial party. */
 export function lineupCards(round: Turn[], capacity: number) {
   const cards: LineupCard[] = []
   for (const { ally, foe } of round) {
     cards.push(ally)
-    if (foe) cards.push(foe)
+    if (foe && !foe.move.toll) cards.push(foe)
   }
   for (let slot = round.length; slot < capacity; slot++) cards.push({ kind: 'empty', slot })
-  const final = round.at(-1)?.final
-  if (final) cards.push(final)
+  const last = round.at(-1)
+  if (last?.foe?.move.toll) cards.push(last.foe)
+  if (last?.final) cards.push(last.final)
   return cards
 }

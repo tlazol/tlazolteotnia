@@ -30,6 +30,11 @@ const rules: { topic: string; text: ReactNode; cast: Cast }[] = [
     cast: { foes: ['imp', 'boar', 'ogre'] }
   },
   {
+    topic: '出撃（β版）',
+    text: '10戦を続けて勝ち抜く。敵を倒しきれないと「重い一撃」を受けて、もう1周する。一撃は周回ごとに重くなり、5周目の最後は「とどめの一撃」になる。減ったHPは次の戦いに持ち越す。負けると灯が1つ消え、全回復し、仲間を1人加えて再戦する。',
+    cast: { units: ['shieldbearer', 'priest', 'warrior'], foes: ['wolf'] }
+  },
+  {
     topic: '編成',
     text: '味方を選ぶと技を確認できる。第3章からは「編成」で戦う味方を選べる。',
     cast: { units: ['warrior', 'wizard', 'poisoner', 'priest', 'knight'] }

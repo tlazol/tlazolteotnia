@@ -10,7 +10,7 @@ import {
 import { sendEvent } from '#/lib/analytics'
 import { enemySound, weaponSound } from '#/lib/buff-de-buff/attack-style'
 import { type BattleSession, battleSession, planBattle } from '#/lib/buff-de-buff/battle-session'
-import { simulate } from '#/lib/buff-de-buff/engine'
+import { type Result, simulate } from '#/lib/buff-de-buff/engine'
 import { opening, playBattle } from '#/lib/buff-de-buff/playback'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import { muteSound, playEnd, playEvent, wakeSound } from '#/lib/buff-de-buff/sound'
@@ -19,7 +19,7 @@ import { battleTimeline, lineupCards } from '#/lib/buff-de-buff/timeline'
 import { readLook } from '#/lib/buff-de-buff/unit-art'
 import { useBattleScene } from './use-battle-scene'
 
-/** A battle on a 遠征. It keeps its own record and decides what comes next. */
+/** A battle on a 出撃. It keeps its own record and decides what comes next. */
 export type TrekBattle = {
   /** Losses the party can still take. The last one leaves it below zero. */
   lights: number
@@ -27,7 +27,7 @@ export type TrekBattle = {
   command?: string
   arrange: (order: string[]) => void
   /** Called before the playback starts, so that walking out of a lost battle still costs a light. */
-  settle: (won: boolean) => void
+  settle: (result: Result) => void
   /** Called once the screen may give the result away. */
   reveal: () => void
   next: () => void
@@ -127,7 +127,7 @@ export function useBattle(
       units.map((unit) => unit.name)
     )
     const best = save.best[stage.id]
-    trek?.settle(result.won)
+    trek?.settle(result)
 
     playback.current = playBattle(battle, result, {
       scene,

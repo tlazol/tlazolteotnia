@@ -1,4 +1,12 @@
-import type { EnemyForm, Snapshot } from './model.ts'
+import type { Battle, EnemyAct, EnemyForm, Snapshot } from './model.ts'
+
+/** What ends a round in a battle with a toll. It is a blow like any other, so whatever stops or
+ * softens one works on it too. It takes the place of a move, whose clock waits for the turn. */
+export function tollAt({ toll, rounds }: Battle, turn: number, line: number): EnemyAct | undefined {
+  const round = turn / line
+  if (!toll || !Number.isInteger(round) || round >= rounds) return
+  return { name: '重い一撃', wait: 0, magic: false, ops: [{ do: 'hit', power: toll * round }] }
+}
 
 /** The clock belongs to one enemy form. A new form always starts at its first move. */
 export class EnemySchedule {

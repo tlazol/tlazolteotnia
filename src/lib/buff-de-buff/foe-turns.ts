@@ -1,4 +1,4 @@
-import { EnemySchedule } from './engine/schedule.ts'
+import { EnemySchedule, tollAt } from './engine/schedule.ts'
 import {
   type Battle,
   type EnemyAct,
@@ -9,7 +9,7 @@ import {
 } from './engine.ts'
 import type { StatusId } from './statuses.ts'
 
-export type FoeTurn = { form: EnemyForm; act: EnemyAct; blocked?: StatusId }
+export type FoeTurn = { form: EnemyForm; act: EnemyAct; blocked?: StatusId; toll?: boolean }
 // The last turn may have both a scheduled move and the final strike.
 export type FoeTiming = number | 'final'
 
@@ -21,7 +21,13 @@ export function hasFinalStrike(last: TurnLog) {
 }
 
 /** Actual enemy turns so far, then the current form's schedule if nothing interferes. */
-export function foeTurns(battle: Battle, total: number, played: readonly TurnLog[] = []) {
+export function foeTurns(
+  battle: Battle,
+  total: number,
+  played: readonly TurnLog[] = [],
+  /** Turns in a round. */
+  line = total / battle.rounds
+) {
   const turns = new Map<FoeTiming, FoeTurn>()
   for (const [i, turn] of played.entries()) {
     const action = turn.effects[FOE]
@@ -32,7 +38,8 @@ export function foeTurns(battle: Battle, total: number, played: readonly TurnLog
     const previous = played[i - 1]?.after
     const index = previous?.form === action.form ? previous.act : 0
     const form = battle.forms[action.form]
-    const move: FoeTurn = { form, act: form.acts[index] }
+    const toll = tollAt(battle, i + 1, line)
+    const move: FoeTurn = toll ? { form, act: toll, toll: true } : { form, act: form.acts[index] }
     for (const event of turn.events) {
       if (event.type === 'blocked' && event.team === FOE) move.blocked = event.by
     }
@@ -45,8 +52,9 @@ export function foeTurns(battle: Battle, total: number, played: readonly TurnLog
   if (played.length < total) {
     const schedule = new EnemySchedule(form, last?.after)
     for (let at = played.length + 1; at <= total; at++) {
-      const act = schedule.advance()
-      if (act) turns.set(at, { form, act })
+      const toll = tollAt(battle, at, line)
+      const act = toll ?? schedule.advance()
+      if (act) turns.set(at, toll ? { form, act, toll: true } : { form, act })
     }
   }
   turns.set('final', { form, act: finalStrike })

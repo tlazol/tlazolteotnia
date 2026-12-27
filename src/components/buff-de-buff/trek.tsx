@@ -5,6 +5,7 @@ import type { SavedGame } from '#/lib/buff-de-buff/save'
 import { amountText, type StatusId, statuses } from '#/lib/buff-de-buff/statuses'
 import {
   BATTLES,
+  maxHp,
   newTrek,
   type Relic,
   readTrek,
@@ -21,7 +22,7 @@ import {
 } from '#/lib/buff-de-buff/trek'
 import { getUnit, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { BattleScreen } from './battle'
-import { Lights, Natures } from './battle-field'
+import { Health, Lights, Natures } from './battle-field'
 import { Icon, StatusIcon } from './icon'
 import { activeStatuses, UnitDetail } from './parts'
 import { Candidate } from './roster'
@@ -29,7 +30,7 @@ import { FoePortrait, Sprite } from './sprite'
 import type { TrekBattle } from './use-battle'
 import { FoeInfo, Sheet, Window } from './windows'
 
-/** 遠征, from the way in to the way out. Each step waits behind the curtain. */
+/** 出撃, from the way in to the way out. Each step waits behind the curtain. */
 export function TrekScreen({
   save,
   update,
@@ -101,7 +102,7 @@ function TrekFight({
             ? '仲間を選ぶ'
             : undefined,
     arrange: (order) => commit({ ...latest(), order }),
-    settle: (victory) => commit(settle(latest(), victory)),
+    settle: (result) => commit(settle(latest(), result)),
     reveal: () => setShown(latest()),
     next: () => advance(latest())
   }
@@ -134,15 +135,18 @@ function Gate({
       <div className="bdb-scenery" />
       <TrekTop leave={leave} />
       <section className="bdb-trek__gate">
-        <h1>遠征</h1>
+        <h1>
+          出撃<small>（β版）</small>
+        </h1>
         <ul>
           <li>
             <b>{BATTLES}</b>戦を続けて勝ち抜く。始まりの3人も、敵も、仲間の候補も毎回変わる。
           </li>
-          <li>戦う前に、5人の中から仲間を1人選ぶ。最大HPも少しずつ増える。</li>
-          <li>3戦勝つごとに形見を1つ選ぶ。効果はその後の全ての戦いで続く。</li>
+          <li>戦う前に、5人の中から仲間を1人選ぶ。3戦勝つごとに形見も1つ選ぶ。</li>
+          <li>全員が動いても敵が残っていれば「重い一撃」を受けて、もう1周する。</li>
+          <li>減ったHPは次の戦いに持ち越す。</li>
           <li>
-            負けると灯が1つ消え、仲間をもう1人加えて同じ敵と再戦する。灯がない時に負けると終わり。
+            負けると灯が1つ消え、HPが全回復し、仲間をもう1人加えて再戦する。灯がない時に負けると終わり。
           </li>
         </ul>
       </section>
@@ -178,6 +182,7 @@ function TrekTop({ trek, leave }: { trek?: Trek; leave: () => void }) {
               <li key={i} data-state={i < trek.won ? 'won' : i === trek.won ? 'next' : undefined} />
             ))}
           </ol>
+          <Health hp={maxHp(trek) - trek.hurt} max={maxHp(trek)} />
           <Lights count={Math.max(0, trek.lights)} />
         </>
       )}
@@ -379,7 +384,7 @@ function Ending({ trek, depart, leave }: { trek: Trek; depart: () => void; leave
       <div className="bdb-scenery" />
       <TrekTop trek={trek} leave={leave} />
       <section className="bdb-trek__gate">
-        <h1>{cleared ? '遠征達成' : '遠征失敗'}</h1>
+        <h1>{cleared ? '出撃成功' : '出撃失敗'}</h1>
         <p>
           <b>{trek.won}</b>/{BATTLES}戦を突破
         </p>

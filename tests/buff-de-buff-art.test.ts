@@ -66,6 +66,8 @@ describe('buff-de-buff battle artwork', () => {
       stages.flatMap((s) => s.battle.forms.flatMap((f) => f.acts.map((a) => a.name)))
     )
     enemies.add(finalStrike.name)
+    // The toll of the trek belongs to no stage.
+    enemies.add('重い一撃')
     expect(new Set(Object.keys(foeSkills))).toEqual(enemies)
     expect(new Set(Object.keys(allySkills))).toEqual(new Set(units.map((u) => u.id)))
     const shapes = [

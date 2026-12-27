@@ -171,7 +171,7 @@ function Lobby({ save, update }: SavedGame) {
             <Icon name="record" /> 遊び方と図鑑
           </a>
           <a className="bdb-tool" href="#trek">
-            <Icon name="light" /> 遠征
+            <Icon name="light" /> 出撃<small>（β版）</small>
           </a>
         </div>
       </nav>
