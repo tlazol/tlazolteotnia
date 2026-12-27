@@ -69,6 +69,9 @@ const targets = {
   shield: '[data-unit="shieldbearer"]',
   foe: '.bdb-field__enemy button',
   hint: '.bdb-hint',
+  // Whichever comes first. Only two allies on 1-5 are not among them, so held upright it is always in
+  // the first row, where the bubble hides no card.
+  poison: '[data-unit="poisoner"], [data-unit="snaker"], [data-unit="pharmacist"]',
   roster: '.bdb-reserves',
   round: '.bdb-rounds button:last-child'
 }

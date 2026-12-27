@@ -25,6 +25,7 @@ describe('buff-de-buff tutorial', () => {
       stages.find(({ pool }) => pool.includes('mentor')),
       stages.find(({ battle }) => battle.forms.some((form) => form.acts.length)),
       stages[3],
+      stages.find(({ pool }) => pool.includes('poisoner')),
       stages.find((stage) => stage.pool.length > stage.pick),
       stages.find(({ battle }) => battle.forms.length > 1),
       stages.find(({ battle }) => battle.rounds > 1)
@@ -39,7 +40,7 @@ describe('buff-de-buff tutorial', () => {
     expect(step('unit')).toBe('charge')
     expect(step('charge')).toBe('unit')
     expect(step('charge', 'unit')).toBeUndefined()
-    expect(nextStep('1-5', new Set(), [])).toBeUndefined()
+    expect(nextStep('1-6', new Set(), [])).toBeUndefined()
   })
 
   it.each(orders)('leads %s, %s, %s to a win on 1-1', (...order) => {
@@ -158,5 +159,23 @@ describe('buff-de-buff tutorial', () => {
     const [afterFirst, afterSecond] = blows(['shieldbearer', 'warrior', 'lancer', 'priest'])
     expect(afterFirst).toBeGreaterThan(0)
     expect(afterSecond).toBe(0)
+  })
+
+  it('tells on 1-5 when poison and venom hurt, and how their numbers change', () => {
+    const stage = stages[4]
+    expect(nextStep(stage.id, new Set(), stage.first)).toMatchObject({
+      id: 'poison',
+      text: '毒と猛毒は、次のターンから\n**毎ターンダメージ！**\n毒は1ずつ減り、\n猛毒は1ずつ増える。',
+      waits: false
+    })
+    expect(nextStep(stage.id, new Set(['poison']), stage.first)).toBeUndefined()
+
+    // Nobody after the caster changes the numbers.
+    const hurts = (caster: string) =>
+      fight(stage, [caster, 'warrior', 'priest', 'monk']).log.map(({ events }) =>
+        events.flatMap((event) => (event.type === 'hurt' && event.team === FOE ? event.amount : []))
+      )
+    expect(hurts('poisoner')).toEqual([[], [8], [7], [6]])
+    expect(hurts('snaker')).toEqual([[], [3], [4], [5]])
   })
 })
