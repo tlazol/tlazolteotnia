@@ -135,12 +135,12 @@ export const stages: Stage[] = [
     id: '1-7',
     chapter: 0,
     name: '無傷の一撃',
-    hint: '「万全」が効くのは味方のHPが最大のとき。角うさぎの突進を受け流せば、その後も威力が落ちない。',
-    pool: 'warrior vanguard fencer captain herald priest',
+    hint: '先陣武者の威力は、味方のHPが最大なら21、減ると7。剣術家の「受け流し」で角うさぎの突進を防げば、HPは減らない。',
+    pool: 'warrior swordsman wizard vanguard fencer priest',
     battle: {
       hp: 30,
       rounds: 1,
-      forms: [foe('角うさぎ', 'hare', 140, [act('突進', 3, [hit(18)])])]
+      forms: [foe('角うさぎ', 'hare', 160, [act('突進', 3, [hit(18)])])]
     }
   }),
   stage({

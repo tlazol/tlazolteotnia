@@ -61,7 +61,11 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
     (t) => t.defense?.guard,
     (t) => t.us.charge && t.hits
   ],
-  '1-7': ['受け流して万全を保つ', (t) => t.defense?.parry, (t) => t.us.vigor && t.hits],
+  '1-7': [
+    '突進を受け流してから先陣武者で攻める',
+    (t) => t.defense?.parry,
+    (t) => t.id === 'vanguard' && t.hits
+  ],
   '1-8': ['拍子とコンボを連続攻撃に乗せる', (t) => t.us.cadence && t.us.combo && t.hits > 1],
   '1-9': ['破砕で鎧くだきを積み上げる', (t) => t.foe.fracture && t.foe.sunder && t.hits > 1],
 
@@ -223,6 +227,7 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
 // A faster win can skip the lesson entirely. Keep separate witnesses only for
 // hints that the solver's best lines miss. A shorter party changes the round length.
 const examples: Record<string, string> = {
+  '1-7': 'fencer priest wizard vanguard swordsman warrior',
   '3-11': 'architect fencer mason juggler priest twins shieldbreaker',
   '4-2': 'friar bomber plaguedoctor monk mentor fortuneteller priest wizard berserker',
   '4-3': 'bannerman twins priest mentor wizard juggler phoenix petrifier',
