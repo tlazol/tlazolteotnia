@@ -76,10 +76,33 @@ describe('buff-de-buff trek', () => {
     let trek = runTo(0)
     for (let losses = 1; losses <= 3; losses++) {
       trek = settle(trek, false)
-      expect(trekStep(trek)).toBe('fight')
+      expect(trekStep(trek)).toBe('recruit')
+      trek = toFight(trek)
     }
     expect(trek.lights).toBe(0)
     expect(trekStep(settle(trek, false))).toBe('lost')
+  })
+
+  it('adds someone new after a loss and sends the same enemy again', () => {
+    for (const won of [0, 3, 9]) {
+      const trek = runTo(won)
+      const after = settle(trek, false)
+      expect(recruits(after)).not.toEqual(recruits({ ...trek, party: trek.party.slice(0, -1) }))
+      const again = toFight(after)
+      expect(again.party).toHaveLength(trek.party.length + 1)
+      expect(trekStage(again).battle).toEqual(trekStage(trek).battle)
+      // Winning then brings one ally, not two.
+      const next = settle(again, true)
+      if (won < BATTLES - 1) expect(toFight(next).party).toHaveLength(again.party.length + 1)
+    }
+  })
+
+  it('does not take the light of a relic for a loss', () => {
+    const lamp = relics.find(({ id }) => id === 'lamp')
+    if (!lamp) throw new Error('No lamp')
+    const trek = takeRelic(runTo(3), lamp)
+    expect(trek.lights).toBe(4)
+    expect(trekStep({ ...trek, relics: ['lamp'] })).toBe('fight')
   })
 
   it('sends out everyone until there are more than ten, then leaves the rest on the bench', () => {
@@ -146,8 +169,8 @@ describe('buff-de-buff trek', () => {
     expect(borrowedFoe('1-3', 0).forms[0].acts[0].ops).toEqual([{ do: 'hit', power: 33 }])
   })
 
-  // Some parties are out of luck, but no enemy may be a wall. These parties took the first of
-  // every offer without a thought, and still a third of them has a way.
+  // Some parties are out of luck, but no enemy may be a wall. These took the first of every offer
+  // without a thought, and lost until the last light. A fifth of them must still have a way.
   it.each(
     packs.flatMap(({ from, to, foes }) =>
       Object.keys(foes).flatMap((stage) => [...new Set([from, to])].map((won) => ({ won, stage })))
@@ -156,13 +179,15 @@ describe('buff-de-buff trek', () => {
     const random = randomFrom(9)
     const { forms } = borrowedFoe(stage, won)
     let beaten = 0
-    for (let seed = 0; seed < 12; seed++) {
-      const { battle, pool, pick } = trekStage(runTo(won, seed))
+    for (let seed = 0; seed < 15; seed++) {
+      let trek = runTo(won, seed)
+      while (trek.lights > 0) trek = toFight(settle(trek, false))
+      const { battle, pool, pick } = trekStage(trek)
       const wins = () =>
         simulate({ ...battle, forms }, shuffled(pool, pick, random).map(getUnit)).won
       if (Array.from({ length: 200 }, wins).includes(true)) beaten++
     }
-    expect(beaten).toBeGreaterThanOrEqual(4)
+    expect(beaten).toBeGreaterThanOrEqual(3)
   })
 
   it('has a face for every enemy', () => {
@@ -188,7 +213,9 @@ describe('buff-de-buff trek save', () => {
 
   it('resumes at every step, without touching the record of the stages', () => {
     const store = stubStorage()
-    for (const trek of [newTrek(5), runTo(0), settle(runTo(2), true), runTo(9)]) {
+    const beaten = settle(runTo(2), false)
+    const steps = [newTrek(5), runTo(0), settle(runTo(2), true), beaten, toFight(beaten), runTo(9)]
+    for (const trek of steps) {
       writeTrek(trek)
       expect(readTrek()).toEqual(trek)
     }
@@ -211,6 +238,8 @@ describe('buff-de-buff trek save', () => {
     { ...runTo(2), won: 1.5 },
     { ...runTo(2), party: ['warrior'] },
     { ...runTo(2), party: null },
+    { ...runTo(2), lights: 4 },
+    { ...runTo(2), lights: 1 },
     { ...runTo(2), relics: ['ring', 'cup'] }
   ])('starts over from a broken record: %j', (value) => {
     stubStorage(value)

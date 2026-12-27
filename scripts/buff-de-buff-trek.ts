@@ -30,7 +30,7 @@ const players = [
 ]
 type Player = (typeof players)[number]
 /** How often the middle player should win at the first try, from the first battle to the last. */
-const firstTry = (battle: number) => 0.9 - (0.4 * battle) / (BATTLES - 1)
+const firstTry = (battle: number) => 0.9 - (0.55 * battle) / (BATTLES - 1)
 
 const dummy: Battle = {
   hp: 60,

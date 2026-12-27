@@ -88,7 +88,7 @@
   margin: 0 calc(4cqw + 2rem) 1cqh 0;
   pointer-events: none;
 }
-.bdb-choice > .bdb-trek__party > li { width: min(clamp(2.6rem, 5cqh, 4.6rem), 2.9cqw) }
+.bdb-choice > .bdb-trek__party > li { width: min(clamp(2.6rem, 5cqh, 4.6rem), 33cqw / var(--many)) }
 .bdb-choice > .bdb-trek__party .bdb-sprite { width: clamp(3.4rem, 6.4cqh, 5.6rem) }
 .bdb-choice > .bdb-draft__list {
   --tall: clamp(7.8rem, 12.6cqh, 12rem);
@@ -157,7 +157,7 @@
     place-self: start;
     margin: 1.4rem 0 0 calc(var(--gutter) - 0.6rem);
   }
-  .bdb-choice > .bdb-trek__party > li { width: min(4rem, 6.2cqw) }
+  .bdb-choice > .bdb-trek__party > li { width: min(4rem, 74cqw / var(--many)) }
   .bdb-choice > .bdb-trek__party .bdb-sprite { width: 4.4rem }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {

@@ -86,13 +86,20 @@ function TrekFight({
   advance: (next: Trek) => void
   leave: () => void
 }) {
-  // One battle, however often it is fought: a new stage would rebuild the scene.
+  // A new stage would rebuild the scene.
   const [stage] = useState(() => trekStage(trek))
   const [shown, setShown] = useState(trek)
   const { lights, won } = shown
   const battle: TrekBattle = {
     lights,
-    over: won > trek.won || lights < 0,
+    command:
+      won > trek.won
+        ? '進む'
+        : lights < 0
+          ? '結果へ'
+          : lights < trek.lights
+            ? '仲間を選ぶ'
+            : undefined,
     arrange: (order) => commit({ ...latest(), order }),
     settle: (victory) => commit(settle(latest(), victory)),
     reveal: () => setShown(latest()),
@@ -135,7 +142,7 @@ function Gate({
           <li>戦う前に、5人の中から仲間を1人選ぶ。最大HPも少しずつ増える。</li>
           <li>3戦勝つごとに形見を1つ選ぶ。効果はその後の全ての戦いで続く。</li>
           <li>
-            負けるたびに灯が1つ消える。灯がない時に負けると終わり。運しだいでは、勝てない敵にも出会う。
+            負けると灯が1つ消え、仲間をもう1人加えて同じ敵と再戦する。灯がない時に負けると終わり。
           </li>
         </ul>
       </section>
@@ -292,7 +299,11 @@ function Choice({
 
 function Faces({ trek, label }: { trek: Trek; label: string }) {
   return (
-    <ul className="bdb-trek__party" aria-label={label}>
+    <ul
+      className="bdb-trek__party"
+      aria-label={label}
+      style={{ '--many': trek.party.length } as React.CSSProperties}
+    >
       {trek.party.map((id) => (
         <li key={id}>
           <Sprite id={id} />

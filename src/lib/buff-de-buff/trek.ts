@@ -3,7 +3,8 @@ import { randomFrom, shuffled } from './random.ts'
 import { type Stage, stages } from './stages.ts'
 import { type Role, units } from './units.ts'
 
-// 遠征: ten battles in a row. The party grows by one ally before each, and a loss costs a light.
+// 遠征: ten battles in a row. The party grows by one ally before each. A loss costs a light, and
+// one more ally joins before the same enemy is fought again.
 // Skills never grow. Whatever a player learned about someone on the stages stays true here, so
 // the party grows as a whole instead: in number, in HP and through what it carries from the start.
 
@@ -49,20 +50,20 @@ type Pack = {
 
 /** Every enemy of the stages but the very last. The HP is the same for every party: if it followed
  * the party, choosing well would mean nothing. Some parties cannot beat what they meet, and that
- * is part of the mode. Only the first battle, before there was much to choose, is kept gentle. */
+ * is part of the mode: a loss brings someone new. Only the first battle is kept gentle. */
 export const packs: Pack[] = [
   {
     from: 0,
     to: 2,
     foes: {
-      '1-1': [20, 68],
-      '1-2': [20, 68],
-      '1-3': [16, 24],
-      '1-4': [20, 68],
-      '1-5': [20, 68],
-      '1-6': [20, 52],
-      '1-7': [24, 68],
-      '1-8': [24, 68],
+      '1-1': [20, 72],
+      '1-2': [20, 72],
+      '1-3': [16, 28],
+      '1-4': [20, 72],
+      '1-5': [20, 72],
+      '1-6': [20, 56],
+      '1-7': [24, 72],
+      '1-8': [24, 72],
       '1-9': [12, 44]
     }
   },
@@ -70,64 +71,64 @@ export const packs: Pack[] = [
     from: 1,
     to: 8,
     foes: {
-      '2-1': [40, 140],
-      '2-2': [44, 208],
-      '2-4': [40, 176],
-      '2-5': [28, 160],
-      '2-6': [44, 192],
-      '2-7': [24, 164],
-      '2-8': [28, 124],
-      '2-9': [32, 156],
-      '2-10': [32, 136],
-      '2-11': [28, 144],
-      '2-12': [40, 136]
+      '2-1': [40, 156],
+      '2-2': [44, 228],
+      '2-4': [40, 192],
+      '2-5': [28, 176],
+      '2-6': [44, 204],
+      '2-7': [24, 180],
+      '2-8': [32, 148],
+      '2-9': [32, 184],
+      '2-10': [32, 160],
+      '2-11': [32, 168],
+      '2-12': [40, 164]
     }
   },
   {
     from: 3,
     to: 8,
     foes: {
-      '3-1': [92, 176],
-      '3-2': [96, 184],
-      '3-3': [68, 144],
-      '3-4': [88, 168],
-      '3-7': [96, 204],
-      '3-11': [88, 168]
+      '3-1': [96, 192],
+      '3-2': [100, 204],
+      '3-3': [76, 160],
+      '3-4': [92, 184],
+      '3-7': [104, 224],
+      '3-11': [92, 184]
     }
   },
   {
     from: 5,
     to: 8,
     foes: {
-      '2-3': [44, 92],
-      '3-5': [84, 120],
-      '3-6': [64, 108],
-      '3-8': [80, 112],
-      '3-9': [56, 88],
-      '3-10': [64, 112],
-      '3-12': [64, 100]
+      '2-3': [56, 108],
+      '3-5': [88, 128],
+      '3-6': [76, 128],
+      '3-8': [88, 116],
+      '3-9': [64, 96],
+      '3-10': [76, 128],
+      '3-12': [72, 120]
     }
   },
   {
     from: 9,
     to: 9,
     foes: {
-      '4-1': [220, 220],
-      '4-2': [76, 76],
-      '4-3': [136, 136],
-      '4-4': [152, 152],
-      '4-5': [108, 108],
-      '4-6': [152, 152],
-      '4-7': [112, 112],
-      '4-8': [212, 212],
-      '4-9': [92, 92],
-      '4-10': [136, 136],
-      '4-11': [108, 108],
-      '4-12': [124, 124],
-      '4-13': [144, 144],
-      '4-14': [140, 140],
-      '4-15': [124, 124],
-      '4-16': [72, 72]
+      '4-1': [236, 236],
+      '4-2': [92, 92],
+      '4-3': [152, 152],
+      '4-4': [168, 168],
+      '4-5': [128, 128],
+      '4-6': [168, 168],
+      '4-7': [132, 132],
+      '4-8': [232, 232],
+      '4-9': [104, 104],
+      '4-10': [160, 160],
+      '4-11': [128, 128],
+      '4-12': [148, 148],
+      '4-13': [168, 168],
+      '4-14': [164, 164],
+      '4-15': [152, 152],
+      '4-16': [84, 84]
     }
   }
 ]
@@ -152,12 +153,20 @@ export function newTrek(seed: number): Trek {
 
 export type TrekStep = 'recruit' | 'relic' | 'fight' | 'cleared' | 'lost'
 
-export function trekStep({ won, lights, party, relics }: Trek): TrekStep {
+export function trekStep(trek: Trek): TrekStep {
+  const { won, lights, party, relics } = trek
   if (lights < 0) return 'lost'
   if (won >= BATTLES) return 'cleared'
   if (relics.length < Math.floor(won / RELIC_EVERY)) return 'relic'
-  if (party.length < FOUNDERS + won + 1) return 'recruit'
+  if (party.length <= before(trek)) return 'recruit'
   return 'fight'
+}
+
+/** The party without whoever joins for the battle ahead: one more for every battle so far, lost
+ * ones too. Without a new face the same party might have no way past the same enemy. */
+function before({ won, lights, relics }: Trek) {
+  const lit = LIGHTS + relicsFrom(relics).reduce((sum, { lights = 0 }) => sum + lights, 0)
+  return FOUNDERS + won + lit - lights
 }
 
 /** Each kind of choice draws from its own numbers. */
@@ -193,7 +202,8 @@ export function takeRelic(trek: Trek, { id, lights = 0 }: Relic): Trek {
   return { ...trek, relics: [...trek.relics, id], lights: trek.lights + lights }
 }
 
-export const relicsOf = (trek: Trek) => relics.filter(({ id }) => trek.relics.includes(id))
+const relicsFrom = (ids: string[]) => relics.filter(({ id }) => ids.includes(id))
+export const relicsOf = (trek: Trek) => relicsFrom(trek.relics)
 
 export function settle(trek: Trek, victory: boolean): Trek {
   return victory ? { ...trek, won: trek.won + 1 } : { ...trek, lights: trek.lights - 1 }
@@ -282,13 +292,14 @@ export function readTrek(): Trek | undefined {
     const party = strings(stored.party).filter((id) => known.has(id))
     const carried = strings(stored.relics).filter((id) => relics.some((relic) => relic.id === id))
     const order = strings(stored.order).filter((id) => party.includes(id))
-    const missing = FOUNDERS + won - party.length
     if (![seed, won, lights].every(Number.isSafeInteger) || won < 0) return
-    if (missing > 0 || missing < -1 || carried.length > won / RELIC_EVERY) return
+    if (carried.length > won / RELIC_EVERY) return
     // Until there is a bench, everyone has to be in line.
     const benched = party.length > LINE
     const line = benched || order.length === party.length ? order.slice(0, LINE) : party
     const trek = { seed, won, lights, party, order: line, relics: carried }
+    const joined = party.length - before(trek)
+    if (joined < 0 || joined > 1) return
     return ['cleared', 'lost'].includes(trekStep(trek)) ? undefined : trek
   } catch {
     return

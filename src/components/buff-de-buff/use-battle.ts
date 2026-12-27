@@ -23,8 +23,8 @@ import { useBattleScene } from './use-battle-scene'
 export type TrekBattle = {
   /** Losses the party can still take. The last one leaves it below zero. */
   lights: number
-  /** This battle is won, or the run is lost. Nothing more can change here. */
-  over: boolean
+  /** What to press once this battle is over. It is fought only once: even a loss leads on. */
+  command?: string
   arrange: (order: string[]) => void
   /** Called before the playback starts, so that walking out of a lost battle still costs a light. */
   settle: (won: boolean) => void

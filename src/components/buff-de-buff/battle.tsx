@@ -109,8 +109,8 @@ export function BattleScreen(props: BattleProps) {
     clearDetails()
     model.restart()
   }
-  const [command, press] = trek?.over
-    ? [lost ? '結果へ' : '進む', trek.next]
+  const [command, press] = trek?.command
+    ? [trek.command, trek.next]
     : lost
       ? ['やり直す', restart]
       : [phase === 'done' ? '再戦' : '戦う', fight]
