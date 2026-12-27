@@ -161,6 +161,7 @@ export class Actor {
   }
   set melt(value: number) {
     this.body.material.uniforms.melt.value = value
+    this.shadow.material.opacity = 1 - value
   }
   /** `breath` is the idle stretch of the body. */
   pose(right: Vector3, breath: number) {
