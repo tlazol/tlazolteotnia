@@ -22,9 +22,9 @@ type LineupProps = {
   setPanel: (panel: Panel) => void
   stage: Stage
   model: LineupModel
-  /** Starts the fight, or after a defeat sets the stage again. */
+  /** What the main button does and says while nothing is being played. */
   fight: () => void
-  lost: boolean
+  command: string
   held: boolean
   ready: boolean
 }
@@ -42,7 +42,7 @@ export function BattleLineup({
   showRound,
   setPanel,
   fight,
-  lost,
+  command,
   held,
   ready
 }: LineupProps) {
@@ -108,7 +108,7 @@ export function BattleLineup({
             aria-disabled={held || undefined}
             data-ready={ready || undefined}
           >
-            {lost ? 'やり直す' : phase === 'done' ? '再戦' : '戦う'}
+            {command}
           </button>
         )}
       </section>
@@ -129,7 +129,7 @@ const LineupTools = memo(function LineupTools({
   showRound,
   setPanel,
   placed
-}: Omit<LineupProps, 'lineRef' | 'selected' | 'place' | 'fight' | 'lost' | 'held' | 'ready'> & {
+}: Omit<LineupProps, 'lineRef' | 'selected' | 'place' | 'fight' | 'command' | 'held' | 'ready'> & {
   picking: boolean
 }) {
   const { order, phase, round } = model
@@ -210,13 +210,15 @@ const LineupTools = memo(function LineupTools({
                 <Icon name="party" /> 編成
               </button>
             )}
-            <button
-              type="button"
-              className="bdb-tool bdb-hint"
-              onClick={() => setPanel({ kind: 'hint' })}
-            >
-              <Icon name="hint" /> ヒント
-            </button>
+            {stage.hint && (
+              <button
+                type="button"
+                className="bdb-tool bdb-hint"
+                onClick={() => setPanel({ kind: 'hint' })}
+              >
+                <Icon name="hint" /> ヒント
+              </button>
+            )}
           </>
         )}
       </div>

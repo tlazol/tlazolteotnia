@@ -27,6 +27,7 @@
     "validate:content": "tsx scripts/validate-content.ts",
     "residents": "tsx scripts/resident-designs.ts",
     "buff-de-buff": "tsx scripts/buff-de-buff-balance.ts",
+    "buff-de-buff:trek": "tsx scripts/buff-de-buff-trek.ts",
     "buff-de-buff:foes": "tsx scripts/buff-de-buff-foes/bake.ts",
     "buff-de-buff:images": "tsx scripts/buff-de-buff-images.tsx",
     "og": "tsx scripts/generate-og-images.tsx",

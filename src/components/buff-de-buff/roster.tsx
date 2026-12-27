@@ -159,16 +159,23 @@ export function Roster({
 
 // The largest pool contains every ally. Editing the party only changes
 // selection buttons, so leave portraits and generated skill text alone.
-const Candidate = memo(function Candidate({
+export const Candidate = memo(function Candidate({
   unit,
+  pressed,
   inspect
 }: {
   unit: Unit
+  pressed?: boolean
   inspect: (unit: Unit) => void
 }) {
   const { id } = unit
   return (
-    <button type="button" className="bdb-draft__unit" onClick={() => inspect(unit)}>
+    <button
+      type="button"
+      className="bdb-draft__unit"
+      aria-pressed={pressed}
+      onClick={() => inspect(unit)}
+    >
       <span className="bdb-bust">
         <Sprite id={id} />
       </span>

@@ -5,7 +5,7 @@ import { chargesAttack, defeatLesson } from '#/lib/buff-de-buff/tutorial'
 import { BattleBar, BattleField } from './battle-field'
 import { Inspector, useInspector } from './battle-inspector'
 import { BattleLineup } from './battle-lineup'
-import { Defeat, Victory } from './battle-result'
+import { Defeat, TrekVictory, Victory } from './battle-result'
 import { Caption } from './caption'
 import { Flow } from './flow'
 import { markLabel, type StatusList } from './lineup-effects'
@@ -23,7 +23,7 @@ export type Panel =
   | { kind: 'record'; index: number }
 
 export function BattleScreen(props: BattleProps) {
-  const { stage, save, update, leave, go } = props
+  const { stage, save, update, leave, go, trek } = props
   const [panel, setPanel] = useState<Panel>(null)
   // The ally just moved. Its reach shows on the cards without opening the details.
   const [placed, setPlaced] = useState<string>()
@@ -109,6 +109,11 @@ export function BattleScreen(props: BattleProps) {
     clearDetails()
     model.restart()
   }
+  const [command, press] = trek?.over
+    ? [lost ? '結果へ' : '進む', trek.next]
+    : lost
+      ? ['やり直す', restart]
+      : [phase === 'done' ? '再戦' : '戦う', fight]
 
   return (
     <main
@@ -129,7 +134,13 @@ export function BattleScreen(props: BattleProps) {
       }}
     >
       <div className="bdb-scenery" />
-      <BattleBar stage={stage} save={save} update={update} leave={leave} />
+      <BattleBar
+        stage={stage}
+        save={save}
+        update={update}
+        leave={leave}
+        lights={trek && Math.max(0, trek.lights)}
+      />
       <Caption active={lineup.active} />
 
       <BattleField
@@ -153,8 +164,8 @@ export function BattleScreen(props: BattleProps) {
         undo={undo}
         showRound={showRound}
         setPanel={openPanel}
-        fight={lost ? restart : fight}
-        lost={lost}
+        fight={press}
+        command={command}
         held={held}
         ready={step?.id === 'fight'}
       />
@@ -221,7 +232,9 @@ export function BattleScreen(props: BattleProps) {
       )}
       {panel?.kind === 'result' &&
         state.phase === 'done' &&
-        (state.result.won ? (
+        (state.result.won && trek ? (
+          <TrekVictory turns={state.result.turns} close={close} next={trek.next} />
+        ) : state.result.won ? (
           <Victory
             stage={stage}
             order={order}
@@ -238,7 +251,9 @@ export function BattleScreen(props: BattleProps) {
             result={state.result}
             lesson={defeatLesson(stage.id, order)}
             close={close}
-            restart={restart}
+            command={command}
+            press={press}
+            lights={trek?.lights}
             openRecord={() => setPanel({ kind: 'record', index: state.result.turns - 1 })}
             openHint={() => openPanel({ kind: 'hint' })}
           />

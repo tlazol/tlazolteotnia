@@ -1,0 +1,378 @@
+import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { statusText } from '#/lib/buff-de-buff/describe'
+import { US } from '#/lib/buff-de-buff/engine'
+import type { SavedGame } from '#/lib/buff-de-buff/save'
+import { amountText, type StatusId, statuses } from '#/lib/buff-de-buff/statuses'
+import {
+  BATTLES,
+  newTrek,
+  type Relic,
+  readTrek,
+  recruit,
+  recruits,
+  relicOffers,
+  relicsOf,
+  settle,
+  type Trek,
+  takeRelic,
+  trekStage,
+  trekStep,
+  writeTrek
+} from '#/lib/buff-de-buff/trek'
+import { getUnit, roles, type Unit } from '#/lib/buff-de-buff/units'
+import { BattleScreen } from './battle'
+import { Lights, Natures } from './battle-field'
+import { Icon, StatusIcon } from './icon'
+import { activeStatuses, UnitDetail } from './parts'
+import { Candidate } from './roster'
+import { FoePortrait, Sprite } from './sprite'
+import type { TrekBattle } from './use-battle'
+import { FoeInfo, Sheet, Window } from './windows'
+
+/** 遠征, from the way in to the way out. Each step waits behind the curtain. */
+export function TrekScreen({
+  save,
+  update,
+  leave,
+  cross
+}: SavedGame & { leave: () => void; cross: (swap: () => void) => void }) {
+  const [paused] = useState(readTrek)
+  /** The step on the screen. The record runs ahead of it while a battle is being played. */
+  const [trek, setTrek] = useState<Trek>()
+  const latest = useRef<Trek>(undefined)
+  function commit(next: Trek) {
+    latest.current = next
+    writeTrek(next)
+  }
+  function advance(next: Trek) {
+    commit(next)
+    cross(() => setTrek(next))
+  }
+  const depart = () => advance(newTrek(Math.floor(Math.random() * 2 ** 32)))
+
+  if (!trek) return <Gate paused={paused} depart={depart} resume={advance} leave={leave} />
+  const step = trekStep(trek)
+  const key = `${trek.seed}/${trek.won}/${step}`
+  if (step === 'fight')
+    return (
+      <TrekFight
+        key={key}
+        trek={trek}
+        latest={() => latest.current ?? trek}
+        commit={commit}
+        advance={advance}
+        save={save}
+        update={update}
+        leave={leave}
+      />
+    )
+  if (step === 'recruit' || step === 'relic')
+    return <Choice key={key} trek={trek} step={step} advance={advance} leave={leave} />
+  return <Ending trek={trek} depart={depart} leave={leave} />
+}
+
+function TrekFight({
+  trek,
+  latest,
+  commit,
+  advance,
+  save,
+  update,
+  leave
+}: SavedGame & {
+  trek: Trek
+  latest: () => Trek
+  commit: (next: Trek) => void
+  advance: (next: Trek) => void
+  leave: () => void
+}) {
+  // One battle, however often it is fought: a new stage would rebuild the scene.
+  const [stage] = useState(() => trekStage(trek))
+  const [shown, setShown] = useState(trek)
+  const { lights, won } = shown
+  const battle: TrekBattle = {
+    lights,
+    over: won > trek.won || lights < 0,
+    arrange: (order) => commit({ ...latest(), order }),
+    settle: (victory) => commit(settle(latest(), victory)),
+    reveal: () => setShown(latest()),
+    next: () => advance(latest())
+  }
+  return (
+    <BattleScreen
+      stage={stage}
+      initial={trek.order}
+      save={save}
+      update={update}
+      leave={leave}
+      go={leave}
+      trek={battle}
+    />
+  )
+}
+
+function Gate({
+  paused,
+  depart,
+  resume,
+  leave
+}: {
+  paused?: Trek
+  depart: () => void
+  resume: (trek: Trek) => void
+  leave: () => void
+}) {
+  return (
+    <main className="bdb-trek" data-chapter={4}>
+      <div className="bdb-scenery" />
+      <TrekTop leave={leave} />
+      <section className="bdb-trek__gate">
+        <h1>遠征</h1>
+        <ul>
+          <li>
+            <b>{BATTLES}</b>戦を続けて勝ち抜く。敵と仲間の顔ぶれは毎回変わる。
+          </li>
+          <li>3人で始め、戦う前に仲間を1人ずつ選ぶ。最大HPも少しずつ増える。</li>
+          <li>3戦勝つごとに形見を1つ選ぶ。効果はその後の全ての戦いで続く。</li>
+          <li>負けるたびに灯が1つ消える。灯がない時に負けると終わり。</li>
+        </ul>
+      </section>
+      {paused && (
+        <div className="bdb-commands">
+          <button type="button" className="bdb-tool" onClick={depart}>
+            <Icon name="reset" /> 最初から
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        className="bdb-button bdb-go"
+        onClick={() => (paused ? resume(paused) : depart())}
+      >
+        {paused ? '続きから' : '出発'}
+      </button>
+    </main>
+  )
+}
+
+function TrekTop({ trek, leave }: { trek?: Trek; leave: () => void }) {
+  return (
+    <header className="bdb-top">
+      <button type="button" className="bdb-tool bdb-back" onClick={leave}>
+        <Icon name="back" />
+        タイトル
+      </button>
+      {trek && (
+        <>
+          <ol className="bdb-stride" aria-label={`${BATTLES}戦のうち${trek.won}戦を突破`}>
+            {Array.from({ length: BATTLES }, (_, i) => (
+              <li key={i} data-state={i < trek.won ? 'won' : i === trek.won ? 'next' : undefined} />
+            ))}
+          </ol>
+          <Lights count={Math.max(0, trek.lights)} />
+        </>
+      )}
+    </header>
+  )
+}
+
+/** One of a few, always with the next enemy in sight: that is what the choice is for. */
+function Choice({
+  trek,
+  step,
+  advance,
+  leave
+}: {
+  trek: Trek
+  step: 'recruit' | 'relic'
+  advance: (next: Trek) => void
+  leave: () => void
+}) {
+  const stage = useMemo(() => trekStage(trek), [trek])
+  const [picked, setPicked] = useState<string>()
+  const [detail, setDetail] = useState<Unit>()
+  const [sheet, setSheet] = useState<'foe' | 'party'>()
+  const foe = stage.battle.forms[0]
+  const joining = step === 'recruit'
+  const offers = useMemo(() => relicOffers(trek), [trek])
+  const strangers = useMemo(() => recruits(trek).map(getUnit), [trek])
+
+  function decide() {
+    if (!picked) return
+    const relic = offers.find(({ id }) => id === picked)
+    if (joining) advance(recruit(trek, picked))
+    else if (relic) advance(takeRelic(trek, relic))
+  }
+
+  return (
+    <main className="bdb-trek bdb-choice" data-chapter={stage.chapter + 1}>
+      <div className="bdb-scenery" />
+      <TrekTop trek={trek} leave={leave} />
+      <button
+        type="button"
+        className="bdb-choice__foe"
+        aria-haspopup="dialog"
+        onClick={() => setSheet('foe')}
+      >
+        <span className="bdb-choice__art" aria-hidden="true">
+          <i className="bdb-sun" />
+          <FoePortrait art={foe.art} />
+        </span>
+        <span className="bdb-choice__name">
+          <small>
+            <b>{trek.won + 1}</b>戦目の敵
+          </small>
+          {stage.name}
+          {stage.battle.forms.length === 1 && <Natures form={foe} />}
+        </span>
+      </button>
+      <h1>{joining ? '仲間に加える1人を選ぶ' : '持っていく形見を選ぶ'}</h1>
+      <ul className="bdb-draft__list">
+        {joining
+          ? strangers.map((unit) => (
+              <li
+                key={unit.id}
+                data-in={unit.id === picked || undefined}
+                style={{ '--role': roles[unit.role].color } as React.CSSProperties}
+              >
+                <Candidate
+                  unit={unit}
+                  pressed={unit.id === picked}
+                  inspect={({ id }) => setPicked(id)}
+                />
+                <button
+                  type="button"
+                  className="bdb-draft__toggle"
+                  aria-label={`${unit.name}の技の詳細`}
+                  onClick={() => setDetail(unit)}
+                >
+                  詳細
+                </button>
+              </li>
+            ))
+          : offers.map((relic) => (
+              <li key={relic.id} data-in={relic.id === picked || undefined}>
+                <button
+                  type="button"
+                  className="bdb-draft__unit"
+                  aria-pressed={relic.id === picked}
+                  onClick={() => setPicked(relic.id)}
+                >
+                  <RelicMark relic={relic} />
+                  <RelicText relic={relic} />
+                </button>
+              </li>
+            ))}
+      </ul>
+      <div className="bdb-commands">
+        <button type="button" className="bdb-tool" onClick={() => setSheet('party')}>
+          <Icon name="party" /> 今の仲間
+        </button>
+      </div>
+      <button type="button" className="bdb-button bdb-go" disabled={!picked} onClick={decide}>
+        {joining ? '加える' : '持つ'}
+      </button>
+      {sheet === 'foe' && (
+        <FoeInfo stage={stage} initial={0} back="戻る" close={() => setSheet(undefined)} />
+      )}
+      {sheet === 'party' && (
+        <Company trek={trek} inspect={setDetail} close={() => setSheet(undefined)} />
+      )}
+      {detail && (
+        <Window title="技の詳細" close={() => setDetail(undefined)}>
+          <UnitDetail unit={detail} />
+        </Window>
+      )}
+    </main>
+  )
+}
+
+/** Who is already here and what they carry, for judging what is still missing. */
+function Company({
+  trek,
+  inspect,
+  close
+}: {
+  trek: Trek
+  inspect: (unit: Unit) => void
+  close: () => void
+}) {
+  const carried = relicsOf(trek)
+  return (
+    <Sheet title="今の仲間" back="戻る" close={close} className="bdb-draft">
+      <ul className="bdb-draft__list">
+        {trek.party.map(getUnit).map((unit) => (
+          <li key={unit.id} style={{ '--role': roles[unit.role].color } as React.CSSProperties}>
+            <Candidate unit={unit} inspect={inspect} />
+          </li>
+        ))}
+        {carried.map((relic) => (
+          <li key={relic.id}>
+            <span className="bdb-draft__unit">
+              <RelicMark relic={relic} />
+              <RelicText relic={relic} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  )
+}
+
+const effectsOf = ({ start }: Relic) => activeStatuses(US, start)
+
+function RelicMark({ relic }: { relic: Relic }) {
+  const [status] = effectsOf(relic)
+  return (
+    <span className="bdb-bust bdb-relic" aria-hidden="true">
+      {status ? <StatusIcon id={status.id} /> : <Icon name={relic.lights ? 'light' : 'heart'} />}
+    </span>
+  )
+}
+
+function RelicText({ relic }: { relic: Relic }) {
+  const parts: ReactNode[] = effectsOf(relic).map(({ id, n }) => startText(id, n))
+  if (relic.hp) parts.push(`味方の最大HPが${relic.hp}増える`)
+  if (relic.lights) parts.push(`灯が${relic.lights}つ増える`)
+  return (
+    <span>
+      <b>{relic.name}</b>
+      {parts}
+    </span>
+  )
+}
+
+const startText = (id: StatusId, n: number) =>
+  `開戦時に「${statuses[id].name}」（${amountText(id, n)}）が付く。${statusText({ id, team: US })}`
+
+function Ending({ trek, depart, leave }: { trek: Trek; depart: () => void; leave: () => void }) {
+  const cleared = trek.won >= BATTLES
+  return (
+    <main className="bdb-trek" data-chapter={cleared ? 1 : 4} data-end={cleared ? 'won' : 'lost'}>
+      <div className="bdb-scenery" />
+      <TrekTop trek={trek} leave={leave} />
+      <section className="bdb-trek__gate">
+        <h1>{cleared ? '遠征達成' : '遠征失敗'}</h1>
+        <p>
+          <b>{trek.won}</b>/{BATTLES}戦を突破
+        </p>
+        <ul className="bdb-trek__party" aria-label="ともに旅した仲間">
+          {trek.party.map((id) => (
+            <li key={id}>
+              <Sprite id={id} />
+              <span className="sr-only">{getUnit(id).name}</span>
+            </li>
+          ))}
+        </ul>
+        {trek.relics.length > 0 && (
+          <p>{`形見：${relicsOf(trek)
+            .map(({ name }) => name)
+            .join('、')}`}</p>
+        )}
+      </section>
+      <button type="button" className="bdb-button bdb-go" onClick={depart}>
+        もう一度
+      </button>
+    </main>
+  )
+}
