@@ -46,7 +46,7 @@ const unboosted = (order: Order) =>
     .map((id) => getUnit(id).name)
 
 /** Each step explains one control or rule on the first stage that has it.
- * Only 1-1 gives its answer away. 1-2 leaves open whom to charge.
+ * Only 1-1 gives its answer away. 1-2 says how to choose whom to charge, but not the name.
  * 1-4 explains no rule. It lets the player go, and shows where the hint is. */
 export const tutorials: Record<string, TutorialStep[]> = {
   '1-1': [
@@ -73,7 +73,14 @@ export const tutorials: Record<string, TutorialStep[]> = {
     }
   ],
   '1-2': [
-    { id: 'charge', text: '老師の「ためる」は、次に攻撃する1人だけダメージが3倍。誰に使う？' },
+    {
+      id: 'charge',
+      text: '老師の「ためる」は、次に攻撃する1人だけダメージが3倍。一番ダメージを出せる味方の直前に動かそう。'
+    },
+    {
+      id: 'unit',
+      text: '味方をタップすると、技の威力と効果の範囲がわかる。戦士と剣士を比べてみよう。'
+    },
     {
       id: 'boost',
       text: (order) => {
@@ -85,10 +92,6 @@ export const tutorials: Record<string, TutorialStep[]> = {
         return `${waste}\n${missed.join('と')}より前に動かそう。`
       },
       until: (order) => !unboosted(order).length
-    },
-    {
-      id: 'unit',
-      text: '味方をタップすると、技の威力と効果の範囲がわかる。戦士と剣士を比べてみよう。'
     }
   ],
   '1-3': [
