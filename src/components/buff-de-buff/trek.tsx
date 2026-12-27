@@ -130,11 +130,13 @@ function Gate({
         <h1>遠征</h1>
         <ul>
           <li>
-            <b>{BATTLES}</b>戦を続けて勝ち抜く。敵と仲間の顔ぶれは毎回変わる。
+            <b>{BATTLES}</b>戦を続けて勝ち抜く。始まりの3人も、敵も、仲間の候補も毎回変わる。
           </li>
-          <li>3人で始め、戦う前に仲間を1人ずつ選ぶ。最大HPも少しずつ増える。</li>
+          <li>戦う前に、5人の中から仲間を1人選ぶ。最大HPも少しずつ増える。</li>
           <li>3戦勝つごとに形見を1つ選ぶ。効果はその後の全ての戦いで続く。</li>
-          <li>負けるたびに灯が1つ消える。灯がない時に負けると終わり。</li>
+          <li>
+            負けるたびに灯が1つ消える。灯がない時に負けると終わり。運しだいでは、勝てない敵にも出会う。
+          </li>
         </ul>
       </section>
       {paused && (
@@ -227,6 +229,7 @@ function Choice({
         </span>
       </button>
       <h1>{joining ? '仲間に加える1人を選ぶ' : '持っていく形見を選ぶ'}</h1>
+      <Faces trek={trek} label="今の仲間" />
       <ul className="bdb-draft__list">
         {joining
           ? strangers.map((unit) => (
@@ -284,6 +287,19 @@ function Choice({
         </Window>
       )}
     </main>
+  )
+}
+
+function Faces({ trek, label }: { trek: Trek; label: string }) {
+  return (
+    <ul className="bdb-trek__party" aria-label={label}>
+      {trek.party.map((id) => (
+        <li key={id}>
+          <Sprite id={id} />
+          <span className="sr-only">{getUnit(id).name}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -356,14 +372,7 @@ function Ending({ trek, depart, leave }: { trek: Trek; depart: () => void; leave
         <p>
           <b>{trek.won}</b>/{BATTLES}戦を突破
         </p>
-        <ul className="bdb-trek__party" aria-label="ともに旅した仲間">
-          {trek.party.map((id) => (
-            <li key={id}>
-              <Sprite id={id} />
-              <span className="sr-only">{getUnit(id).name}</span>
-            </li>
-          ))}
-        </ul>
+        <Faces trek={trek} label="ともに旅した仲間" />
         {trek.relics.length > 0 && (
           <p>{`形見：${relicsOf(trek)
             .map(({ name }) => name)

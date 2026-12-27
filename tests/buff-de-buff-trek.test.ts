@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { simulate } from '#/lib/buff-de-buff/engine'
+import { attacks, simulate } from '#/lib/buff-de-buff/engine'
 import { foeFaces } from '#/lib/buff-de-buff/foe-faces'
 import { viewForHash } from '#/lib/buff-de-buff/navigation'
 import { randomFrom, shuffled } from '#/lib/buff-de-buff/random'
 import { emptySave } from '#/lib/buff-de-buff/save'
+import { stages } from '#/lib/buff-de-buff/stages'
 import {
   BATTLES,
-  borrowedBattle,
-  encounters,
+  borrowedFoe,
   newTrek,
+  packs,
   readTrek,
   recruit,
   recruits,
@@ -114,22 +115,54 @@ describe('buff-de-buff trek', () => {
     }
   })
 
-  // The first of every offer, taken blindly. The very first battle must be winnable even then.
+  it('starts with someone who strikes, someone who strengthens and someone who hinders', () => {
+    const seen = new Set<string>()
+    for (let seed = 0; seed < 200; seed++) {
+      const [striker, booster, trickster] = newTrek(seed).party.map(getUnit)
+      expect(attacks(striker.ops)).toBe(true)
+      expect([booster.role, trickster.role]).toEqual(['boost', 'trick'])
+      for (const { id } of [striker, booster, trickster]) seen.add(id)
+    }
+    expect(seen.size).toBeGreaterThan(100)
+  })
+
+  it('draws every enemy sooner or later, never the same one twice in a run', () => {
+    const seen = new Set<string>()
+    for (let seed = 0; seed < 300; seed++) {
+      const names = Array.from({ length: BATTLES }, (_, won) => {
+        const stage = trekStage({ ...newTrek(seed), won })
+        if (won === BATTLES - 1)
+          expect(stages.find(({ id }) => id === '4-1')?.chapter).toBe(stage.chapter)
+        return stage.name
+      })
+      expect(new Set(names).size).toBe(BATTLES)
+      for (const name of names) seen.add(name)
+    }
+    expect(seen.size).toBe(packs.flatMap(({ foes }) => Object.keys(foes)).length)
+  })
+
+  it('weighs the blows of an enemy against the HP of the party', () => {
+    // On the stage 26 against 24 HP, here against 30: still one blow too many.
+    expect(borrowedFoe('1-3', 0).forms[0].acts[0].ops).toEqual([{ do: 'hit', power: 33 }])
+  })
+
+  // Some parties are out of luck, but no enemy may be a wall. These parties took the first of
+  // every offer without a thought, and still a third of them has a way.
   it.each(
-    encounters.flatMap((options, won) =>
-      Object.entries(options).map(([stage, hp]) => ({ won, stage, hp }))
+    packs.flatMap(({ from, to, foes }) =>
+      Object.keys(foes).flatMap((stage) => [...new Set([from, to])].map((won) => ({ won, stage })))
     )
-  )('lets most parties beat the enemy of $stage after $won wins', ({ won, stage, hp }) => {
+  )('leaves a way past the enemy of $stage after $won wins', ({ won, stage }) => {
     const random = randomFrom(9)
-    const { forms } = borrowedBattle(stage, hp)
+    const { forms } = borrowedFoe(stage, won)
     let beaten = 0
     for (let seed = 0; seed < 12; seed++) {
       const { battle, pool, pick } = trekStage(runTo(won, seed))
       const wins = () =>
         simulate({ ...battle, forms }, shuffled(pool, pick, random).map(getUnit)).won
-      if (Array.from({ length: 400 }, wins).includes(true)) beaten++
+      if (Array.from({ length: 200 }, wins).includes(true)) beaten++
     }
-    expect(beaten).toBeGreaterThanOrEqual(won ? 8 : 12)
+    expect(beaten).toBeGreaterThanOrEqual(4)
   })
 
   it('has a face for every enemy', () => {

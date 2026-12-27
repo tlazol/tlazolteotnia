@@ -3,9 +3,9 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import type { Battle } from '../src/lib/buff-de-buff/engine.ts'
 import {
   BATTLES,
-  borrowedBattle,
-  encounters,
+  borrowedFoe,
   newTrek,
+  packs,
   recruit,
   recruits,
   relicOffers,
@@ -19,7 +19,7 @@ import { randomFrom, score, shuffled, skills } from './buff-de-buff-lab.ts'
 
 // npm run buff-de-buff:trek -- [--fit]
 // Play whole runs of 遠征 with three imaginary players and report how far each gets.
-// --fit suggests the HP that beats the middle player as often as planned.
+// --fit prints the HP that beats the middle player as often as planned, to paste into trek.ts.
 
 /** `looks` is how many orders someone weighs before pressing Fight. It is a stand-in for thought:
  * a person looks at fewer, but not at random. */
@@ -30,7 +30,7 @@ const players = [
 ]
 type Player = (typeof players)[number]
 /** How often the middle player should win at the first try, from the first battle to the last. */
-const firstTry = (battle: number) => 0.95 - (0.35 * battle) / (BATTLES - 1)
+const firstTry = (battle: number) => 0.9 - (0.4 * battle) / (BATTLES - 1)
 
 const dummy: Battle = {
   hp: 60,
@@ -82,25 +82,29 @@ function play(seed: number, player: Player) {
   }
 }
 
-/** The most HP a player could still have beaten, at each battle and for each enemy. */
+/** The most HP a player could still have beaten, by enemy, in the first and last battle it is in. */
 function limits(seed: number, player: Player) {
   const random = randomFrom(seed ^ 0x5bd1e995)
+  const found: Record<string, number[]> = {}
   let trek = newTrek(seed)
-  return encounters.map((options) => {
+  for (let at = 0; at < BATTLES; at++) {
     trek = prepare(trek, player, random)
     const { battle, pool, pick } = trekStage(trek)
     const lines = Array.from({ length: player.looks }, () => skills(shuffled(pool, pick, random)))
-    const found = Object.keys(options).map((id) => {
-      let low = 0
-      for (let step = 256; step >= 4; step /= 2) {
-        const { forms } = borrowedBattle(id, low + step)
-        if (lines.some((line) => score({ ...battle, forms }, line) > 1)) low += step
+    for (const { from, to, foes } of packs) {
+      if (at !== from && at !== to) continue
+      for (const id of Object.keys(foes)) {
+        let low = 0
+        for (let step = 256; step >= 4; step /= 2) {
+          const { forms } = borrowedFoe(id, at, low + step)
+          if (lines.some((line) => score({ ...battle, forms }, line) > 1)) low += step
+        }
+        found[id] = [...(found[id] ?? []), low]
       }
-      return low
-    })
+    }
     trek = settle(trek, true)
-    return found
-  })
+  }
+  return found
 }
 
 const fit = process.argv.includes('--fit')
@@ -121,15 +125,16 @@ async function report() {
     )
   )
   if (fit) {
-    const found: number[][][] = parts.flat()
-    for (const [battle, options] of encounters.entries()) {
-      const line = Object.entries(options).map(([id, hp], i) => {
-        const sorted = found.map((run) => run[battle][i]).sort((a, b) => a - b)
-        const target = sorted[Math.floor(sorted.length * (1 - firstTry(battle)))]
-        const name = borrowedBattle(id, hp).forms.at(-1)?.name
-        return `${id} ${name} ${hp}→${Math.round(target / 5) * 5}（中央値${sorted[sorted.length >> 1]}）`
+    const found: Record<string, number[]>[] = parts.flat()
+    for (const { from, to, foes } of packs) {
+      const line = Object.keys(foes).map((id) => {
+        const hp = [from, to].map((battle, end) => {
+          const sorted = found.map((run) => run[id][end] ?? run[id][0]).sort((a, b) => a - b)
+          return sorted[Math.floor(sorted.length * (1 - firstTry(battle)))]
+        })
+        return `'${id}': [${hp.join(', ')}]`
       })
-      console.log(`${battle + 1}戦目  ${line.join('  ')}`)
+      console.log(`${from + 1}〜${to + 1}戦目  { ${line.join(', ')} }`)
     }
     return
   }
