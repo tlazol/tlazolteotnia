@@ -3,6 +3,7 @@ import { FOE, simulate, US } from '#/lib/ichiretsu/engine'
 import { reorder } from '#/lib/ichiretsu/lineup'
 import { type Stage, stages } from '#/lib/ichiretsu/stages'
 import {
+  chargesAttack,
   defeatLesson,
   holdsBattle,
   nextStep,
@@ -62,7 +63,7 @@ describe('ichiretsu tutorial', () => {
 
   it('moves the priest ahead of both attackers on 1-2, as every win does', () => {
     const boost = (order: string[]) => {
-      const step = nextStep('1-2', new Set(['charge']), order)
+      const step = nextStep('1-2', new Set(['charge', 'unit']), order)
       return step?.id === 'boost' ? step : undefined
     }
     expect(boost(second.first)).toMatchObject({
@@ -78,6 +79,34 @@ describe('ichiretsu tutorial', () => {
     })
     expect(wins.length).toBeGreaterThan(0)
     for (const order of wins) expect(boost(order)).toBeUndefined()
+  })
+
+  it('wins 1-2 for whoever charges the ally with the most damage, as the bubbles say', () => {
+    expect(nextStep('1-2', new Set(), second.first)?.text).toContain(
+      '一番ダメージを出せる味方の直前に動かそう。'
+    )
+    expect(nextStep('1-2', new Set(['charge']), second.first)?.id).toBe('unit')
+
+    const alone = (id: string) => simulate(second.battle, [getUnit(id)]).dealt
+    expect(alone('swordsman')).toBeGreaterThan(alone('warrior'))
+
+    // The mentor goes right before the attacker, then the priest ahead of both.
+    const follow = (attacker: string) => {
+      const order = second.first.filter((id) => id !== 'mentor' && id !== 'priest')
+      order.splice(order.indexOf(attacker), 0, 'mentor')
+      return fight(second, ['priest', ...order]).won
+    }
+    expect(follow('swordsman')).toBe(true)
+    expect(follow('warrior')).toBe(false)
+  })
+
+  it('takes the mentor right before either attacker for the move asked on 1-2', () => {
+    expect(chargesAttack(second.first)).toBe(false)
+    expect(chargesAttack(['warrior', 'mentor', 'swordsman', 'priest'])).toBe(true)
+    expect(chargesAttack(['mentor', 'warrior', 'swordsman', 'priest'])).toBe(true)
+    expect(chargesAttack(['mentor', 'priest', 'swordsman', 'warrior'])).toBe(false)
+    expect(chargesAttack(['priest', 'warrior', 'swordsman', 'mentor'])).toBe(false)
+    expect(chargesAttack(first.first)).toBe(false)
   })
 
   it('leaves the battle open to a loss from 1-2 on', () => {
