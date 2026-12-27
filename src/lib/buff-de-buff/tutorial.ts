@@ -15,6 +15,7 @@ export type TutorialStep = {
     | 'shield'
     | 'foe'
     | 'hint'
+    | 'poison'
     | 'roster'
     | 'members'
     | 'round'
@@ -117,6 +118,12 @@ export const tutorials: Record<string, TutorialStep[]> = {
     {
       id: 'hint',
       text: 'ここからは自由に戦おう。\n**味方の技を知り尽くし、\n勝てる順番を探り出せ！**\n行き詰まったら、ここを押すとヒントが見られる。'
+    }
+  ],
+  '1-5': [
+    {
+      id: 'poison',
+      text: '毒と猛毒は、次のターンから\n**毎ターンダメージ！**\n毒は1ずつ減り、\n猛毒は1ずつ増える。'
     }
   ],
   '3-1': [
