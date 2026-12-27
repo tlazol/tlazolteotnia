@@ -42,8 +42,15 @@ type Renderer =
   | { mode: 'webgl'; scene: BattleScene }
 
 /** One renderer per stage. Changes to speed and order must not recreate the WebGL context. */
-export function useBattleScene(stage: Stage, units: readonly Unit[], speed: RefObject<Speed>) {
+export function useBattleScene(
+  stage: Stage,
+  form: number,
+  units: readonly Unit[],
+  speed: RefObject<Speed>
+) {
   const [refs] = useState(fieldRefs)
+  // Whoever stands there when the screen opens. From then on the playback changes the form.
+  const [first] = useState(form)
   const [renderer, setRenderer] = useState<Renderer>({ mode: 'loading', scene: null })
 
   useEffect(() => {
@@ -56,7 +63,7 @@ export function useBattleScene(stage: Stage, units: readonly Unit[], speed: RefO
         if (gone) return
         scene = createBattleScene(sceneParts(refs), speed.current)
         scene.setTheme(stage.chapter)
-        void scene.setFoe(stage.battle.forms[0].art)
+        void scene.setFoe(stage.battle.forms[first].art)
         scene.preload(stage.battle.forms.map((form) => form.art))
         setRenderer({ mode: 'webgl', scene })
       } catch {
@@ -72,7 +79,7 @@ export function useBattleScene(stage: Stage, units: readonly Unit[], speed: RefO
       gone = true
       scene?.dispose()
     }
-  }, [stage, refs, speed])
+  }, [stage, first, refs, speed])
 
   // The order can change during the download. Always install the committed line
   // before the first frame, and use the same path for later edits.

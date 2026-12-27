@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import type { Result } from '#/lib/buff-de-buff/engine'
-import type { ActionCard, LineupCard } from '#/lib/buff-de-buff/timeline'
+import type { ActionCard, LineupCard, Timeline } from '#/lib/buff-de-buff/timeline'
 import type { Panel } from './battle'
 import { Icon } from './icon'
 import { EffectIcons, type StatusList } from './lineup-effects'
@@ -43,13 +42,13 @@ export function useInspector(cards: LineupCard[], panel: Panel, setPanel: (panel
 
 export function Inspector({
   card,
-  result,
+  timeline: { result, actors },
   onOpenStatuses,
   statusOpen,
   leave
 }: {
   card: ActionCard
-  result?: Result
+  timeline: Timeline
   onOpenStatuses: (list: StatusList) => void
   statusOpen: boolean
   leave: (panel: Panel) => void
@@ -102,13 +101,13 @@ export function Inspector({
           )}
           {card.turnDamage && (
             <p className="bdb-detail__damage">
-              {!result && '前回、'}
+              {card.planned && '前回、'}
               {card.turn}ターン目の敵へのダメージ　{card.turnDamage}
             </p>
           )}
           {result?.log.map(
-            (item, i) =>
-              item.slot === card.slot && (
+            (_, i) =>
+              actors[i] === card.unit && (
                 <button
                   type="button"
                   key={i}

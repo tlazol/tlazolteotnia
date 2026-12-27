@@ -41,7 +41,7 @@ export function BattleScreen(props: BattleProps) {
     setPanel({ kind: 'result' })
   })
   const { state, hud, refs, timeline, lineup, change: changeOrder } = model
-  const { phase, round, order } = state
+  const { phase, past, round, order } = state
   const { step, held, finish } = useTutorial(stage.id, !!save.best[stage.id], order)
   const { result } = timeline
   const undo = wiped?.join() === order.join() ? undefined : wiped
@@ -113,7 +113,7 @@ export function BattleScreen(props: BattleProps) {
     ? [trek.command, trek.next]
     : lost
       ? ['やり直す', restart]
-      : [phase === 'done' ? '再戦' : '戦う', fight]
+      : [phase === 'done' ? '再戦' : past.length ? `${past.length + 1}周目へ` : '戦う', fight]
 
   return (
     <main
@@ -168,6 +168,7 @@ export function BattleScreen(props: BattleProps) {
         command={command}
         held={held}
         ready={step?.id === 'fight'}
+        pausing={!!trek}
       />
       {spot && lit && <Spotlight spot={spot} drag={step?.drag} />}
       {step && spot && (
@@ -190,7 +191,7 @@ export function BattleScreen(props: BattleProps) {
       {selected && (
         <Inspector
           card={selected}
-          result={result}
+          timeline={timeline}
           onOpenStatuses={setStatusList}
           statusOpen={!!statusList}
           leave={leaveInspector}
@@ -199,14 +200,20 @@ export function BattleScreen(props: BattleProps) {
       {panel?.kind === 'record' && result && (
         <RecordBook
           log={result.log}
-          units={timeline.units}
+          actors={timeline.actors}
           battle={stage.battle}
           initial={panel.index}
           close={close}
         />
       )}
       {panel?.kind === 'flow' && (
-        <Flow timeline={timeline} round={round} onPick={openStatus} close={close} />
+        <Flow
+          timeline={timeline}
+          round={round}
+          pausing={!!trek}
+          onPick={openStatus}
+          close={close}
+        />
       )}
       {panel?.kind === 'roster' && (
         <Roster

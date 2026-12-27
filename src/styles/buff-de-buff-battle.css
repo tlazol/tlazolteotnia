@@ -345,6 +345,8 @@
   text-shadow: inherit;
 }
 .bdb-rounds b { font: 1.9rem/1 var(--number); margin-right: 1px }
+.bdb-rounds > span { padding: 0 1rem }
+.bdb-rounds > span b { font-size: 2.4rem }
 .bdb-rounds button[aria-pressed="true"] { color: var(--ink); text-shadow: none }
 .bdb-rounds button[aria-pressed="true"]::before {
   content: "";
@@ -549,6 +551,8 @@
     max-width: 58cqw;
     > span { gap: 0.6rem; padding-inline: 0.8rem 1.2rem; font-size: 1.3rem }
   }
+  /* So do the statuses, once a round has left some. They matter more to the next one. */
+  .bdb-battle:has(.is-party .bdb-chip) .bdb-rounds ~ .bdb-moved { bottom: calc(100% + 5.2rem) }
   /* Wrap the longest wording before it reaches the party. */
   .bdb-damage-key { max-width: 13rem; white-space: normal; word-break: keep-all }
   .bdb-rounds { margin-left: -0.4rem }

@@ -11,6 +11,8 @@ import { FoeFace, Sprite } from './sprite'
 
 type Controls = {
   phase: BattleSession['phase']
+  /** The damage on the cards is from the rounds before a pause. */
+  resumed?: boolean
   controls: (slot: number) => ButtonHTMLAttributes<HTMLButtonElement>
   setPanel: (panel: Panel) => void
 }
@@ -39,6 +41,7 @@ export const LineupCards = memo(function LineupCards({
   targetSlot,
   targetKind,
   phase,
+  resumed,
   controls,
   setPanel
 }: CardsProps) {
@@ -92,6 +95,7 @@ export const LineupCards = memo(function LineupCards({
             <ActionButton
               card={card}
               phase={phase}
+              resumed={resumed}
               controls={controls}
               setPanel={setPanel}
               trace={path?.links[i]}
@@ -107,11 +111,11 @@ export const LineupCards = memo(function LineupCards({
 })
 
 function allyLabel(
-  { turn, unit, effects, helpers, damage, turnDamage }: AllyCard,
-  restarted: boolean
+  { turn, unit, effects, helpers, turnDamage }: AllyCard,
+  damage: number,
+  when: string
 ) {
   const skill = skillText(unit.ops, effects)
-  const when = restarted ? '前回、' : ''
   const total = damage ? `。${when}直接攻撃で敵に合計${damage}ダメージ` : ''
   const detail = turnDamage ? `。${when}このターンの内訳は${turnDamage}` : ''
   return `${turn}番目 ${actionName(unit)}。${skill}${effectsText(effects, helpers)}${total}${detail}`
@@ -134,6 +138,7 @@ const ActionButton = memo(function ActionButton({
   state,
   spent,
   phase,
+  resumed,
   controls,
   setPanel
 }: ButtonProps) {
@@ -179,14 +184,20 @@ const ActionButton = memo(function ActionButton({
     )
   }
 
-  const { unit, turn, damage, slot, effects, helpers } = card
+  const { unit, turn, slot, effects, helpers } = card
+  // It would stand still while they strike.
+  const damage = phase === 'play' ? 0 : card.damage
   return (
     <button
       type="button"
       className="bdb-card"
       data-unit={unit.id}
       {...common}
-      aria-label={allyLabel(card, phase === 'plan')}
+      aria-label={allyLabel(
+        card,
+        damage,
+        phase === 'done' ? '' : resumed ? 'ここまで、' : '前回、'
+      )}
       {...controls(slot)}
     >
       <CardContents

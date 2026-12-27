@@ -47,9 +47,9 @@ export function createSceneEvents(
   }
 
   /** Learn how much HP each side has, to tell a scratch from a heavy blow. */
-  function begin(battle: Battle) {
-    formHp = battle.forms.map((form) => form.hp)
-    maxHp = [battle.hp, formHp[0]]
+  function begin(battle: Battle, form = 0) {
+    formHp = battle.forms.map((item) => item.hp)
+    maxHp = [battle.hp, formHp[form]]
   }
 
   function startTurn(wins: boolean) {

@@ -45,7 +45,12 @@ export type Op =
   | { do: 'mimic' }
   | { do: 'if'; when: Condition; then: Op[]; else: Op[] }
 
-export type Skill = { ops: Op[]; magic: boolean }
+export type Skill = {
+  ops: Op[]
+  magic: boolean
+  /** What the battle record calls it. */
+  name?: string
+}
 export type EnemyAct = Skill & { name: string; wait: number }
 export const finalStrike: EnemyAct = {
   name: 'とどめの一撃',
@@ -73,6 +78,10 @@ export type Battle = {
   /** The power of a blow that ends every round but the last, and grows by as much each time. */
   toll?: number
 }
+
+/** Rounds already fought, each in the order it was fought in. The battle has no randomness, so
+ * these orders are all it takes to stand where it was left. */
+export type Past = readonly (readonly Skill[])[]
 
 export type Team = 0 | 1
 export const US = 0

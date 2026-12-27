@@ -1,13 +1,12 @@
 import { statusIndex as I, type StatusId, statusIds } from '../statuses.ts'
 import { type Battle, FOE, type Op, opposite, type ResolvedHit, type Team, US } from './model.ts'
 import { TurnRecord } from './record.ts'
-import { EnemySchedule, tollAt } from './schedule.ts'
+import { EnemySchedule, tollAfter } from './schedule.ts'
 import { isDebuff, StatusSet } from './status-set.ts'
 
 /** One simulation owns all mutable data. The solver skips snapshots and event allocation. */
 export class BattleState {
   readonly battle: Battle
-  readonly total: number
   readonly mode: 'solve' | 'play' | 'preview'
   record?: TurnRecord
   readonly hp: [number, number]
@@ -16,6 +15,11 @@ export class BattleState {
   form = 0
   schedule: EnemySchedule
   turn = 0
+  /** Counted from 1, as the turns are. */
+  round = 0
+  /** How many act in this round, and who is acting. */
+  private line = 0
+  private slot = 0
   dealt = 0
   lastOps: Op[] | null = null
   private defeated?: Team
@@ -28,17 +32,27 @@ export class BattleState {
     return this.defeated === FOE
   }
 
-  constructor(battle: Battle, total: number, mode: BattleState['mode']) {
+  /** Turns still to come if every later round goes in the order of this one. */
+  get left() {
+    return (this.battle.rounds - this.round) * this.line + this.line - this.slot - 1
+  }
+
+  constructor(battle: Battle, mode: BattleState['mode']) {
     this.battle = battle
-    this.total = total
     this.mode = mode
     this.schedule = new EnemySchedule(battle.forms[0])
     this.hp = [battle.hp - (battle.hurt ?? 0), this.enemy.hp]
     this.status = [new StatusSet(battle.start), new StatusSet(this.enemy.start)]
   }
 
+  beginRound(line: number) {
+    this.round++
+    this.line = line
+  }
+
   beginTurn(slot: number, name?: string) {
     this.turn++
+    this.slot = slot
     if (this.mode !== 'solve') this.record = new TurnRecord(this, slot, name)
     return this.record
   }
@@ -58,7 +72,7 @@ export class BattleState {
   }
 
   scheduledMove() {
-    const toll = tollAt(this.battle, this.turn, this.total / this.battle.rounds)
+    const toll = this.slot + 1 === this.line ? tollAfter(this.battle, this.round) : undefined
     return toll ?? this.schedule.advance(this.status[FOE].get(I.stop) > 0)
   }
 

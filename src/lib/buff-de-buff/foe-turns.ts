@@ -1,4 +1,4 @@
-import { EnemySchedule, tollAt } from './engine/schedule.ts'
+import { EnemySchedule, tollAfter } from './engine/schedule.ts'
 import {
   type Battle,
   type EnemyAct,
@@ -25,10 +25,14 @@ export function foeTurns(
   battle: Battle,
   total: number,
   played: readonly TurnLog[] = [],
-  /** Turns in a round. */
-  line = total / battle.rounds
+  /** The last turn of each round. Only a battle with a past has rounds of different lengths. */
+  ends = Array.from({ length: battle.rounds }, (_, i) => ((i + 1) * total) / battle.rounds)
 ) {
   const turns = new Map<FoeTiming, FoeTurn>()
+  const tollAt = (turn: number) => {
+    const round = ends.indexOf(turn) + 1
+    return round ? tollAfter(battle, round) : undefined
+  }
   for (const [i, turn] of played.entries()) {
     const action = turn.effects[FOE]
     if (!action) continue
@@ -38,7 +42,7 @@ export function foeTurns(
     const previous = played[i - 1]?.after
     const index = previous?.form === action.form ? previous.act : 0
     const form = battle.forms[action.form]
-    const toll = tollAt(battle, i + 1, line)
+    const toll = tollAt(i + 1)
     const move: FoeTurn = toll ? { form, act: toll, toll: true } : { form, act: form.acts[index] }
     for (const event of turn.events) {
       if (event.type === 'blocked' && event.team === FOE) move.blocked = event.by
@@ -52,7 +56,7 @@ export function foeTurns(
   if (played.length < total) {
     const schedule = new EnemySchedule(form, last?.after)
     for (let at = played.length + 1; at <= total; at++) {
-      const toll = tollAt(battle, at, line)
+      const toll = tollAt(at)
       const act = toll ?? schedule.advance()
       if (act) turns.set(at, toll ? { form, act, toll: true } : { form, act })
     }

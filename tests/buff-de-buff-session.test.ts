@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { battleSession, planBattle } from '#/lib/buff-de-buff/battle-session'
+import { battleSession, planBattle, planRound } from '#/lib/buff-de-buff/battle-session'
 import { simulate } from '#/lib/buff-de-buff/engine'
 import { type Frame, opening } from '#/lib/buff-de-buff/playback'
 import { getUnit } from '#/lib/buff-de-buff/units'
@@ -45,6 +45,28 @@ describe('battle session', () => {
     expect(battleSession(again, { type: 'display', frame })).toEqual(playing)
     const next = [...order].reverse()
     expect(battleSession(again, { type: 'edit', order: next })).toEqual(planBattle(next))
+  })
+
+  it('pauses for the next order and keeps the rounds already fought', () => {
+    const playing = battleSession(planRound([], order), {
+      type: 'display',
+      frame: { ...frame, turn: 2 }
+    })
+    expect(playing.round).toBe(0)
+    const paused = battleSession(playing, { type: 'pause' })
+    expect(paused).toEqual(planRound([order], order))
+    expect(paused).toMatchObject({ phase: 'plan', round: 1 })
+    // The next round may be shorter or longer.
+    const next = ['priest', ...order]
+    const edited = battleSession(paused, { type: 'edit', order: next })
+    expect(edited).toEqual(planRound([order], next))
+    const again = battleSession(edited, { type: 'display', frame: { ...frame, turn: 5 } })
+    expect(again).toMatchObject({ phase: 'play', round: 1, past: [order] })
+    expect(battleSession(again, { type: 'pause' })).toEqual(planRound([order, next], next))
+    const done = battleSession(again, { type: 'finish', result: { ...result, turns: 5 } })
+    expect(done).toMatchObject({ phase: 'done', round: 1, past: [order] })
+    expect(battleSession(done, { type: 'pause' })).toBe(done)
+    expect(battleSession(done, { type: 'edit', order })).toEqual(planBattle(order))
   })
 
   it('announces a personal best only when an earlier win was slower', () => {
