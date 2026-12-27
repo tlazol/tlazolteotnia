@@ -61,6 +61,7 @@ const targets = {
   intro: '[data-slot]:nth-child(2) .bdb-card',
   goal: '.bdb-card.is-foe',
   move: '[data-unit="warrior"]',
+  effects: '[data-unit="warrior"]',
   fight: '[data-unit="warrior"]',
   charge: '[data-unit="mentor"]',
   boost: '[data-unit="priest"]',
@@ -141,6 +142,8 @@ const lights: Partial<Record<Spot, string>> = {
   intro: '[data-slot] .bdb-card',
   goal: '.bdb-card.is-foe',
   move: '[data-slot] .bdb-card',
+  // Side by side: the warrior has the buff, and the enemy the debuff.
+  effects: '[data-unit="warrior"], .bdb-card.is-foe',
   fight: '.bdb-go'
 }
 export const hasLight = (spot: Spot) => spot in lights

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { FOE, simulate, US } from '#/lib/buff-de-buff/engine'
 import { reorder } from '#/lib/buff-de-buff/lineup'
 import { type Stage, stages } from '#/lib/buff-de-buff/stages'
+import { battleTimeline } from '#/lib/buff-de-buff/timeline'
 import {
   chargesAttack,
   defeatLesson,
@@ -48,7 +49,9 @@ describe('buff-de-buff tutorial', () => {
     expect(nextStep('1-1', new Set(['intro']), order)).toMatchObject({ id: 'goal', waits: false })
     const step = nextStep('1-1', new Set(['intro', 'goal']), order)
     const { won } = fight(first, order)
-    expect(step).toMatchObject({ id: won ? 'fight' : 'move', waits: true })
+    expect(step).toMatchObject({ id: won ? 'effects' : 'move', waits: !won })
+    const read = nextStep('1-1', new Set(['intro', 'goal', 'effects']), order)
+    expect(read).toMatchObject({ id: won ? 'fight' : 'move', waits: true })
     expect(!defeatLesson('1-1', order)).toBe(won)
     expect(holdsBattle('1-1', order)).toBe(!won)
     if (won) return
@@ -60,6 +63,17 @@ describe('buff-de-buff tutorial', () => {
     )
     const next = reorder(order, order.indexOf(from), { index: order.indexOf(onto), kind: 'swap' })
     expect(fight(first, next).won).toBe(true)
+  })
+
+  it('talks on 1-1 about the faces under the cards once the warrior and the enemy both have one', () => {
+    const wins = orders.filter((order) => fight(first, order).won)
+    expect(wins.length).toBeGreaterThan(0)
+    for (const order of wins) {
+      const { ally, final } = battleTimeline(first.battle, order).rounds[0][order.length - 1]
+      expect(ally.unit.id).toBe('warrior')
+      expect(ally.helpers).toMatchObject([{ giver: { id: 'priest' }, kind: 'buff', idle: false }])
+      expect(final?.helpers).toMatchObject([{ giver: { id: 'wizard' }, kind: 'debuff' }])
+    }
   })
 
   it('moves the priest ahead of both attackers on 1-2, as every win does', () => {
@@ -129,7 +143,8 @@ describe('buff-de-buff tutorial', () => {
       fight(first, order)
         .log.flatMap(({ events }) => events)
         .flatMap((event) => (event.type === 'hit' && event.team === FOE ? event.amount : []))
-    const text = nextStep('1-1', new Set(['intro', 'goal']), ['priest', 'wizard', 'warrior'])?.text
+    const done = new Set<TutorialStep['id']>(['intro', 'goal', 'effects'])
+    const text = nextStep('1-1', done, ['priest', 'wizard', 'warrior'])?.text
     expect(text).toContain(
       `${damage(first.first)}ダメージが${damage(['priest', 'wizard', 'warrior'])}になる`
     )
