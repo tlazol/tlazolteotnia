@@ -1,18 +1,11 @@
 import { type Battle, type Skill, simulate } from '../src/lib/buff-de-buff/engine.ts'
+import { shuffled } from '../src/lib/buff-de-buff/random.ts'
 import type { Stage } from '../src/lib/buff-de-buff/stages.ts'
 import { getUnit } from '../src/lib/buff-de-buff/units.ts'
 
-// Tools for balancing: they play the stages far more often than a person could.
+export { randomFrom, shuffled } from '../src/lib/buff-de-buff/random.ts'
 
-export function randomFrom(seed: number) {
-  let s = seed >>> 0
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0
-    let t = Math.imul(s ^ (s >>> 15), 1 | s)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+// Tools for balancing: they play the stages far more often than a person could.
 
 export function permutations<T>(items: T[], visit: (order: T[]) => void, size = items.length) {
   const a = [...items]
@@ -40,15 +33,6 @@ export function scaleHp(battle: Battle, factor: number): Battle {
 export function score(battle: Battle, order: Skill[]) {
   const result = simulate(battle, order)
   return result.won ? 2 - result.turns / (order.length * battle.rounds + 1) : result.progress
-}
-
-export function shuffled(pool: string[], pick: number, random: () => number) {
-  const a = [...pool]
-  for (let i = 0; i < pick; i++) {
-    const j = i + Math.floor(random() * (a.length - i))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a.slice(0, pick)
 }
 
 /** One small change: swap two, move one, or bring someone in from the bench. */

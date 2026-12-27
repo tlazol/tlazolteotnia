@@ -80,12 +80,14 @@ export function Window({
 export function Sheet({
   title,
   close,
+  back = '戦場へ',
   className = '',
   tools,
   children
 }: {
   title: string
   close: () => void
+  back?: string
   className?: string
   tools?: ReactNode
   children: ReactNode
@@ -95,7 +97,7 @@ export function Sheet({
       <header className="bdb-top">
         <button type="button" className="bdb-tool bdb-back" onClick={close}>
           <Icon name="back" />
-          戦場へ
+          {back}
         </button>
         <h2>{title}</h2>
         <div className="bdb-top__tools">{tools}</div>
@@ -108,17 +110,19 @@ export function Sheet({
 export function FoeInfo({
   stage,
   initial,
-  close
+  close,
+  back
 }: {
   stage: Stage
   initial: number
   close: () => void
+  back?: string
 }) {
   const [index, setIndex] = useState(initial)
   const { forms } = stage.battle
   const form = forms[index]
   return (
-    <Sheet title="敵の情報" close={close} className="bdb-dossier">
+    <Sheet title="敵の情報" close={close} back={back} className="bdb-dossier">
       <div className="bdb-dossier__art" aria-hidden="true">
         <div className="bdb-sun" />
         <div className="bdb-dossier__foe" key={form.name}>

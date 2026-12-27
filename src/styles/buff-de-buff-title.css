@@ -129,8 +129,8 @@
   .bdb-title { left: calc(var(--gutter) - 0.4rem); top: 13cqh; width: min(100cqw - 2 * var(--gutter) + 0.4rem, 80cqh) }
   .bdb-title p { margin-top: 1.7em; font-size: clamp(1.4rem, 4cqw, 3rem); letter-spacing: 0.14em }
   .bdb-lobby { --below: clamp(3rem, 4cqh, 4.4rem) }
-  .bdb-lobby .bdb-commands { flex-direction: row-reverse; right: auto; left: calc(var(--gutter) - 0.7rem); gap: 0.6rem }
-  .bdb-lobby .bdb-commands .bdb-tool { flex-direction: row; font: 1.7rem/1 var(--display); gap: 0.8rem; min-height: 4.8rem; padding: 0 1.2rem }
+  .bdb-lobby .bdb-commands { flex-direction: row-reverse; right: auto; left: calc(var(--gutter) - 0.7rem); gap: 0.2rem }
+  .bdb-lobby .bdb-commands .bdb-tool { flex-direction: row; font: 1.7rem/1 var(--display); gap: 0.6rem; min-height: 4.8rem; padding: 0 1rem }
   .bdb-parade { --size: clamp(7.8rem, 13cqh, 15.6rem); bottom: calc(var(--below) + var(--go-h) + 7.2rem) }
   .bdb-copyright { bottom: 1rem }
 }

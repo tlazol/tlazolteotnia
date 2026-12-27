@@ -30,16 +30,32 @@ export function SoundToggle({ save, update }: SavedGame) {
   )
 }
 
+/** What a run has left to lose. */
+export function Lights({ count }: { count: number }) {
+  return (
+    <span className="bdb-lights" role="img" aria-label={`残りの灯 ${count}`}>
+      <Icon name="light" />
+      <b>{count}</b>
+    </span>
+  )
+}
+
 export function BattleBar({
   stage,
   save,
   update,
-  leave
-}: Pick<BattleProps, 'stage' | 'save' | 'update' | 'leave'>) {
+  leave,
+  lights
+}: Pick<BattleProps, 'stage' | 'save' | 'update' | 'leave'> & { lights?: number }) {
   const nextSpeed: Save['speed'] = save.speed === 4 ? 1 : save.speed * 2
   return (
     <header className="bdb-top">
-      <button type="button" className="bdb-tool bdb-back" aria-label="面を選ぶ" onClick={leave}>
+      <button
+        type="button"
+        className="bdb-tool bdb-back"
+        aria-label={lights === undefined ? '面を選ぶ' : '遠征を中断'}
+        onClick={leave}
+      >
         <Icon name="back" />
       </button>
       <h1>
@@ -50,6 +66,7 @@ export function BattleBar({
         </span>
       </h1>
       <div className="bdb-top__tools">
+        {lights !== undefined && <Lights count={lights} />}
         <button
           type="button"
           className="bdb-tool"

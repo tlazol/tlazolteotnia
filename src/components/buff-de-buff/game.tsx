@@ -11,6 +11,7 @@ import { Icon } from './icon'
 import { Logo } from './logo'
 import { Sprite } from './sprite'
 import { StageSelect } from './stage-select'
+import { TrekScreen } from './trek'
 import { type CurtainState, useGameSession } from './use-game-session'
 
 /** A slab of black crosses the screen while the views change behind it. */
@@ -37,7 +38,7 @@ function Curtain({ step, back }: CurtainState) {
 }
 
 export function BuffDeBuffGame() {
-  const { view, save, update, home, showStages, play, lastStage, curtain } = useGameSession()
+  const { view, save, update, home, showStages, play, cross, lastStage, curtain } = useGameSession()
 
   // Each command answers in one place. Browsers only allow sound after a tap.
   function answer({ target }: React.MouseEvent) {
@@ -75,6 +76,8 @@ export function BuffDeBuffGame() {
         />
       ) : view.at === 'codex' ? (
         <Codex close={home} />
+      ) : view.at === 'trek' ? (
+        <TrekScreen save={save} update={update} leave={home} cross={cross} />
       ) : (
         <Lobby save={save} update={update} />
       )}
@@ -166,6 +169,9 @@ function Lobby({ save, update }: SavedGame) {
           </a>
           <a className="bdb-tool" href="#codex">
             <Icon name="record" /> 遊び方と図鑑
+          </a>
+          <a className="bdb-tool" href="#trek">
+            <Icon name="light" /> 遠征
           </a>
         </div>
       </nav>

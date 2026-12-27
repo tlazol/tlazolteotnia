@@ -6,6 +6,7 @@ export type GameView = { chapter: number } & (
   | { at: 'lobby' }
   | { at: 'stages'; locked?: string }
   | { at: 'codex' }
+  | { at: 'trek' }
   | { at: 'stage'; hash: string; stage: Stage; order: string[] }
 )
 
@@ -22,6 +23,7 @@ export function viewForHash(hash: string, save: Save, previousChapter?: number):
   const chapter = previousChapter ?? unlockedChapter
   if (hash === '#stages') return { at: 'stages', chapter }
   if (hash === '#codex') return { at: 'codex', chapter }
+  if (hash === '#trek') return { at: 'trek', chapter }
 
   const link = decodeLine(hash)
   const stage = link && stages.find((item) => item.id === link.stage)

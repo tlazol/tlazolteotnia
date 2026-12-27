@@ -98,12 +98,39 @@ export function Victory({
   )
 }
 
+/** On a 遠征 only the way on matters: there is no best to beat and no line to share. */
+export function TrekVictory({
+  turns,
+  close,
+  next
+}: {
+  turns: number
+  close: () => void
+  next: () => void
+}) {
+  return (
+    <Modal title="勝利" close={close} className="bdb-result is-won">
+      <h2>勝利</h2>
+      <div className="bdb-result__score">
+        <p className="bdb-result__turns">
+          <b>{turns}</b>ターン
+        </p>
+      </div>
+      <button type="button" className="bdb-button bdb-go" onClick={next}>
+        進む
+      </button>
+    </Modal>
+  )
+}
+
 export function Defeat({
   stage,
   result,
   lesson,
   close,
-  restart,
+  command,
+  press,
+  lights,
   openRecord,
   openHint
 }: {
@@ -111,7 +138,9 @@ export function Defeat({
   result: Result
   lesson?: string
   close: () => void
-  restart: () => void
+  command: string
+  press: () => void
+  lights?: number
   openRecord: () => void
   openHint: () => void
 }) {
@@ -132,17 +161,29 @@ export function Defeat({
         <div className="bdb-hp__track" aria-hidden="true">
           <em style={{ width: `${(100 * left) / whole}%` }} />
         </div>
+        {lights !== undefined && (
+          <p className="bdb-result__lights">
+            <Icon name="light" />
+            {lights < 0
+              ? '最後の灯が消えた'
+              : lights
+                ? `灯が1つ消えた。残り${lights}つ`
+                : '灯が消えた。次に負けると遠征は終わる'}
+          </p>
+        )}
       </div>
       <div className="bdb-commands">
         <button type="button" className="bdb-tool" onClick={openRecord}>
           <Icon name="record" /> 戦闘記録
         </button>
-        <button type="button" className="bdb-tool" onClick={openHint}>
-          <Icon name="hint" /> ヒント
-        </button>
+        {stage.hint && (
+          <button type="button" className="bdb-tool" onClick={openHint}>
+            <Icon name="hint" /> ヒント
+          </button>
+        )}
       </div>
-      <button type="button" className="bdb-button bdb-go" onClick={restart}>
-        やり直す
+      <button type="button" className="bdb-button bdb-go" onClick={press}>
+        {command}
       </button>
     </Modal>
   )

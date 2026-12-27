@@ -19,11 +19,26 @@ import { battleTimeline, lineupCards } from '#/lib/buff-de-buff/timeline'
 import { readLook } from '#/lib/buff-de-buff/unit-art'
 import { useBattleScene } from './use-battle-scene'
 
+/** A battle on a 遠征. It keeps its own record and decides what comes next. */
+export type TrekBattle = {
+  /** Losses the party can still take. The last one leaves it below zero. */
+  lights: number
+  /** What to press once this battle is over. It is fought only once: even a loss leads on. */
+  command?: string
+  arrange: (order: string[]) => void
+  /** Called before the playback starts, so that walking out of a lost battle still costs a light. */
+  settle: (won: boolean) => void
+  /** Called once the screen may give the result away. */
+  reveal: () => void
+  next: () => void
+}
+
 export type BattleProps = SavedGame & {
   stage: Stage
   initial: string[]
   leave: () => void
   go: (stage: Stage) => void
+  trek?: TrekBattle
 }
 
 function useBattleView({ battle, pick }: Stage, state: BattleSession) {
@@ -46,7 +61,10 @@ function useBattleView({ battle, pick }: Stage, state: BattleSession) {
   return { units, timeline, cards, hud, active }
 }
 
-export function useBattle({ stage, initial, save, update }: BattleProps, onResult: () => void) {
+export function useBattle(
+  { stage, initial, save, update, trek }: BattleProps,
+  onResult: () => void
+) {
   const { battle } = stage
   const [state, dispatch] = useReducer(battleSession, initial, planBattle)
   const { phase, order } = state
@@ -54,7 +72,8 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
 
   // Replays of a cleared stage would hide where new players stop.
   const enter = useEffectEvent(() => {
-    if (save.best[stage.id] === undefined) sendEvent('level_start', { level_name: stage.id })
+    if (!trek && save.best[stage.id] === undefined)
+      sendEvent('level_start', { level_name: stage.id })
   })
   useEffect(() => enter(), [])
 
@@ -85,9 +104,10 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
       if (playback.current || phase === 'play') return
       if (phase === 'done') resetScene()
       dispatch({ type: 'edit', order: next })
-      update({ stage: stage.id, order: next })
+      if (trek) trek.arrange(next)
+      else update({ stage: stage.id, order: next })
     },
-    [phase, resetScene, stage.id, update]
+    [phase, resetScene, stage.id, update, trek]
   )
 
   /** Back to the plan with the same order. It would only lose again, so no fight starts by itself. */
@@ -107,6 +127,7 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
       units.map((unit) => unit.name)
     )
     const best = save.best[stage.id]
+    trek?.settle(result.won)
 
     playback.current = playBattle(battle, result, {
       scene,
@@ -123,7 +144,7 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
         playEvent(event, speed.current.value, chain, attack)
       },
       record() {
-        update({ stage: stage.id, turns: result.turns })
+        if (!trek) update({ stage: stage.id, turns: result.turns })
       },
       cheer(skipped) {
         if (!sound.current) return
@@ -136,7 +157,8 @@ export function useBattle({ stage, initial, save, update }: BattleProps, onResul
       done() {
         playback.current = null
         dispatch({ type: 'finish', result, previousBest: best })
-        if (best === undefined)
+        if (trek) trek.reveal()
+        else if (best === undefined)
           sendEvent('level_end', { level_name: stage.id, success: result.won })
         onResult()
       }

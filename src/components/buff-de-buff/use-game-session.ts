@@ -20,7 +20,7 @@ function play(stage: Stage) {
 
 /** How long the curtain takes to cover the last view. The CSS follows the same clock. */
 const COVER = 190
-const depths = { lobby: 0, stages: 1, codex: 1, stage: 2 }
+const depths = { lobby: 0, stages: 1, codex: 1, trek: 1, stage: 2 }
 
 export type CurtainState = { step: 'shut' | 'open'; back: boolean }
 
@@ -48,21 +48,22 @@ export function useGameSession() {
     setView(next)
   }
 
-  /** Change views behind the curtain. A newer request replaces one still waiting. */
-  function show(next: GameView) {
+  /** Change the screen behind the curtain. A newer request replaces one still waiting. */
+  function cross(swapScreen: () => void, back = false) {
     clearTimeout(change.current)
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setCurtain(null)
-      return swap(next)
+      return swapScreen()
     }
-    const back = depths[next.at] < depths[shown.current.at]
     playTap('cross')
     setCurtain({ step: 'shut', back })
     change.current = setTimeout(() => {
-      swap(next)
+      swapScreen()
       setCurtain({ step: 'open', back })
     }, COVER)
   }
+  const show = (next: GameView) =>
+    cross(() => swap(next), depths[next.at] < depths[shown.current.at])
 
   // Hydrate the same lobby as the server before following a shared link.
   const follow = useEffectEvent(() =>
@@ -114,5 +115,5 @@ export function useGameSession() {
     return () => removeEventListener('keydown', onKeyDown)
   }, [])
 
-  return { view, save, update, home, showStages, play, lastStage, curtain }
+  return { view, save, update, home, showStages, play, cross, lastStage, curtain }
 }
