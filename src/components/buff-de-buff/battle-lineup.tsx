@@ -49,7 +49,7 @@ export function BattleLineup({
   ready,
   pausing
 }: LineupProps) {
-  const { order, past, phase, mode, cards, active, skip } = model
+  const { order, phase, mode, cards, active, skip } = model
   const picking = stage.pool.length > stage.pick
   const loading = mode === 'loading'
   const grid = useMemo(() => lineupGrid(cards), [cards])
@@ -96,7 +96,6 @@ export function BattleLineup({
           placed={placed}
           active={active}
           phase={phase}
-          resumed={past.length > 0}
           setPanel={setPanel}
         />
         {phase === 'play' ? (
@@ -178,12 +177,11 @@ const LineupTools = memo(function LineupTools({
             ))}
           </div>
         )}
-        {(phase === 'done' || (phase === 'plan' && !past.length)) &&
-          model.cards.some((card) => card.kind === 'ally' && card.damage) && (
-            <span className="bdb-damage-key">
-              {phase === 'plan' && '前回の'}直接攻撃{rounds > 1 && '（全周）'}
-            </span>
-          )}
+        {model.cards.some((card) => card.kind === 'ally' && card.damage) && (
+          <span className="bdb-damage-key">
+            {phase === 'plan' && '前回の'}直接攻撃{rounds > 1 && '（全周）'}
+          </span>
+        )}
         {!order.length && (
           <p className="bdb-linebar__empty">「編成」か「＋」で味方を追加してください。</p>
         )}

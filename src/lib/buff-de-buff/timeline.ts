@@ -26,7 +26,8 @@ export type AllyCard = Planned & {
   unit: Unit
   effects?: CardEffects
   helpers: Helper[]
-  /** Direct hits across all rounds so far. Status damage belongs to a turn, not to this unit. */
+  /** Direct hits across all rounds of a finished fight. In a pause between two rounds it would
+   * read as the damage of the next one. Status damage belongs to a turn, not to this unit. */
   damage: number
   turnDamage?: string
 }
@@ -144,7 +145,7 @@ export function battleTimeline(
           planned: turn > played,
           effects: card,
           helpers: helpers(US, card),
-          damage: damage.get(unit) ?? 0,
+          damage: (fought && damage.get(unit)) ?? 0,
           turnDamage: breakdown[turn - 1]
         },
         foe: enemy(turn),
