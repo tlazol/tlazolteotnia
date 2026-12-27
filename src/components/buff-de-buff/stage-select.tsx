@@ -82,10 +82,10 @@ export function StageSelect({
   }
 
   return (
-    <main className="hi-select" data-chapter={stage.chapter + 1}>
-      <div className="hi-scenery" />
+    <main className="bdb-select" data-chapter={stage.chapter + 1}>
+      <div className="bdb-scenery" />
       <div
-        className="hi-select__art"
+        className="bdb-select__art"
         aria-hidden="true"
         onPointerDown={(event) => {
           swipe.current = event.clientX
@@ -95,10 +95,10 @@ export function StageSelect({
           swipe.current = null
         }}
       >
-        <div className="hi-sun" />
-        <div className="hi-select__slab" />
+        <div className="bdb-sun" />
+        <div className="bdb-select__slab" />
         <div
-          className="hi-select__foe"
+          className="bdb-select__foe"
           key={`foe-${stage.id}`}
           data-from={from}
           data-locked={!playable || undefined}
@@ -107,17 +107,17 @@ export function StageSelect({
         </div>
       </div>
 
-      <header className="hi-top">
-        <button type="button" className="hi-tool hi-back" onClick={close}>
+      <header className="bdb-top">
+        <button type="button" className="bdb-tool bdb-back" onClick={close}>
           <Icon name="back" />
           タイトル
         </button>
         <h1 className="sr-only">面を選ぶ</h1>
-        <p className="hi-select__score">
+        <p className="bdb-select__score">
           クリア <b>{cleared}</b>/{stages.length}
         </p>
       </header>
-      <fieldset className="hi-nav">
+      <fieldset className="bdb-nav">
         <legend>章を選ぶ</legend>
         {chapters.map((chapter, i) => (
           <button
@@ -130,18 +130,18 @@ export function StageSelect({
           </button>
         ))}
       </fieldset>
-      <p className="hi-select__opening" key={`opening-${stage.chapter}`}>
+      <p className="bdb-select__opening" key={`opening-${stage.chapter}`}>
         {chapters[stage.chapter].opening}
       </p>
 
       <Brief key={stage.id} stage={stage} best={save.best[stage.id]} />
       {locked && upNext && stage === initial && (
-        <p className="hi-select__notice" role="status">
+        <p className="bdb-select__notice" role="status">
           {locked} は未解放です。まずは {upNext.id} をクリアしよう。
         </p>
       )}
 
-      <ol ref={strip} className="hi-strip" aria-label={chapters[stage.chapter].name}>
+      <ol ref={strip} className="bdb-strip" aria-label={chapters[stage.chapter].name}>
         {encounters.map((item) => {
           const open = canPlay(item)
           return (
@@ -157,18 +157,18 @@ export function StageSelect({
                 }}
               >
                 <FoeFace art={faceOf(item).art} />
-                <span className="hi-strip__number">{item.id.split('-')[1]}</span>
+                <span className="bdb-strip__number">{item.id.split('-')[1]}</span>
               </button>
             </li>
           )
         })}
       </ol>
       {playable ? (
-        <a className="hi-button hi-go" href={`#${stage.id}`}>
+        <a className="bdb-button bdb-go" href={`#${stage.id}`}>
           挑む
         </a>
       ) : (
-        <p className="hi-go is-locked">
+        <p className="bdb-go is-locked">
           <Icon name="lock" />
           {stages[stages.indexOf(stage) - 1].id}のクリアで解放
         </p>
@@ -185,10 +185,10 @@ function Brief({ stage, best }: { stage: Stage; best?: number }) {
   const weak = listNatures(only?.weak)
   const resist = listNatures(only?.resist)
   return (
-    <section className="hi-brief" aria-live="polite">
-      <p className="hi-brief__id">{stage.id}</p>
+    <section className="bdb-brief" aria-live="polite">
+      <p className="bdb-brief__id">{stage.id}</p>
       <h2 style={{ '--length': foe.name.length } as React.CSSProperties}>{foe.name}</h2>
-      <p className="hi-lore">{foeLore[foe.art]}</p>
+      <p className="bdb-lore">{foeLore[foe.art]}</p>
       <dl>
         <div>
           <dt>編成</dt>

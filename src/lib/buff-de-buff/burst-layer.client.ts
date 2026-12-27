@@ -30,7 +30,7 @@ const some = (from: number, to: number) => from + Math.random() * (to - from)
  */
 export function createBurstLayer(holder: HTMLElement, tween: Tween, calm: boolean) {
   const canvas = document.createElement('canvas')
-  canvas.className = 'hi-burst'
+  canvas.className = 'bdb-burst'
   const pen = canvas.getContext('2d')
   holder.appendChild(canvas)
   let motes: Mote[] = []

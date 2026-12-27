@@ -132,14 +132,14 @@ describe('effects on order cards', () => {
   it('distinguishes holding a buff, using it and waiting for the next attack', () => {
     const card = line(['priest', 'mentor', 'wizard', 'swordsman'])
     const held = trace(card(1), card(3))
-    expect(held).toContain('hi-status-icon')
+    expect(held).toContain('bdb-status-icon')
     expect(held).not.toContain('data-use=')
     const skipped = trace(card(2), card(3))
     expect(skipped).toContain('data-link="mid"')
-    expect(skipped).not.toContain('hi-status-icon')
+    expect(skipped).not.toContain('bdb-status-icon')
     expect(skipped).not.toContain('data-use=')
     const attack = trace(card(2), card(4))
-    expect(attack).toContain('hi-status-icon')
+    expect(attack).toContain('bdb-status-icon')
     expect(attack).toContain('data-use="buff"')
   })
 
@@ -155,8 +155,8 @@ describe('effects on order cards', () => {
     const card = line(['mason', 'brawler', 'warrior'])
     for (const recipient of [card(2), card(3)]) {
       const html = trace(card(2), recipient)
-      expect(html).toContain('class="hi-trail" data-kind="buff"')
-      expect(html).toContain('class="hi-trail" data-kind="debuff"')
+      expect(html).toContain('class="bdb-trail" data-kind="buff"')
+      expect(html).toContain('class="bdb-trail" data-kind="debuff"')
     }
   })
 
@@ -173,11 +173,11 @@ describe('effects on order cards', () => {
     expect(effectsText(final)).toContain('敵の脆弱')
     const attack = trace(wizard, cards[position(3, US)])
     expect(attack).toContain('data-use="debuff"')
-    expect(attack).not.toContain('hi-status-icon')
+    expect(attack).not.toContain('bdb-status-icon')
     const strip = trace(wizard, final)
     expect(strip).not.toContain('data-use=')
     expect(strip).toContain('data-link="end"')
-    expect(strip).toContain('hi-status-icon')
+    expect(strip).toContain('bdb-status-icon')
     expect(lineupEffects(simulate(fight, order, true).log)[final.index]).toBeUndefined()
   })
 
@@ -298,7 +298,7 @@ describe('effects on order cards', () => {
       })
       const strip = trace(card(at), card(7))
       expect(strip).toContain('data-link="mid"')
-      expect(strip).not.toContain('hi-status-icon')
+      expect(strip).not.toContain('bdb-status-icon')
     }
     expect(card(7, 'final').marks).toContainEqual({ team: FOE, id: 'poison', n: 3, used: false })
     expect(card(3).grants.find(({ id }) => id === 'frog')?.through).toBe(position(3, FOE))
@@ -430,7 +430,7 @@ describe('effects on order cards', () => {
     const flagged = order.map((id, i) =>
       renderToStaticMarkup(
         createElement(CardContents, { card: card(i + 1), ops: getUnit(id).ops })
-      ).includes('hi-grant')
+      ).includes('bdb-grant')
     )
     expect(flagged).toEqual([true, false, true, true, false])
   })
@@ -497,8 +497,8 @@ describe('the whole battle in one list', () => {
     )
     const list = html.slice(html.indexOf('<ol'), html.indexOf('</ol>'))
     return list
-      .replace(/<button[^>]*class="hi-chip"[^>]*aria-label="([^"]*)".*?<\/button>/g, '[$1]')
-      .split(/<li(?= class="is-foe"| class="hi-flow| style| data-idle)/)
+      .replace(/<button[^>]*class="bdb-chip"[^>]*aria-label="([^"]*)".*?<\/button>/g, '[$1]')
+      .split(/<li(?= class="is-foe"| class="bdb-flow| style| data-idle)/)
       .slice(1)
       .map((row) => row.replace(/^[^>]*>|<[^>]*>/g, ''))
   }

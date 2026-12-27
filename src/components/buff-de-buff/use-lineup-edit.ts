@@ -43,7 +43,7 @@ function measureDrop(
     slots: inside
       ? Array.from(line.querySelectorAll('[data-slot]'), (slot) => slot.getBoundingClientRect())
       : [],
-    removeAbove: picking ? line.closest('.hi-lineup')?.getBoundingClientRect().top : undefined
+    removeAbove: picking ? line.closest('.bdb-lineup')?.getBoundingClientRect().top : undefined
   })
   return { drop, scrolled: before !== line.scrollTop }
 }

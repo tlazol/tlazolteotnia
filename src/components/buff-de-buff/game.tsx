@@ -25,7 +25,7 @@ function Curtain({ step, back }: CurtainState) {
     <div
       ref={ref}
       popover="manual"
-      className="hi-curtain"
+      className="bdb-curtain"
       data-step={step}
       data-back={back || undefined}
       aria-hidden="true"
@@ -45,16 +45,16 @@ export function BuffDeBuffGame() {
     if (!command || !save.sound) return
     wakeSound()
     playTap(
-      command.matches('.hi-back, .hi-close, [aria-disabled="true"]')
+      command.matches('.bdb-back, .bdb-close, [aria-disabled="true"]')
         ? 'back'
-        : command.matches('.hi-go')
+        : command.matches('.bdb-go')
           ? 'go'
           : 'pick'
     )
   }
 
   return (
-    <div className="hi" data-view={view.at} onClickCapture={answer}>
+    <div className="bdb" data-view={view.at} onClickCapture={answer}>
       {view.at === 'stage' ? (
         <BattleScreen
           key={view.hash}
@@ -116,27 +116,27 @@ function Lobby({ save, update }: SavedGame) {
   }, [])
 
   return (
-    <main className="hi-lobby">
-      <div className="hi-scenery" />
-      <div className="hi-embers" aria-hidden="true">
+    <main className="bdb-lobby">
+      <div className="bdb-scenery" />
+      <div className="bdb-embers" aria-hidden="true">
         {embers.map((style) => (
           <i key={style.left} style={style} />
         ))}
       </div>
-      <header className="hi-top">
-        <a className="hi-tool" href="/">
+      <header className="bdb-top">
+        <a className="bdb-tool" href="/">
           <Icon name="back" />
           0rga.org
         </a>
         <SoundToggle save={save} update={update} />
       </header>
-      <div className="hi-title">
+      <div className="bdb-title">
         <h1>
           <Logo />
         </h1>
         <p>味方の行動順を決める戦闘パズル</p>
       </div>
-      <div className="hi-parade" aria-hidden="true">
+      <div className="bdb-parade" aria-hidden="true">
         <div>
           {[0, 1].map((copy) => (
             <span key={copy}>
@@ -148,7 +148,7 @@ function Lobby({ save, update }: SavedGame) {
         </div>
       </div>
       <nav ref={menu} aria-label="メインメニュー">
-        <a className="hi-button hi-go" href={`#${start.id}`}>
+        <a className="bdb-button bdb-go" href={`#${start.id}`}>
           {cleared ? (
             <>
               {upNext ? '続きから' : '最初の面'}
@@ -160,16 +160,16 @@ function Lobby({ save, update }: SavedGame) {
             'はじめる'
           )}
         </a>
-        <div className="hi-commands">
-          <a className="hi-tool" href="#stages">
+        <div className="bdb-commands">
+          <a className="bdb-tool" href="#stages">
             <Icon name="flow" /> 面を選ぶ
           </a>
-          <a className="hi-tool" href="#codex">
+          <a className="bdb-tool" href="#codex">
             <Icon name="record" /> 遊び方と図鑑
           </a>
         </div>
       </nav>
-      <p className="hi-copyright">{getCopyrightText(copyrightCurrentYear)}</p>
+      <p className="bdb-copyright">{getCopyrightText(copyrightCurrentYear)}</p>
     </main>
   )
 }

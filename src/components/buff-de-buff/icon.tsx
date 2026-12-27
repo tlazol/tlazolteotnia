@@ -5,7 +5,7 @@ import { type StatusId, statuses } from '#/lib/buff-de-buff/statuses'
 export const StatusIcon = memo(function StatusIcon({ id }: { id: StatusId }) {
   return (
     <canvas
-      className="hi-status-icon"
+      className="bdb-status-icon"
       data-kind={statuses[id].kind}
       aria-hidden="true"
       tabIndex={-1}
@@ -78,7 +78,7 @@ const marks = {
 
 export function Icon({ name }: { name: keyof typeof marks }) {
   return (
-    <svg className="hi-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="bdb-icon" viewBox="0 0 24 24" aria-hidden="true">
       {marks[name]}
     </svg>
   )

@@ -27,7 +27,7 @@ export function Modal({
   useLayoutEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
-    dialog?.querySelector<HTMLElement>('.hi-go')?.focus()
+    dialog?.querySelector<HTMLElement>('.bdb-go')?.focus()
     opened.current = performance.now()
     return () => dialog?.close()
   }, [])
@@ -64,11 +64,11 @@ export function Window({
   children: ReactNode
 }) {
   return (
-    <Modal title={title} close={close} className="hi-window">
-      <div className="hi-band">
+    <Modal title={title} close={close} className="bdb-window">
+      <div className="bdb-band">
         <h2 style={{ '--length': title.length } as React.CSSProperties}>{title}</h2>
-        <div className="hi-band__body">{children}</div>
-        <button className="hi-tool hi-close" type="button" onClick={close} aria-label="閉じる">
+        <div className="bdb-band__body">{children}</div>
+        <button className="bdb-tool bdb-close" type="button" onClick={close} aria-label="閉じる">
           <Icon name="close" />
         </button>
       </div>
@@ -91,14 +91,14 @@ export function Sheet({
   children: ReactNode
 }) {
   return (
-    <Modal title={title} close={close} className={`hi-sheet ${className}`}>
-      <header className="hi-top">
-        <button type="button" className="hi-tool hi-back" onClick={close}>
+    <Modal title={title} close={close} className={`bdb-sheet ${className}`}>
+      <header className="bdb-top">
+        <button type="button" className="bdb-tool bdb-back" onClick={close}>
           <Icon name="back" />
           戦場へ
         </button>
         <h2>{title}</h2>
-        <div className="hi-top__tools">{tools}</div>
+        <div className="bdb-top__tools">{tools}</div>
       </header>
       {children}
     </Modal>
@@ -118,16 +118,16 @@ export function FoeInfo({
   const { forms } = stage.battle
   const form = forms[index]
   return (
-    <Sheet title="敵の情報" close={close} className="hi-dossier">
-      <div className="hi-dossier__art" aria-hidden="true">
-        <div className="hi-sun" />
-        <div className="hi-dossier__foe" key={form.name}>
+    <Sheet title="敵の情報" close={close} className="bdb-dossier">
+      <div className="bdb-dossier__art" aria-hidden="true">
+        <div className="bdb-sun" />
+        <div className="bdb-dossier__foe" key={form.name}>
           <FoePortrait art={form.art} />
         </div>
       </div>
       <FormInfo key={form.name} form={form} />
       {forms.length > 1 && (
-        <ol className="hi-strip" aria-label="形態">
+        <ol className="bdb-strip" aria-label="形態">
           {forms.map((item, i) => (
             <li key={item.name}>
               <button
@@ -137,7 +137,7 @@ export function FoeInfo({
                 onClick={() => setIndex(i)}
               >
                 <FoeFace art={item.art} />
-                <span className="hi-strip__number">{i + 1}</span>
+                <span className="bdb-strip__number">{i + 1}</span>
               </button>
             </li>
           ))}
@@ -165,8 +165,8 @@ export function RecordBook({
   const unit = units[item.slot]
   const names = battle.forms.map((form) => form.name)
   return (
-    <Sheet title="戦闘記録" close={close} className="hi-record">
-      <ol className="hi-record__turns" aria-label="ターン">
+    <Sheet title="戦闘記録" close={close} className="bdb-record">
+      <ol className="bdb-record__turns" aria-label="ターン">
         {log.map((turn, i) => (
           <li key={i}>
             <button
@@ -185,12 +185,12 @@ export function RecordBook({
         ))}
       </ol>
       <section
-        className="hi-record__page"
+        className="bdb-record__page"
         aria-live="polite"
         key={index}
         style={{ '--role': roles[unit.role].color } as React.CSSProperties}
       >
-        <span className="hi-bust">
+        <span className="bdb-bust">
           <Sprite id={unit.id} />
         </span>
         <h3>
@@ -207,7 +207,7 @@ export function RecordBook({
             </li>
           ))}
         </ul>
-        <p className="hi-record__hp">
+        <p className="bdb-record__hp">
           <span>
             味方 HP <b>{item.after.hp[0]}</b>
           </span>

@@ -113,22 +113,22 @@ export function BattleScreen(props: BattleProps) {
   return (
     <main
       ref={refs.screen}
-      className="hi-battle"
+      className="bdb-battle"
       data-chapter={stage.chapter + 1}
       data-phase={phase}
       onClick={(event) => {
         if (
           event.target instanceof Element &&
-          !event.target.closest('dialog, button, .hi-lineup')
+          !event.target.closest('dialog, button, .bdb-lineup')
         ) {
           setPlaced(undefined)
           if (selected) leaveInspector(null)
           // A lost player taps around in the dark.
-          if (lit && !event.target.closest('.hi-coach')) setNudges(nudges + 1)
+          if (lit && !event.target.closest('.bdb-coach')) setNudges(nudges + 1)
         }
       }}
     >
-      <div className="hi-scenery" />
+      <div className="bdb-scenery" />
       <BattleBar stage={stage} save={save} update={update} leave={leave} />
       <Caption active={lineup.active} />
 

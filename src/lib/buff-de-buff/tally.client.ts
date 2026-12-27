@@ -10,10 +10,10 @@ const ranks = [3, 6, 10, 16]
 
 /** The running count of hits and the damage they add up to. */
 export function createTally(holder: HTMLElement, calm: boolean) {
-  const stage = element('hi-show', holder, 'div')
-  const tally = element('hi-tally', stage, 'div')
-  const count = element('hi-tally__count', tally)
-  const total = element('hi-tally__total', tally)
+  const stage = element('bdb-show', holder, 'div')
+  const tally = element('bdb-tally', stage, 'div')
+  const count = element('bdb-tally__count', tally)
+  const total = element('bdb-tally__total', tally)
   tally.style.opacity = '0'
   let hits = 0
   let sum = 0

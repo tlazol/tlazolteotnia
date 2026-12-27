@@ -63,7 +63,7 @@ export function BattleLineup({
   return (
     <>
       <section
-        className="hi-lineup"
+        className="bdb-lineup"
         aria-label="編成と戦闘"
         style={grid.style}
         data-dense={grid.dense || undefined}
@@ -93,13 +93,13 @@ export function BattleLineup({
           setPanel={setPanel}
         />
         {phase === 'play' ? (
-          <button type="button" className="hi-button is-quiet hi-go" onClick={skip}>
+          <button type="button" className="bdb-button is-quiet bdb-go" onClick={skip}>
             <Icon name="skip" /> <span>結果へ</span>
           </button>
         ) : (
           <button
             type="button"
-            className="hi-button hi-go"
+            className="bdb-button bdb-go"
             onClick={fight}
             disabled={loading || !order.length}
             // Still answers a tap, so that the tutorial can say what to do first.
@@ -139,15 +139,15 @@ const LineupTools = memo(function LineupTools({
   const back = atStart ? undo : undefined
   return (
     <>
-      <div className="hi-linebar">
+      <div className="bdb-linebar">
         <h2>行動順</h2>
         {picking && (
-          <span className="hi-linebar__count">
+          <span className="bdb-linebar__count">
             <b>{order.length}</b>/{stage.pick}人
           </span>
         )}
         {stage.battle.rounds > 1 && (
-          <div className="hi-rounds">
+          <div className="bdb-rounds">
             {Array.from({ length: stage.battle.rounds }, (_, i) => (
               <button
                 key={i}
@@ -162,21 +162,21 @@ const LineupTools = memo(function LineupTools({
           </div>
         )}
         {model.cards.some((card) => card.kind === 'ally' && card.damage) && (
-          <span className="hi-damage-key">
+          <span className="bdb-damage-key">
             {phase === 'plan' && '前回の'}直接攻撃{stage.battle.rounds > 1 && '（全周）'}
           </span>
         )}
         {!order.length && (
-          <p className="hi-linebar__empty">「編成」か「＋」で味方を追加してください。</p>
+          <p className="bdb-linebar__empty">「編成」か「＋」で味方を追加してください。</p>
         )}
       </div>
-      <div className="hi-commands">
+      <div className="bdb-commands">
         {phase !== 'play' && (
           <>
             {phase === 'done' && (
               <button
                 type="button"
-                className="hi-tool"
+                className="bdb-tool"
                 onClick={() => setPanel({ kind: 'result' })}
               >
                 <Icon name="record" /> 結果
@@ -184,7 +184,7 @@ const LineupTools = memo(function LineupTools({
             )}
             <button
               type="button"
-              className="hi-tool"
+              className="bdb-tool"
               disabled={atStart && !back}
               aria-label={back ? '行動順を元に戻す' : '初期配置に戻す'}
               onClick={() => (back ? change(back) : wipe(stage.first))}
@@ -193,7 +193,7 @@ const LineupTools = memo(function LineupTools({
             </button>
             <button
               type="button"
-              className="hi-tool"
+              className="bdb-tool"
               disabled={!order.length}
               aria-label="戦闘の流れ"
               onClick={() => setPanel({ kind: 'flow' })}
@@ -203,7 +203,7 @@ const LineupTools = memo(function LineupTools({
             {picking && (
               <button
                 type="button"
-                className="hi-tool hi-reserves"
+                className="bdb-tool bdb-reserves"
                 onClick={() => setPanel({ kind: 'roster' })}
               >
                 <Icon name="party" /> 編成
@@ -211,7 +211,7 @@ const LineupTools = memo(function LineupTools({
             )}
             <button
               type="button"
-              className="hi-tool hi-hint"
+              className="bdb-tool bdb-hint"
               onClick={() => setPanel({ kind: 'hint' })}
             >
               <Icon name="hint" /> ヒント
@@ -247,9 +247,9 @@ function DragPreview({ drag }: { drag: Drag }) {
   const removing = drag.drop?.kind === 'remove'
   return (
     <>
-      {removing && <div className="hi-removal" aria-hidden="true" />}
+      {removing && <div className="bdb-removal" aria-hidden="true" />}
       <div
-        className="hi-ghost"
+        className="bdb-ghost"
         style={{
           left: `clamp(4.8rem, ${drag.x}px, 100% - 4.8rem)`,
           top: `max(15rem, ${drag.y}px)`

@@ -9,7 +9,7 @@ const glyphs = {
 }
 
 const Letter = ({ name, x, size }: { name: keyof typeof glyphs; x: number; size: number }) => (
-  <use href={`#hi-${name}`} transform={`translate(${x}) scale(${size / 1000})`} />
+  <use href={`#bdb-${name}`} transform={`translate(${x}) scale(${size / 1000})`} />
 )
 
 /** One stroke cuts the whole title, and the halves slide apart along it. */
@@ -19,51 +19,51 @@ const cut = 'M-200 580 1800 180'
 export function Logo() {
   const words = (
     <>
-      <g className="hi-logo__first">
+      <g className="bdb-logo__first">
         <g transform="translate(78 232) skewX(-11.3)">
           <Letter name="ba" x={0} size={176} />
           <Letter name="fu" x={156} size={176} />
           <Letter name="de" x={392} size={176} />
         </g>
-        <circle cx={447} cy={168} r={42} fill="url(#hi-logo-sun)" />
-        <circle cx={681} cy={168} r={42} fill="url(#hi-logo-sun)" />
+        <circle cx={447} cy={168} r={42} fill="url(#bdb-logo-sun)" />
+        <circle cx={681} cy={168} r={42} fill="url(#bdb-logo-sun)" />
       </g>
-      <g className="hi-logo__last" transform="translate(150 566) skewX(-11.3)">
+      <g className="bdb-logo__last" transform="translate(150 566) skewX(-11.3)">
         <Letter name="ba" x={0} size={392} />
         <Letter name="fu" x={350} size={392} />
-        <g className="hi-logo__mark">
+        <g className="bdb-logo__mark">
           <Letter name="mark" x={572} size={430} />
         </g>
       </g>
     </>
   )
   return (
-    <svg className="hi-logo" viewBox="86 70 960 520" role="img" aria-label={buffDeBuffTitle}>
+    <svg className="bdb-logo" viewBox="86 70 960 520" role="img" aria-label={buffDeBuffTitle}>
       <defs>
         {Object.entries(glyphs).map(([name, d]) => (
-          <path key={name} id={`hi-${name}`} d={d} />
+          <path key={name} id={`bdb-${name}`} d={d} />
         ))}
-        <radialGradient id="hi-logo-sun">
+        <radialGradient id="bdb-logo-sun">
           <stop offset="0.66" stopColor="#08070b" />
           <stop offset="0.67" stopColor="#ff4a22" />
           <stop offset="0.74" stopColor="#ff4a22" />
           <stop offset="0.8" stopColor="#ff4a22" stopOpacity="0.4" />
           <stop offset="1" stopColor="#ff4a22" stopOpacity="0" />
         </radialGradient>
-        <clipPath id="hi-logo-above">
+        <clipPath id="bdb-logo-above">
           <path d={`${cut}V-300H-200Z`} />
         </clipPath>
-        <clipPath id="hi-logo-below">
+        <clipPath id="bdb-logo-below">
           <path d={`${cut}V1000H-200Z`} />
         </clipPath>
       </defs>
-      <g className="hi-logo__above">
-        <g clipPath="url(#hi-logo-above)">{words}</g>
+      <g className="bdb-logo__above">
+        <g clipPath="url(#bdb-logo-above)">{words}</g>
       </g>
-      <g className="hi-logo__below">
-        <g clipPath="url(#hi-logo-below)">{words}</g>
+      <g className="bdb-logo__below">
+        <g clipPath="url(#bdb-logo-below)">{words}</g>
       </g>
-      <path className="hi-logo__cut" d="M-400 623 1130 316-400 611Z" />
+      <path className="bdb-logo__cut" d="M-400 623 1130 316-400 611Z" />
     </svg>
   )
 }

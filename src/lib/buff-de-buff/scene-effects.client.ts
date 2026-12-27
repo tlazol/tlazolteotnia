@@ -43,7 +43,7 @@ export function createSceneEffects(
 
   // What the whole screen does when a blow lands.
   const gloom = document.createElement('div')
-  gloom.className = 'hi-gloom'
+  gloom.className = 'bdb-gloom'
   fx.appendChild(gloom)
   const burst = createBurstLayer(fx, tween, calm)
   const tally = createTally(fx, calm)

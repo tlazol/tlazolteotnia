@@ -23,7 +23,7 @@ type BubbleProps = { text: string; close?: () => void }
 
 export function Bubble({ text, close }: BubbleProps) {
   return (
-    <div className="hi-bubble">
+    <div className="bdb-bubble">
       <p role="status">
         {/* Every other part stood between two marks. */}
         {text.split('**').map((part, i) => (i % 2 ? <strong key={part}>{part}</strong> : part))}
@@ -58,19 +58,19 @@ function useFollow<T extends HTMLElement>(place: (follower: T, screen: Element) 
 
 const targets = {
   // The middle of the party. The line itself is wider than its cards on a large screen.
-  intro: '[data-slot]:nth-child(2) .hi-card',
-  goal: '.hi-card.is-foe',
+  intro: '[data-slot]:nth-child(2) .bdb-card',
+  goal: '.bdb-card.is-foe',
   move: '[data-unit="warrior"]',
   fight: '[data-unit="warrior"]',
   charge: '[data-unit="mentor"]',
   boost: '[data-unit="priest"]',
-  unit: '[data-slot] .hi-card',
-  enemy: '.hi-card.is-foe',
+  unit: '[data-slot] .bdb-card',
+  enemy: '.bdb-card.is-foe',
   shield: '[data-unit="shieldbearer"]',
-  foe: '.hi-field__enemy button',
-  hint: '.hi-hint',
-  roster: '.hi-reserves',
-  round: '.hi-rounds button:last-child'
+  foe: '.bdb-field__enemy button',
+  hint: '.bdb-hint',
+  roster: '.bdb-reserves',
+  round: '.bdb-rounds button:last-child'
 }
 type Spot = keyof typeof targets
 /** How much room a bubble needs to stand beside its control instead of above it. */
@@ -94,7 +94,7 @@ export function Coach({ spot, nudges, ...bubble }: BubbleProps & { spot: Spot; n
       const wide = from.width > from.height
       // Held upright, a bubble over the main command would hide the cards.
       const go = spot === 'fight' && wide
-      const control = screen.querySelector(go ? '.hi-go' : targets[spot])
+      const control = screen.querySelector(go ? '.bdb-go' : targets[spot])
       const visible = control?.checkVisibility({ visibilityProperty: true })
       coach.style.setProperty('visibility', visible ? 'visible' : 'hidden')
       if (!control || !visible) return
@@ -103,18 +103,18 @@ export function Coach({ spot, nudges, ...bubble }: BubbleProps & { spot: Spot; n
       const beside =
         go || (spot === 'foe' ? box.left - from.left > BESIDE : spot === 'roster' && wide)
       const x = beside ? box.left : box.left + box.width / 2
-      const gauge = spot === 'foe' && screen.querySelector('.hi-gauge.is-foe')
+      const gauge = spot === 'foe' && screen.querySelector('.bdb-gauge.is-foe')
       const roof = gauge ? gauge.getBoundingClientRect().bottom : 0
       const middle = box.top + box.height / 2
       const above = Math.max(box.top, roof + coach.offsetHeight + GAP)
       // Held upright, the cards wrap. Over the second row a bubble would hide where an ally can go.
-      const row = screen.querySelector('[data-slot] .hi-card')?.getBoundingClientRect()
+      const row = screen.querySelector('[data-slot] .bdb-card')?.getBoundingClientRect()
       const wrapped = spot === 'shield' && !!row && row.bottom <= box.top
       // On a small phone a long text would hide the whole enemy, so it goes under its feet.
       const side = beside ? 'left' : above > middle || wrapped ? 'below' : 'above'
       const left = Math.min(middle, from.bottom - EDGE - coach.offsetHeight / 2)
       // The box of a card includes the statuses under it.
-      const foot = control.querySelector('.hi-card__face')?.getBoundingClientRect().bottom
+      const foot = control.querySelector('.bdb-card__face')?.getBoundingClientRect().bottom
       const below = Math.min(foot ?? box.bottom, from.bottom - coach.offsetHeight - REACH)
       const y = { left, above, below }[side]
       coach.setAttribute('data-side', side)
@@ -127,7 +127,7 @@ export function Coach({ spot, nudges, ...bubble }: BubbleProps & { spot: Spot; n
   )
   const ref = useFollow(place)
   return (
-    <div className="hi-coach" ref={ref} data-nudged={nudges > before || undefined}>
+    <div className="bdb-coach" ref={ref} data-nudged={nudges > before || undefined}>
       <Bubble key={nudges} {...bubble} />
     </div>
   )
@@ -135,10 +135,10 @@ export function Coach({ spot, nudges, ...bubble }: BubbleProps & { spot: Spot; n
 
 /** What stays lit on 1-1. */
 const lights: Partial<Record<Spot, string>> = {
-  intro: '[data-slot] .hi-card',
-  goal: '.hi-card.is-foe',
-  move: '[data-slot] .hi-card',
-  fight: '.hi-go'
+  intro: '[data-slot] .bdb-card',
+  goal: '.bdb-card.is-foe',
+  move: '[data-slot] .bdb-card',
+  fight: '.bdb-go'
 }
 export const hasLight = (spot: Spot) => spot in lights
 
@@ -155,7 +155,7 @@ export function Spotlight({ spot, drag }: { spot: Spot; drag?: [from: string, on
       const boxes = Array.from(screen.querySelectorAll(lights[spot] ?? ''), (control) => {
         const box = control.getBoundingClientRect()
         // A card stands on its box and leans out of it. A command leans about its middle.
-        const face = control.querySelector('.hi-card__face')?.getBoundingClientRect()
+        const face = control.querySelector('.bdb-card__face')?.getBoundingClientRect()
         const foot = face ? face.bottom : (box.top + box.bottom) / 2
         return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, foot }
       })
@@ -173,7 +173,7 @@ export function Spotlight({ spot, drag }: { spot: Spot; drag?: [from: string, on
       )
 
       const center = (id?: string) =>
-        screen.querySelector(`[data-unit="${id}"] .hi-card__face`)?.getBoundingClientRect()
+        screen.querySelector(`[data-unit="${id}"] .bdb-card__face`)?.getBoundingClientRect()
       const [start, end] = [center(from), center(onto)]
       if (!start || !end) return
       spotlight.style.setProperty('--x', `${start.left + start.width / 2 - origin.left}px`)
@@ -184,10 +184,10 @@ export function Spotlight({ spot, drag }: { spot: Spot; drag?: [from: string, on
   )
   const ref = useFollow(place)
   return (
-    <div className="hi-spotlight" ref={ref} aria-hidden="true">
+    <div className="bdb-spotlight" ref={ref} aria-hidden="true">
       <i />
       {from && (
-        <span key={`${from} ${onto}`} className="hi-hand">
+        <span key={`${from} ${onto}`} className="bdb-hand">
           <Sprite id={from} />
           <Icon name="hand" />
         </span>

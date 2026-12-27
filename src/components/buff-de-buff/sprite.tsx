@@ -30,7 +30,7 @@ export const Sprite = memo(function Sprite({ id }: { id: string }) {
   return (
     <canvas
       ref={ref}
-      className="hi-sprite"
+      className="bdb-sprite"
       width={UNIT_WIDTH}
       height={UNIT_HEIGHT}
       aria-hidden="true"
@@ -41,14 +41,17 @@ export const Sprite = memo(function Sprite({ id }: { id: string }) {
 
 /** An enemy's pixel art, decorative too. */
 export function FoeSprite({ art }: { art: string }) {
-  return <img className="hi-foe" src={enemyUrl(art)} alt="" loading="lazy" decoding="async" />
+  return <img className="bdb-foe" src={enemyUrl(art)} alt="" loading="lazy" decoding="async" />
 }
 
 /** Only the face, for tiles too small to tell a dragon from its wings. */
 export function FoeFace({ art }: { art: string }) {
   const [x, y, zoom] = foeFaces[art]
   return (
-    <span className="hi-face" style={{ '--x': x, '--y': y, '--zoom': zoom } as React.CSSProperties}>
+    <span
+      className="bdb-face"
+      style={{ '--x': x, '--y': y, '--zoom': zoom } as React.CSSProperties}
+    >
       <FoeSprite art={art} />
     </span>
   )
@@ -58,7 +61,7 @@ export function FoeFace({ art }: { art: string }) {
 export function FoePortrait({ art }: { art: string }) {
   return (
     <img
-      className="hi-portrait"
+      className="bdb-portrait"
       src={enemyUrl(art)}
       alt=""
       draggable={false}

@@ -46,37 +46,37 @@ export function Victory({
 
   return (
     <>
-      <Modal title="勝利" close={close} className="hi-result is-won">
+      <Modal title="勝利" close={close} className="bdb-result is-won">
         <h2>勝利</h2>
-        <div className="hi-result__score">
-          {!following && <p className="hi-dawn">万象王が倒れ、王国に朝の鐘が鳴り響いた。</p>}
-          <p className="hi-result__turns">
+        <div className="bdb-result__score">
+          {!following && <p className="bdb-dawn">万象王が倒れ、王国に朝の鐘が鳴り響いた。</p>}
+          <p className="bdb-result__turns">
             <b>{turns}</b>ターン
           </p>
-          <p className="hi-result__best" data-record={record || undefined}>
+          <p className="bdb-result__best" data-record={record || undefined}>
             {record ? '自己ベスト更新' : `自己ベスト ${best}ターン`}
           </p>
         </div>
-        <div className="hi-commands">
-          <button type="button" className="hi-tool" onClick={share} aria-live="polite">
+        <div className="bdb-commands">
+          <button type="button" className="bdb-tool" onClick={share} aria-live="polite">
             <Icon name={copied ? 'check' : 'link'} />
             {copied ? 'コピーしました' : 'リンクをコピー'}
           </button>
-          <button type="button" className="hi-tool" onClick={close}>
+          <button type="button" className="bdb-tool" onClick={close}>
             <Icon name="reset" /> 並べ直す
           </button>
           {next && (
-            <button type="button" className="hi-tool" onClick={leave}>
+            <button type="button" className="bdb-tool" onClick={leave}>
               <Icon name="flow" /> 面を選ぶ
             </button>
           )}
         </div>
         {next ? (
-          <button type="button" className="hi-button hi-go" onClick={() => go(next)}>
+          <button type="button" className="bdb-button bdb-go" onClick={() => go(next)}>
             次の面へ
           </button>
         ) : (
-          <button type="button" className="hi-button hi-go" onClick={leave}>
+          <button type="button" className="bdb-button bdb-go" onClick={leave}>
             面を選ぶ
           </button>
         )}
@@ -86,7 +86,7 @@ export function Victory({
           <p>この面を解放した人は、リンクから編成と行動順を再現できます。</p>
           <input
             type="text"
-            className="hi-share"
+            className="bdb-share"
             aria-label="編成のリンク"
             readOnly
             value={shareUrl}
@@ -118,30 +118,30 @@ export function Defeat({
   const whole = stage.battle.forms.reduce((sum, form) => sum + form.hp, 0)
   const left = Math.round(whole * (1 - result.progress))
   return (
-    <Modal title="敗北" close={close} className="hi-result is-lost">
+    <Modal title="敗北" close={close} className="bdb-result is-lost">
       <h2>敗北</h2>
-      <div className="hi-result__score">
-        <p className="hi-result__cause">{defeatCause(result)}</p>
-        {lesson && <p className="hi-result__lesson">{lesson}</p>}
-        <p className="hi-result__left">
+      <div className="bdb-result__score">
+        <p className="bdb-result__cause">{defeatCause(result)}</p>
+        {lesson && <p className="bdb-result__lesson">{lesson}</p>}
+        <p className="bdb-result__left">
           敵の残りHP{stage.battle.forms.length > 1 && '（全形態）'}
           <span>
             <b>{left}</b>/{whole}
           </span>
         </p>
-        <div className="hi-hp__track" aria-hidden="true">
+        <div className="bdb-hp__track" aria-hidden="true">
           <em style={{ width: `${(100 * left) / whole}%` }} />
         </div>
       </div>
-      <div className="hi-commands">
-        <button type="button" className="hi-tool" onClick={openRecord}>
+      <div className="bdb-commands">
+        <button type="button" className="bdb-tool" onClick={openRecord}>
           <Icon name="record" /> 戦闘記録
         </button>
-        <button type="button" className="hi-tool" onClick={openHint}>
+        <button type="button" className="bdb-tool" onClick={openHint}>
           <Icon name="hint" /> ヒント
         </button>
       </div>
-      <button type="button" className="hi-button hi-go" onClick={restart}>
+      <button type="button" className="bdb-button bdb-go" onClick={restart}>
         やり直す
       </button>
     </Modal>

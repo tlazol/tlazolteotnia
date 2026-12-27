@@ -53,14 +53,14 @@ export function StatusChips({
   onPick: (status: StatusValue) => void
 }) {
   return (
-    <ul className="hi-chips">
+    <ul className="bdb-chips">
       {active.map((status) => {
         const { id, n } = status
         return (
           <li key={id}>
             <button
               type="button"
-              className="hi-chip"
+              className="bdb-chip"
               onClick={() => onPick(status)}
               aria-label={markLabel(status)}
               title={`${statuses[id].name}　${statusText(status)}`}
@@ -77,12 +77,12 @@ export function StatusChips({
 
 export function HealthBar({ value, max, label }: { value: number; max: number; label: string }) {
   return (
-    <div className="hi-hp" data-low={value <= max * 0.3 || undefined}>
-      <div className="hi-hp__track" role="img" aria-label={`${label} ${value}／${max}`}>
+    <div className="bdb-hp" data-low={value <= max * 0.3 || undefined}>
+      <div className="bdb-hp__track" role="img" aria-label={`${label} ${value}／${max}`}>
         <i style={{ width: `${(100 * value) / max}%` }} />
         <em style={{ width: `${(100 * value) / max}%` }} />
       </div>
-      <span className="hi-hp__number" aria-hidden="true">
+      <span className="bdb-hp__number" aria-hidden="true">
         <b>{value}</b>/{max}
       </span>
     </div>
@@ -92,7 +92,7 @@ export function HealthBar({ value, max, label }: { value: number; max: number; l
 function StatusName({ id, amount }: { id: StatusId; amount?: string }) {
   const status = statuses[id]
   return (
-    <span className="hi-status-name">
+    <span className="bdb-status-name">
       <StatusIcon id={id} />
       {status.name}
       {amount && <small>{amount}</small>}
@@ -103,7 +103,7 @@ function StatusName({ id, amount }: { id: StatusId; amount?: string }) {
 export function Glossary({ entries, label }: { entries: GlossaryEntry[]; label?: string }) {
   if (!entries.length) return null
   return (
-    <dl className="hi-glossary" aria-label={label}>
+    <dl className="bdb-glossary" aria-label={label}>
       {entries.map(({ id, text, amount }) => (
         <div key={id}>
           <dt>
@@ -118,7 +118,7 @@ export function Glossary({ entries, label }: { entries: GlossaryEntry[]; label?:
 
 function RoleTag({ unit }: { unit: Unit }) {
   return (
-    <span className="hi-role">
+    <span className="bdb-role">
       {roles[unit.role].name}
       {unit.magic && '　魔法（沈黙で無効）'}
     </span>
@@ -128,7 +128,7 @@ function RoleTag({ unit }: { unit: Unit }) {
 function SkillList({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details
-      className="hi-skill-list"
+      className="bdb-skill-list"
       onToggle={({ currentTarget }) => {
         if (currentTarget.open) currentTarget.scrollIntoView({ block: 'start' })
       }}
@@ -172,7 +172,7 @@ function FlipPairs() {
       <p>
         片方だけなら、もう片方に変わる。両方かかっていれば、残りターン数や回数、強さが入れ替わる。一覧にない効果は変わらない。
       </p>
-      <ul className="hi-flip-pairs">
+      <ul className="bdb-flip-pairs">
         {opposites.map(([buff, debuff]) => (
           <li key={buff}>
             <span>{statuses[buff].name}</span>⇄<span>{statuses[debuff].name}</span>
@@ -202,40 +202,40 @@ export function UnitDetail({
   const explained = entries.length === 1 && skill.includes(entries[0].text)
   return (
     <section
-      className="hi-detail"
+      className="bdb-detail"
       aria-live="polite"
       style={
         { '--role': roles[unit.role].color, '--length': unit.name.length } as React.CSSProperties
       }
     >
-      <div className="hi-detail__head">
-        <div className="hi-detail__art">
+      <div className="bdb-detail__head">
+        <div className="bdb-detail__art">
           <Sprite id={unit.id} />
         </div>
         <div>
-          <div className="hi-detail__name">
+          <div className="bdb-detail__name">
             <h3>{unit.name}</h3>
             {icons}
           </div>
           <RoleTag unit={unit} />
         </div>
       </div>
-      <p className="hi-detail__skill">
+      <p className="bdb-detail__skill">
         {explained && <StatusName id={entries[0].id} amount={entries[0].amount} />}
         {skill}
       </p>
       {flips.length > 0 && (
-        <div className="hi-detail__flips">
+        <div className="bdb-detail__flips">
           {flips.map(({ label, text }) => (
             <p key={label}>
-              <span className="hi-note">{label}</span>
+              <span className="bdb-note">{label}</span>
               {text}
             </p>
           ))}
         </div>
       )}
       {extensions.length > 0 && (
-        <div className="hi-detail__extensions hi-note">
+        <div className="bdb-detail__extensions bdb-note">
           {extensions.map(({ id, text }) => (
             <span key={id ?? text}>
               {id && <StatusIcon id={id} />}
@@ -265,22 +265,22 @@ export function FoeTurnDetail({
   icons?: ReactNode
 }) {
   return (
-    <section className="hi-detail" aria-live="polite">
-      <div className="hi-detail__head">
-        <div className="hi-detail__art is-foe">
+    <section className="bdb-detail" aria-live="polite">
+      <div className="bdb-detail__head">
+        <div className="bdb-detail__art is-foe">
           <FoeFace art={move.form.art} />
         </div>
         <div>
-          <div className="hi-detail__name">
+          <div className="bdb-detail__name">
             <h3>{move.form.name}</h3>
             {icons}
           </div>
-          <span className="hi-note">
+          <span className="bdb-note">
             {foeTiming(at)}　<b>{actionName(move.act)}</b>
           </span>
         </div>
       </div>
-      <p className="hi-detail__skill">{foeSkill(move)}</p>
+      <p className="bdb-detail__skill">{foeSkill(move)}</p>
       <Glossary entries={skillGlossary(move.act.ops, FOE)} />
     </section>
   )
@@ -291,13 +291,13 @@ export function FormInfo({ form }: { form: EnemyForm }) {
   const start = activeStatuses(FOE, form.start)
   return (
     <section
-      className="hi-form"
+      className="bdb-form"
       aria-live="polite"
       style={{ '--length': form.name.length } as React.CSSProperties}
     >
       <h3>{form.name}</h3>
-      <p className="hi-lore">{foeLore[form.art]}</p>
-      <dl className="hi-form__facts">
+      <p className="bdb-lore">{foeLore[form.art]}</p>
+      <dl className="bdb-form__facts">
         <div>
           <dt>HP</dt>
           <dd>

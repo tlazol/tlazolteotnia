@@ -158,9 +158,9 @@ const books: { id: string; name: string; groups: Group[] }[] = [
 
 function RulePage({ topic, text, cast }: (typeof rules)[number]) {
   return (
-    <section className="hi-detail">
-      <div className="hi-detail__head">
-        <div className="hi-detail__art is-still" aria-hidden="true">
+    <section className="bdb-detail">
+      <div className="bdb-detail__head">
+        <div className="bdb-detail__art is-still" aria-hidden="true">
           {cast.units?.map((id) => (
             <Sprite key={id} id={id} />
           ))}
@@ -173,7 +173,7 @@ function RulePage({ topic, text, cast }: (typeof rules)[number]) {
         </div>
         <h3>{topic}</h3>
       </div>
-      <p className="hi-detail__skill">{text}</p>
+      <p className="bdb-detail__skill">{text}</p>
     </section>
   )
 }
@@ -185,24 +185,24 @@ function StatusPage({ id, open }: { id: StatusId; open: (unit: string) => void }
   const users = units.filter((unit) => ownStatuses(unit.ops).includes(id))
   return (
     <section
-      className="hi-detail"
+      className="bdb-detail"
       data-kind={kind}
       style={{ '--length': name.length } as React.CSSProperties}
     >
-      <div className="hi-detail__head">
-        <div className="hi-detail__art">
+      <div className="bdb-detail__head">
+        <div className="bdb-detail__art">
           <StatusIcon id={id} />
         </div>
         <div>
           <h3>{name}</h3>
-          <span className="hi-role">
+          <span className="bdb-role">
             {statusKindNames[kind]}　数字は{decay === 'stack' ? `${name}の数` : meaning[decay]}
           </span>
         </div>
       </div>
-      <p className="hi-detail__skill">{text}</p>
+      <p className="bdb-detail__skill">{text}</p>
       {users.length > 0 && (
-        <div className="hi-users">
+        <div className="bdb-users">
           <h4>使う味方</h4>
           <ul>
             {users.map((unit) => (
@@ -265,19 +265,19 @@ export function Codex({ close }: { close: () => void }) {
 
   return (
     <main
-      className="hi-codex"
+      className="bdb-codex"
       data-book={id}
       style={group.color ? ({ '--role': group.color } as React.CSSProperties) : undefined}
     >
-      <div className="hi-scenery" />
-      <header className="hi-top">
-        <button type="button" className="hi-tool hi-back" onClick={close}>
+      <div className="bdb-scenery" />
+      <header className="bdb-top">
+        <button type="button" className="bdb-tool bdb-back" onClick={close}>
           <Icon name="back" />
           タイトル
         </button>
         <h1 className="sr-only">遊び方と図鑑</h1>
       </header>
-      <fieldset className="hi-nav">
+      <fieldset className="bdb-nav">
         <legend>表示内容</legend>
         {books.map((book, i) => (
           <button
@@ -291,7 +291,7 @@ export function Codex({ close }: { close: () => void }) {
         ))}
       </fieldset>
       {groups.length > 1 && (
-        <fieldset className="hi-tabs">
+        <fieldset className="bdb-tabs">
           <legend>分類</legend>
           {groups.map(({ name, color }, i) => (
             <button
@@ -306,7 +306,7 @@ export function Codex({ close }: { close: () => void }) {
           ))}
         </fieldset>
       )}
-      <ul className="hi-codex__list" ref={list} key={group.name} aria-label={group.name}>
+      <ul className="bdb-codex__list" ref={list} key={group.name} aria-label={group.name}>
         {group.entries.map(({ key, label }, i) => (
           <li key={key}>
             <button
@@ -319,7 +319,7 @@ export function Codex({ close }: { close: () => void }) {
           </li>
         ))}
       </ul>
-      <div className="hi-codex__page" aria-live="polite" aria-atomic="true">
+      <div className="bdb-codex__page" aria-live="polite" aria-atomic="true">
         <div key={entry.key}>{entry.page(openUnit)}</div>
       </div>
     </main>

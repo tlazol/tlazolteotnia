@@ -13,7 +13,7 @@ export function SoundToggle({ save, update }: SavedGame) {
   return (
     <button
       type="button"
-      className="hi-tool"
+      className="bdb-tool"
       aria-label="効果音"
       aria-pressed={save.sound}
       onClick={() => {
@@ -38,8 +38,8 @@ export function BattleBar({
 }: Pick<BattleProps, 'stage' | 'save' | 'update' | 'leave'>) {
   const nextSpeed: Save['speed'] = save.speed === 4 ? 1 : save.speed * 2
   return (
-    <header className="hi-top">
-      <button type="button" className="hi-tool hi-back" aria-label="面を選ぶ" onClick={leave}>
+    <header className="bdb-top">
+      <button type="button" className="bdb-tool bdb-back" aria-label="面を選ぶ" onClick={leave}>
         <Icon name="back" />
       </button>
       <h1>
@@ -49,10 +49,10 @@ export function BattleBar({
           {stage.name}
         </span>
       </h1>
-      <div className="hi-top__tools">
+      <div className="bdb-top__tools">
         <button
           type="button"
-          className="hi-tool"
+          className="bdb-tool"
           aria-label={`戦闘速度 ${save.speed}倍。次は${nextSpeed}倍`}
           onClick={() => update({ speed: nextSpeed })}
         >
@@ -71,7 +71,7 @@ export function BattleBar({
 export function Natures({ form }: { form: EnemyForm }) {
   if (!form.weak && !form.resist) return null
   return (
-    <span className="hi-natures">
+    <span className="bdb-natures">
       {form.weak && (
         <span>
           弱点<b>{form.weak.map((nature) => natureNames[nature]).join('・')}</b>
@@ -106,10 +106,10 @@ export function BattleField({
   const current = battle.forms[hud.form]
   return (
     <>
-      <div className="hi-fx" ref={refs.fx} aria-hidden="true" />
-      <canvas className="hi-stage" ref={refs.canvas} aria-hidden="true" tabIndex={-1} />
-      <div className="hi-field">
-        <div className="hi-field__enemy">
+      <div className="bdb-fx" ref={refs.fx} aria-hidden="true" />
+      <canvas className="bdb-stage" ref={refs.canvas} aria-hidden="true" tabIndex={-1} />
+      <div className="bdb-field">
+        <div className="bdb-field__enemy">
           <button
             type="button"
             ref={refs.foeTarget}
@@ -122,7 +122,7 @@ export function BattleField({
         </div>
         {fallback && (
           <div
-            className="hi-fallback"
+            className="bdb-fallback"
             style={{ '--across': Math.ceil(Math.sqrt(order.length * 1.6)) } as React.CSSProperties}
           >
             {order.map((id) => (
@@ -130,16 +130,16 @@ export function BattleField({
             ))}
           </div>
         )}
-        <div className="hi-field__pops" ref={refs.overlay} aria-hidden="true" />
+        <div className="bdb-field__pops" ref={refs.overlay} aria-hidden="true" />
       </div>
-      <div className="hi-gauge is-foe" ref={refs.foeHud}>
-        <div className="hi-gauge__head">
-          <button type="button" className="hi-gauge__name" aria-haspopup="dialog" onClick={onFoe}>
+      <div className="bdb-gauge is-foe" ref={refs.foeHud}>
+        <div className="bdb-gauge__head">
+          <button type="button" className="bdb-gauge__name" aria-haspopup="dialog" onClick={onFoe}>
             {current.name}
           </button>
           {battle.forms.length > 1 ? (
             <span
-              className="hi-forms"
+              className="bdb-forms"
               role="img"
               aria-label={`全${battle.forms.length}形態のうち第${hud.form + 1}形態`}
             >
@@ -156,9 +156,9 @@ export function BattleField({
         <HealthBar value={hud.hp[FOE]} max={current.hp} label="敵のHP" />
         <StatusChips active={activeStatuses(FOE, hud.statuses[FOE])} onPick={onPick} />
       </div>
-      <div className="hi-gauge is-party" ref={refs.partyHud}>
-        <div className="hi-gauge__head">
-          <span className="hi-gauge__name">味方</span>
+      <div className="bdb-gauge is-party" ref={refs.partyHud}>
+        <div className="bdb-gauge__head">
+          <span className="bdb-gauge__name">味方</span>
         </div>
         <HealthBar value={hud.hp[US]} max={battle.hp} label="味方のHP" />
         <StatusChips active={activeStatuses(US, hud.statuses[US])} onPick={onPick} />

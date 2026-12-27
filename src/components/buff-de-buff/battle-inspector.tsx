@@ -73,14 +73,14 @@ export function Inspector({
   return (
     <dialog
       open
-      id="hi-unit-panel"
-      className="hi-inspector"
+      id="bdb-unit-panel"
+      className="bdb-inspector"
       data-side={card.kind}
       aria-label="技の詳細"
     >
       <button
         type="button"
-        className="hi-tool hi-close"
+        className="bdb-tool bdb-close"
         onClick={() => leave(null)}
         aria-label="閉じる"
       >
@@ -91,7 +91,7 @@ export function Inspector({
       ) : (
         <UnitDetail key={card.unit.id} unit={card.unit} effects={effects} icons={icons}>
           {!!effects?.usedFoeStatuses.length && (
-            <div className="hi-detail__foe-effects hi-note">
+            <div className="bdb-detail__foe-effects bdb-note">
               技に影響する敵の状態
               <EffectIcons
                 title="技に影響する敵の状態"
@@ -101,7 +101,7 @@ export function Inspector({
             </div>
           )}
           {card.turnDamage && (
-            <p className="hi-detail__damage">
+            <p className="bdb-detail__damage">
               {!result && '前回、'}
               {card.turn}ターン目の敵へのダメージ　{card.turnDamage}
             </p>
@@ -112,7 +112,7 @@ export function Inspector({
                 <button
                   type="button"
                   key={i}
-                  className="hi-tool"
+                  className="bdb-tool"
                   onClick={() => leave({ kind: 'record', index: i })}
                 >
                   {i + 1}ターン目の記録

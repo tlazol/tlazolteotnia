@@ -47,11 +47,11 @@ export function Roster({
     <Sheet
       title="編成"
       close={close}
-      className="hi-draft"
+      className="bdb-draft"
       tools={
         <button
           type="button"
-          className="hi-tool"
+          className="bdb-tool"
           disabled={!order.length && !back}
           onClick={() => (back ? change(back) : wipe([]))}
         >
@@ -59,7 +59,7 @@ export function Roster({
         </button>
       }
     >
-      <fieldset className="hi-tabs">
+      <fieldset className="bdb-tabs">
         <legend>役割</legend>
         {(['all', ...tabs] as const).map((key) => (
           <button
@@ -80,7 +80,7 @@ export function Roster({
       </fieldset>
       {guide}
       <ul
-        className="hi-draft__list"
+        className="bdb-draft__list"
         ref={list}
         data-few={pool.length <= FEW || undefined}
         style={{ '--rows': Math.ceil(pool.length / 3) } as React.CSSProperties}
@@ -99,7 +99,7 @@ export function Roster({
               {position ? (
                 <button
                   type="button"
-                  className="hi-draft__toggle"
+                  className="bdb-draft__toggle"
                   aria-label={`${unit.name}を編成から外す`}
                   onClick={() => remove(id)}
                 >
@@ -109,7 +109,7 @@ export function Roster({
               ) : (
                 <button
                   type="button"
-                  className="hi-draft__toggle"
+                  className="bdb-draft__toggle"
                   disabled={full}
                   aria-label={`${unit.name}を編成に追加`}
                   onClick={() => change([...order, id])}
@@ -122,7 +122,7 @@ export function Roster({
           )
         })}
       </ul>
-      <footer className="hi-draft__foot">
+      <footer className="bdb-draft__foot">
         <p role="status">
           <b>{order.length}</b>/{limit}人
         </p>
@@ -144,7 +144,7 @@ export function Roster({
             )
           })}
         </ol>
-        <button type="button" className="hi-button" onClick={close}>
+        <button type="button" className="bdb-button" onClick={close}>
           決定
         </button>
       </footer>
@@ -168,8 +168,8 @@ const Candidate = memo(function Candidate({
 }) {
   const { id } = unit
   return (
-    <button type="button" className="hi-draft__unit" onClick={() => inspect(unit)}>
-      <span className="hi-bust">
+    <button type="button" className="bdb-draft__unit" onClick={() => inspect(unit)}>
+      <span className="bdb-bust">
         <Sprite id={id} />
       </span>
       <span>

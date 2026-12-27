@@ -95,7 +95,7 @@ export function useGameSession() {
   // identify its main command, including when it changes from Fight to Skip.
   const navigate = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== 'Escape' && event.key !== 'Enter') return
-    if (document.querySelector('.hi dialog[open]')) return
+    if (document.querySelector('.bdb dialog[open]')) return
     if (event.key === 'Escape') {
       if (view.at === 'stage') showStages()
       else if (view.at !== 'lobby') home()
@@ -103,7 +103,7 @@ export function useGameSession() {
     }
     if (event.repeat || document.activeElement !== document.body) return
     if (view.at !== 'stage' && (event.altKey || event.ctrlKey || event.metaKey)) return
-    const command = document.querySelector<HTMLElement>('.hi :is(button, a).hi-go')
+    const command = document.querySelector<HTMLElement>('.bdb :is(button, a).bdb-go')
     // Stage selection has always followed the link silently on Enter.
     if (view.at === 'stages' && command instanceof HTMLAnchorElement) location.hash = command.hash
     else command?.click()

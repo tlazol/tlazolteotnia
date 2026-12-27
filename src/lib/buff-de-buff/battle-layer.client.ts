@@ -13,7 +13,7 @@ export function createBattleLayer(
   calm: boolean
 ) {
   const canvas = document.createElement('canvas')
-  canvas.className = 'hi-magic'
+  canvas.className = 'bdb-magic'
   const pen = canvas.getContext('2d')
   overlay.appendChild(canvas)
   let width = 1
@@ -72,10 +72,10 @@ export function createBattleLayer(
   /** `force` is how hard a blow landed, 0 to 1. Its number grows accordingly. */
   function pop(at: Vector3, foe: boolean, text: string, kind: string, icon?: StatusId, force = 0) {
     const label = document.createElement('span')
-    label.className = `hi-pop ${kind}`
+    label.className = `bdb-pop ${kind}`
     if (icon) {
       const badge = document.createElement('canvas')
-      badge.className = 'hi-status-icon'
+      badge.className = 'bdb-status-icon'
       badge.dataset.kind = statuses[icon].kind
       drawStatus(badge, icon)
       label.appendChild(badge)

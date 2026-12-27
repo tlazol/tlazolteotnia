@@ -86,12 +86,12 @@ describe('lineup cards', () => {
     const placed = render({ placed: card?.unit.id })
     const selected = render({ selected: card })
 
-    for (const pattern of [/class="hi-trail"/g, /class="hi-spark"/g, /data-link=/g])
+    for (const pattern of [/class="bdb-trail"/g, /class="bdb-spark"/g, /data-link=/g])
       expect(count(placed, pattern)).toBe(count(selected, pattern))
     expect(placed).toContain('data-link="start"')
     expect(placed).not.toContain('data-dim')
     expect(placed).not.toContain('aria-expanded="true"')
-    expect(count(placed, /hi-status-icon/g)).toBe(count(plain, /hi-status-icon/g))
+    expect(count(placed, /bdb-status-icon/g)).toBe(count(plain, /bdb-status-icon/g))
     // Open details take over the line.
     expect(render({ selected: card, placed: 'warrior' })).toBe(selected)
   })

@@ -140,13 +140,13 @@ function render(width: number, height: number, picture: ReactNode) {
 
 /** What `buff-de-buff-title.css` does to the logo, in the logo's own units. */
 const logoStyle = `
-  .hi-logo { overflow: visible; fill: ${bone}; stroke: ${bone}; stroke-width: 15;
+  .bdb-logo { overflow: visible; fill: ${bone}; stroke: ${bone}; stroke-width: 15;
     stroke-miterlimit: 9; filter: drop-shadow(0 0 16 ${ink}bf) }
-  .hi-logo circle, .hi-logo__cut { stroke: none }
-  .hi-logo__mark, .hi-logo__cut { fill: ${fire} }
-  .hi-logo__mark { stroke: ${fire} }
-  .hi-logo__above { transform: translate(7, -5) }
-  .hi-logo__below { transform: translate(-7, 5) }`
+  .bdb-logo circle, .bdb-logo__cut { stroke: none }
+  .bdb-logo__mark, .bdb-logo__cut { fill: ${fire} }
+  .bdb-logo__mark { stroke: ${fire} }
+  .bdb-logo__above { transform: translate(7, -5) }
+  .bdb-logo__below { transform: translate(-7, 5) }`
 
 /** Three buffs, two debuffs, a charge, and the blow. Not the answer to any stage. */
 const party = ['priest', 'strategist', 'bannerman', 'wizard', 'witch', 'mentor', 'warrior']

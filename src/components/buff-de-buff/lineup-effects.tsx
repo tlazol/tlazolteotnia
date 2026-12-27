@@ -112,7 +112,7 @@ export function CardContents({
   ops?: Op[]
   children?: ReactNode
 }) {
-  if (!card) return <span className="hi-card__face">{children}</span>
+  if (!card) return <span className="bdb-card__face">{children}</span>
   const link = trace === 'dim' ? undefined : trace
   const own = ops ? ownStatuses(ops) : []
   const flags = card.grants.filter(({ id }) => own.includes(id))
@@ -122,32 +122,32 @@ export function CardContents({
 
   return (
     <>
-      <span className="hi-card__face">
+      <span className="bdb-card__face">
         {children}
         {link?.trails.map(
           ({ kind, used }) =>
             used && (
               <span
                 key={kind + link.start}
-                className="hi-impact"
+                className="bdb-impact"
                 data-use={kind}
                 aria-hidden="true"
               >
-                <span className="hi-spark" />
+                <span className="bdb-spark" />
               </span>
             )
         )}
       </span>
       {flags.length > 0 && (
-        <span className="hi-grant" aria-hidden="true">
+        <span className="bdb-grant" aria-hidden="true">
           {flags.slice(0, 2).map(({ id, team }) => (
             <StatusIcon key={team + id} id={id} />
           ))}
         </span>
       )}
-      <span className="hi-card__effects" aria-hidden="true">
+      <span className="bdb-card__effects" aria-hidden="true">
         <span
-          className="hi-effects"
+          className="bdb-effects"
           data-dim={trace === 'dim' ? '' : undefined}
           data-link={link?.position}
           style={abreast(marks.length + (extension ? 1 : 0))}
@@ -155,7 +155,7 @@ export function CardContents({
           {link?.trails.map(({ kind, stop }) => (
             <span
               key={kind + link.start}
-              className="hi-trail"
+              className="bdb-trail"
               data-kind={kind}
               data-stop={stop || undefined}
             />
@@ -163,7 +163,7 @@ export function CardContents({
           {(!linked || link?.position !== 'start') &&
             marks.map(({ id }) => <StatusIcon key={id} id={id} />)}
           {extension && (
-            <span className="hi-effects__extra" data-kind={statuses[extension.id].kind}>
+            <span className="bdb-effects__extra" data-kind={statuses[extension.id].kind}>
               +{extension.to - extension.from}
             </span>
           )}
@@ -188,7 +188,7 @@ export function EffectIcons({
   return (
     <button
       type="button"
-      className="hi-effect"
+      className="bdb-effect"
       aria-label={`${title}　${labels}`}
       title={labels}
       aria-haspopup="dialog"

@@ -31,11 +31,11 @@ export function Flow({
   function effectRow(card: CardEffects | undefined, side: string, across: StatusValue[] = []) {
     if (!card?.marks.length && !across.length) return null
     return (
-      <div className="hi-flow__effects">
+      <div className="bdb-flow__effects">
         {card && <StatusChips active={card.marks} onPick={onPick} />}
         {across.length > 0 && (
           <>
-            <span className="hi-note">{side}</span>
+            <span className="bdb-note">{side}</span>
             <StatusChips active={across} onPick={onPick} />
           </>
         )}
@@ -52,8 +52,8 @@ export function Flow({
         data-blocked={move.blocked}
         data-idle={(result && planned) || undefined}
       >
-        <button type="button" className="hi-row" onClick={() => setDetail(foe)}>
-          <span className="hi-bust is-foe">
+        <button type="button" className="bdb-row" onClick={() => setDetail(foe)}>
+          <span className="bdb-bust is-foe">
             <FoeFace art={move.form.art} />
           </span>
           <span>
@@ -78,18 +78,18 @@ export function Flow({
         data-idle={(result && planned) || undefined}
         style={{ '--role': roles[unit.role].color } as React.CSSProperties}
       >
-        <button type="button" className="hi-row" onClick={() => setDetail(ally)}>
-          <span className="hi-bust">
+        <button type="button" className="bdb-row" onClick={() => setDetail(ally)}>
+          <span className="bdb-bust">
             <Sprite id={unit.id} />
           </span>
           <span>
             <b>
-              <span className="hi-row__turn">{at}. </span>
+              <span className="bdb-row__turn">{at}. </span>
               {actionName(unit)}
             </b>
             {skillText(unit.ops, card)}
             {turnDamage && (
-              <span className="hi-row__damage">
+              <span className="bdb-row__damage">
                 {!result && '前回、'}このターンの敵へのダメージ　{turnDamage}
               </span>
             )}
@@ -105,7 +105,7 @@ export function Flow({
   for (const [index, turns] of rounds.entries()) {
     if (rounds.length > 1) {
       rows.push(
-        <li key={`round-${index}`} className="hi-flow__mark" data-round={index}>
+        <li key={`round-${index}`} className="bdb-flow__mark" data-round={index}>
           {index + 1}周目
         </li>
       )
@@ -118,7 +118,7 @@ export function Flow({
         rows.push(card.kind === 'ally' ? allyRow(card) : foeRow(card))
         if (card === last)
           rows.push(
-            <li key="end" className="hi-flow__mark">
+            <li key="end" className="bdb-flow__mark">
               {card.turn}ターン目で{result?.won ? '勝利' : '敗北'}
             </li>
           )
@@ -127,8 +127,8 @@ export function Flow({
   }
 
   return (
-    <Sheet title="戦闘の流れ" close={close} className="hi-course">
-      <ol className="hi-flow" ref={list}>
+    <Sheet title="戦闘の流れ" close={close} className="bdb-course">
+      <ol className="bdb-flow" ref={list}>
         {rows}
       </ol>
       {detail && (
@@ -147,7 +147,7 @@ export function Flow({
 function Grants({ card }: { card?: CardEffects }) {
   if (!card?.grants.length) return null
   return (
-    <span className="hi-grant" aria-hidden="true">
+    <span className="bdb-grant" aria-hidden="true">
       {card.grants.map(({ team, id }) => (
         <StatusIcon key={team + id} id={id} />
       ))}

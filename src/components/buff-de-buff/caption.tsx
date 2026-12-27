@@ -12,10 +12,10 @@ export function Caption({ active }: { active?: ActionCard }) {
   const text = active?.kind === 'foe' ? foeSkill(active.move) : active && skillText(active.unit.ops)
   const long = LONG.filter((limit) => (text?.length ?? 0) > limit).length || undefined
   return (
-    <div className="hi-caption" aria-live="polite" data-side={active?.kind}>
+    <div className="bdb-caption" aria-live="polite" data-side={active?.kind}>
       {active && (
         <div
-          className="hi-cutin"
+          className="bdb-cutin"
           key={`${active.kind}-${active.kind === 'foe' ? active.at : active.turn}`}
           style={
             {
@@ -26,7 +26,7 @@ export function Caption({ active }: { active?: ActionCard }) {
         >
           {active.kind === 'foe' ? (
             <>
-              <span className="hi-bust is-foe">
+              <span className="bdb-bust is-foe">
                 <FoeFace art={active.move.form.art} />
               </span>
               <p data-long={long}>
@@ -39,12 +39,12 @@ export function Caption({ active }: { active?: ActionCard }) {
             </>
           ) : (
             <>
-              <span className="hi-bust">
+              <span className="bdb-bust">
                 <Sprite id={active.unit.id} />
               </span>
               <p data-long={long}>
                 <b>
-                  <span className="hi-cutin__turn">
+                  <span className="bdb-cutin__turn">
                     {active.turn}
                     <span className="sr-only">番目</span>
                   </span>

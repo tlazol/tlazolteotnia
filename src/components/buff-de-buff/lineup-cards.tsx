@@ -62,14 +62,14 @@ export const LineupCards = memo(function LineupCards({
   return (
     <ol
       ref={lineRef}
-      className="hi-line"
+      className="bdb-line"
       aria-label="行動順"
       style={path ? ({ '--hop': `${path.hop}ms` } as React.CSSProperties) : undefined}
     >
       {cards.map((card, i) => {
         if (card.kind === 'empty')
           return (
-            <li key={`empty-${card.slot}`} className="hi-slot" data-slot>
+            <li key={`empty-${card.slot}`} className="bdb-slot" data-slot>
               <button
                 type="button"
                 disabled={phase === 'play'}
@@ -144,7 +144,7 @@ const ActionButton = memo(function ActionButton({
     } as React.CSSProperties,
     'aria-haspopup': 'dialog' as const,
     'aria-expanded': expanded,
-    'aria-controls': expanded ? 'hi-unit-panel' : undefined,
+    'aria-controls': expanded ? 'bdb-unit-panel' : undefined,
     disabled: phase === 'play'
   }
 
@@ -155,7 +155,7 @@ const ActionButton = memo(function ActionButton({
     return (
       <button
         type="button"
-        className="hi-card is-foe"
+        className="bdb-card is-foe"
         data-foe-at={at}
         {...common}
         data-blocked={move.blocked}
@@ -166,7 +166,7 @@ const ActionButton = memo(function ActionButton({
         <CardContents card={effects} trace={trace} ops={move.act.ops}>
           <FoeFace art={move.form.art} />
           <span
-            className="hi-card__name"
+            className="bdb-card__name"
             data-long={move.act.name.length > 4 ? move.act.name.length : undefined}
           >
             {move.act.name}
@@ -180,19 +180,19 @@ const ActionButton = memo(function ActionButton({
   return (
     <button
       type="button"
-      className="hi-card"
+      className="bdb-card"
       data-unit={unit.id}
       {...common}
       aria-label={allyLabel(card, phase === 'plan')}
       {...controls(slot)}
     >
       <CardContents card={effects} trace={trace} ops={damage ? undefined : unit.ops}>
-        <span className="hi-card__number">{turn}</span>
+        <span className="bdb-card__number">{turn}</span>
         <Sprite id={unit.id} />
-        <span className="hi-card__name" data-long={unit.name.length > 4 || undefined}>
+        <span className="bdb-card__name" data-long={unit.name.length > 4 || undefined}>
           {unit.name}
         </span>
-        {damage ? <span className="hi-card__dealt">{damage}</span> : null}
+        {damage ? <span className="bdb-card__dealt">{damage}</span> : null}
       </CardContents>
     </button>
   )
