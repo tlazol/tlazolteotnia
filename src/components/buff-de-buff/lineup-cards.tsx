@@ -8,6 +8,7 @@ import type { Panel } from './battle'
 import { Icon } from './icon'
 import { CardContents, type CardLink, effectsText, traceEffects } from './lineup-effects'
 import { FoeFace, Sprite } from './sprite'
+import { useAuras } from './use-auras'
 
 type Controls = {
   phase: BattleSession['phase']
@@ -49,15 +50,16 @@ export const LineupCards = memo(function LineupCards({
       line.querySelector('[data-state="acting"]')?.scrollIntoView({ block: 'nearest' })
   }, [active, lineRef])
 
+  const source = selected ?? cards.find((card) => card.kind === 'ally' && card.unit.id === placed)
+  useAuras(lineRef, cards, source, !!selected)
   const path = useMemo(() => {
-    const source = selected ?? cards.find((card) => card.kind === 'ally' && card.unit.id === placed)
     if (source && source.kind !== 'empty' && source.effects)
       return traceEffects(
         source.effects,
         cards.map((card) => (card.kind === 'empty' ? undefined : card.effects)),
         !selected
       )
-  }, [selected, placed, cards])
+  }, [source, selected, cards])
 
   return (
     <ol

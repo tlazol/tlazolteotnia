@@ -30,6 +30,20 @@
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--badge-tip)), 50% 100%, 0 calc(100% - var(--badge-tip)));
 }
 
+/* The auras of every skill are one image as large as the line. The line shows it between
+   the cards, and each card repeats its own part behind the picture, clear of the name. */
+.bdb-line {
+  position: relative;
+  background: var(--aura, none) no-repeat local;
+}
+.bdb-line .bdb-card__face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--aura, none) var(--aura-at, 0 0) no-repeat;
+  pointer-events: none;
+}
+
 /* Flags show the statuses the skill itself gives. The row below shows what is active. */
 .bdb-line { --track: clamp(1.9rem, min(3.6dvh, 10dvh / var(--rows)), 3.2rem) }
 .bdb-line li { min-height: calc(var(--card) + var(--track)) }
