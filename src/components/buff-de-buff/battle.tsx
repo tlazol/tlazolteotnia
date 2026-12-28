@@ -134,13 +134,7 @@ export function BattleScreen(props: BattleProps) {
       }}
     >
       <div className="bdb-scenery" />
-      <BattleBar
-        stage={stage}
-        save={save}
-        update={update}
-        leave={leave}
-        lights={trek && Math.max(0, trek.lights)}
-      />
+      <BattleBar stage={stage} save={save} update={update} leave={leave} trek={trek} />
       <Caption active={lineup.active} />
 
       <BattleField
@@ -237,6 +231,7 @@ export function BattleScreen(props: BattleProps) {
           <TrekVictory
             result={state.result}
             maxHp={stage.battle.hp}
+            spoils={trek.spoils}
             close={close}
             next={trek.next}
           />
@@ -259,7 +254,6 @@ export function BattleScreen(props: BattleProps) {
             close={close}
             command={command}
             press={press}
-            lights={trek?.lights}
             openRecord={() => setPanel({ kind: 'record', index: state.result.turns - 1 })}
             openHint={() => openPanel({ kind: 'hint' })}
           />

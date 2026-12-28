@@ -1,7 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { turnLines } from '#/lib/buff-de-buff/describe'
 import type { Battle, TurnLog } from '#/lib/buff-de-buff/engine'
-import type { Stage } from '#/lib/buff-de-buff/stages'
 import { roles, type Unit } from '#/lib/buff-de-buff/units'
 import { Icon } from './icon'
 import { FormInfo } from './parts'
@@ -113,7 +112,7 @@ export function FoeInfo({
   close,
   back
 }: {
-  stage: Stage
+  stage: { battle: Pick<Battle, 'forms'> }
   initial: number
   close: () => void
   back?: string
