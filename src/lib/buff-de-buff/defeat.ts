@@ -2,10 +2,9 @@ import { FOE, type Result, US } from './engine.ts'
 import { statuses } from './statuses.ts'
 
 /** The last enemy action may have ended before poison or a counter finished the party. */
-export function defeatCause({ won, end, turns, log }: Result): string {
+export function defeatCause({ won, turns, log }: Result): string {
   if (won) return ''
   const limit = `${turns}ターン以内に敵を倒せなかった。`
-  if (end === 'timeout') return limit
 
   const fell = (cause: string) => `${turns}ターン目に${cause}で全滅した。`
   let move = ''

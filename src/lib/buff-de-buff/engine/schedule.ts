@@ -1,10 +1,24 @@
-import type { Battle, EnemyAct, EnemyForm, Snapshot } from './model.ts'
+import type { Battle, EnemyAct, EnemyForm, Op, Snapshot } from './model.ts'
 
 /** What ends a round in a battle with a toll. It is a blow like any other, so whatever stops or
  * softens one works on it too. It takes the place of a move, whose clock waits for the turn. */
 export function tollAfter({ toll, rounds }: Battle, round: number): EnemyAct | undefined {
   if (!toll || round >= rounds) return
-  return { name: '重い一撃', wait: 0, magic: false, ops: [{ do: 'hit', power: toll * round }] }
+  return { name: '重い一撃', wait: 0, magic: false, ops: [{ do: 'hit', power: toll }] }
+}
+
+const addShots = (ops: Op[], n: number): Op[] =>
+  ops.map((op) => {
+    if (op.do === 'hit') return { ...op, times: (op.times ?? 1) + n }
+    if (op.do !== 'if') return op
+    const then = addShots(op.then, n)
+    return { ...op, then, else: addShots(op.else, n) }
+  })
+
+/** What a move has grown to by this round. More shots rather than more power: they also wear down
+ * whatever stops one at a time, so a party cannot dodge forever. */
+export function grown({ toll }: Battle, act: EnemyAct, round: number): EnemyAct {
+  return toll && round > 1 ? { ...act, ops: addShots(act.ops, round - 1) } : act
 }
 
 /** The clock belongs to one enemy form. A new form always starts at its first move. */

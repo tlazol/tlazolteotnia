@@ -14,8 +14,9 @@ import { getUnit, hit, type Role, roles, units } from './units.ts'
 // 出撃: ten battles in a row. Five set out, one more joins after each battle, and no more than eight
 // act at a time. Wounds stay from one battle to the next. An enemy still standing once everyone has
 // acted strikes hard. Then the battle waits for the order of the next round, so that a plan can
-// follow what has become of the last one. A loss costs a light. The party recovers, and one more
-// ally joins before the same enemy is fought again.
+// follow what has become of the last one. There is no last round, but in each of them the attacks
+// of the enemy land once more than in the one before. A loss costs a light. The party recovers, and
+// one more ally joins before the same enemy is fought again.
 // Skills never grow. Whatever a player learned about someone on the stages stays true here, so
 // the party grows as a whole instead: in number, in HP and through what it carries from the start.
 
@@ -24,10 +25,8 @@ export const BATTLES = 10
 export const LINE = 8
 const LIGHTS = 3
 const RELIC_EVERY = 3
-/** The strike that ends a round. It grows by as much each time, so no party can heal forever. */
+/** The strike that ends a round. It lands once more each time, as every attack does. */
 const TOLL = 20
-/** The last round ends as it does on the stages. More of them would ask for a new plan too often. */
-export const ROUNDS = 3
 export const FOUNDERS = 5
 
 /** Something the party carries from then on. */
@@ -310,7 +309,7 @@ export function trekStage(trek: Trek): Stage {
     battle: {
       hp: maxHp(trek),
       hurt: trek.hurt,
-      rounds: ROUNDS,
+      rounds: Infinity,
       toll: TOLL,
       forms,
       start: Object.assign({}, ...carried.map(({ start }) => start))
@@ -328,11 +327,11 @@ const strings = (value: unknown) =>
 /** The rules may have changed since the rounds were fought. If they no longer lead to where the
  * battle paused, it begins again. */
 function stillFighting(trek: Trek, past: string[][]) {
-  if (!past.length || past.length >= ROUNDS || past.some(({ length }) => !length || length > LINE))
+  if (trekStep(trek) !== 'fight' || past.some(({ length }) => !length || length > LINE))
     return false
   const lines = past.map((line) => line.map(getUnit))
-  const { turns } = simulate(trekStage(trek).battle, lines[lines.length - 1], false, lines)
-  return trekStep(trek) === 'fight' && turns > past.flat().length
+  const last = lines.pop()
+  return !!last && simulate(trekStage(trek).battle, last, false, lines).end === 'paused'
 }
 
 /** A run that can still go on. Anything else starts over. */

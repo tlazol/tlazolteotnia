@@ -724,9 +724,9 @@ describe('the lineup and the full battle list', () => {
     expect({ ...again, rounds: plain }).toEqual(battleTimeline(fight, order))
   })
 
-  it('keeps the rounds before a pause as they were fought and plans the rest anew', () => {
+  it('keeps the rounds before a pause as they were fought and plans only the next', () => {
     const act = { name: '棒', magic: false, ops: [hit(5)], wait: 2 }
-    const fight = { ...battle, forms: [{ ...target, acts: [act] }], rounds: 3, toll: 10 }
+    const fight = { ...battle, forms: [{ ...target, acts: [act] }], rounds: Infinity, toll: 10 }
     const first = ['warrior', 'swordsman']
     const next = ['priest', 'swordsman', 'warrior']
     const past = [first]
@@ -738,29 +738,29 @@ describe('the lineup and the full battle list', () => {
 
     const paused = battleTimeline(fight, next, undefined, false, past)
     expect(paused.standing).toEqual(before[1].after)
-    expect(paused.actors.map(({ id }) => id)).toEqual([...first, ...next, ...next])
+    expect(paused.actors.map(({ id }) => id)).toEqual([...first, ...next])
     expect(paused.rounds.map((round) => round.map(({ ally }) => ally.turn))).toEqual([
       [1, 2],
-      [3, 4, 5],
-      [6, 7, 8]
+      [3, 4, 5]
     ])
-    // The heavy blow ends each round, wherever that falls, and grows with every one.
+    // The heavy blow ends each round, wherever that falls, and lands once more in every one.
     const blows = paused.rounds.map((round) => round.map(({ foe }) => foe?.move.toll))
     expect(blows).toEqual([
       [undefined, true],
-      [undefined, undefined, true],
-      [undefined, undefined, undefined]
+      [undefined, undefined, true]
     ])
-    expect(paused.rounds[1][2].foe?.move.act.ops).toEqual([hit(20)])
+    const { act: blow, shots } = paused.rounds[1][2].foe?.move ?? {}
+    expect(blow?.ops).toEqual([hit(10, { times: 2 })])
+    expect(shots).toBe(2)
     const planned = paused.rounds.map((round) => round.map(({ ally }) => ally.planned))
     expect(planned).toEqual([
       [false, false],
-      [true, true, true],
       [true, true, true]
     ])
     expect(paused.rounds[0][1].foe?.planned).toBe(false)
     expect(paused.rounds[1][2].foe?.planned).toBe(true)
-    expect(paused.final?.planned).toBe(true)
+    // There is no last turn to end it.
+    expect(paused.final).toBeUndefined()
     // What they dealt so far would read as what they are about to deal.
     const dealt = ({ rounds }: typeof paused) =>
       Object.fromEntries(rounds[1].map(({ ally }) => [ally.unit.id, ally.damage]))
@@ -768,7 +768,7 @@ describe('the lineup and the full battle list', () => {
     // Once it is over, damage follows whoever dealt it to their new place.
     const result = simulate(fight, line(next), true, past.map(line))
     const over = battleTimeline(fight, next, result, false, past)
-    expect(dealt(over)).toEqual({ priest: 0, swordsman: 75, warrior: 60 })
+    expect(dealt(over)).toEqual({ priest: 0, swordsman: 45, warrior: 36 })
   })
 
   it('counts the turns left as if the order of the round went on', () => {
@@ -776,8 +776,8 @@ describe('the lineup and the full battle list', () => {
       units.find(({ ops }) => JSON.stringify(ops).includes('"left"'))?.id ?? ''
     )
     const fight = { ...battle, forms: [target], rounds: 3 }
-    const strike = (past: Skill[][], order: Skill[]) => {
-      const [event] = simulate(fight, order, true, past).log[past.flat().length].events.filter(
+    const strike = (past: Skill[][], order: Skill[], battle: Battle = fight) => {
+      const [event] = simulate(battle, order, true, past).log[past.flat().length].events.filter(
         ({ type }) => type === 'hit'
       )
       return event.type === 'hit' ? event.amount : 0
@@ -787,6 +787,9 @@ describe('the lineup and the full battle list', () => {
     expect(strike([], [hourglass, idle])).toBe(alone + 3)
     // Two of three rounds are left, whatever the first one was like.
     expect(strike([[idle, idle, idle]], [hourglass, idle])).toBe(alone + 1)
+    // Without a limit no one knows how many will follow, so only this round counts.
+    const endless = { ...fight, rounds: Infinity, toll: 10 }
+    expect(strike([], [hourglass, idle], endless)).toBe(strike([], [hourglass], endless) + 1)
   })
 
   it('counts the final strike as carried out only when time runs out', () => {

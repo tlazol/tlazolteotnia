@@ -4,6 +4,7 @@ import {
   type Battle,
   type EnemyAct,
   FOE,
+  type Op,
   type Skill,
   type StatusAmounts,
   simulate,
@@ -250,19 +251,22 @@ describe('buff-de-buff trek', () => {
   )('leaves a way past the enemy of $stage after $won wins', ({ won, stage }) => {
     const random = randomFrom(9)
     const { forms } = borrowedFoe(stage, won)
-    let beaten = 0
     // Fewer parties than this say more about their luck than about the enemy.
-    for (let seed = 0; seed < 40; seed++) {
+    const parties = 80
+    let beaten = 0
+    for (let seed = 0; seed < parties && beaten < parties / 5; seed++) {
       let trek = runTo(won, seed)
       while (trek.lights > 0) trek = toFight(lose(trek))
-      const { battle, pool, pick } = trekStage(trek)
+      const { pool, pick, ...ahead } = trekStage(trek)
+      // Whoever has not won by then never will.
+      const battle = { ...ahead.battle, forms, rounds: 8 }
       // Before each round they weigh some orders against the last one, and take what does most harm.
       const past: Skill[][] = []
       while (past.length < battle.rounds) {
         const fresh = Array.from({ length: 50 }, () => shuffled(pool, pick, random).map(getUnit))
         const tries = [...past.slice(-1), ...fresh].map((line) => ({
           line,
-          ...simulate({ ...battle, forms }, line, false, past)
+          ...simulate(battle, line, false, past)
         }))
         const best = tries.sort((a, b) => b.progress - a.progress)[0]
         if (best.won) beaten++
@@ -270,7 +274,7 @@ describe('buff-de-buff trek', () => {
         past.push(best.line)
       }
     }
-    expect(beaten).toBeGreaterThanOrEqual(8)
+    expect(beaten).toBe(parties / 5)
   })
 
   it('has a face for every enemy', () => {
@@ -289,6 +293,7 @@ describe('buff-de-buff toll', () => {
     acts,
     start
   })
+  /** Three rounds stand for as many as it takes: the rules are the same, and there is an end. */
   const fight = (battle: Partial<Battle> = {}): Battle => ({
     hp: 200,
     rounds: 3,
@@ -302,11 +307,63 @@ describe('buff-de-buff toll', () => {
   const hpBy = (battle: Battle, order: Skill[]) =>
     simulate(battle, order, true).log.map(({ after }) => after.hp[US])
 
-  it('strikes harder at the end of each round and leaves the last to the final strike', () => {
+  it('lands once more at the end of each round and leaves the last to the final strike', () => {
     expect(hpBy(fight(), [idle, idle])).toEqual([200, 180, 180, 140, 140, 0])
     expect(hpBy(fight({ hurt: 50 }), [idle, idle])).toEqual([150, 130, 130, 90, 90, 0])
     // Without it the battle runs as on the stages.
     expect(hpBy(fight({ toll: undefined }), [idle, idle])).toEqual([200, 200, 200, 200, 200, 0])
+  })
+
+  it('stops after every round without a limit, however many there have been', () => {
+    const endless = fight({ hp: 9999, rounds: Infinity })
+    for (const rounds of [0, 1, 9]) {
+      const past = Array.from({ length: rounds }, () => [idle, idle])
+      const result = simulate(endless, [idle], true, past)
+      expect(result).toMatchObject({ end: 'paused', won: false, turns: 2 * rounds + 1 })
+      const strikes = result.log.at(-1)?.events.filter(({ type }) => type === 'hit')
+      expect(strikes).toHaveLength(rounds + 1)
+    }
+    expect(simulate({ ...endless, hp: 60 }, [idle], false, [[idle]]).end).toBe('fell')
+  })
+
+  it('adds a shot to every attack of the enemy in each round, and to nothing else', () => {
+    const act = (ops: Op[]) => ({ name: '技', wait: 1, magic: false, ops })
+    const low = { is: 'hpAtMost', on: 'foe', percent: 50 } as const
+    const then = [hit(9)]
+    const forms = [
+      foe([
+        act([hit(3, { times: 2 }), { do: 'give', to: 'own', status: 'strength', n: 1 }]),
+        act([{ do: 'if', when: low, then, else: [hit(1)] }])
+      ])
+    ]
+    const endless = fight({ hp: 9999, rounds: Infinity, forms })
+    const past = [line, line].map((ids) => ids.map(getUnit))
+    const shown = battleTimeline(endless, line, undefined, false, [line, line]).rounds
+    expect(shown.map((turns) => turns.map(({ foe }) => foe?.move.shots))).toEqual([
+      [2, undefined, undefined],
+      [3, 2, 2],
+      [4, 3, 3]
+    ])
+    expect(shown[2][0].foe?.move.act.ops).toEqual([
+      hit(3, { times: 4 }),
+      { do: 'give', to: 'own', status: 'strength', n: 1 }
+    ])
+    // The cards say what the battle then does.
+    const { log } = simulate(endless, party, true, past)
+    const struck = log.map(
+      ({ events }) => events.filter((e) => e.type === 'hit' && e.team === US).length
+    )
+    expect(struck).toEqual(shown.flat().map(({ foe }) => foe?.move.shots ?? 1))
+    // The stages repeat their order without growing harder.
+    const stage = battleTimeline({ ...endless, rounds: 2, toll: undefined }, line).rounds
+    expect(stage[1][1].foe?.move.act).toBe(forms[0].acts[0])
+  })
+
+  it('wears down whoever dodges', () => {
+    const battle = fight({ rounds: Infinity, start: { evade: 3 } })
+    expect(hpBy(battle, [idle])).toEqual([200])
+    const { log } = simulate(battle, [idle], true, [[idle], [idle]])
+    expect(log.map(({ after }) => after.hp[US])).toEqual([200, 200, 140])
   })
 
   it('is a blow like any other', () => {
@@ -350,7 +407,7 @@ describe('buff-de-buff trek save', () => {
     for (let seed = 0; ; seed++) {
       const trek = runTo(5, seed)
       const line = trek.order.map(getUnit)
-      if (simulate(trekStage(trek).battle, line).turns > 2 * line.length) return hold(trek)
+      if (simulate(trekStage(trek).battle, line).end === 'paused') return hold(trek)
     }
   }
 
@@ -385,14 +442,8 @@ describe('buff-de-buff trek save', () => {
     expect(readTrek()).toEqual(next)
     // Orders that no longer lead to a pause: the battle begins again, and the run goes on.
     const { order } = paused
-    for (const past of [
-      [[]],
-      [order, order, order],
-      [['nobody']],
-      [[...order, bench[0]]],
-      'x',
-      3
-    ]) {
+    const decided = Array.from({ length: 50 }, () => order)
+    for (const past of [[[]], decided, [['nobody']], [[...order, bench[0]]], 'x', 3]) {
       store.set('buff-de-buff-trek', JSON.stringify({ ...next, past }))
       expect(readTrek()).toEqual({ ...next, past: [] })
     }

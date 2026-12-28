@@ -135,8 +135,7 @@ export function useBattle(
     const result = simulate(battle, units, true, earlier)
     const best = save.best[stage.id]
     const held = earlier.flat().length
-    const until = trek ? Math.min(result.turns, held + units.length) : result.turns
-    const pausing = until < result.turns
+    const pausing = result.end === 'paused'
     if (pausing) trek?.hold()
     else trek?.settle(result)
 
@@ -144,7 +143,6 @@ export function useBattle(
       scene,
       speed: speed.current,
       held,
-      until,
       display(frame) {
         dispatch({ type: 'display', frame })
       },

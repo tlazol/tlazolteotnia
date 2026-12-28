@@ -69,13 +69,15 @@ export type EnemyForm = {
 }
 export type Battle = {
   hp: number
-  /** How many times the order is repeated. */
+  /** How many times the order is repeated. A battle without a limit (`Infinity`) stops after every
+   * round instead, for the order of the next. */
   rounds: number
   forms: EnemyForm[]
   start?: StatusAmounts
   /** HP the party has already lost when the battle begins. */
   hurt?: number
-  /** The power of a blow that ends every round but the last, and grows by as much each time. */
+  /** The power of a blow that ends every round but the last. With it, every attack of the enemy
+   * also lands once more in each round than in the one before. */
   toll?: number
 }
 
@@ -155,7 +157,8 @@ export type Result = {
   won: boolean
   /** Turns taken until the battle ended. */
   turns: number
-  end: 'won' | 'fell' | 'timeout'
+  /** A battle without a limit is `paused` while both sides stand. */
+  end: 'won' | 'fell' | 'paused'
   /** Share of the enemy's total HP that was removed, 0 to 1. */
   progress: number
   dealt: number

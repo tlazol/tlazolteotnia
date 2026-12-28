@@ -1,15 +1,23 @@
-import { EnemySchedule, tollAfter } from './engine/schedule.ts'
+import { EnemySchedule, grown, tollAfter } from './engine/schedule.ts'
 import {
   type Battle,
   type EnemyAct,
   type EnemyForm,
   FOE,
   finalStrike,
+  type Op,
   type TurnLog
 } from './engine.ts'
 import type { StatusId } from './statuses.ts'
 
-export type FoeTurn = { form: EnemyForm; act: EnemyAct; blocked?: StatusId; toll?: boolean }
+export type FoeTurn = {
+  form: EnemyForm
+  act: EnemyAct
+  blocked?: StatusId
+  toll?: boolean
+  /** How often it lands, where that grows with every round. */
+  shots?: number
+}
 // The last turn may have both a scheduled move and the final strike.
 export type FoeTiming = number | 'final'
 
@@ -20,18 +28,33 @@ export function hasFinalStrike(last: TurnLog) {
   )
 }
 
+const mostShots = (ops: Op[]): number =>
+  ops.reduce((most, op) => {
+    if (op.do === 'hit') return Math.max(most, op.times ?? 1)
+    return op.do === 'if' ? Math.max(most, mostShots(op.then), mostShots(op.else)) : most
+  }, 0)
+
 /** Actual enemy turns so far, then the current form's schedule if nothing interferes. */
 export function foeTurns(
   battle: Battle,
   total: number,
   played: readonly TurnLog[] = [],
-  /** The last turn of each round. Only a battle with a past has rounds of different lengths. */
+  /** The last turn of each round. Leave it out only for rounds of one length, up to a limit. */
   ends = Array.from({ length: battle.rounds }, (_, i) => ((i + 1) * total) / battle.rounds)
 ) {
   const turns = new Map<FoeTiming, FoeTurn>()
-  const tollAt = (turn: number) => {
-    const round = ends.indexOf(turn) + 1
-    return round ? tollAfter(battle, round) : undefined
+  const roundOf = (turn: number) => ends.findIndex((end) => turn <= end) + 1
+  /** Whatever the enemy would do in this turn, or the blow that ends the round in its place. */
+  function moveAt(turn: number, form: EnemyForm, next: () => EnemyAct | undefined) {
+    const round = roundOf(turn)
+    const toll = ends.includes(turn) ? tollAfter(battle, round) : undefined
+    const act = toll ?? next()
+    if (!act) return
+    const move: FoeTurn = { form, act: grown(battle, act, round) }
+    if (toll) move.toll = true
+    const shots = battle.toll ? mostShots(move.act.ops) : 0
+    if (shots > 1) move.shots = shots
+    return move
   }
   for (const [i, turn] of played.entries()) {
     const action = turn.effects[FOE]
@@ -42,8 +65,8 @@ export function foeTurns(
     const previous = played[i - 1]?.after
     const index = previous?.form === action.form ? previous.act : 0
     const form = battle.forms[action.form]
-    const toll = tollAt(i + 1)
-    const move: FoeTurn = toll ? { form, act: toll, toll: true } : { form, act: form.acts[index] }
+    const move = moveAt(i + 1, form, () => form.acts[index])
+    if (!move) continue
     for (const event of turn.events) {
       if (event.type === 'blocked' && event.team === FOE) move.blocked = event.by
     }
@@ -56,11 +79,10 @@ export function foeTurns(
   if (played.length < total) {
     const schedule = new EnemySchedule(form, last?.after)
     for (let at = played.length + 1; at <= total; at++) {
-      const toll = tollAt(at)
-      const act = toll ?? schedule.advance()
-      if (act) turns.set(at, toll ? { form, act, toll: true } : { form, act })
+      const move = moveAt(at, form, () => schedule.advance())
+      if (move) turns.set(at, move)
     }
   }
-  turns.set('final', { form, act: finalStrike })
+  if (battle.rounds !== Infinity) turns.set('final', { form, act: finalStrike })
   return turns
 }
