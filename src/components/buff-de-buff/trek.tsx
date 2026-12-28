@@ -167,7 +167,11 @@ function Gate({
           </li>
           <li>減ったHPは次の戦いに持ち越す。なくなると、そこで終わり。</li>
           <li>
-            勝つと、敵ごとに決まった報酬がある。「仲間」なら1人が加わり、「回復」なら最大HPの半分が戻る。
+            勝つと、敵ごとに決まった報酬がある。
+            <RewardMark reward="ally" />
+            なら1人が加わり、
+            <RewardMark reward="rest" />
+            なら最大HPの半分が戻る。
             {RELIC_EVERY}戦勝つごとに形見も1つ選ぶ。
           </li>
           <li>
@@ -253,7 +257,8 @@ function FoeAhead({
   )
 }
 
-/** The way on. With two to choose from nothing is chosen yet: a tap too many would decide it. */
+/** The way on, over the whole screen. With two to choose from nothing is chosen yet: a tap too many
+ * would decide it. */
 function Route({
   trek,
   advance,
@@ -271,31 +276,34 @@ function Route({
   const [sheet, setSheet] = useState<'foe' | 'party'>()
   const [detail, setDetail] = useState<Unit>()
   const foe = picked && foeAt(trek, picked.row, picked.lane)
+  const reward = picked && trekMap(trek.seed)[picked.row][picked.lane].reward
   const way = lanes.find((lane) => samePlace(picked, { row, lane }))
   return (
-    <main className="bdb-trek bdb-choice" data-chapter={foeAt(trek, row, lanes[0]).chapter + 1}>
-      <div className="bdb-scenery" />
-      <TrekTop trek={trek} leave={leave} />
-      {picked && foe ? (
-        <FoeAhead
-          foe={foe}
-          row={picked.row}
-          reward={trekMap(trek.seed)[picked.row][picked.lane].reward}
-          open={() => setSheet('foe')}
-        />
-      ) : (
-        <div className="bdb-choice__foe">
-          <span className="bdb-choice__art" aria-hidden="true">
-            <i className="bdb-sun" />
-          </span>
-          <p className="bdb-choice__name">
-            <small>敵を選ぶと、ここに出る</small>
-          </p>
-        </div>
-      )}
-      <h1>{lanes.length > 1 ? '次に戦う敵を選ぶ' : '次の敵まで一本道'}</h1>
-      {trek.party.length > 0 && <Faces party={trek.party} label="今の仲間" />}
+    <main className="bdb-trek bdb-route" data-chapter={foeAt(trek, row, lanes[0]).chapter + 1}>
+      <h1 className="sr-only">次に戦う敵を選ぶ</h1>
       <TrekMap trek={trek} picked={picked} pick={setPicked} />
+      <TrekTop trek={trek} leave={leave} />
+      {foe && (
+        <button
+          type="button"
+          key={foe.forms[0].art}
+          className="bdb-route__foe"
+          aria-haspopup="dialog"
+          onClick={() => setSheet('foe')}
+        >
+          <FoePortrait art={foe.forms[0].art} />
+          <span>
+            {foe.forms[0].name}
+            {foe.forms.length === 1 && <Natures form={foe.forms[0]} />}
+            {reward && (
+              <small>
+                勝つと
+                <RewardMark reward={reward} />
+              </small>
+            )}
+          </span>
+        </button>
+      )}
       {trek.party.length > 0 && (
         <div className="bdb-commands">
           <button type="button" className="bdb-tool" onClick={() => setSheet('party')}>
