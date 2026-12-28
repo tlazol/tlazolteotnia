@@ -11,22 +11,28 @@ import { randomFrom, shuffled } from './random.ts'
 import { type Stage, stages } from './stages.ts'
 import { getUnit, hit, type Role, roles, units } from './units.ts'
 
-// 出撃: ten battles in a row. Five of twelve set out, one more joins after each battle, and no more
-// than eight act at a time. Wounds stay from one battle to the next. An enemy still standing once
-// everyone has acted strikes hard. Then the battle waits for the order of the next round, so that a
-// plan can follow what has become of the last one. There is no last round, but in each of them the
-// attacks of the enemy land once more than in the one before. A loss costs a light. The party
-// recovers, and one more ally joins before the same enemy is fought again.
+// 出撃: ten battles in a row along a map with two enemies in every row, all in sight from the start.
+// Beating one brings either an ally or a rest, so the way is a choice between what is hard to fight
+// and what is needed. Five of twelve set out, and no more than eight act at a time. Wounds stay from
+// one battle to the next, and the run ends once no HP is left. An enemy still standing once everyone
+// has acted strikes hard. Then the battle waits for the order of the next round, so that a plan can
+// follow what has become of the last one. There is no last round, but in each of them the attacks
+// of the enemy land once more than in the one before.
 // Skills never grow. Whatever a player learned about someone on the stages stays true here, so
 // the party grows as a whole instead: in number, in HP and through what it carries from the start.
 
 export const BATTLES = 10
 /** How many of the party act in one round. */
 export const LINE = 8
-const LIGHTS = 3
-const RELIC_EVERY = 3
+export const RELIC_EVERY = 3
 /** The strike that ends a round. It lands once more each time, as every attack does. */
 const TOLL = 20
+/** The HP has to last for the whole run, so there is more of it than against a single enemy. */
+const STAMINA = 3
+/** The share of the most HP that a rest gives back. */
+export const REST = 0.5
+/** Up to here nobody needs a rest yet, and both enemies bring an ally. */
+const FRESH = 2
 export const FOUNDERS = 5
 const PER_ROLE = 2
 /** How many ask to set out. */
@@ -39,7 +45,8 @@ export type Relic = {
   /** In effect when a battle begins. */
   start?: StatusAmounts
   hp?: number
-  lights?: number
+  /** HP given back after every battle won. */
+  rest?: number
 }
 
 // Most of them ask for another order rather than only adding damage: a first turn worth more is
@@ -53,8 +60,8 @@ export const relics: Relic[] = [
   { id: 'gate', name: '城門のかけら', start: { barrier: 15 } },
   { id: 'nail', name: '空の棺の釘', start: { endure: 1 } },
   { id: 'seed', name: '千年樹の種', start: { regen: 10 } },
-  { id: 'cup', name: '王の銀杯', hp: 30 },
-  { id: 'lamp', name: '鐘守の灯', lights: 1 }
+  { id: 'cup', name: '王の銀杯', hp: 90 },
+  { id: 'lamp', name: '鐘守の灯', rest: 20 }
 ]
 
 type Pack = {
@@ -67,7 +74,7 @@ type Pack = {
 
 /** Every enemy of the stages but the very last. The HP is the same for every party: if it followed
  * the party, choosing well would mean nothing. Some parties cannot beat what they meet, and that
- * is part of the mode: a loss brings someone new. Only the first battle is kept gentle. */
+ * is part of the mode: the map warns of it in time. Only the first battle is kept gentle. */
 export const packs: Pack[] = [
   {
     from: 0,
@@ -154,11 +161,11 @@ export const packs: Pack[] = [
 export type Trek = {
   seed: number
   won: number
-  /** Losses the party can still take. Below zero the run is over. */
-  lights: number
+  /** Which of the two in each row was chosen, up to the battle ahead. */
+  path: number[]
   /** In the order they joined. */
   party: string[]
-  /** HP lost so far. As a loss it stays right when the most HP grows. */
+  /** HP lost so far. As a loss it stays right when the most HP grows. All of it is the end. */
   hurt: number
   /** Who acts, in turn. */
   order: string[]
@@ -168,38 +175,107 @@ export type Trek = {
 }
 
 export function newTrek(seed: number): Trek {
-  return { seed, won: 0, lights: LIGHTS, party: [], hurt: 0, order: [], past: [], relics: [] }
+  return { seed, won: 0, path: [], party: [], hurt: 0, order: [], past: [], relics: [] }
 }
 
-export type TrekStep = 'muster' | 'recruit' | 'relic' | 'fight' | 'cleared' | 'lost'
+export type TrekStep = 'route' | 'muster' | 'recruit' | 'relic' | 'fight' | 'cleared' | 'lost'
 
+/** The way comes first, so that whoever joins is chosen for the enemy ahead. */
 export function trekStep(trek: Trek): TrekStep {
-  const { won, lights, party, relics } = trek
-  if (lights < 0) return 'lost'
+  const { won, path, party, relics } = trek
+  if (trek.hurt >= maxHp(trek)) return 'lost'
   if (won >= BATTLES) return 'cleared'
+  if (path.length <= won) return 'route'
   if (!party.length) return 'muster'
   if (relics.length < Math.floor(won / RELIC_EVERY)) return 'relic'
   if (party.length < due(trek)) return 'recruit'
   return 'fight'
 }
 
-/** How many the party counts in the battle ahead: one more for every battle so far, lost ones too.
- * Without a new face the same party might have no way past the same enemy. */
-function due({ won, lights, relics }: Trek) {
-  const lit = LIGHTS + relicsFrom(relics).reduce((sum, { lights = 0 }) => sum + lights, 0)
-  return FOUNDERS + won + lit - lights
+/** How many the party counts in the battle ahead. */
+function due({ seed, won, path }: Trek) {
+  const map = trekMap(seed)
+  const allies = path.slice(0, won).filter((lane, row) => map[row][lane].reward === 'ally')
+  return FOUNDERS + allies.length
 }
 
 /** Each kind of choice draws from its own numbers. */
 const draw = (seed: number, kind: number, count: number) =>
   randomFrom(seed ^ Math.imul(kind * 100 + count + 1, 0x9e3779b1))
 
+export type Reward = 'ally' | 'rest'
+/** One enemy on the map. */
+export type Spot = {
+  /** The stage it is from. */
+  foe: string
+  /** What beating it brings. Nothing is left to bring after the last. */
+  reward?: Reward
+  /** Which of the two in the next row can be reached from here. */
+  exits: number[]
+}
+
+const both = [0, 1]
+/** At least one of a row leads to both of the next. The other may only lead straight on, which makes
+ * it worth looking down a way before taking it. */
+const crossings = [
+  [both, [1]],
+  [[0], both],
+  [both, both]
+]
+
+/** Two enemies in each row, from the first battle to the last. No one turns up twice. */
+export function trekMap(seed: number): Spot[][] {
+  const met: string[] = []
+  return Array.from({ length: BATTLES }, (_, row) => {
+    const random = draw(seed, 3, row)
+    const here = packs.filter(({ from, to }) => from <= row && row <= to)
+    const fresh = here.flatMap(({ foes }) => Object.keys(foes)).filter((id) => !met.includes(id))
+    const pair = shuffled(fresh, 2, random)
+    met.push(...pair)
+    const last = row === BATTLES - 1
+    const [exits] = last ? [[[], []]] : shuffled(crossings, 1, random)
+    const rewards: Reward[] = row < FRESH ? ['ally', 'ally'] : shuffled(['ally', 'rest'], 2, random)
+    return pair.map((foe, lane) => ({
+      foe,
+      reward: last ? undefined : rewards[lane],
+      exits: exits[lane]
+    }))
+  })
+}
+
+/** Which of the two in the next row can be chosen. */
+export function openLanes({ seed, won, path }: Trek) {
+  return won ? trekMap(seed)[won - 1][path[won - 1]].exits : both
+}
+
+/** What can still be reached from here, row by row. */
+export function wayAhead(trek: Trek) {
+  const map = trekMap(trek.seed)
+  let lanes = trek.path.length > trek.won ? trek.path.slice(-1) : openLanes(trek)
+  return map.map((spots, row) => {
+    if (row < trek.won) return []
+    const here = lanes
+    lanes = [...new Set(here.flatMap((lane) => spots[lane].exits))]
+    return here
+  })
+}
+
+export const headFor = (trek: Trek, lane: number): Trek => ({
+  ...trek,
+  path: [...trek.path, lane]
+})
+
+/** Whoever strikes harder for every bit of HP lost would never stop growing with this much to lose. */
+const recruitable = units.filter(
+  ({ ops }) => !ops.some((op) => op.do === 'hit' && op.scale?.by === 'lost')
+)
+
 /** Two of each role, so that any plan can be made up from them. Whoever wields a weapon strikes, so
  * there is always someone who can. */
 export function aspirants({ seed }: Trek) {
   const random = draw(seed, 0, 0)
   return (Object.keys(roles) as Role[]).flatMap((role) => {
-    const fit = units.filter((unit) => unit.role === role)
+    const fit = recruitable.filter((unit) => unit.role === role)
     return shuffled(fit, PER_ROLE, random).map(({ id }) => id)
   })
 }
@@ -211,7 +287,9 @@ export const muster = (trek: Trek, ids: string[]): Trek => ({ ...trek, party: id
 export function recruits(trek: Trek) {
   const random = draw(trek.seed, 1, trek.party.length)
   return shuffled(Object.keys(roles) as Role[], 5, random).flatMap((role) => {
-    const strangers = units.filter((unit) => unit.role === role && !trek.party.includes(unit.id))
+    const strangers = recruitable.filter(
+      (unit) => unit.role === role && !trek.party.includes(unit.id)
+    )
     return shuffled(strangers, 1, random).map(({ id }) => id)
   })
 }
@@ -226,34 +304,34 @@ export function relicOffers(trek: Trek) {
   return shuffled(others, 3, draw(trek.seed, 2, trek.relics.length))
 }
 
-export function takeRelic(trek: Trek, { id, lights = 0 }: Relic): Trek {
-  return { ...trek, relics: [...trek.relics, id], lights: trek.lights + lights }
-}
+export const takeRelic = (trek: Trek, { id }: Relic): Trek => ({
+  ...trek,
+  relics: [...trek.relics, id]
+})
 
-const relicsFrom = (ids: string[]) => relics.filter(({ id }) => ids.includes(id))
-export const relicsOf = (trek: Trek) => relicsFrom(trek.relics)
+export const relicsOf = (trek: Trek) => relics.filter(({ id }) => trek.relics.includes(id))
 
 export const maxHp = (trek: Trek) =>
-  partyHp(trek.won) + relicsOf(trek).reduce((sum, { hp = 0 }) => sum + hp, 0)
+  STAMINA * partyHp(trek.won) + relicsOf(trek).reduce((sum, { hp = 0 }) => sum + hp, 0)
 
 /** A round is over and the enemy still stands. */
 export const hold = (trek: Trek): Trek => ({ ...trek, past: [...trek.past, trek.order] })
 
-export function settle(trek: Trek, { won, hp }: Pick<Result, 'won' | 'hp'>): Trek {
-  return won
-    ? { ...trek, won: trek.won + 1, hurt: maxHp(trek) - hp, past: [] }
-    : { ...trek, lights: trek.lights - 1, hurt: 0, past: [] }
+/** What beating the enemy ahead brings. */
+export const rewardAhead = ({ seed, won, path }: Trek) => trekMap(seed)[won][path[won]].reward
+
+/** How much of what is lost by then a victory gives back. */
+export function healing(trek: Trek, hp: number) {
+  const rest = rewardAhead(trek) === 'rest' ? Math.round(REST * maxHp(trek)) : 0
+  const most = relicsOf(trek).reduce((sum, relic) => sum + (relic.rest ?? 0), rest)
+  return Math.min(most, maxHp(trek) - hp)
 }
 
-/** Who waits in each battle up to this one. No one turns up twice. */
-function foesUntil({ seed, won }: Trek) {
-  const met: string[] = []
-  for (let battle = 0; battle <= won; battle++) {
-    const here = packs.filter(({ from, to }) => from <= battle && battle <= to)
-    const fresh = here.flatMap(({ foes }) => Object.keys(foes)).filter((id) => !met.includes(id))
-    met.push(...shuffled(fresh, 1, draw(seed, 3, battle)))
-  }
-  return met
+export function settle(trek: Trek, { won, hp }: Pick<Result, 'won' | 'hp'>): Trek {
+  const hurt = maxHp(trek) - hp
+  return won
+    ? { ...trek, won: trek.won + 1, hurt: hurt - healing(trek, hp), past: [] }
+    : { ...trek, hurt, past: [] }
 }
 
 function foeHp(id: string, battle: number) {
@@ -265,6 +343,7 @@ function foeHp(id: string, battle: number) {
   return Math.round(first * (last / first) ** way)
 }
 
+/** What the blows of the enemies are weighed against. */
 const partyHp = (battle: number) => 60 + 4 * battle
 
 /** Some enemies only wait for the end of the round. Here everyone has a blow of its own. */
@@ -297,9 +376,13 @@ export function borrowedFoe(
   }
 }
 
+/** Whoever waits on the map, as strong as when the party gets there. */
+export const foeAt = ({ seed }: Trek, row: number, lane: number) =>
+  borrowedFoe(trekMap(seed)[row][lane].foe, row)
+
 /** The battle ahead, already visible while choosing who joins. */
 export function trekStage(trek: Trek): Stage {
-  const { chapter, forms } = borrowedFoe(foesUntil(trek)[trek.won], trek.won)
+  const { chapter, forms } = foeAt(trek, trek.won, trek.path[trek.won])
   const carried = relicsOf(trek)
   return {
     id: `${trek.won + 1}/${BATTLES}`,
@@ -337,29 +420,36 @@ function stillFighting(trek: Trek, past: string[][]) {
   return !!last && simulate(trekStage(trek).battle, last, false, lines).end === 'paused'
 }
 
-/** A run that can still go on. Anything else starts over. */
+/** Every step leads to a spot that can be reached from the one before. */
+function onTheMap(seed: number, path: unknown): path is number[] {
+  const map = trekMap(seed)
+  return (
+    Array.isArray(path) &&
+    path.length <= BATTLES &&
+    path.every((lane, row) => (row ? map[row - 1][path[row - 1]].exits : both).includes(lane))
+  )
+}
+
+/** A run that can still go on. Anything else starts over, and so does a run from before the map. */
 export function readTrek(): Trek | undefined {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     const known = new Set(units.map((unit) => unit.id))
-    const { seed, won, lights } = stored
+    const { seed, won, hurt, path } = stored
     const party = strings(stored.party).filter((id) => known.has(id))
     const carried = strings(stored.relics).filter((id) => relics.some((relic) => relic.id === id))
     const inParty = (value: unknown) => strings(value).filter((id) => party.includes(id))
     const order = inParty(stored.order)
-    if (![seed, won, lights].every(Number.isSafeInteger) || won < 0) return
+    if (![seed, won, hurt].every(Number.isSafeInteger) || won < 0 || hurt < 0) return
     if (carried.length > won / RELIC_EVERY) return
+    if (!onTheMap(seed, path) || path.length < won || path.length > won + 1) return
     // Until there is a bench, everyone has to be in line.
     const benched = party.length > LINE
     const line = benched || order.length === party.length ? order.slice(0, LINE) : party
-    // Runs from before wounds were kept go on unhurt.
-    const { hurt = 0 } = stored
-    const trek = { seed, won, lights, party, hurt, order: line, past: [], relics: carried }
-    if (!Number.isSafeInteger(hurt) || hurt < 0 || hurt >= maxHp(trek)) return
-    // Nobody has been chosen yet, or this run is from when three set out. Those are up to two short
-    // and choose more than once.
+    const trek = { seed, won, path, party, hurt, order: line, past: [], relics: carried }
     const missing = due(trek) - party.length
-    if (party.length ? missing < 0 || missing > 2 : missing !== FOUNDERS) return
+    // Nobody has been chosen yet, or at most the last one to join.
+    if (party.length ? missing < 0 || missing > 1 : won) return
     if (['cleared', 'lost'].includes(trekStep(trek))) return
     const past = Array.isArray(stored.past) ? stored.past.map(inParty) : []
     return stillFighting(trek, past) ? { ...trek, past } : trek

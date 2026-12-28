@@ -103,11 +103,13 @@ export function Victory({
 export function TrekVictory({
   result: { turns, hp },
   maxHp,
+  spoils,
   close,
   next
 }: {
   result: Result
   maxHp: number
+  spoils: (hp: number) => string[]
   close: () => void
   next: () => void
 }) {
@@ -119,6 +121,11 @@ export function TrekVictory({
           <b>{turns}</b>ターン
         </p>
         <Health hp={hp} max={maxHp} />
+        {spoils(hp).map((text) => (
+          <p key={text} className="bdb-result__spoils">
+            {text}
+          </p>
+        ))}
       </div>
       <button type="button" className="bdb-button bdb-go" onClick={next}>
         進む
@@ -134,7 +141,6 @@ export function Defeat({
   close,
   command,
   press,
-  lights,
   openRecord,
   openHint
 }: {
@@ -144,7 +150,6 @@ export function Defeat({
   close: () => void
   command: string
   press: () => void
-  lights?: number
   openRecord: () => void
   openHint: () => void
 }) {
@@ -165,22 +170,6 @@ export function Defeat({
         <div className="bdb-hp__track" aria-hidden="true">
           <em style={{ width: `${(100 * left) / whole}%` }} />
         </div>
-        {lights !== undefined && (
-          <p className="bdb-result__lights">
-            <Icon name="light" />
-            {lights < 0
-              ? '最後の灯が消えた'
-              : lights
-                ? `灯が1つ消えた。残り${lights}つ`
-                : '灯が消えた。次に負けると終わり'}
-          </p>
-        )}
-        {lights !== undefined && lights >= 0 && (
-          <p className="bdb-result__lights">
-            <Icon name="heart" />
-            HPは全回復した
-          </p>
-        )}
       </div>
       <div className="bdb-commands">
         <button type="button" className="bdb-tool" onClick={openRecord}>

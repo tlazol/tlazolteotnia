@@ -1,14 +1,5 @@
 /* 出撃. The next enemy stands on the right, where the stages show theirs, and the choice lies on
    the left. Held upright, the enemy looks over the list instead. */
-.bdb-lights {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0 0.8rem;
-  text-shadow: var(--shade);
-}
-.bdb-lights .bdb-icon { width: 1.8rem; height: 1.8rem; color: #ffc06a }
-.bdb-lights b { font: 2.2rem/1 var(--number) }
 .bdb-health {
   display: inline-flex;
   align-items: baseline;
@@ -22,16 +13,12 @@
 .bdb-result__score > .bdb-health { font-size: 2rem }
 .bdb-result__score > .bdb-health b { font-size: 3.6rem }
 .bdb-result__score > .bdb-health .bdb-icon { width: 2.2rem; height: 2.2rem }
-.bdb-result__lights {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
+.bdb-result__spoils {
   margin-top: 2.4cqh;
   font-size: clamp(1.4rem, 2.2cqh, 1.8rem);
   font-weight: 700;
 }
-.bdb-result__lights .bdb-icon { color: #ffc06a }
-.bdb-result__lights + .bdb-result__lights { margin-top: 0.8rem }
+.bdb-result__spoils + .bdb-result__spoils { margin-top: 0.6rem }
 
 .bdb-trek { overflow: clip }
 .bdb-trek > .bdb-scenery { filter: brightness(0.5) saturate(0.85) }
@@ -155,6 +142,107 @@
 .bdb-choice__name small { font: 700 clamp(1.2rem, 2cqh, 1.7rem)/1 "Noto Sans JP", sans-serif }
 .bdb-choice__name small b { font: 1.7em/1 var(--number); color: var(--corona); margin-right: 2px }
 
+.bdb-choice__name .bdb-choice__reward { display: flex; align-items: center; gap: 0.5em; margin-top: 0.4rem }
+.bdb-reward { display: inline-flex; align-items: center; gap: 0.3em; font-weight: 700 }
+.bdb-choice__reward .bdb-reward { font: 1.35em/1 var(--display) }
+
+/* The map climbs from the first enemy at the bottom to the last at the top. The two lanes run up the
+   middle, and what stands at each spot is told on its outer side. */
+.bdb-map {
+  --tile: clamp(5.4rem, 9.6cqh, 9.6rem);
+  --lanes: clamp(3.4rem, 6cqh, 6.4rem);
+  grid-area: list;
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0.6rem calc(4cqw + 2rem) 1.6rem var(--gutter);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.bdb-map > li {
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 4.4rem;
+  max-height: 9rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--lanes);
+}
+/* From the middle of one row to the middle of the next. The rows above are painted over it. */
+.bdb-map > li > svg {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: 50%;
+  width: calc(var(--tile) + var(--lanes));
+  height: 100%;
+  translate: -50% 0;
+  overflow: visible;
+}
+.bdb-map > li > svg path { fill: none; stroke: #f4f0e6a6; stroke-width: 2px; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke }
+.bdb-map path[data-state="shut"] { stroke: #f4f0e633 }
+.bdb-map path[data-state="open"] { stroke: var(--corona); stroke-width: 4px; stroke-dasharray: none }
+.bdb-map path[data-state="taken"] { stroke: var(--bone); stroke-width: 4px; stroke-dasharray: none }
+.bdb-map__row {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  font: 1.6rem/1 var(--number);
+  color: var(--dust);
+  text-shadow: var(--shade);
+}
+.bdb-map__relic {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 0;
+  translate: -50% -50%;
+  padding: 0.2rem 0.5rem;
+  background: var(--ink);
+  color: #ffc06a;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.bdb-map button {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  min-width: 0;
+  padding: clamp(0.4rem, 1.1cqh, 1.2rem) 0;
+  text-align: left;
+}
+.bdb-map button:nth-of-type(1) { grid-column: 1; flex-direction: row-reverse; text-align: right }
+.bdb-map button:nth-of-type(2) { grid-column: 2 }
+.bdb-map .bdb-bust { width: var(--tile); outline: 2px solid #f4f0e64d; background: #1d1a25 }
+.bdb-map__name {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.3rem 0.8rem;
+  font: clamp(1.4rem, 2.5cqh, 2.2rem)/1.15 var(--display);
+  text-shadow: var(--shade);
+  white-space: nowrap;
+}
+.bdb-map button:nth-of-type(1) .bdb-map__name { justify-items: end }
+.bdb-map .bdb-natures { display: none }
+.bdb-map .bdb-reward { font: 700 clamp(1.1rem, 1.7cqh, 1.5rem)/1 "Noto Sans JP", sans-serif; color: var(--dust) }
+/* Darker, not translucent: the lines would show through. */
+.bdb-map [data-state="shut"]:not([aria-pressed="true"]) .bdb-bust { filter: grayscale(1) brightness(0.4) }
+.bdb-map [data-state="shut"]:not([aria-pressed="true"]) .bdb-map__name { opacity: 0.4 }
+.bdb-map [data-state="open"] .bdb-bust { outline: 3px solid var(--corona) }
+.bdb-map [data-state="taken"] .bdb-bust { outline: 3px solid var(--bone) }
+.bdb-map button[aria-pressed="true"] .bdb-bust { background: var(--bone) }
+.bdb-map button[aria-pressed="true"] .bdb-map__name { color: var(--ink); text-shadow: none; background: var(--bone) }
+.bdb-map button[aria-pressed="true"] .bdb-reward { color: var(--ink) }
+@media (hover: hover) {
+  .bdb-map button:not([aria-pressed="true"]):hover .bdb-map__name { text-decoration: underline 2px; text-underline-offset: 0.4rem }
+}
+
 @media (max-aspect-ratio: 1/1) {
   .bdb-stride { flex: 1; width: auto }
   /* The rules can outgrow the smallest phones. They scroll above the button. */
@@ -175,6 +263,8 @@
       "list" minmax(0, 1fr)
       "." calc(var(--go-h) + var(--below) + 6.8rem) / minmax(0, 1fr);
   }
+  /* Before anyone has joined there is nothing to keep it for. */
+  .bdb-choice:not(:has(> .bdb-commands)) { grid-template-rows: auto clamp(9.6rem, 17cqh, 24rem) auto minmax(0, 1fr) calc(var(--go-h) + var(--below) + 1rem) }
   .bdb-choice::before {
     inset: calc(clamp(9.6rem, 17cqh, 24rem) + 6rem) -10cqw 0;
     transform: skewY(-3deg);
@@ -184,6 +274,9 @@
   .bdb-choice__art .bdb-sun { height: 17cqh }
   .bdb-choice__name { top: auto; bottom: 1.4rem; right: auto; left: var(--gutter); justify-items: start }
   .bdb-choice > .bdb-draft__list { --tall: 7.8rem; padding-right: calc(var(--gutter) - 2px) }
+  .bdb-map { --tile: clamp(4.4rem, 13cqw, 8rem); --lanes: clamp(3.2rem, 10cqw, 6rem); padding-right: var(--gutter) }
+  .bdb-map button { gap: 0.4rem; padding-block: 0.4rem }
+  .bdb-map__name { gap: 0.2rem; padding: 0.2rem 0.4rem; font-size: clamp(1.2rem, 3.5cqw, 2.2rem) }
   .bdb-choice > .bdb-trek__party {
     grid-area: 5 / 1;
     place-self: start;
@@ -208,7 +301,15 @@
   .bdb-choice__art .bdb-sun { height: 36cqh }
   .bdb-choice__name { top: 38cqh; gap: 0.2rem }
 }
+@media (min-aspect-ratio: 1/1) and (min-width: 1200px) {
+  /* With room to spare, what hurts each enemy can be compared without a tap. */
+  .bdb-map button { gap: 1.6rem }
+  .bdb-map__name { display: flex; align-items: center; gap: 1.6rem }
+  .bdb-map button:nth-of-type(1) .bdb-map__name { flex-direction: row-reverse }
+  .bdb-map .bdb-natures { display: flex; font-size: 1.3rem }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .bdb-map [data-state="open"] .bdb-bust { animation: bdb-ready 1.6s ease-in-out infinite }
   .bdb-choice > .bdb-draft__list > li { animation: bdb-from-left 0.3s var(--swift) backwards }
   .bdb-choice > .bdb-draft__list > :nth-child(2) { animation-delay: 0.04s }
   .bdb-choice > .bdb-draft__list > :nth-child(3) { animation-delay: 0.08s }

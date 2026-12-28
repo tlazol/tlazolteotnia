@@ -25,14 +25,14 @@ import { useBattleScene } from './use-battle-scene'
 export type TrekBattle = {
   /** The orders of the rounds fought before the player walked out. */
   past: string[][]
-  /** Losses the party can still take. The last one leaves it below zero. */
-  lights: number
-  /** What to press once this battle is over. It is fought only once: even a loss leads on. */
+  /** What a victory brings that leaves this much HP. */
+  spoils: (hp: number) => string[]
+  /** What to press once this battle is over. It is fought only once. */
   command?: string
   arrange: (order: string[]) => void
   /** Like `settle`, for a round that leaves both sides standing. */
   hold: () => void
-  /** Called before the playback starts, so that walking out of a lost battle still costs a light. */
+  /** Called before the playback starts, so that walking out of a lost battle does not undo it. */
   settle: (result: Result) => void
   /** Called once the screen may give the result away. */
   reveal: () => void

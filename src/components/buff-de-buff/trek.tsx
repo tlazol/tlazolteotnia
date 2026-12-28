@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { statusText } from '#/lib/buff-de-buff/describe'
-import { US } from '#/lib/buff-de-buff/engine'
+import { type Battle, US } from '#/lib/buff-de-buff/engine'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import { amountText, type StatusId, statuses } from '#/lib/buff-de-buff/statuses'
 import {
@@ -8,31 +8,40 @@ import {
   aspirants,
   BATTLES,
   FOUNDERS,
+  foeAt,
+  headFor,
+  healing,
   hold,
   LINE,
   maxHp,
   muster,
   newTrek,
+  openLanes,
+  RELIC_EVERY,
   type Relic,
+  type Reward,
   readTrek,
   recruit,
   recruits,
   relicOffers,
   relicsOf,
+  rewardAhead,
   settle,
   type Trek,
   takeRelic,
+  trekMap,
   trekStage,
   trekStep,
   writeTrek
 } from '#/lib/buff-de-buff/trek'
 import { getUnit, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { BattleScreen } from './battle'
-import { Health, Lights, Natures } from './battle-field'
+import { Health, Natures } from './battle-field'
 import { Icon, StatusIcon } from './icon'
 import { activeStatuses, UnitDetail } from './parts'
 import { Candidate } from './roster'
 import { FoePortrait, Sprite } from './sprite'
+import { type Place, RewardMark, samePlace, TrekMap } from './trek-map'
 import type { TrekBattle } from './use-battle'
 import { FoeInfo, Sheet, Window } from './windows'
 
@@ -59,8 +68,7 @@ export function TrekScreen({
 
   if (!trek) return <Gate paused={paused} depart={depart} resume={advance} leave={leave} />
   const step = trekStep(trek)
-  // A run from before five set out can take two in a row.
-  const key = `${trek.seed}/${trek.won}/${step}/${trek.party.length}`
+  const key = `${trek.seed}/${trek.won}/${step}`
   if (step === 'fight')
     return (
       <TrekFight
@@ -76,6 +84,7 @@ export function TrekScreen({
     )
   if (step === 'cleared' || step === 'lost')
     return <Ending trek={trek} depart={depart} leave={leave} />
+  if (step === 'route') return <Route key={key} trek={trek} advance={advance} leave={leave} />
   return <Choice key={key} trek={trek} step={step} advance={advance} leave={leave} />
 }
 
@@ -97,18 +106,11 @@ function TrekFight({
   // A new stage would rebuild the scene.
   const [stage] = useState(() => trekStage(trek))
   const [shown, setShown] = useState(trek)
-  const { lights, won } = shown
+  const won = shown.won > trek.won
   const battle: TrekBattle = {
     past: trek.past,
-    lights,
-    command:
-      won > trek.won
-        ? '進む'
-        : lights < 0
-          ? '結果へ'
-          : lights < trek.lights
-            ? '仲間を選ぶ'
-            : undefined,
+    spoils: (hp) => spoils(trek, hp),
+    command: won ? '進む' : trekStep(shown) === 'lost' ? '結果へ' : undefined,
     arrange: (order) => commit({ ...latest(), order }),
     hold: () => commit(hold(latest())),
     settle: (result) => commit(settle(latest(), result)),
@@ -126,6 +128,17 @@ function TrekFight({
       trek={battle}
     />
   )
+}
+
+/** Beating the last enemy brings nothing more than the end. */
+function spoils(trek: Trek, hp: number) {
+  const reward = rewardAhead(trek)
+  const healed = healing(trek, hp)
+  return [
+    reward === 'ally' && '仲間が1人加わる',
+    healed ? `HPが${healed}回復した` : reward === 'rest' && 'HPは減っていない',
+    reward && (trek.won + 1) % RELIC_EVERY === 0 && '形見を1つ選べる'
+  ].filter((text) => typeof text === 'string')
 }
 
 function Gate({
@@ -149,19 +162,19 @@ function Gate({
         </h1>
         <ul>
           <li>
-            <b>{BATTLES}</b>戦を続けて勝ち抜く。敵も、仲間の候補も毎回変わる。
+            <b>{BATTLES}</b>
+            戦を続けて勝ち抜く。地図を見て、次に戦う敵を選びながら進む。
+          </li>
+          <li>減ったHPは次の戦いに持ち越す。なくなると、そこで終わり。</li>
+          <li>
+            勝つと、敵ごとに決まった報酬がある。「仲間」なら1人が加わり、「回復」なら最大HPの半分が戻る。
+            {RELIC_EVERY}戦勝つごとに形見も1つ選ぶ。
           </li>
           <li>
-            {ASPIRANTS}人から{FOUNDERS}
-            人を選んで出発し、1戦終えるごとに、5人から1人を加える。戦えるのは
-            {LINE}人までで、残りは控えに回る。3戦勝つごとに形見も1つ選ぶ。
+            {ASPIRANTS}人から{FOUNDERS}人を選んで出発する。戦えるのは{LINE}人まで。
           </li>
           <li>
             全員が動いても敵が残っていれば「重い一撃」を受け、編成と行動順を変えて次の周へ進む。周に限りはないが、進むたびに敵の攻撃が1発ずつ増える。
-          </li>
-          <li>減ったHPは次の戦いに持ち越す。</li>
-          <li>
-            負けると灯が1つ消え、HPが全回復し、仲間をもう1人加えて再戦する。灯がない時に負けると終わり。
           </li>
         </ul>
       </section>
@@ -198,10 +211,123 @@ function TrekTop({ trek, leave }: { trek?: Trek; leave: () => void }) {
             ))}
           </ol>
           <Health hp={maxHp(trek) - trek.hurt} max={maxHp(trek)} />
-          <Lights count={Math.max(0, trek.lights)} />
         </>
       )}
     </header>
+  )
+}
+
+/** The enemy that a choice is about, large enough to be known again in the battle. */
+function FoeAhead({
+  foe,
+  row,
+  reward,
+  open
+}: {
+  foe: Pick<Battle, 'forms'>
+  row: number
+  reward?: Reward
+  open: () => void
+}) {
+  const [form] = foe.forms
+  return (
+    <button type="button" className="bdb-choice__foe" aria-haspopup="dialog" onClick={open}>
+      <span className="bdb-choice__art" aria-hidden="true">
+        <i className="bdb-sun" />
+        <FoePortrait key={form.art} art={form.art} />
+      </span>
+      <span className="bdb-choice__name">
+        <small>
+          <b>{row + 1}</b>戦目の敵
+        </small>
+        {form.name}
+        {foe.forms.length === 1 && <Natures form={form} />}
+        {reward && (
+          <small className="bdb-choice__reward">
+            勝つと
+            <RewardMark reward={reward} />
+          </small>
+        )}
+      </span>
+    </button>
+  )
+}
+
+/** The way on. With two to choose from nothing is chosen yet: a tap too many would decide it. */
+function Route({
+  trek,
+  advance,
+  leave
+}: {
+  trek: Trek
+  advance: (next: Trek) => void
+  leave: () => void
+}) {
+  const lanes = openLanes(trek)
+  const row = trek.won
+  const [picked, setPicked] = useState<Place | undefined>(
+    lanes.length > 1 ? undefined : { row, lane: lanes[0] }
+  )
+  const [sheet, setSheet] = useState<'foe' | 'party'>()
+  const [detail, setDetail] = useState<Unit>()
+  const foe = picked && foeAt(trek, picked.row, picked.lane)
+  const way = lanes.find((lane) => samePlace(picked, { row, lane }))
+  return (
+    <main className="bdb-trek bdb-choice" data-chapter={foeAt(trek, row, lanes[0]).chapter + 1}>
+      <div className="bdb-scenery" />
+      <TrekTop trek={trek} leave={leave} />
+      {picked && foe ? (
+        <FoeAhead
+          foe={foe}
+          row={picked.row}
+          reward={trekMap(trek.seed)[picked.row][picked.lane].reward}
+          open={() => setSheet('foe')}
+        />
+      ) : (
+        <div className="bdb-choice__foe">
+          <span className="bdb-choice__art" aria-hidden="true">
+            <i className="bdb-sun" />
+          </span>
+          <p className="bdb-choice__name">
+            <small>敵を選ぶと、ここに出る</small>
+          </p>
+        </div>
+      )}
+      <h1>{lanes.length > 1 ? '次に戦う敵を選ぶ' : '次の敵まで一本道'}</h1>
+      {trek.party.length > 0 && <Faces party={trek.party} label="今の仲間" />}
+      <TrekMap trek={trek} picked={picked} pick={setPicked} />
+      {trek.party.length > 0 && (
+        <div className="bdb-commands">
+          <button type="button" className="bdb-tool" onClick={() => setSheet('party')}>
+            <Icon name="party" /> 今の仲間
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        className="bdb-button bdb-go"
+        disabled={way === undefined}
+        onClick={() => way !== undefined && advance(headFor(trek, way))}
+      >
+        進む
+      </button>
+      {sheet === 'foe' && foe && (
+        <FoeInfo
+          stage={{ battle: foe }}
+          initial={0}
+          back="戻る"
+          close={() => setSheet(undefined)}
+        />
+      )}
+      {sheet === 'party' && (
+        <Company trek={trek} inspect={setDetail} close={() => setSheet(undefined)} />
+      )}
+      {detail && (
+        <Window title="技の詳細" close={() => setDetail(undefined)}>
+          <UnitDetail unit={detail} />
+        </Window>
+      )}
+    </main>
   )
 }
 
@@ -226,8 +352,8 @@ function Choice({
   const stage = useMemo(() => trekStage(trek), [trek])
   const [picked, setPicked] = useState<string[]>([])
   const [detail, setDetail] = useState<Unit>()
-  const [sheet, setSheet] = useState<'foe' | 'party'>()
-  const foe = stage.battle.forms[0]
+  const [sheet, setSheet] = useState<'foe' | 'party' | 'map'>()
+  const [place, setPlace] = useState<Place>()
   const { title, many, decide } = choices[step]
   const founding = step === 'muster'
   const offers = useMemo(() => relicOffers(trek), [trek])
@@ -256,24 +382,12 @@ function Choice({
     <main className="bdb-trek bdb-choice" data-chapter={stage.chapter + 1}>
       <div className="bdb-scenery" />
       <TrekTop trek={trek} leave={leave} />
-      <button
-        type="button"
-        className="bdb-choice__foe"
-        aria-haspopup="dialog"
-        onClick={() => setSheet('foe')}
-      >
-        <span className="bdb-choice__art" aria-hidden="true">
-          <i className="bdb-sun" />
-          <FoePortrait art={foe.art} />
-        </span>
-        <span className="bdb-choice__name">
-          <small>
-            <b>{trek.won + 1}</b>戦目の敵
-          </small>
-          {stage.name}
-          {stage.battle.forms.length === 1 && <Natures form={foe} />}
-        </span>
-      </button>
+      <FoeAhead
+        foe={stage.battle}
+        row={trek.won}
+        reward={rewardAhead(trek)}
+        open={() => setSheet('foe')}
+      />
       <h1>
         {title}
         {founding && (
@@ -325,13 +439,16 @@ function Choice({
               </li>
             ))}
       </ul>
-      {!founding && (
-        <div className="bdb-commands">
+      <div className="bdb-commands">
+        <button type="button" className="bdb-tool" onClick={() => setSheet('map')}>
+          <Icon name="map" /> 地図
+        </button>
+        {!founding && (
           <button type="button" className="bdb-tool" onClick={() => setSheet('party')}>
             <Icon name="party" /> 今の仲間
           </button>
-        </div>
-      )}
+        )}
+      </div>
       <button type="button" className="bdb-button bdb-go" disabled={!full} onClick={settleOn}>
         {decide}
       </button>
@@ -340,6 +457,28 @@ function Choice({
       )}
       {sheet === 'party' && (
         <Company trek={trek} inspect={setDetail} close={() => setSheet(undefined)} />
+      )}
+      {sheet === 'map' && (
+        <Sheet
+          title="地図"
+          back="戻る"
+          close={() => setSheet(undefined)}
+          className="bdb-draft bdb-atlas"
+        >
+          <TrekMap
+            trek={trek}
+            picked={{ row: trek.won, lane: trek.path[trek.won] }}
+            pick={setPlace}
+          />
+        </Sheet>
+      )}
+      {place && (
+        <FoeInfo
+          stage={{ battle: foeAt(trek, place.row, place.lane) }}
+          initial={0}
+          back="戻る"
+          close={() => setPlace(undefined)}
+        />
       )}
       {detail && (
         <Window title="技の詳細" close={() => setDetail(undefined)}>
@@ -405,7 +544,7 @@ function RelicMark({ relic }: { relic: Relic }) {
   const [status] = effectsOf(relic)
   return (
     <span className="bdb-bust bdb-relic" aria-hidden="true">
-      {status ? <StatusIcon id={status.id} /> : <Icon name={relic.lights ? 'light' : 'heart'} />}
+      {status ? <StatusIcon id={status.id} /> : <Icon name={relic.rest ? 'light' : 'heart'} />}
     </span>
   )
 }
@@ -413,7 +552,7 @@ function RelicMark({ relic }: { relic: Relic }) {
 function RelicText({ relic }: { relic: Relic }) {
   const parts: ReactNode[] = effectsOf(relic).map(({ id, n }) => startText(id, n))
   if (relic.hp) parts.push(`味方の最大HPが${relic.hp}増える`)
-  if (relic.lights) parts.push(`灯が${relic.lights}つ増える`)
+  if (relic.rest) parts.push(`1戦勝つごとに、味方のHPが${relic.rest}回復する`)
   return (
     <span>
       <b>{relic.name}</b>

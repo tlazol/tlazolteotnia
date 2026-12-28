@@ -12,13 +12,18 @@ import {
   BATTLES,
   borrowedFoe,
   FOUNDERS,
+  headFor,
   LINE,
+  maxHp,
   muster,
   newTrek,
+  openLanes,
   packs,
+  REST,
   recruit,
   recruits,
   relicOffers,
+  rewardAhead,
   settle,
   type Trek,
   takeRelic,
@@ -39,8 +44,10 @@ const players = [
   { name: 'じっくり', looks: 60, drafts: 12 }
 ]
 type Player = (typeof players)[number]
+/** What an ally is worth to them, as a share of the most HP. */
+const ALLY = 0.35
 /** How often the middle player should win with this much HP left, from the first battle to the last. */
-const SPARED = 0.5
+const SPARED = 5 / 6
 const firstTry = (battle: number) => 0.7 - (0.38 * battle) / (BATTLES - 1)
 
 /** The mode has no limit, but whoever takes this many rounds has lost. */
@@ -80,6 +87,25 @@ function fight(battle: Battle, look: () => Skill[][]) {
 const orders = (party: string[], looks: number, random: () => number) =>
   Array.from({ length: looks }, () => skills(shuffled(party, Math.min(LINE, party.length), random)))
 
+/** Whoever can be beaten with the most to show for it. Nobody is here to try the first two on. */
+function choose(trek: Trek, { drafts }: Player, random: () => number) {
+  const lanes = openLanes(trek)
+  if (!drafts || !trek.party.length || lanes.length < 2)
+    return headFor(trek, lanes[Math.floor(random() * lanes.length)])
+  const values = lanes.map((lane) => {
+    const there = headFor(trek, lane)
+    const { won, hp, progress } = plan(
+      battleAhead(there),
+      orders(trek.party, drafts, random)
+    ).result
+    if (!won) return progress - 1
+    const left = hp / maxHp(trek)
+    const reward = rewardAhead(there)
+    return reward === 'rest' ? Math.min(1, left + REST) : left + (reward ? ALLY : 0)
+  })
+  return headFor(trek, lanes[values.indexOf(Math.max(...values))])
+}
+
 /** The five who do best against the first enemy, with as much thought as for each one who joins. */
 function found(trek: Trek, { drafts }: Player, random: () => number) {
   const pool = aspirants(trek)
@@ -106,7 +132,8 @@ function prepare(start: Trek, player: Player, random: () => number) {
   let trek = start
   for (;;) {
     const step = trekStep(trek)
-    if (step === 'muster') trek = found(trek, player, random)
+    if (step === 'route') trek = choose(trek, player, random)
+    else if (step === 'muster') trek = found(trek, player, random)
     else if (step === 'recruit') trek = draft(trek, player, random)
     else if (step === 'relic') trek = takeRelic(trek, relicOffers(trek)[Math.floor(random() * 3)])
     else return trek
@@ -115,18 +142,21 @@ function prepare(start: Trek, player: Player, random: () => number) {
 
 function play(seed: number, player: Player) {
   const random = randomFrom(seed ^ 0x5bd1e995)
-  const losses = Array<number>(BATTLES).fill(0)
   const rounds: number[] = []
+  /** The share of the HP left when each battle began. */
+  const fit: number[] = []
+  let rests = 0
   let trek = newTrek(seed)
   for (;;) {
     trek = prepare(trek, player, random)
-    if (trekStep(trek) !== 'fight') return { won: trek.won, losses, rounds }
-    const battle = battleAhead(trek)
-    const fought = fight(battle, () => orders(trek.party, player.looks, random))
-    const { result } = fought
-    if (result.won) rounds[trek.won] = fought.rounds
-    else losses[trek.won]++
-    trek = settle(trek, result)
+    if (trekStep(trek) !== 'fight') return { won: trek.won, rounds, fit, rests }
+    fit.push(1 - trek.hurt / maxHp(trek))
+    const fought = fight(battleAhead(trek), () => orders(trek.party, player.looks, random))
+    if (fought.result.won) {
+      rounds.push(fought.rounds)
+      if (rewardAhead(trek) === 'rest') rests++
+    }
+    trek = settle(trek, fought.result)
   }
 }
 
@@ -192,22 +222,31 @@ async function report() {
   for (const [i, { name }] of players.entries()) {
     const runs: ReturnType<typeof play>[] = parts.flatMap((part: any) => part[i])
     const cleared = runs.filter(({ won }) => won === BATTLES).length / runs.length
-    const reached = Array.from({ length: BATTLES }, (_, battle) => {
-      const here = runs.filter(({ won, losses }) => won > battle || losses[battle])
-      const lost = here.reduce((sum, { losses }) => sum + losses[battle], 0)
-      return `${battle + 1}戦目${((100 * here.length) / runs.length).toFixed(0)}%（平均${(lost / Math.max(1, here.length)).toFixed(1)}敗）`
-    })
-    console.log(`${name}  達成${(100 * cleared).toFixed(0)}%  到達　${reached.join(' ')}`)
-    const lengths = Array.from({ length: BATTLES }, (_, battle) => {
+    const per = (tell: (battle: number) => string) =>
+      Array.from({ length: BATTLES }, (_, battle) => `${battle + 1}戦目${tell(battle)}`).join(' ')
+    const mean = (values: number[]) =>
+      values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length)
+    const fell = per((battle) =>
+      ((100 * runs.filter(({ won }) => won === battle).length) / runs.length).toFixed(0)
+    )
+    const fit = per((battle) =>
+      (100 * mean(runs.flatMap(({ fit }) => fit[battle] ?? []))).toFixed(0)
+    )
+    const rests = mean(runs.filter(({ won }) => won === BATTLES).map(({ rests }) => rests))
+    console.log(
+      `${name}  達成${(100 * cleared).toFixed(0)}%（回復${rests.toFixed(1)}回）  負けた割合%　${fell}`
+    )
+    console.log(`  開戦時に残っているHPの平均%　${fit}`)
+    const lengths = per((battle) => {
       const here = runs.flatMap(({ rounds }) => rounds[battle] ?? [])
       const share = (from: number, to = from) =>
         (
           (100 * here.filter((n) => from <= n && n <= to).length) /
           Math.max(1, here.length)
         ).toFixed(0)
-      return `${battle + 1}戦目${[share(1), share(2), share(3), share(4, 7), share(8, HORIZON)].join('/')}`
+      return [share(1), share(2), share(3), share(4, 7), share(8, HORIZON)].join('/')
     })
-    console.log(`  勝つまでの周（1/2/3/4〜7/8周以上の%）　${lengths.join(' ')}`)
+    console.log(`  勝つまでの周（1/2/3/4〜7/8周以上の%）　${lengths}`)
   }
 }
 
