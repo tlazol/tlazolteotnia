@@ -157,14 +157,18 @@ describe('buff-de-buff playback', () => {
   it('stops between two rounds and goes on from there, without an ending', async () => {
     const orders = [['swordsman'], ['priest', 'swordsman']].map((line) => line.map(getUnit))
     const forms = [first, { ...second, hp: 60, start: undefined }]
-    const fight = { ...battle, rounds: 3, forms }
+    const fight = { ...battle, rounds: Infinity, forms }
+    const opening = simulate(fight, orders[0], true)
     const result = simulate(fight, orders[1], true, [orders[0]])
-    expect(result.turns).toBe(5)
+    expect([opening, result].map(({ end, turns }) => [end, turns])).toEqual([
+      ['paused', 1],
+      ['paused', 3]
+    ])
 
     const view = screen()
     const end = pause()
     view.done.mockImplementation(end.resume)
-    playBattle(fight, result, { ...view, until: 1 })
+    playBattle(fight, opening, view)
     await end.pending
     expect(view.display.mock.calls.at(-1)?.[0]).toMatchObject({ turn: 1, hud: result.log[0].after })
     expect(view.scene.finish).not.toHaveBeenCalled()
@@ -174,7 +178,7 @@ describe('buff-de-buff playback', () => {
     const next = screen()
     const stop = pause()
     next.done.mockImplementation(stop.resume)
-    playBattle(fight, result, { ...next, held: 1, until: 3 })
+    playBattle(fight, result, { ...next, held: 1 })
     await stop.pending
     expect(next.scene.setFoe.mock.calls[0]).toEqual(['bat'])
     expect(next.scene.begin).toHaveBeenCalledWith(fight, 1)
@@ -187,14 +191,14 @@ describe('buff-de-buff playback', () => {
     }
   })
 
-  it('skips to the pause, not to the end of the battle', async () => {
+  it('skips to the pause without an ending', async () => {
     const foe = { ...second, hp: 200, start: undefined }
-    const fight = { ...battle, forms: [foe] }
+    const fight = { ...battle, rounds: Infinity, forms: [foe] }
     const line = ['swordsman', 'warrior'].map(getUnit)
     const result = simulate(fight, line, true)
     const view = screen()
     view.scene.show.mockImplementation(() => new Promise(() => {}))
-    const run = playBattle(fight, result, { ...view, until: 2 })
+    const run = playBattle(fight, result, view)
     await run.skip()
     expect(view.display).toHaveBeenLastCalledWith({
       turn: 2,

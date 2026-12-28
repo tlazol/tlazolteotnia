@@ -347,6 +347,7 @@
 .bdb-rounds b { font: 1.9rem/1 var(--number); margin-right: 1px }
 .bdb-rounds > span { padding: 0 1rem }
 .bdb-rounds > span b { font-size: 2.4rem }
+.bdb-rounds small { margin-left: 0.8rem; font-size: 1.2rem }
 .bdb-rounds button[aria-pressed="true"] { color: var(--ink); text-shadow: none }
 .bdb-rounds button[aria-pressed="true"]::before {
   content: "";
@@ -449,6 +450,14 @@
 .bdb-card.is-foe { --role: var(--fire) }
 .bdb-card.is-foe .bdb-card__face { background: linear-gradient(#c32614, #6b0f08) }
 .bdb-card.is-foe:not(:disabled) { cursor: pointer }
+/* How often it strikes. The portrait behind it is too busy to read a number on. */
+.bdb-card.is-foe .bdb-card__number {
+  top: 0;
+  left: 0;
+  padding: 0.2rem 0.8rem 0.2rem calc(var(--cut) + 2px);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+  background: var(--ink);
+}
 .bdb-card[data-blocked] .bdb-foe { filter: grayscale(1); opacity: 0.6 }
 .bdb-card[data-blocked] .bdb-card__name { text-decoration: line-through }
 
@@ -463,6 +472,7 @@
   color: var(--ink);
   text-shadow: 0 0 0.3rem var(--bone), 0 0 0.3rem var(--bone);
 }
+.bdb-line .is-foe:is([aria-expanded="true"], [data-state="acting"]) .bdb-card__number { background: var(--bone) }
 .bdb-line .bdb-card:is([aria-expanded="true"], [data-state="acting"]) { translate: 0 -0.9rem }
 .bdb-line .bdb-card[data-state="dragging"] { cursor: grabbing; opacity: 0.25 }
 .bdb-line .bdb-card[data-spent] > * { filter: grayscale(0.85) brightness(0.5) }
@@ -742,6 +752,8 @@
   [data-phase="play"] .is-party .bdb-chips { left: 0; bottom: auto; top: calc(100% + 0.4rem); max-width: 60cqw }
   .is-party .bdb-chip { --badge: 2.1rem }
   [data-phase="play"]:has(.bdb-rounds) .is-party .bdb-chips { left: 12.8rem }
+  /* The cards of the enemy say it too. */
+  [data-phase="play"] .bdb-rounds small { display: none }
 }
 
 /* A dragged ally hangs above the finger. */

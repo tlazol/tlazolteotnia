@@ -27,7 +27,8 @@ type LineupProps = {
   command: string
   held: boolean
   ready: boolean
-  /** The battle waits after every round for the order of the next, so there is only one to show. */
+  /** The battle waits after every round for the order of the next, so there is only one to show.
+   * In each of them the attacks of the enemy land once more. */
   pausing: boolean
 }
 
@@ -155,7 +156,8 @@ const LineupTools = memo(function LineupTools({
         {pausing && (
           <p className="bdb-rounds">
             <span>
-              <b>{round + 1}</b>/{rounds}周目
+              <b>{round + 1}</b>周目
+              {round > 0 && <small>敵の攻撃＋{round}発</small>}
             </span>
           </p>
         )}

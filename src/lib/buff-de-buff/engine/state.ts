@@ -1,7 +1,7 @@
 import { statusIndex as I, type StatusId, statusIds } from '../statuses.ts'
 import { type Battle, FOE, type Op, opposite, type ResolvedHit, type Team, US } from './model.ts'
 import { TurnRecord } from './record.ts'
-import { EnemySchedule, tollAfter } from './schedule.ts'
+import { EnemySchedule, grown, tollAfter } from './schedule.ts'
 import { isDebuff, StatusSet } from './status-set.ts'
 
 /** One simulation owns all mutable data. The solver skips snapshots and event allocation. */
@@ -32,9 +32,16 @@ export class BattleState {
     return this.defeated === FOE
   }
 
-  /** Turns still to come if every later round goes in the order of this one. */
+  /** Turns still to come if every later round goes in the order of this one. Where the rounds
+   * grow harder, no one knows how many will follow, so only this one counts. */
   get left() {
-    return (this.battle.rounds - this.round) * this.line + this.line - this.slot - 1
+    const { rounds, toll } = this.battle
+    const later = toll ? 0 : rounds - this.round
+    return later * this.line + this.line - this.slot - 1
+  }
+
+  get lastTurn() {
+    return this.round === this.battle.rounds && this.slot + 1 === this.line
   }
 
   constructor(battle: Battle, mode: BattleState['mode']) {
@@ -73,7 +80,8 @@ export class BattleState {
 
   scheduledMove() {
     const toll = this.slot + 1 === this.line ? tollAfter(this.battle, this.round) : undefined
-    return toll ?? this.schedule.advance(this.status[FOE].get(I.stop) > 0)
+    const move = toll ?? this.schedule.advance(this.status[FOE].get(I.stop) > 0)
+    return move && grown(this.battle, move, this.round)
   }
 
   maxHp(team: Team) {

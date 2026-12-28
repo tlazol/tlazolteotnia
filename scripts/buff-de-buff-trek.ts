@@ -40,6 +40,16 @@ type Player = (typeof players)[number]
 const SPARED = 0.5
 const firstTry = (battle: number) => 0.7 - (0.38 * battle) / (BATTLES - 1)
 
+/** The mode has no limit, but whoever takes this many rounds has lost. */
+const HORIZON = 30
+/** How many a battle should take at most. --fit looks no further: with enough time to dodge and
+ * heal, some parties outlast any HP. */
+const PACE = 3
+const battleAhead = (trek: Trek, rounds = HORIZON): Battle => ({
+  ...trekStage(trek).battle,
+  rounds
+})
+
 /** A win with the most HP left, or else the most harm done. */
 const worth = ({ won, hp, progress }: Result) => (won ? 1 + hp : progress)
 
@@ -71,7 +81,7 @@ const orders = (party: string[], looks: number, random: () => number) =>
 function draft(trek: Trek, { drafts }: Player, random: () => number) {
   const offers = recruits(trek)
   if (!drafts) return recruit(trek, offers[Math.floor(random() * offers.length)])
-  const { battle } = trekStage(trek)
+  const battle = battleAhead(trek)
   const values = offers.map((id) =>
     worth(plan(battle, orders([...trek.party, id], drafts, random)).result)
   )
@@ -96,7 +106,7 @@ function play(seed: number, player: Player) {
   for (;;) {
     trek = prepare(trek, player, random)
     if (trekStep(trek) !== 'fight') return { won: trek.won, losses, rounds }
-    const { battle } = trekStage(trek)
+    const battle = battleAhead(trek)
     const fought = fight(battle, () => orders(trek.party, player.looks, random))
     const { result } = fought
     if (result.won) rounds[trek.won] = fought.rounds
@@ -113,8 +123,8 @@ function limits(seed: number, player: Player) {
   let trek = newTrek(seed)
   for (let at = 0; at < BATTLES; at++) {
     trek = prepare(trek, player, random)
-    const { battle, pool } = trekStage(trek)
-    const looks = Array.from({ length: battle.rounds }, () => orders(pool, player.looks, random))
+    const battle = battleAhead(trek, PACE)
+    const looks = Array.from({ length: PACE }, () => orders(trek.party, player.looks, random))
     for (const { from, to, foes } of packs) {
       if (at !== from && at !== to) continue
       for (const id of Object.keys(foes)) {
@@ -175,11 +185,14 @@ async function report() {
     console.log(`${name}  達成${(100 * cleared).toFixed(0)}%  到達　${reached.join(' ')}`)
     const lengths = Array.from({ length: BATTLES }, (_, battle) => {
       const here = runs.flatMap(({ rounds }) => rounds[battle] ?? [])
-      const share = (count: number) =>
-        ((100 * here.filter((n) => n === count).length) / Math.max(1, here.length)).toFixed(0)
-      return `${battle + 1}戦目${[1, 2, 3].map(share).join('/')}`
+      const share = (from: number, to = from) =>
+        (
+          (100 * here.filter((n) => from <= n && n <= to).length) /
+          Math.max(1, here.length)
+        ).toFixed(0)
+      return `${battle + 1}戦目${[share(1), share(2), share(3), share(4, 7), share(8, HORIZON)].join('/')}`
     })
-    console.log(`  勝つまでの周（1/2/3周の%）　${lengths.join(' ')}`)
+    console.log(`  勝つまでの周（1/2/3/4〜7/8周以上の%）　${lengths.join(' ')}`)
   }
 }
 

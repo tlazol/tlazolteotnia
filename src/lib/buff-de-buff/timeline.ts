@@ -3,6 +3,7 @@ import {
   FOE,
   previewEffects,
   type Result,
+  roundsPlayed,
   type StatusAmounts,
   type Team,
   type TurnLog,
@@ -16,7 +17,7 @@ import { getUnit, type Unit } from './units.ts'
 
 type Planned = {
   /** Not carried out: every action before a fight, then only those after its end. In a pause
-   * between two rounds, every action still to come. */
+   * between two rounds, every action of the next one. */
   planned: boolean
 }
 export type AllyCard = Planned & {
@@ -82,7 +83,8 @@ export function battleTimeline(
   const result = restarted ? undefined : fought
   const units = order.map(getUnit)
   const earlier = past.map((line) => line.map(getUnit))
-  const lines = Array.from({ length: battle.rounds }, (_, round) => earlier[round] ?? units)
+  const count = roundsPlayed(battle, past)
+  const lines = Array.from({ length: count }, (_, round) => earlier[round] ?? units)
   /** Who acts in each turn of the battle. */
   const actors = lines.flat()
   let end = 0
@@ -123,8 +125,7 @@ export function battleTimeline(
       turn,
       at,
       move,
-      // In a pause between two rounds there is still time before the final strike.
-      planned: !acted.has(at) || (at === 'final' && !result),
+      planned: !acted.has(at),
       effects: card,
       helpers: helpers(FOE, card),
       partyEffects: at === 'final' ? undefined : log[turn - 1]?.effects[FOE]?.used[US]

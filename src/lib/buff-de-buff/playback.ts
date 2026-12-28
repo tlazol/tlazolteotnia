@@ -44,8 +44,6 @@ type Playback = {
   display: (frame: Frame) => void
   /** The log also holds the rounds before a pause. Only what follows these turns is played. */
   held?: number
-  /** Stop here for the next order, with the battle still undecided. */
-  until?: number
   /** `before` is what the screen shows until this event lands. */
   cue: (event: BattleEvent, chain: number, before: Frame) => void
   record: () => void
@@ -57,9 +55,8 @@ type Playback = {
  * Disposing the screen cancels all callbacks, including contacts still in flight. */
 export function playBattle(battle: Battle, result: Result, playback: Playback) {
   const { scene, speed, held = 0, display, cue, record, cheer, done } = playback
-  const { log, won } = result
-  const turns = playback.until ?? result.turns
-  const pausing = turns < result.turns
+  const { log, won, turns } = result
+  const pausing = result.end === 'paused'
   const last = log[turns - 1]
   if (!last) throw new Error('Playback requires a non-empty battle log')
   const { after: finalHud, events: finalEvents } = last
@@ -133,7 +130,7 @@ export function playBattle(battle: Battle, result: Result, playback: Playback) {
       let frame: Frame = { hud, turn: i + 1, actor: 'ally' }
       display(frame)
       if (slot === 0 && i) scene?.newRound()
-      scene?.startTurn(won && i === result.turns - 1)
+      scene?.startTurn(won && i === turns - 1)
 
       let chain = 0
       for (const [j, event] of events.entries()) {

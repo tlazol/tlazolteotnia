@@ -168,6 +168,7 @@ const ActionButton = memo(function ActionButton({
       >
         <CardContents card={effects} helpers={helpers} trace={trace} ops={move.act.ops}>
           <FoeFace art={move.form.art} />
+          {move.shots && <span className="bdb-card__number">×{move.shots}</span>}
           <span
             className="bdb-card__name"
             data-long={move.act.name.length > 4 ? move.act.name.length : undefined}
