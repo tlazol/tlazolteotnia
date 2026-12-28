@@ -4,11 +4,14 @@ import { US } from '#/lib/buff-de-buff/engine'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import { amountText, type StatusId, statuses } from '#/lib/buff-de-buff/statuses'
 import {
+  ASPIRANTS,
+  aspirants,
   BATTLES,
   FOUNDERS,
   hold,
   LINE,
   maxHp,
+  muster,
   newTrek,
   type Relic,
   readTrek,
@@ -71,9 +74,9 @@ export function TrekScreen({
         leave={leave}
       />
     )
-  if (step === 'recruit' || step === 'relic')
-    return <Choice key={key} trek={trek} step={step} advance={advance} leave={leave} />
-  return <Ending trek={trek} depart={depart} leave={leave} />
+  if (step === 'cleared' || step === 'lost')
+    return <Ending trek={trek} depart={depart} leave={leave} />
+  return <Choice key={key} trek={trek} step={step} advance={advance} leave={leave} />
 }
 
 function TrekFight({
@@ -146,12 +149,12 @@ function Gate({
         </h1>
         <ul>
           <li>
-            <b>{BATTLES}</b>戦を続けて勝ち抜く。始まりの{FOUNDERS}
-            人も、敵も、仲間の候補も毎回変わる。
+            <b>{BATTLES}</b>戦を続けて勝ち抜く。敵も、仲間の候補も毎回変わる。
           </li>
           <li>
-            1戦終えるごとに、5人の中から仲間を1人選ぶ。戦えるのは{LINE}
-            人までで、残りは控えに回る。3戦勝つごとに形見も1つ選ぶ。
+            {ASPIRANTS}人から{FOUNDERS}
+            人を選んで出発し、1戦終えるごとに、5人から1人を加える。戦えるのは
+            {LINE}人までで、残りは控えに回る。3戦勝つごとに形見も1つ選ぶ。
           </li>
           <li>
             全員が動いても敵が残っていれば「重い一撃」を受け、編成と行動順を変えて次の周へ進む。周に限りはないが、進むたびに敵の攻撃が1発ずつ増える。
@@ -202,7 +205,13 @@ function TrekTop({ trek, leave }: { trek?: Trek; leave: () => void }) {
   )
 }
 
-/** One of a few, always with the next enemy in sight: that is what the choice is for. */
+const choices = {
+  muster: { title: '最初の仲間を選ぶ', many: FOUNDERS, decide: '決定' },
+  recruit: { title: '仲間に加える1人を選ぶ', many: 1, decide: '加える' },
+  relic: { title: '持っていく形見を選ぶ', many: 1, decide: '持つ' }
+}
+
+/** A few to choose from, always with the next enemy in sight: that is what the choice is for. */
 function Choice({
   trek,
   step,
@@ -210,23 +219,36 @@ function Choice({
   leave
 }: {
   trek: Trek
-  step: 'recruit' | 'relic'
+  step: keyof typeof choices
   advance: (next: Trek) => void
   leave: () => void
 }) {
   const stage = useMemo(() => trekStage(trek), [trek])
-  const [picked, setPicked] = useState<string>()
+  const [picked, setPicked] = useState<string[]>([])
   const [detail, setDetail] = useState<Unit>()
   const [sheet, setSheet] = useState<'foe' | 'party'>()
   const foe = stage.battle.forms[0]
-  const joining = step === 'recruit'
+  const { title, many, decide } = choices[step]
+  const founding = step === 'muster'
   const offers = useMemo(() => relicOffers(trek), [trek])
-  const strangers = useMemo(() => recruits(trek).map(getUnit), [trek])
+  const strangers = useMemo(
+    () => (founding ? aspirants(trek) : recruits(trek)).map(getUnit),
+    [founding, trek]
+  )
+  const full = picked.length === many
 
-  function decide() {
-    if (!picked) return
-    const relic = offers.find(({ id }) => id === picked)
-    if (joining) advance(recruit(trek, picked))
+  function pick(id: string) {
+    if (!founding) setPicked([id])
+    else if (picked.includes(id)) setPicked(picked.filter((item) => item !== id))
+    else if (!full) setPicked([...picked, id])
+  }
+
+  function settleOn() {
+    const [first] = picked
+    const relic = offers.find(({ id }) => id === first)
+    if (!full) return
+    if (founding) advance(muster(trek, picked))
+    else if (step === 'recruit') advance(recruit(trek, first))
     else if (relic) advance(takeRelic(trek, relic))
   }
 
@@ -252,20 +274,32 @@ function Choice({
           {stage.battle.forms.length === 1 && <Natures form={foe} />}
         </span>
       </button>
-      <h1>{joining ? '仲間に加える1人を選ぶ' : '持っていく形見を選ぶ'}</h1>
-      <Faces trek={trek} label="今の仲間" />
-      <ul className="bdb-draft__list">
-        {joining
+      <h1>
+        {title}
+        {founding && (
+          <small role="status">
+            <b>{picked.length}</b>/{many}人
+          </small>
+        )}
+      </h1>
+      {founding ? (
+        <Faces party={picked} label="選んだ仲間" />
+      ) : (
+        <Faces party={trek.party} label="今の仲間" />
+      )}
+      <ul className="bdb-draft__list" data-pairs={founding || undefined}>
+        {step !== 'relic'
           ? strangers.map((unit) => (
               <li
                 key={unit.id}
-                data-in={unit.id === picked || undefined}
+                data-in={picked.includes(unit.id) || undefined}
                 style={{ '--role': roles[unit.role].color } as React.CSSProperties}
               >
                 <Candidate
                   unit={unit}
-                  pressed={unit.id === picked}
-                  inspect={({ id }) => setPicked(id)}
+                  pressed={picked.includes(unit.id)}
+                  disabled={founding && full && !picked.includes(unit.id)}
+                  inspect={({ id }) => pick(id)}
                 />
                 <button
                   type="button"
@@ -278,12 +312,12 @@ function Choice({
               </li>
             ))
           : offers.map((relic) => (
-              <li key={relic.id} data-in={relic.id === picked || undefined}>
+              <li key={relic.id} data-in={picked.includes(relic.id) || undefined}>
                 <button
                   type="button"
                   className="bdb-draft__unit"
-                  aria-pressed={relic.id === picked}
-                  onClick={() => setPicked(relic.id)}
+                  aria-pressed={picked.includes(relic.id)}
+                  onClick={() => pick(relic.id)}
                 >
                   <RelicMark relic={relic} />
                   <RelicText relic={relic} />
@@ -291,13 +325,15 @@ function Choice({
               </li>
             ))}
       </ul>
-      <div className="bdb-commands">
-        <button type="button" className="bdb-tool" onClick={() => setSheet('party')}>
-          <Icon name="party" /> 今の仲間
-        </button>
-      </div>
-      <button type="button" className="bdb-button bdb-go" disabled={!picked} onClick={decide}>
-        {joining ? '加える' : '持つ'}
+      {!founding && (
+        <div className="bdb-commands">
+          <button type="button" className="bdb-tool" onClick={() => setSheet('party')}>
+            <Icon name="party" /> 今の仲間
+          </button>
+        </div>
+      )}
+      <button type="button" className="bdb-button bdb-go" disabled={!full} onClick={settleOn}>
+        {decide}
       </button>
       {sheet === 'foe' && (
         <FoeInfo stage={stage} initial={0} back="戻る" close={() => setSheet(undefined)} />
@@ -314,14 +350,14 @@ function Choice({
   )
 }
 
-function Faces({ trek, label }: { trek: Trek; label: string }) {
+function Faces({ party, label }: { party: string[]; label: string }) {
   return (
     <ul
       className="bdb-trek__party"
       aria-label={label}
-      style={{ '--many': trek.party.length } as React.CSSProperties}
+      style={{ '--many': party.length } as React.CSSProperties}
     >
-      {trek.party.map((id) => (
+      {party.map((id) => (
         <li key={id}>
           <Sprite id={id} />
           <span className="sr-only">{getUnit(id).name}</span>
@@ -400,7 +436,7 @@ function Ending({ trek, depart, leave }: { trek: Trek; depart: () => void; leave
         <p>
           <b>{trek.won}</b>/{BATTLES}戦を突破
         </p>
-        <Faces trek={trek} label="ともに旅した仲間" />
+        <Faces party={trek.party} label="ともに旅した仲間" />
         {trek.relics.length > 0 && (
           <p>{`形見：${relicsOf(trek)
             .map(({ name }) => name)

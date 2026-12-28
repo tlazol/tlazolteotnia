@@ -8,9 +8,12 @@ import {
   simulate
 } from '../src/lib/buff-de-buff/engine.ts'
 import {
+  aspirants,
   BATTLES,
   borrowedFoe,
+  FOUNDERS,
   LINE,
+  muster,
   newTrek,
   packs,
   recruit,
@@ -77,6 +80,17 @@ function fight(battle: Battle, look: () => Skill[][]) {
 const orders = (party: string[], looks: number, random: () => number) =>
   Array.from({ length: looks }, () => skills(shuffled(party, Math.min(LINE, party.length), random)))
 
+/** The five who do best against the first enemy, with as much thought as for each one who joins. */
+function found(trek: Trek, { drafts }: Player, random: () => number) {
+  const pool = aspirants(trek)
+  const parties = Array.from({ length: Math.max(1, 5 * drafts) }, () =>
+    shuffled(pool, FOUNDERS, random)
+  )
+  const battle = battleAhead(trek)
+  const values = parties.map((party) => worth(simulate(battle, skills(party))))
+  return muster(trek, parties[values.indexOf(Math.max(...values))])
+}
+
 /** Picks whoever does best against the enemy ahead. */
 function draft(trek: Trek, { drafts }: Player, random: () => number) {
   const offers = recruits(trek)
@@ -92,7 +106,8 @@ function prepare(start: Trek, player: Player, random: () => number) {
   let trek = start
   for (;;) {
     const step = trekStep(trek)
-    if (step === 'recruit') trek = draft(trek, player, random)
+    if (step === 'muster') trek = found(trek, player, random)
+    else if (step === 'recruit') trek = draft(trek, player, random)
     else if (step === 'relic') trek = takeRelic(trek, relicOffers(trek)[Math.floor(random() * 3)])
     else return trek
   }

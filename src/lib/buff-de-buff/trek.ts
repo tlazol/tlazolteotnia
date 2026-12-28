@@ -11,12 +11,12 @@ import { randomFrom, shuffled } from './random.ts'
 import { type Stage, stages } from './stages.ts'
 import { getUnit, hit, type Role, roles, units } from './units.ts'
 
-// 出撃: ten battles in a row. Five set out, one more joins after each battle, and no more than eight
-// act at a time. Wounds stay from one battle to the next. An enemy still standing once everyone has
-// acted strikes hard. Then the battle waits for the order of the next round, so that a plan can
-// follow what has become of the last one. There is no last round, but in each of them the attacks
-// of the enemy land once more than in the one before. A loss costs a light. The party recovers, and
-// one more ally joins before the same enemy is fought again.
+// 出撃: ten battles in a row. Five of twelve set out, one more joins after each battle, and no more
+// than eight act at a time. Wounds stay from one battle to the next. An enemy still standing once
+// everyone has acted strikes hard. Then the battle waits for the order of the next round, so that a
+// plan can follow what has become of the last one. There is no last round, but in each of them the
+// attacks of the enemy land once more than in the one before. A loss costs a light. The party
+// recovers, and one more ally joins before the same enemy is fought again.
 // Skills never grow. Whatever a player learned about someone on the stages stays true here, so
 // the party grows as a whole instead: in number, in HP and through what it carries from the start.
 
@@ -28,6 +28,9 @@ const RELIC_EVERY = 3
 /** The strike that ends a round. It lands once more each time, as every attack does. */
 const TOLL = 20
 export const FOUNDERS = 5
+const PER_ROLE = 2
+/** How many ask to set out. */
+export const ASPIRANTS = PER_ROLE * Object.keys(roles).length
 
 /** Something the party carries from then on. */
 export type Relic = {
@@ -165,16 +168,16 @@ export type Trek = {
 }
 
 export function newTrek(seed: number): Trek {
-  const party = founders(seed)
-  return { seed, won: 0, lights: LIGHTS, party, hurt: 0, order: party, past: [], relics: [] }
+  return { seed, won: 0, lights: LIGHTS, party: [], hurt: 0, order: [], past: [], relics: [] }
 }
 
-export type TrekStep = 'recruit' | 'relic' | 'fight' | 'cleared' | 'lost'
+export type TrekStep = 'muster' | 'recruit' | 'relic' | 'fight' | 'cleared' | 'lost'
 
 export function trekStep(trek: Trek): TrekStep {
   const { won, lights, party, relics } = trek
   if (lights < 0) return 'lost'
   if (won >= BATTLES) return 'cleared'
+  if (!party.length) return 'muster'
   if (relics.length < Math.floor(won / RELIC_EVERY)) return 'relic'
   if (party.length < due(trek)) return 'recruit'
   return 'fight'
@@ -191,18 +194,18 @@ function due({ won, lights, relics }: Trek) {
 const draw = (seed: number, kind: number, count: number) =>
   randomFrom(seed ^ Math.imul(kind * 100 + count + 1, 0x9e3779b1))
 
-/** Someone who strikes, someone who strengthens and someone who hinders, then others with roles of
- * their own. Five of a kind could end a run before anything was chosen. */
-function founders(seed: number) {
+/** Two of each role, so that any plan can be made up from them. Whoever wields a weapon strikes, so
+ * there is always someone who can. */
+export function aspirants({ seed }: Trek) {
   const random = draw(seed, 0, 0)
-  const core: Role[] = [...shuffled<Role>(['blade', 'spell'], 1, random), 'boost', 'trick']
-  const others = (Object.keys(roles) as Role[]).filter((role) => !core.includes(role))
-  const parts = [...core, ...shuffled(others, FOUNDERS - core.length, random)]
-  return parts.map((part, i) => {
-    const fit = units.filter(({ role, ops }) => role === part && (i > 0 || attacks(ops)))
-    return shuffled(fit, 1, random)[0].id
+  return (Object.keys(roles) as Role[]).flatMap((role) => {
+    const fit = units.filter((unit) => unit.role === role)
+    return shuffled(fit, PER_ROLE, random).map(({ id }) => id)
   })
 }
+
+/** They act in the order they were chosen until told otherwise. */
+export const muster = (trek: Trek, ids: string[]): Trek => ({ ...trek, party: ids, order: ids })
 
 /** Five strangers with five different roles, so that there is always more than one way to grow. */
 export function recruits(trek: Trek) {
@@ -353,9 +356,10 @@ export function readTrek(): Trek | undefined {
     const { hurt = 0 } = stored
     const trek = { seed, won, lights, party, hurt, order: line, past: [], relics: carried }
     if (!Number.isSafeInteger(hurt) || hurt < 0 || hurt >= maxHp(trek)) return
-    // Runs from when three set out are up to two short. They choose more than once.
+    // Nobody has been chosen yet, or this run is from when three set out. Those are up to two short
+    // and choose more than once.
     const missing = due(trek) - party.length
-    if (missing < 0 || missing > 2) return
+    if (party.length ? missing < 0 || missing > 2 : missing !== FOUNDERS) return
     if (['cleared', 'lost'].includes(trekStep(trek))) return
     const past = Array.isArray(stored.past) ? stored.past.map(inParty) : []
     return stillFighting(trek, past) ? { ...trek, past } : trek
