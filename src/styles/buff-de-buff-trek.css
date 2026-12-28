@@ -95,6 +95,8 @@
   padding: 1.6cqh var(--gutter) 1.2cqh;
   font: clamp(1.9rem, 4cqh, 3.4rem)/1.3 var(--display);
 }
+.bdb-choice > h1 small { margin-left: 0.8em; font: 700 0.6em/1 "Noto Sans JP", sans-serif }
+.bdb-choice > h1 small b { font: 1.8em/1 var(--number); color: var(--corona); margin-right: 2px }
 /* Those already here, small, beside the question. They overlap once there are many. */
 .bdb-choice > .bdb-trek__party {
   grid-area: head;
@@ -111,6 +113,15 @@
   grid-template-columns: minmax(0, 1fr);
   padding-right: calc(4cqw + 2rem);
 }
+@media (min-aspect-ratio: 1/1) and (min-width: 1200px) {
+  /* The two of a role share a row. */
+  .bdb-choice > .bdb-draft__list[data-pairs] {
+    --tall: clamp(7.8rem, (100cqh - 24rem) / 6 - 0.8rem, 11rem);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Still legible, to weigh them against those already chosen. */
+.bdb-choice > .bdb-draft__list :disabled { opacity: 0.6 }
 .bdb-draft__list .bdb-relic { --role: #3b3643; display: grid; place-items: center }
 .bdb-relic > :is(.bdb-icon, .bdb-status-icon) { --badge: 4.4rem; width: 4.4rem; height: 4.4rem; color: #ffc06a }
 
@@ -202,6 +213,6 @@
   .bdb-choice > .bdb-draft__list > :nth-child(2) { animation-delay: 0.04s }
   .bdb-choice > .bdb-draft__list > :nth-child(3) { animation-delay: 0.08s }
   .bdb-choice > .bdb-draft__list > :nth-child(4) { animation-delay: 0.12s }
-  .bdb-choice > .bdb-draft__list > :nth-child(5) { animation-delay: 0.16s }
+  .bdb-choice > .bdb-draft__list > :nth-child(n + 5) { animation-delay: 0.16s }
   .bdb-trek__gate > * { animation: bdb-from-left 0.4s var(--swift) backwards }
 }

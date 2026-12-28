@@ -17,11 +17,14 @@ import { emptySave } from '#/lib/buff-de-buff/save'
 import { stages } from '#/lib/buff-de-buff/stages'
 import { battleTimeline, lineupCards } from '#/lib/buff-de-buff/timeline'
 import {
+  ASPIRANTS,
+  aspirants,
   BATTLES,
   borrowedFoe,
   FOUNDERS,
   hold,
   maxHp,
+  muster,
   newTrek,
   packs,
   readTrek,
@@ -41,12 +44,16 @@ import { getUnit, hit, roles } from '#/lib/buff-de-buff/units'
 const win = (trek: Trek) => settle(trek, { won: true, hp: maxHp(trek) })
 const lose = (trek: Trek) => settle(trek, { won: false, hp: 0 })
 
+/** Five without a thought. */
+const anyFive = (trek: Trek) => shuffled(aspirants(trek), FOUNDERS, randomFrom(trek.seed))
+
 /** Choose the first of every offer until the next fight. */
 function toFight(start: Trek) {
   let trek = start
   for (;;) {
     const step = trekStep(trek)
-    if (step === 'recruit') trek = recruit(trek, recruits(trek)[0])
+    if (step === 'muster') trek = muster(trek, anyFive(trek))
+    else if (step === 'recruit') trek = recruit(trek, recruits(trek)[0])
     else if (step === 'relic') trek = takeRelic(trek, relicOffers(trek)[0])
     else return trek
   }
@@ -65,7 +72,8 @@ describe('buff-de-buff trek', () => {
     for (;;) {
       const step = trekStep(trek)
       steps.push(step)
-      if (step === 'recruit') trek = recruit(trek, recruits(trek)[0])
+      if (step === 'muster') trek = muster(trek, anyFive(trek))
+      else if (step === 'recruit') trek = recruit(trek, recruits(trek)[0])
       else if (step === 'relic') trek = takeRelic(trek, relicOffers(trek)[0])
       else if (step === 'fight') trek = win(trek)
       else break
@@ -73,6 +81,7 @@ describe('buff-de-buff trek', () => {
     const next = ['recruit', 'fight']
     const three = ['relic', ...next, ...next, ...next]
     expect(steps).toEqual([
+      'muster',
       'fight',
       ...next,
       ...next,
@@ -113,13 +122,13 @@ describe('buff-de-buff trek', () => {
 
   it('offers the same strangers however often it is asked', () => {
     for (let seed = 0; seed < 50; seed++) {
-      const trek = newTrek(seed)
+      const trek = runTo(0, seed)
       const offers = recruits(trek)
       expect(new Set(offers).size).toBe(5)
       expect(offers.some((id) => trek.party.includes(id))).toBe(false)
       expect(recruits({ ...trek })).toEqual(offers)
     }
-    expect(recruits(newTrek(1))).not.toEqual(recruits(newTrek(2)))
+    expect(recruits(runTo(0, 1))).not.toEqual(recruits(runTo(0, 2)))
   })
 
   it('puts out one light for each loss and ends when none is left to put out', () => {
@@ -190,18 +199,31 @@ describe('buff-de-buff trek', () => {
     }
   })
 
-  it('starts with someone who strikes, someone who strengthens, someone who hinders and two others', () => {
+  it('lets five set out of twelve, two of each role, with someone among them who strikes', () => {
     const seen = new Set<string>()
     for (let seed = 0; seed < 200; seed++) {
-      const party = newTrek(seed).party.map(getUnit)
-      const [striker, booster, trickster] = party
-      expect(attacks(striker.ops)).toBe(true)
-      expect([booster.role, trickster.role]).toEqual(['boost', 'trick'])
-      expect(party).toHaveLength(FOUNDERS)
-      expect(new Set(party.map(({ role }) => role)).size).toBe(FOUNDERS)
-      for (const { id } of party) seen.add(id)
+      const trek = newTrek(seed)
+      const ids = aspirants(trek)
+      expect(aspirants({ ...trek })).toEqual(ids)
+      expect(ids).toHaveLength(ASPIRANTS)
+      expect(new Set(ids).size).toBe(ASPIRANTS)
+      const others = ids.map(getUnit)
+      expect(others.map(({ role }) => role)).toEqual(
+        Object.keys(roles).flatMap((role) => [role, role])
+      )
+      expect(others.some(({ ops }) => attacks(ops))).toBe(true)
+      for (const id of ids) seen.add(id)
     }
-    expect(seen.size).toBeGreaterThan(150)
+    expect(seen.size).toBeGreaterThan(190)
+  })
+
+  it('lines up the five in the order they were chosen', () => {
+    const trek = newTrek(3)
+    const five = aspirants(trek).slice(-FOUNDERS).reverse()
+    const chosen = muster(trek, five)
+    expect(trekStep(chosen)).toBe('fight')
+    expect(trekStage(chosen)).toMatchObject({ pool: five, first: five, pick: FOUNDERS })
+    expect(trekStage(chosen).battle).toEqual(trekStage(trek).battle)
   })
 
   it('keeps the orders of the rounds until the battle is decided', () => {
@@ -476,6 +498,9 @@ describe('buff-de-buff trek save', () => {
     null,
     3,
     {},
+    { ...newTrek(1), won: 1 },
+    { ...newTrek(1), lights: 2 },
+    { ...runTo(2), party: [] },
     { ...runTo(2), won: -1 },
     { ...runTo(2), won: 1.5 },
     { ...runTo(2), party: ['warrior'] },

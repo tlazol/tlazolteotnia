@@ -162,10 +162,12 @@ export function Roster({
 export const Candidate = memo(function Candidate({
   unit,
   pressed,
+  disabled,
   inspect
 }: {
   unit: Unit
   pressed?: boolean
+  disabled?: boolean
   inspect: (unit: Unit) => void
 }) {
   const { id } = unit
@@ -174,6 +176,7 @@ export const Candidate = memo(function Candidate({
       type="button"
       className="bdb-draft__unit"
       aria-pressed={pressed}
+      disabled={disabled}
       onClick={() => inspect(unit)}
     >
       <span className="bdb-bust">
