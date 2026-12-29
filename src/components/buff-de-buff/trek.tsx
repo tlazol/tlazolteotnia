@@ -490,11 +490,7 @@ function Choice({
 
 function Faces({ party, label }: { party: string[]; label: string }) {
   return (
-    <ul
-      className="bdb-trek__party"
-      aria-label={label}
-      style={{ '--many': party.length } as React.CSSProperties}
-    >
+    <ul className="bdb-trek__party" aria-label={label}>
       {party.map((id) => (
         <li key={id}>
           <Sprite id={id} />

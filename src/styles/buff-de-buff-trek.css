@@ -66,7 +66,7 @@
 .bdb-choice {
   --side: calc(var(--go-w) + 6cqw);
   display: grid;
-  grid-template: "top top" auto "head foe" auto "list foe" minmax(0, 1fr) / minmax(0, 1fr) var(--side);
+  grid-template: "top top top" auto "head party foe" auto "list list foe" minmax(0, 1fr) / auto minmax(0, 1fr) var(--side);
 }
 .bdb-choice::before {
   content: "";
@@ -84,16 +84,19 @@
 }
 .bdb-choice > h1 small { margin-left: 0.8em; font: 700 0.6em/1 "Noto Sans JP", sans-serif }
 .bdb-choice > h1 small b { font: 1.8em/1 var(--number); color: var(--corona); margin-right: 2px }
-/* Those already here, small, beside the question. They overlap once there are many. */
+/* Those already here, small, in the room that the question leaves. They overlap once there are many. */
 .bdb-choice > .bdb-trek__party {
-  grid-area: head;
-  place-self: end;
+  --bust: clamp(3.4rem, 6.4cqh, 5.6rem);
+  grid-area: party;
+  align-self: end;
   flex-wrap: nowrap;
+  justify-content: end;
   margin: 0 calc(4cqw + 2rem) 1cqh 0;
   pointer-events: none;
 }
-.bdb-choice > .bdb-trek__party > li { width: min(clamp(2.6rem, 5cqh, 4.6rem), 33cqw / var(--many)) }
-.bdb-choice > .bdb-trek__party .bdb-sprite { width: clamp(3.4rem, 6.4cqh, 5.6rem) }
+.bdb-choice > .bdb-trek__party > li { flex: 0 1 calc(var(--bust) * 0.8); min-width: 0 }
+.bdb-choice > .bdb-trek__party > :last-child { flex: none }
+.bdb-choice > .bdb-trek__party .bdb-sprite { width: var(--bust) }
 .bdb-choice > .bdb-draft__list {
   --tall: clamp(7.8rem, 12.6cqh, 12rem);
   grid-area: list;
@@ -315,11 +318,11 @@
   .bdb-choice {
     /* The last row is for the commands. Padding would shrink the unit they are measured in. */
     grid-template:
-      "top" auto
-      "foe" clamp(9.6rem, 17cqh, 24rem)
-      "head" auto
-      "list" minmax(0, 1fr)
-      "." calc(var(--go-h) + var(--below) + 6.8rem) / minmax(0, 1fr);
+      "top top" auto
+      "foe foe" clamp(9.6rem, 17cqh, 24rem)
+      "head head" auto
+      "list list" minmax(0, 1fr)
+      "party commands" calc(var(--go-h) + var(--below) + 6.8rem) / minmax(0, 1fr) auto;
   }
   .bdb-choice::before {
     inset: calc(clamp(9.6rem, 17cqh, 24rem) + 6rem) -10cqw 0;
@@ -356,12 +359,17 @@
   }
   .bdb-route__foe > span { font-size: 2.2rem }
   .bdb-choice > .bdb-trek__party {
-    grid-area: 5 / 1;
-    place-self: start;
+    --bust: 4.4rem;
+    align-self: start;
+    justify-content: start;
     margin: 1.4rem 0 0 calc(var(--gutter) - 0.6rem);
   }
-  .bdb-choice > .bdb-trek__party > li { width: min(4rem, 74cqw / var(--many)) }
-  .bdb-choice > .bdb-trek__party .bdb-sprite { width: 4.4rem }
+  .bdb-choice > .bdb-commands {
+    grid-area: commands;
+    position: static;
+    align-self: start;
+    margin: 0.8rem calc(var(--gutter) - 0.7rem) 0 0.4rem;
+  }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
   /* Here they scroll beside the button. */
