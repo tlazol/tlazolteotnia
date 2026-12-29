@@ -1,6 +1,7 @@
 import {
   attacks,
   type Battle,
+  type Element,
   type EnemyAct,
   type Op,
   type Result,
@@ -156,6 +157,22 @@ export const packs: Pack[] = [
     }
   }
 ]
+
+/** Every enemy fears one element, which the map tells before the way is chosen: whoever has allies of
+ * an element has a reason to go one way. All its forms share it, and it is the one that hurts it on
+ * the stages, if any does there. */
+const fears: Record<Element, string> = {
+  fire: '1-2 1-5 2-10 2-12 3-3 3-5 3-10 4-3 4-5 4-13',
+  ice: '1-8 1-9 2-6 2-11 3-2 3-8 3-12 4-4 4-6 4-9 4-11',
+  bolt: '1-1 1-4 2-1 2-2 3-1 3-7 3-9 4-1 4-10 4-14',
+  holy: '1-3 2-3 2-7 2-8 2-9 3-11 4-2 4-7 4-8',
+  dark: '1-6 1-7 2-4 2-5 3-4 3-6 4-12 4-15 4-16'
+}
+const weaknesses = new Map(
+  (Object.keys(fears) as Element[]).flatMap((element) =>
+    fears[element].split(' ').map((id) => [id, element] as const)
+  )
+)
 
 /** Everything else about a run follows from these, so a reload never rolls again. */
 export type Trek = {
@@ -364,12 +381,15 @@ export function borrowedFoe(
   const stage = stages.find((item) => item.id === id)
   if (!stage) throw new Error(`Unknown stage: ${id}`)
   const { forms, hp } = stage.battle
+  const weakness = weaknesses.get(id)
+  if (!weakness) throw new Error(`No weakness for ${id}`)
   const whole = forms.reduce((sum, form) => sum + form.hp, 0)
   const by = partyHp(battle) / hp
   return {
     chapter: stage.chapter,
     forms: forms.map((form) => ({
       ...form,
+      weak: [weakness],
       hp: Math.max(1, Math.round((form.hp * total) / whole)),
       acts: armed(form.acts).map((act) => ({ ...act, ops: weigh(act.ops, by) }))
     }))

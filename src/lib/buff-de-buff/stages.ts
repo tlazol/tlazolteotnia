@@ -387,11 +387,7 @@ export const stages: Stage[] = [
     battle: {
       hp: 30,
       rounds: 1,
-      forms: [
-        foe('歯車の衛兵', 'automaton', 150, [act('回転のこぎり', 3, [hit(20)])], {
-          resist: ['bolt']
-        })
-      ]
+      forms: [foe('歯車の衛兵', 'automaton', 150, [act('回転のこぎり', 3, [hit(20)])])]
     }
   }),
   stage({
@@ -518,8 +514,7 @@ export const stages: Stage[] = [
       forms: [
         foe('石の首', 'hydra-stone', 30, [act('頭突き', 3, [hit(16)])], { start: { cap: 99 } }),
         foe('炎の首', 'hydra-fire', 55, [act('炎の息', 2, [hit(18, { element: 'fire' })], true)], {
-          weak: ['ice'],
-          resist: ['fire']
+          weak: ['ice']
         }),
         foe('王の首', 'hydra-king', 85, [act('丸のみ', 2, [hit(26)])])
       ]
@@ -663,7 +658,7 @@ export const stages: Stage[] = [
             act('かなしばり', 2, [inflict('weak', 3), inflict('vulnerable', 3)], true),
             act('夜のとばり', 2, [{ do: 'dispel' }, hit(16, { element: 'dark' })], true)
           ],
-          { weak: ['holy'], resist: ['dark'], start: { regen: 99 } }
+          { weak: ['holy'], start: { regen: 99 } }
         )
       ]
     }
@@ -717,7 +712,7 @@ export const stages: Stage[] = [
             act('灰の息', 3, [hit(24, { element: 'fire' }), inflict('burn', 3)], true),
             act('はばたき', 2, [{ do: 'dispel' }, hit(10)])
           ],
-          { weak: ['ice'], resist: ['fire'], start: { guard: 4 } }
+          { weak: ['ice'], start: { guard: 4 } }
         ),
         foe(
           '目ざめた竜',
@@ -727,7 +722,7 @@ export const stages: Stage[] = [
             act('咆哮', 3, [gain('might', 4), inflict('fear', 1)]),
             act('終の息', 3, [hit(33, { element: 'fire' })], true)
           ],
-          { weak: ['ice'], resist: ['fire'], start: { guard: 5 } }
+          { weak: ['ice'], start: { guard: 5 } }
         )
       ]
     }
@@ -777,7 +772,7 @@ export const stages: Stage[] = [
             act('炎の柱', 3, [hit(40, { element: 'fire' }), inflict('noheal', 3)], true),
             act('消灯', 3, [{ do: 'cleanse' }, inflict('blind', 2)])
           ],
-          { start: { cap: 99 }, weak: ['ice'], resist: ['fire'] }
+          { start: { cap: 99 }, weak: ['ice'] }
         )
       ]
     }
@@ -907,7 +902,7 @@ export const stages: Stage[] = [
             act('蘇生', 3, [heal(170), gain('endure', 1)], true),
             act('紅蓮の翼', 3, [hit(18, { times: 3, element: 'fire' })], true)
           ],
-          { start: { grace: 99, regen: 99, endure: 2 }, weak: ['ice'], resist: ['fire'] }
+          { start: { grace: 99, regen: 99, endure: 2 }, weak: ['ice'] }
         )
       ]
     }
@@ -957,7 +952,7 @@ export const stages: Stage[] = [
             act('凍る尾', 3, [hit(14, { element: 'ice' }), inflict('haze', 2)], true),
             act('氷の核', 3, [gain('veil', 3), heal(120)], true)
           ],
-          { start: { thorns: 4, counter: 5, barrier: 35 }, weak: ['fire'], resist: ['ice'] }
+          { start: { thorns: 4, counter: 5, barrier: 35 }, weak: ['fire'] }
         )
       ]
     }
@@ -1014,7 +1009,7 @@ export const stages: Stage[] = [
             act('夜明け', 2, [hit(44, { element: 'holy' })], true),
             act('日没', 2, [{ do: 'cleanse' }, { do: 'dispel' }, inflict('insomnia', 3)], true)
           ],
-          { start: { ward: 5, barrier: 40, immunity: 1 }, weak: ['dark'], resist: ['holy'] }
+          { start: { ward: 5, barrier: 40, immunity: 1 }, weak: ['dark'] }
         )
       ]
     }
@@ -1040,7 +1035,7 @@ export const stages: Stage[] = [
             act('六連星', 2, [hit(7, { element: 'holy', times: 6 })], true),
             act('天の門', 2, [heal(150), gain('endure', 2)], true)
           ],
-          { start: { evade: 2, endure: 2, immunity: 2 }, resist: ['holy'] }
+          { start: { evade: 2, endure: 2, immunity: 2 } }
         )
       ]
     }

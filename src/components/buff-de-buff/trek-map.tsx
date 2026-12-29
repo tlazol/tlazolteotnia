@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react'
+import { natureNames } from '#/lib/buff-de-buff/engine'
 import {
   foeAt,
   openLanes,
@@ -117,7 +118,7 @@ export function TrekMap({
               <li key={row}>
                 {spots.map(({ reward }, lane) => {
                   const { forms } = foeAt(trek, row, lane)
-                  const [{ name, art }] = forms
+                  const [{ name, art, weak = [] }] = forms
                   const place = { row, lane }
                   return (
                     <button
@@ -126,6 +127,7 @@ export function TrekMap({
                       ref={row === won && lane === (path[won] ?? open[0]) ? next : undefined}
                       aria-label={[
                         `${row + 1}戦目 ${name}`,
+                        `弱点は${weak.map((nature) => natureNames[nature]).join('と')}`,
                         reward && (reward === 'ally' ? '勝つと仲間が加わる' : '勝つとHPが回復'),
                         open.includes(lane) && row === won && '次に進める'
                       ]
@@ -149,7 +151,7 @@ export function TrekMap({
                       )}
                       <span className="bdb-map__name">
                         {name}
-                        {forms.length === 1 && <Natures form={forms[0]} />}
+                        <Natures form={forms[0]} />
                       </span>
                     </button>
                   )

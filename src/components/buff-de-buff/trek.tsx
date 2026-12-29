@@ -241,7 +241,7 @@ function FoeAhead({
       <span className="bdb-choice__name">
         <span className="sr-only">次の敵</span>
         {form.name}
-        {foe.forms.length === 1 && <Natures form={form} />}
+        <Natures form={form} />
         {reward && (
           <small className="bdb-choice__reward">
             勝つと
@@ -290,7 +290,7 @@ function Route({
           <FoePortrait art={foe.forms[0].art} />
           <span>
             {foe.forms[0].name}
-            {foe.forms.length === 1 && <Natures form={foe.forms[0]} />}
+            <Natures form={foe.forms[0]} />
             {reward && (
               <small>
                 勝つと

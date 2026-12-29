@@ -306,6 +306,24 @@ describe('buff-de-buff trek', () => {
     expect(seen.size).toBe(packs.flatMap(({ foes }) => Object.keys(foes)).length)
   })
 
+  it('gives every enemy one element to fear, in all its forms and as on its stage', () => {
+    const feared: Record<string, number> = {}
+    for (const { from, foes } of packs)
+      for (const id of Object.keys(foes)) {
+        const [[weakness, ...more], ...later] = borrowedFoe(id, from).forms.map(
+          ({ weak = [] }) => weak
+        )
+        expect(more).toEqual([])
+        for (const weak of later) expect(weak).toEqual([weakness])
+        const own = stages.find((stage) => stage.id === id)?.battle.forms ?? []
+        for (const { weak } of own) if (weak) expect(weak).toEqual([weakness])
+        feared[weakness] = (feared[weakness] ?? 0) + 1
+      }
+    // No element is a better bet than the others before the map is seen.
+    expect(Object.keys(feared).sort()).toEqual(['bolt', 'dark', 'fire', 'holy', 'ice'])
+    expect(Math.max(...Object.values(feared)) - Math.min(...Object.values(feared))).toBeLessThan(3)
+  })
+
   it('leaves no enemy without a blow of its own', () => {
     for (const { from, foes } of packs)
       for (const id of Object.keys(foes))

@@ -90,7 +90,8 @@ export type EnemyForm = {
   art: string
   hp: number
   weak?: Nature[]
-  resist?: Nature[]
+  /** Never an element: choosing one should pay off against some enemies, not fail against others. */
+  resist?: 'physical'[]
   start?: StatusAmounts
   acts: EnemyAct[]
 }

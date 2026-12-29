@@ -109,7 +109,8 @@ class Damage {
   private checkNature(nature: Nature) {
     const { weak, resist } = this.state.enemy
     if (weak?.includes(nature)) this.multiply(2, `${natureNames[nature]}弱点`)
-    if (resist?.includes(nature)) this.multiply(0.5, `${natureNames[nature]}耐性`)
+    if (nature === 'physical' && resist?.includes(nature))
+      this.multiply(0.5, `${natureNames[nature]}耐性`)
   }
 
   targetMultipliers({ team, target, physical, element, pierce, affinity }: Attack) {
