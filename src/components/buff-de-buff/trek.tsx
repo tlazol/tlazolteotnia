@@ -348,7 +348,8 @@ const choices = {
   relic: { title: '持っていく形見を選ぶ', many: 1, decide: '持つ' }
 }
 
-/** A few to choose from, always with whoever may come next in sight: that is what the choice is for. */
+/** A few to choose from, with whoever may come next in sight: that is what the choice is for. The
+ * first three are chosen on their own merits, before there is anything to see of the way. */
 function Choice({
   trek,
   step,
@@ -399,7 +400,7 @@ function Choice({
     >
       <div className="bdb-scenery" />
       <TrekTop trek={trek} leave={leave} />
-      <FoesAhead trek={trek} look={setPlace} />
+      {!founding && <FoesAhead trek={trek} look={setPlace} />}
       <h1>
         {title}
         {founding && (
@@ -461,16 +462,16 @@ function Choice({
               </li>
             ))}
       </ul>
-      <div className="bdb-commands">
-        <button type="button" className="bdb-tool" onClick={() => setSheet('map')}>
-          <Icon name="map" /> 地図
-        </button>
-        {!founding && (
+      {!founding && (
+        <div className="bdb-commands">
+          <button type="button" className="bdb-tool" onClick={() => setSheet('map')}>
+            <Icon name="map" /> 地図
+          </button>
           <button type="button" className="bdb-tool" onClick={() => setSheet('party')}>
             <Icon name="party" /> 今の仲間
           </button>
-        )}
-      </div>
+        </div>
+      )}
       <button type="button" className="bdb-button bdb-go" disabled={!full} onClick={settleOn}>
         {decide}
       </button>

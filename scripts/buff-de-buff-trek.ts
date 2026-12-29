@@ -111,13 +111,25 @@ function favorite(parties: Trek[], look: (party: string[]) => Skill[][]) {
   return parties[values.indexOf(Math.max(...values))]
 }
 
-/** Out of some parties put together at random. */
+/** On how many other maps they imagine their first battle. */
+const GUESSES = 4
+
+/** Out of some parties put together at random. Nothing is shown of the way yet, so they look for
+ * whoever would do well anywhere. */
 function found(trek: Trek, { drafts }: Player, random: () => number) {
   const pool = aspirants(trek)
   const parties = Array.from({ length: Math.max(1, 5 * drafts) }, () =>
     muster(trek, shuffled(pool, FOUNDERS, random))
   )
-  return favorite(parties, (party) => [skills(party)])
+  if (!drafts) return parties[0]
+  const maps = Array.from({ length: GUESSES }, () => Math.floor(random() * 2 ** 32))
+  const values = parties.map((there) =>
+    maps.reduce((sum, seed) => {
+      const ways = prospects({ ...there, seed }, () => [skills(there.party)])
+      return sum + Math.max(...ways)
+    }, 0)
+  )
+  return parties[values.indexOf(Math.max(...values))]
 }
 
 function draft(trek: Trek, { drafts }: Player, random: () => number) {
