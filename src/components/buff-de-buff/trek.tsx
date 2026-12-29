@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { statusText } from '#/lib/buff-de-buff/describe'
-import { type Battle, US } from '#/lib/buff-de-buff/engine'
+import { US } from '#/lib/buff-de-buff/engine'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import { amountText, type StatusId, statuses } from '#/lib/buff-de-buff/statuses'
 import {
@@ -19,7 +19,6 @@ import {
   openLanes,
   RELIC_EVERY,
   type Relic,
-  type Reward,
   readTrek,
   recruit,
   recruits,
@@ -32,6 +31,7 @@ import {
   trekMap,
   trekStage,
   trekStep,
+  wayAhead,
   writeTrek
 } from '#/lib/buff-de-buff/trek'
 import { getUnit, type Role, roles, type Unit } from '#/lib/buff-de-buff/units'
@@ -221,35 +221,44 @@ function TrekTop({ trek, leave }: { trek?: Trek; leave: () => void }) {
   )
 }
 
-/** The enemy that a choice is about, large enough to be known again in the battle. */
-function FoeAhead({
-  foe,
-  reward,
-  open
-}: {
-  foe: Pick<Battle, 'forms'>
-  reward?: Reward
-  open: () => void
-}) {
-  const [form] = foe.forms
+/** Whoever the party can go to next, large enough to be known again on the map. It is there that one
+ * of them is chosen, so here they can only be looked at. */
+function FoesAhead({ trek, look }: { trek: Trek; look: (place: Place) => void }) {
+  const row = trek.won
+  const lanes = wayAhead(trek)[row]
+  const fork = lanes.length > 1
   return (
-    <button type="button" className="bdb-choice__foe" aria-haspopup="dialog" onClick={open}>
-      <span className="bdb-choice__art" aria-hidden="true">
-        <i className="bdb-sun" />
-        <FoePortrait key={form.art} art={form.art} />
-      </span>
-      <span className="bdb-choice__name">
-        <span className="sr-only">次の敵</span>
-        {form.name}
-        <Natures form={form} />
-        {reward && (
-          <small className="bdb-choice__reward">
-            勝つと
-            <RewardMark reward={reward} />
-          </small>
-        )}
-      </span>
-    </button>
+    <section className="bdb-choice__foes" aria-label="次の敵" data-fork={fork || undefined}>
+      {fork && <p>次はどちらかと戦う</p>}
+      {lanes.map((lane) => {
+        const [form] = foeAt(trek, row, lane).forms
+        const { reward } = trekMap(trek.seed)[row][lane]
+        return (
+          <button
+            key={lane}
+            type="button"
+            className="bdb-choice__foe"
+            aria-haspopup="dialog"
+            onClick={() => look({ row, lane })}
+          >
+            <span className="bdb-choice__art" aria-hidden="true">
+              <i className="bdb-sun" />
+              <FoePortrait art={form.art} />
+            </span>
+            <span className="bdb-choice__name">
+              {form.name}
+              <Natures form={form} />
+              {reward && (
+                <small className="bdb-choice__reward">
+                  勝つと
+                  <RewardMark reward={reward} />
+                </small>
+              )}
+            </span>
+          </button>
+        )
+      })}
+    </section>
   )
 }
 
@@ -300,13 +309,11 @@ function Route({
           </span>
         </button>
       )}
-      {trek.party.length > 0 && (
-        <div className="bdb-commands">
-          <button type="button" className="bdb-tool" onClick={() => setSheet('party')}>
-            <Icon name="party" /> 今の仲間
-          </button>
-        </div>
-      )}
+      <div className="bdb-commands">
+        <button type="button" className="bdb-tool" onClick={() => setSheet('party')}>
+          <Icon name="party" /> 今の仲間
+        </button>
+      </div>
       <button
         type="button"
         className="bdb-button bdb-go"
@@ -341,7 +348,7 @@ const choices = {
   relic: { title: '持っていく形見を選ぶ', many: 1, decide: '持つ' }
 }
 
-/** A few to choose from, always with the next enemy in sight: that is what the choice is for. */
+/** A few to choose from, always with whoever may come next in sight: that is what the choice is for. */
 function Choice({
   trek,
   step,
@@ -353,10 +360,10 @@ function Choice({
   advance: (next: Trek) => void
   leave: () => void
 }) {
-  const stage = useMemo(() => trekStage(trek), [trek])
   const [picked, setPicked] = useState<string[]>([])
   const [detail, setDetail] = useState<Unit>()
-  const [sheet, setSheet] = useState<'foe' | 'party' | 'map'>()
+  const [sheet, setSheet] = useState<'party' | 'map'>()
+  /** The enemy being looked at, whether from here or from the map. */
   const [place, setPlace] = useState<Place>()
   const [role, setRole] = useState<RoleTab>('all')
   const list = useRef<HTMLUListElement>(null)
@@ -386,10 +393,13 @@ function Choice({
   }
 
   return (
-    <main className="bdb-trek bdb-choice" data-chapter={stage.chapter + 1}>
+    <main
+      className="bdb-trek bdb-choice"
+      data-chapter={foeAt(trek, trek.won, wayAhead(trek)[trek.won][0]).chapter + 1}
+    >
       <div className="bdb-scenery" />
       <TrekTop trek={trek} leave={leave} />
-      <FoeAhead foe={stage.battle} reward={rewardAhead(trek)} open={() => setSheet('foe')} />
+      <FoesAhead trek={trek} look={setPlace} />
       <h1>
         {title}
         {founding && (
@@ -464,9 +474,6 @@ function Choice({
       <button type="button" className="bdb-button bdb-go" disabled={!full} onClick={settleOn}>
         {decide}
       </button>
-      {sheet === 'foe' && (
-        <FoeInfo stage={stage} initial={0} back="戻る" close={() => setSheet(undefined)} />
-      )}
       {sheet === 'party' && (
         <Company trek={trek} inspect={setDetail} close={() => setSheet(undefined)} />
       )}
@@ -477,11 +484,7 @@ function Choice({
           close={() => setSheet(undefined)}
           className="bdb-draft bdb-atlas"
         >
-          <TrekMap
-            trek={trek}
-            picked={{ row: trek.won, lane: trek.path[trek.won] }}
-            pick={setPlace}
-          />
+          <TrekMap trek={trek} picked={place} pick={setPlace} />
         </Sheet>
       )}
       {place && (

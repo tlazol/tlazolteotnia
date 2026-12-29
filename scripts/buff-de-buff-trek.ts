@@ -87,45 +87,46 @@ function fight(battle: Battle, look: () => Skill[][]) {
 const orders = (party: string[], looks: number, random: () => number) =>
   Array.from({ length: looks }, () => skills(shuffled(party, Math.min(LINE, party.length), random)))
 
-/** Whoever can be beaten with the most to show for it. Nobody is here to try the first two on. */
-function choose(trek: Trek, { drafts }: Player, random: () => number) {
-  const lanes = openLanes(trek)
-  if (!drafts || !trek.party.length || lanes.length < 2)
-    return headFor(trek, lanes[Math.floor(random() * lanes.length)])
-  const values = lanes.map((lane) => {
+/** What there is to show for the battle on each way that is open. */
+const prospects = (trek: Trek, look: () => Skill[][]) =>
+  openLanes(trek).map((lane) => {
     const there = headFor(trek, lane)
-    const { won, hp, progress } = plan(
-      battleAhead(there),
-      orders(trek.party, drafts, random)
-    ).result
+    const { won, hp, progress } = plan(battleAhead(there), look()).result
     if (!won) return progress - 1
     const left = hp / maxHp(trek)
     const reward = rewardAhead(there)
     return reward === 'rest' ? Math.min(1, left + REST) : left + (reward ? ALLY : 0)
   })
+
+function choose(trek: Trek, { drafts }: Player, random: () => number) {
+  const lanes = openLanes(trek)
+  if (!drafts || lanes.length < 2) return headFor(trek, lanes[Math.floor(random() * lanes.length)])
+  const values = prospects(trek, () => orders(trek.party, drafts, random))
   return headFor(trek, lanes[values.indexOf(Math.max(...values))])
 }
 
-/** Those who do best against the first enemy, out of some parties put together at random. */
+/** The party with the best way on. The way is chosen after it, so one of them is enough. */
+function favorite(parties: Trek[], look: (party: string[]) => Skill[][]) {
+  const values = parties.map((there) => Math.max(...prospects(there, () => look(there.party))))
+  return parties[values.indexOf(Math.max(...values))]
+}
+
+/** Out of some parties put together at random. */
 function found(trek: Trek, { drafts }: Player, random: () => number) {
   const pool = aspirants(trek)
   const parties = Array.from({ length: Math.max(1, 5 * drafts) }, () =>
-    shuffled(pool, FOUNDERS, random)
+    muster(trek, shuffled(pool, FOUNDERS, random))
   )
-  const battle = battleAhead(trek)
-  const values = parties.map((party) => worth(simulate(battle, skills(party))))
-  return muster(trek, parties[values.indexOf(Math.max(...values))])
+  return favorite(parties, (party) => [skills(party)])
 }
 
-/** Picks whoever does best against the enemy ahead. */
 function draft(trek: Trek, { drafts }: Player, random: () => number) {
   const offers = recruits(trek)
   if (!drafts) return recruit(trek, offers[Math.floor(random() * offers.length)])
-  const battle = battleAhead(trek)
-  const values = offers.map((id) =>
-    worth(plan(battle, orders([...trek.party, id], drafts, random)).result)
+  return favorite(
+    offers.map((id) => recruit(trek, id)),
+    (party) => orders(party, drafts, random)
   )
-  return recruit(trek, offers[values.indexOf(Math.max(...values))])
 }
 
 function prepare(start: Trek, player: Player, random: () => number) {

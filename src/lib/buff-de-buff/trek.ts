@@ -201,21 +201,21 @@ export function newTrek(seed: number): Trek {
   return { seed, won: 0, path: [], party: [], hurt: 0, order: [], past: [], relics: [] }
 }
 
-export type TrekStep = 'route' | 'muster' | 'recruit' | 'relic' | 'fight' | 'cleared' | 'lost'
+export type TrekStep = 'muster' | 'relic' | 'recruit' | 'route' | 'fight' | 'cleared' | 'lost'
 
-/** The way comes first, so that whoever joins is chosen for the enemy ahead. */
+/** The party comes first, so that the way is chosen by those who take it. */
 export function trekStep(trek: Trek): TrekStep {
   const { won, path, party, relics } = trek
   if (trek.hurt >= maxHp(trek)) return 'lost'
   if (won >= BATTLES) return 'cleared'
-  if (path.length <= won) return 'route'
   if (!party.length) return 'muster'
   if (relics.length < Math.floor(won / RELIC_EVERY)) return 'relic'
   if (party.length < due(trek)) return 'recruit'
+  if (path.length <= won) return 'route'
   return 'fight'
 }
 
-/** How many the party counts in the battle ahead. */
+/** How many the party counts once everyone who was promised has joined. */
 function due({ seed, won, path }: Trek) {
   const map = trekMap(seed)
   const allies = path.slice(0, won).filter((lane, row) => map[row][lane].reward === 'ally')
@@ -271,7 +271,8 @@ export function openLanes({ seed, won, path }: Trek) {
   return won ? trekMap(seed)[won - 1][path[won - 1]].exits : both
 }
 
-/** What can still be reached from here, row by row. */
+/** What can still be reached from here, row by row. Once the way is chosen, only the enemy on it is
+ * left in the row ahead. */
 export function wayAhead(trek: Trek) {
   const map = trekMap(trek.seed)
   let lanes = trek.path.length > trek.won ? trek.path.slice(-1) : openLanes(trek)
@@ -418,7 +419,7 @@ export function borrowedFoe(
 export const foeAt = ({ seed }: Trek, row: number, lane: number) =>
   borrowedFoe(trekMap(seed)[row][lane].foe, row)
 
-/** The battle ahead, already visible while choosing who joins. */
+/** The battle ahead, once the way to it is chosen. */
 export function trekStage(trek: Trek): Stage {
   const { chapter, forms } = foeAt(trek, trek.won, trek.path[trek.won])
   const carried = relicsOf(trek)
@@ -486,7 +487,8 @@ export function readTrek(): Trek | undefined {
     const line = benched || order.length === party.length ? order.slice(0, LINE) : party
     const trek = { seed, won, path, party, hurt, order: line, past: [], relics: carried }
     const missing = due(trek) - party.length
-    // Nobody has been chosen yet, or at most the last one to join.
+    // Nobody has been chosen yet, or at most the last one to join. The way may be known all the same:
+    // it used to be chosen before them.
     if (party.length ? missing < 0 || missing > 1 : won) return
     if (['cleared', 'lost'].includes(trekStep(trek))) return
     const past = Array.isArray(stored.past) ? stored.past.map(inParty) : []

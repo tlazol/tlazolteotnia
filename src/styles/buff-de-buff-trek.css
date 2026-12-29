@@ -1,5 +1,5 @@
-/* 出撃. The next enemy stands on the right, where the stages show theirs, and the choice lies on
-   the left. Held upright, the enemy looks over the list instead. */
+/* 出撃. Whoever comes next stands on the right, where the stages show theirs, and the choice lies on
+   the left. Held upright, they look over the list instead. */
 .bdb-health {
   display: inline-flex;
   align-items: baseline;
@@ -112,11 +112,8 @@
 .bdb-draft__list .bdb-relic { --role: #3b3643; display: grid; place-items: center }
 .bdb-relic > :is(.bdb-icon, .bdb-status-icon) { --badge: 4.4rem; width: 4.4rem; height: 4.4rem; color: #ffc06a }
 
-.bdb-choice__foe {
-  grid-area: foe;
-  position: relative;
-  text-shadow: var(--shade);
-}
+.bdb-choice__foes { grid-area: foe; display: grid }
+.bdb-choice__foe { position: relative; text-shadow: var(--shade) }
 .bdb-choice__art {
   --room-h: 46cqh;
   --room-w: 34cqw;
@@ -143,6 +140,28 @@
 .bdb-reward { display: inline-flex; align-items: baseline; gap: 0.3em; font-weight: 700; text-indent: 0 }
 .bdb-reward .bdb-icon { align-self: center }
 .bdb-choice__reward .bdb-reward { font: 1.35em/1 var(--display) }
+
+/* Where the way forks, two of them share the room above the commands, as they lie on the map. */
+.bdb-choice__foes[data-fork] {
+  --under: calc(var(--below) + var(--go-h) + 2 * clamp(3.6rem, 5.4cqh, 4.8rem) + 1.8rem);
+  --each: calc((100cqh - 8.4rem - var(--under)) / 2);
+  grid-template-rows: 2.4rem repeat(2, var(--each));
+  align-content: start;
+}
+.bdb-choice__foes > p {
+  padding-right: var(--gutter);
+  font: 700 clamp(1.2rem, 2cqh, 1.7rem)/2.4rem "Noto Sans JP", sans-serif;
+  text-align: right;
+  text-shadow: var(--shade);
+}
+[data-fork] .bdb-choice__art {
+  --room-h: calc(var(--each) - 0.8rem);
+  --room-w: 17cqw;
+  inset: 0 45% 0 0;
+  height: auto;
+}
+[data-fork] .bdb-choice__art .bdb-sun { height: calc(var(--each) * 0.86) }
+[data-fork] .bdb-choice__name { top: auto; bottom: 1.2cqh; font-size: clamp(1.7rem, 3.2cqh, 2.8rem) }
 
 /* The map is one piece of land, larger than most screens. It leads to the right, or climbs when held
    upright. The enemies, the roads and the painted land all share its plot. */
@@ -242,7 +261,7 @@
 .bdb-map [data-state="open"] > .bdb-map__token { box-shadow: 0 0 0 0.4rem var(--corona), 0 0 2.4rem 0.6rem var(--corona) }
 .bdb-map button[aria-pressed="true"] > .bdb-map__token { background: var(--bone); box-shadow: 0 0 0 0.4rem var(--bone), 0 0 0 0.7rem #08070bb3 }
 .bdb-map button[aria-pressed="true"] > .bdb-map__name { color: var(--ink); text-shadow: none; background: var(--bone) }
-/* The party has beaten whoever stood here. */
+/* The party has beaten whoever stood here, or has yet to leave the camp. */
 .bdb-map__party { display: flex; margin-top: -0.4rem; pointer-events: none; filter: drop-shadow(0 2px 0 #08070b) }
 .bdb-map__party .bdb-sprite { flex: none; width: 5.2rem }
 .bdb-map__party .bdb-sprite + .bdb-sprite { margin-left: -2.8rem }
@@ -330,6 +349,14 @@
   .bdb-choice__art { --room-h: 17cqh; --room-w: 46cqw; inset: 0 0 0 auto; width: 52cqw; height: 100% }
   .bdb-choice__art .bdb-sun { height: 17cqh }
   .bdb-choice__name { top: auto; bottom: 1.4rem; right: auto; left: var(--gutter); justify-items: start }
+  .bdb-choice__foes[data-fork] {
+    --each: calc(clamp(9.6rem, 17cqh, 24rem) - 1.8rem);
+    grid-template: 1.8rem var(--each) / repeat(2, minmax(0, 1fr));
+  }
+  .bdb-choice__foes > p { grid-column: 1 / -1; padding: 0 var(--gutter); line-height: 1.8rem; text-align: left }
+  [data-fork] .bdb-choice__art { --room-w: 26cqw; inset: 0 0 0 auto; width: 28cqw }
+  [data-fork] .bdb-choice__name { bottom: 1rem; font-size: clamp(1.6rem, 2.6cqh, 3rem) }
+  [data-fork] .bdb-choice__reward { gap: 0.3em; font-size: clamp(1.1rem, 1.6cqh, 1.7rem) }
   .bdb-choice > .bdb-draft__list { --tall: 7.8rem; padding-right: calc(var(--gutter) - 2px) }
   .bdb-map { --token: 5.4rem; --head: 5.6rem }
   .bdb-map__land {

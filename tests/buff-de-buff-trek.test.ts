@@ -22,6 +22,7 @@ import {
   BATTLES,
   borrowedFoe,
   FOUNDERS,
+  foeAt,
   headFor,
   healing,
   hold,
@@ -75,15 +76,12 @@ function runTo(won: number, seed = 1) {
 }
 
 describe('buff-de-buff trek', () => {
-  it('asks for the way before anything else, and brings what the enemy on it had promised', () => {
+  it('brings what the enemy had promised at once, and asks for the way after everything else', () => {
     for (let seed = 0; seed < 20; seed++) {
       const map = trekMap(seed)
       let trek = newTrek(seed)
       let joined = FOUNDERS
       for (let row = 0; row < BATTLES; row++) {
-        expect(trekStep(trek)).toBe('route')
-        trek = headFor(trek, openLanes(trek)[0])
-        expect(trekStage(trek).chapter).toBe(borrowedFoe(map[row][trek.path[row]].foe, row).chapter)
         if (row === 0) {
           expect(trekStep(trek)).toBe('muster')
           trek = anyParty(trek)
@@ -96,6 +94,9 @@ describe('buff-de-buff trek', () => {
           trek = recruit(trek, recruits(trek)[0])
           joined++
         }
+        expect(trekStep(trek)).toBe('route')
+        trek = headFor(trek, openLanes(trek)[0])
+        expect(trekStage(trek).chapter).toBe(borrowedFoe(map[row][trek.path[row]].foe, row).chapter)
         expect(trekStep(trek)).toBe('fight')
         trek = win(trek)
       }
@@ -164,7 +165,7 @@ describe('buff-de-buff trek', () => {
       expect(trek.won).toBe(won)
     }
     // As long as any HP is left the run goes on.
-    expect(trekStep(settle(runTo(0), { won: true, hp: 1 }))).toBe('route')
+    expect(trekStep(settle(runTo(0), { won: true, hp: 1 }))).toBe('recruit')
   })
 
   it('shows two enemies in every row, each with a way to it and a way on', () => {
@@ -256,11 +257,16 @@ describe('buff-de-buff trek', () => {
     expect(offered.size).toBe(relics.length)
   })
 
-  it('shows the same enemy while recruiting as in the battle, whatever the party', () => {
-    for (let won = 1; won < BATTLES; won++) {
-      const trek = { ...runTo(won), relics: [] }
-      const before = { ...trek, party: trek.party.slice(0, -1) }
-      expect(trekStage(before).battle).toEqual(trekStage(trek).battle)
+  it('shows whoever can come next while the party is chosen, just as they then fight', () => {
+    for (let won = 0; won < BATTLES; won++) {
+      const trek = runTo(won)
+      const choosing = { ...trek, path: trek.path.slice(0, won), party: trek.party.slice(0, -1) }
+      const lanes = wayAhead(choosing)[won]
+      expect(lanes).toEqual(openLanes(choosing))
+      for (const lane of lanes)
+        expect(trekStage(headFor({ ...choosing, party: trek.party }, lane)).battle.forms).toEqual(
+          foeAt(choosing, won, lane).forms
+        )
     }
   })
 
@@ -295,12 +301,11 @@ describe('buff-de-buff trek', () => {
   })
 
   it('lines up the three in the order they were chosen', () => {
-    const trek = headFor(newTrek(3), 0)
+    const trek = newTrek(3)
     const three = aspirants(trek).slice(-3).reverse()
-    const chosen = muster(trek, three)
+    const chosen = headFor(muster(trek, three), 0)
     expect(trekStep(chosen)).toBe('fight')
     expect(trekStage(chosen)).toMatchObject({ pool: three, first: three, pick: 3 })
-    expect(trekStage(chosen).battle).toEqual(trekStage(trek).battle)
   })
 
   it('keeps the orders of the rounds until the battle is decided', () => {
@@ -558,14 +563,32 @@ describe('buff-de-buff trek save', () => {
 
   it('resumes at every step, without touching the record of the stages', () => {
     const store = stubStorage()
-    const chosen = headFor(newTrek(5), 1)
     const next = win(runTo(2))
-    const steps = [newTrek(5), chosen, runTo(0), next, headFor(next, openLanes(next)[0]), runTo(9)]
+    const equipped = takeRelic(next, relicOffers(next)[0])
+    const steps = [newTrek(5), anyParty(newTrek(5)), runTo(0), next, equipped, runTo(9)]
     for (const trek of steps) {
       writeTrek(trek)
       expect(readTrek()).toEqual(trek)
     }
     expect([...store.keys()]).toEqual(['buff-de-buff-trek'])
+  })
+
+  it('goes on with a run from when the way was chosen before the party', () => {
+    stubStorage()
+    const next = win(runTo(1))
+    for (const [trek, step] of [
+      [headFor(newTrek(5), 1), 'muster'],
+      [headFor(next, openLanes(next)[0]), 'recruit']
+    ] as const) {
+      writeTrek(trek)
+      const back = readTrek()
+      expect(back).toEqual(trek)
+      expect(trekStep(trek)).toBe(step)
+      // Only the enemy on the way is left to choose for, and nobody asks for the way again.
+      expect(wayAhead(trek)[trek.won]).toEqual(trek.path.slice(-1))
+      const ready = step === 'muster' ? anyParty(trek) : recruit(trek, recruits(trek)[0])
+      expect(trekStep(ready)).toBe('fight')
+    }
   })
 
   it('resumes between two rounds, with whoever was put in line for the next', () => {

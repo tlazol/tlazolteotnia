@@ -8,7 +8,14 @@ import {
   trekMap,
   wayAhead
 } from '#/lib/buff-de-buff/trek'
-import { type Point, paintLand, relicSpots, roads, spotAt } from '#/lib/buff-de-buff/trek-land'
+import {
+  CAMP,
+  type Point,
+  paintLand,
+  relicSpots,
+  roads,
+  spotAt
+} from '#/lib/buff-de-buff/trek-land'
 import { Natures } from './battle-field'
 import { Icon } from './icon'
 import { FoeFace, Sprite } from './sprite'
@@ -159,8 +166,11 @@ export function TrekMap({
               </li>
             ))}
           </ol>
-          {won > 0 && (
-            <span className="bdb-map__party" style={at(spotAt(seed, won - 1, path[won - 1]))}>
+          {trek.party.length > 0 && (
+            <span
+              className="bdb-map__party"
+              style={at(won ? spotAt(seed, won - 1, path[won - 1]) : CAMP)}
+            >
               {trek.order.slice(0, 3).map((id) => (
                 <Sprite key={id} id={id} />
               ))}
