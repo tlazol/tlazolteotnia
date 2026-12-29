@@ -139,10 +139,7 @@
   font: clamp(2rem, 4.4cqh, 4rem)/1.15 var(--display);
   white-space: nowrap;
 }
-.bdb-choice__name small { font: 700 clamp(1.2rem, 2cqh, 1.7rem)/1 "Noto Sans JP", sans-serif }
-.bdb-choice__name small b { font: 1.7em/1 var(--number); color: var(--corona); margin-right: 2px }
-
-.bdb-choice__name .bdb-choice__reward { display: flex; align-items: center; gap: 0.5em; margin-top: 0.4rem }
+.bdb-choice__reward { display: flex; align-items: center; gap: 0.5em; margin-top: 0.4rem; font: 700 clamp(1.2rem, 2cqh, 1.7rem)/1 "Noto Sans JP", sans-serif }
 .bdb-reward { display: inline-flex; align-items: baseline; gap: 0.3em; font-weight: 700; text-indent: 0 }
 .bdb-reward .bdb-icon { align-self: center }
 .bdb-choice__reward .bdb-reward { font: 1.35em/1 var(--display) }

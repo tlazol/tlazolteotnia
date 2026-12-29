@@ -224,12 +224,10 @@ function TrekTop({ trek, leave }: { trek?: Trek; leave: () => void }) {
 /** The enemy that a choice is about, large enough to be known again in the battle. */
 function FoeAhead({
   foe,
-  row,
   reward,
   open
 }: {
   foe: Pick<Battle, 'forms'>
-  row: number
   reward?: Reward
   open: () => void
 }) {
@@ -241,9 +239,7 @@ function FoeAhead({
         <FoePortrait key={form.art} art={form.art} />
       </span>
       <span className="bdb-choice__name">
-        <small>
-          <b>{row + 1}</b>戦目の敵
-        </small>
+        <span className="sr-only">次の敵</span>
         {form.name}
         {foe.forms.length === 1 && <Natures form={form} />}
         {reward && (
@@ -390,12 +386,7 @@ function Choice({
     <main className="bdb-trek bdb-choice" data-chapter={stage.chapter + 1}>
       <div className="bdb-scenery" />
       <TrekTop trek={trek} leave={leave} />
-      <FoeAhead
-        foe={stage.battle}
-        row={trek.won}
-        reward={rewardAhead(trek)}
-        open={() => setSheet('foe')}
-      />
+      <FoeAhead foe={stage.battle} reward={rewardAhead(trek)} open={() => setSheet('foe')} />
       <h1>
         {title}
         {founding && (
