@@ -3,6 +3,7 @@ import {
   type Battle,
   type Element,
   type EnemyAct,
+  elementStatuses,
   type Op,
   type Result,
   type StatusAmounts,
@@ -43,26 +44,30 @@ export const ASPIRANTS = PER_ROLE * Object.keys(roles).length
 export type Relic = {
   id: string
   name: string
-  /** In effect when a battle begins. */
+  /** In effect when a battle begins, and until something takes it away. */
   start?: StatusAmounts
+  /** Of use only to a party that attacks with it. */
+  element?: Element
   hp?: number
   /** HP given back after every battle won. */
   rest?: number
 }
 
-// Most of them ask for another order rather than only adding damage: a first turn worth more is
-// a reason to put someone else first.
+// What they do lasts: a relic is carried through whole battles of many rounds, and one spent in the
+// first turns is as good as none. Some of them are for one element, a reason to look for allies who
+// strike with it and for the way to whoever fears it.
 export const relics: Relic[] = [
-  { id: 'ring', name: '狼殺しの指輪', start: { strength: 2 } },
-  { id: 'banner', name: '騎士団の旗', start: { might: 4 } },
-  { id: 'candle', name: '賢者の燭台', start: { arcana: 5 } },
-  { id: 'sheath', name: '処刑人の鞘', start: { crit: 1 } },
-  { id: 'clock', name: '急ぎすぎる時計', start: { haste: 1 } },
-  { id: 'gate', name: '城門のかけら', start: { barrier: 15 } },
-  { id: 'nail', name: '空の棺の釘', start: { endure: 1 } },
-  { id: 'seed', name: '千年樹の種', start: { regen: 10 } },
+  { id: 'ring', name: '狼殺しの指輪', start: { strength: 3 } },
+  { id: 'gate', name: '城門のかけら', start: { armor: 4 } },
+  { id: 'nail', name: '空の棺の釘', start: { counter: 8 } },
+  { id: 'thorn', name: '千年樹のとげ', start: { thorns: 10 } },
   { id: 'cup', name: '王の銀杯', hp: 90 },
-  { id: 'lamp', name: '鐘守の灯', rest: 20 }
+  { id: 'lamp', name: '鐘守の灯', rest: 60 },
+  { id: 'fire', name: '賢者の燭台', element: 'fire', start: { ember: 10 } },
+  { id: 'ice', name: '彗星の尾', element: 'ice', start: { sleet: 10 } },
+  { id: 'bolt', name: '星灯る鹿角', element: 'bolt', start: { spark: 10 } },
+  { id: 'holy', name: '騎士団の旗', element: 'holy', start: { radiance: 10 } },
+  { id: 'dark', name: '処刑人の鞘', element: 'dark', start: { abyss: 10 } }
 ]
 
 type Pack = {
@@ -316,8 +321,22 @@ export function recruit(trek: Trek, id: string): Trek {
   return { ...trek, party: [...trek.party, id], order }
 }
 
+/** Whether someone attacks with an element, or lends it to the attacks of the others. */
+const wields = (element: Element, ops: Op[]): boolean =>
+  ops.some((op) => {
+    if (op.do === 'if') return wields(element, [...op.then, ...op.else])
+    if (op.do === 'hit') return op.element === element
+    return op.do === 'give' && op.status === elementStatuses[element].blade
+  })
+
+/** All of use: nobody rests after the last battle. Those for any party are enough to choose from. */
 export function relicOffers(trek: Trek) {
-  const others = relics.filter(({ id }) => !trek.relics.includes(id))
+  const others = relics.filter(
+    ({ id, element, rest }) =>
+      !trek.relics.includes(id) &&
+      (!element || trek.party.some((ally) => wields(element, getUnit(ally).ops))) &&
+      (!rest || trek.won < BATTLES - 1)
+  )
   return shuffled(others, 3, draw(trek.seed, 2, trek.relics.length))
 }
 
