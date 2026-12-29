@@ -139,109 +139,167 @@
   font: clamp(2rem, 4.4cqh, 4rem)/1.15 var(--display);
   white-space: nowrap;
 }
-.bdb-choice__name small { font: 700 clamp(1.2rem, 2cqh, 1.7rem)/1 "Noto Sans JP", sans-serif }
-.bdb-choice__name small b { font: 1.7em/1 var(--number); color: var(--corona); margin-right: 2px }
-
-.bdb-choice__name .bdb-choice__reward { display: flex; align-items: center; gap: 0.5em; margin-top: 0.4rem }
-.bdb-reward { display: inline-flex; align-items: center; gap: 0.3em; font-weight: 700 }
+.bdb-choice__reward { display: flex; align-items: center; gap: 0.5em; margin-top: 0.4rem; font: 700 clamp(1.2rem, 2cqh, 1.7rem)/1 "Noto Sans JP", sans-serif }
+.bdb-reward { display: inline-flex; align-items: baseline; gap: 0.3em; font-weight: 700; text-indent: 0 }
+.bdb-reward .bdb-icon { align-self: center }
 .bdb-choice__reward .bdb-reward { font: 1.35em/1 var(--display) }
 
-/* The map climbs from the first enemy at the bottom to the last at the top. The two lanes run up the
-   middle, and what stands at each spot is told on its outer side. */
+/* The map is one piece of land, larger than most screens. It leads to the right, or climbs when held
+   upright. The enemies, the roads and the painted land all share its plot. */
 .bdb-map {
-  --tile: clamp(5.4rem, 9.6cqh, 9.6rem);
-  --lanes: clamp(3.4rem, 6cqh, 6.4rem);
+  --token: clamp(4.6rem, min(9.4cqh, 5.4cqw), 7.6rem);
+  --head: 5.6rem;
+  --foot: 1rem;
   grid-area: list;
-  position: relative;
-  display: flex;
-  flex-direction: column-reverse;
-  padding: 0.6rem calc(4cqw + 2rem) 1.6rem var(--gutter);
-  overflow-y: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  scroll-padding: var(--head) 0 var(--foot);
 }
-.bdb-map > li {
+.bdb-map__land {
   position: relative;
   isolation: isolate;
-  flex: 1 0 4.4rem;
-  max-height: 9rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: var(--lanes);
-}
-/* From the middle of one row to the middle of the next. The rows above are painted over it. */
-.bdb-map > li > svg {
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  bottom: 50%;
-  width: calc(var(--tile) + var(--lanes));
+  overflow: clip;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
   height: 100%;
-  translate: -50% 0;
-  overflow: visible;
+  padding: var(--head) 7rem var(--foot) 6rem;
 }
-.bdb-map > li > svg path { fill: none; stroke: #f4f0e6a6; stroke-width: 2px; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke }
-.bdb-map path[data-state="shut"] { stroke: #f4f0e633 }
-.bdb-map path[data-state="open"] { stroke: var(--corona); stroke-width: 4px; stroke-dasharray: none }
-.bdb-map path[data-state="taken"] { stroke: var(--bone); stroke-width: 4px; stroke-dasharray: none }
-.bdb-map__row {
+.bdb-map__land > canvas { position: absolute; z-index: -1; left: 0; top: 0; image-rendering: pixelated }
+.bdb-map__plot { position: relative; flex: 1; min-width: calc(11.5 * 8.8rem) }
+.bdb-map__plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
+.bdb-map__plot > svg g { transform: matrix(0, 1, 1, 0, 0, 0) }
+.bdb-map__plot > svg path {
+  fill: none;
+  stroke: #d9d0c4;
+  stroke-width: 0.3rem;
+  stroke-dasharray: 0.3rem 0.6rem;
+  vector-effect: non-scaling-stroke;
+}
+.bdb-map__plot > svg path[data-state="shut"] { stroke: #d9d0c440 }
+.bdb-map__plot > svg path:is([data-state="taken"], [data-state="open"]) { stroke: var(--bone); stroke-width: 0.4rem; stroke-dasharray: none }
+.bdb-map__plot > svg path[data-state="open"] { stroke: var(--corona); stroke-dasharray: 0.9rem 0.5rem }
+.bdb-map__plot > svg path[data-state="open"][data-picked] { stroke-width: 0.6rem; stroke-dasharray: none }
+.bdb-map__plot :is(button, .bdb-map__relic, .bdb-map__party) {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  left: calc(var(--along) * 100%);
+  top: calc(var(--across) * 100%);
   translate: -50% -50%;
-  font: 1.6rem/1 var(--number);
-  color: var(--dust);
-  text-shadow: var(--shade);
 }
 .bdb-map__relic {
-  position: absolute;
-  z-index: 1;
-  left: 50%;
-  top: 0;
-  translate: -50% -50%;
-  padding: 0.2rem 0.5rem;
+  padding: 0.2rem 0.6rem 0.3rem;
   background: var(--ink);
   color: #ffc06a;
   font-size: 1.1rem;
   font-weight: 700;
   line-height: 1.2;
 }
-.bdb-map button {
-  grid-row: 1;
-  display: flex;
-  align-items: center;
-  gap: 1.2rem;
-  min-width: 0;
-  padding: clamp(0.4rem, 1.1cqh, 1.2rem) 0;
-  text-align: left;
-}
-.bdb-map button:nth-of-type(1) { grid-column: 1; flex-direction: row-reverse; text-align: right }
-.bdb-map button:nth-of-type(2) { grid-column: 2 }
-.bdb-map .bdb-bust { width: var(--tile); outline: 2px solid #f4f0e64d; background: #1d1a25 }
-.bdb-map__name {
+.bdb-map button { scroll-margin: 3rem }
+/* Each stands before a black sun of its own. */
+.bdb-map__token {
   position: relative;
-  min-width: 0;
+  display: block;
+  width: var(--token);
+  height: var(--token);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px #9d958f, 0 0 0 0.5rem #08070bb3;
+}
+.bdb-map__gain {
+  position: absolute;
+  right: -0.7rem;
+  top: -0.5rem;
   display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--ink);
+  font-size: 1.1rem;
+}
+.bdb-map__name {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
   gap: 0.3rem;
-  padding: 0.3rem 0.8rem;
-  font: clamp(1.4rem, 2.5cqh, 2.2rem)/1.15 var(--display);
-  text-shadow: var(--shade);
+  padding: 0 0.6rem 0.1rem;
+  font: clamp(1.2rem, min(2.1cqh, 1.1cqw), 1.7rem)/1.25 var(--display);
+  text-shadow: 0 0 2px #08070b, 0 0 0.3rem #08070b, 0 0 0.8rem #08070b;
   white-space: nowrap;
 }
-.bdb-map button:nth-of-type(1) .bdb-map__name { justify-items: end }
 .bdb-map .bdb-natures { display: none }
-.bdb-map .bdb-reward { font: 700 clamp(1.1rem, 1.7cqh, 1.5rem)/1 "Noto Sans JP", sans-serif; color: var(--dust) }
-/* Darker, not translucent: the lines would show through. */
-.bdb-map [data-state="shut"]:not([aria-pressed="true"]) .bdb-bust { filter: grayscale(1) brightness(0.4) }
-.bdb-map [data-state="shut"]:not([aria-pressed="true"]) .bdb-map__name { opacity: 0.4 }
-.bdb-map [data-state="open"] .bdb-bust { outline: 3px solid var(--corona) }
-.bdb-map [data-state="taken"] .bdb-bust { outline: 3px solid var(--bone) }
-.bdb-map button[aria-pressed="true"] .bdb-bust { background: var(--bone) }
-.bdb-map button[aria-pressed="true"] .bdb-map__name { color: var(--ink); text-shadow: none; background: var(--bone) }
-.bdb-map button[aria-pressed="true"] .bdb-reward { color: var(--ink) }
+.bdb-map [data-state="shut"]:not([aria-pressed="true"]) > .bdb-map__token { filter: grayscale(1) brightness(0.45) }
+.bdb-map [data-state="shut"]:not([aria-pressed="true"]) > :is(.bdb-map__name, .bdb-map__gain) { opacity: 0.45 }
+.bdb-map [data-state="taken"]:not([aria-pressed="true"]) .bdb-face { filter: brightness(0.5) saturate(0.6) }
+.bdb-map [data-state="taken"] > .bdb-map__token { box-shadow: 0 0 0 0.3rem var(--bone), 0 0 0 0.6rem #08070bb3 }
+.bdb-map [data-state="open"] > .bdb-map__token { box-shadow: 0 0 0 0.4rem var(--corona), 0 0 2.4rem 0.6rem var(--corona) }
+.bdb-map button[aria-pressed="true"] > .bdb-map__token { background: var(--bone); box-shadow: 0 0 0 0.4rem var(--bone), 0 0 0 0.7rem #08070bb3 }
+.bdb-map button[aria-pressed="true"] > .bdb-map__name { color: var(--ink); text-shadow: none; background: var(--bone) }
+/* The party has beaten whoever stood here. */
+.bdb-map__party { display: flex; margin-top: -0.4rem; pointer-events: none; filter: drop-shadow(0 2px 0 #08070b) }
+.bdb-map__party .bdb-sprite { flex: none; width: 5.2rem }
+.bdb-map__party .bdb-sprite + .bdb-sprite { margin-left: -2.8rem }
 @media (hover: hover) {
   .bdb-map button:not([aria-pressed="true"]):hover .bdb-map__name { text-decoration: underline 2px; text-underline-offset: 0.4rem }
 }
+
+/* Whoever is picked shows up at the foot of the map, and only then. */
+.bdb-route > .bdb-map { position: absolute; inset: 0; --foot: calc(var(--below) + var(--go-h) + 1.6rem) }
+.bdb-route::before,
+.bdb-route::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 8.4rem;
+  background: linear-gradient(#08070bf2 4rem, transparent);
+  pointer-events: none;
+}
+.bdb-route::after {
+  inset: auto 0 0;
+  height: calc(var(--below) + var(--go-h) + 4rem);
+  background: linear-gradient(transparent, #08070beb 6rem, #08070b 9rem);
+}
+@media (min-aspect-ratio: 1/1) {
+  /* Beside the main command, where nothing of the map is. */
+  .bdb-route > .bdb-commands {
+    right: calc(var(--go-w) + 3rem);
+    bottom: var(--below);
+    height: var(--go-h);
+    align-content: center;
+  }
+}
+.bdb-route__foe {
+  --room-h: calc(var(--go-h) + 2.4rem);
+  --room-w: 22rem;
+  position: absolute;
+  z-index: 2;
+  left: var(--gutter);
+  bottom: var(--below);
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  height: var(--go-h);
+  text-align: left;
+  text-shadow: var(--shade);
+}
+.bdb-route__foe > .bdb-portrait { align-self: end; filter: drop-shadow(0.4rem 0.4rem 0 #08070b99) }
+.bdb-route__foe > span {
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+  font: clamp(2rem, 4.4cqh, 3.8rem)/1.15 var(--display);
+  white-space: nowrap;
+}
+.bdb-route__foe small { display: flex; align-items: center; gap: 0.5em; font: 700 clamp(1.2rem, 2cqh, 1.7rem)/1 "Noto Sans JP", sans-serif }
+.bdb-route__foe small .bdb-reward { font: 1.35em/1 var(--display) }
 
 @media (max-aspect-ratio: 1/1) {
   .bdb-stride { flex: 1; width: auto }
@@ -263,8 +321,6 @@
       "list" minmax(0, 1fr)
       "." calc(var(--go-h) + var(--below) + 6.8rem) / minmax(0, 1fr);
   }
-  /* Before anyone has joined there is nothing to keep it for. */
-  .bdb-choice:not(:has(> .bdb-commands)) { grid-template-rows: auto clamp(9.6rem, 17cqh, 24rem) auto minmax(0, 1fr) calc(var(--go-h) + var(--below) + 1rem) }
   .bdb-choice::before {
     inset: calc(clamp(9.6rem, 17cqh, 24rem) + 6rem) -10cqw 0;
     transform: skewY(-3deg);
@@ -274,9 +330,31 @@
   .bdb-choice__art .bdb-sun { height: 17cqh }
   .bdb-choice__name { top: auto; bottom: 1.4rem; right: auto; left: var(--gutter); justify-items: start }
   .bdb-choice > .bdb-draft__list { --tall: 7.8rem; padding-right: calc(var(--gutter) - 2px) }
-  .bdb-map { --tile: clamp(4.4rem, 13cqw, 8rem); --lanes: clamp(3.2rem, 10cqw, 6rem); padding-right: var(--gutter) }
-  .bdb-map button { gap: 0.4rem; padding-block: 0.4rem }
-  .bdb-map__name { gap: 0.2rem; padding: 0.2rem 0.4rem; font-size: clamp(1.2rem, 3.5cqw, 2.2rem) }
+  .bdb-map { --token: 5.4rem; --head: 5.6rem }
+  .bdb-map__land {
+    width: auto;
+    height: auto;
+    min-height: 100%;
+    padding: calc(var(--head) + 9rem) var(--gutter) calc(var(--foot) + 4rem);
+  }
+  .bdb-map__plot { --upright: 1; min-width: 0; min-height: calc(11.5 * 8.4rem) }
+  .bdb-map__plot > svg g { transform: matrix(1, 0, 0, -1, 0, 1) }
+  .bdb-map__plot :is(button, .bdb-map__relic, .bdb-map__party) {
+    left: calc(var(--across) * 100%);
+    top: calc((1 - var(--along)) * 100%);
+  }
+  .bdb-map__name { top: calc(100% + 0.3rem); font-size: 1.3rem }
+  .bdb-route > .bdb-map { --foot: calc(var(--below) + var(--go-h) + 11rem) }
+  .bdb-route::after { height: calc(var(--below) + var(--go-h) + 8rem) }
+  .bdb-route:has(> .bdb-route__foe)::after { height: calc(var(--below) + var(--go-h) + 15rem) }
+  .bdb-route__foe {
+    --room-h: 9.6rem;
+    --room-w: 12rem;
+    bottom: calc(var(--below) + var(--go-h) + 1.2rem);
+    height: 9.6rem;
+    gap: 1.4rem;
+  }
+  .bdb-route__foe > span { font-size: 2.2rem }
   .bdb-choice > .bdb-trek__party {
     grid-area: 5 / 1;
     place-self: start;
@@ -300,16 +378,17 @@
   .bdb-choice__art { --room-h: 38cqh; height: 40cqh }
   .bdb-choice__art .bdb-sun { height: 36cqh }
   .bdb-choice__name { top: 38cqh; gap: 0.2rem }
+  .bdb-route__foe > span { gap: 0.3rem }
 }
 @media (min-aspect-ratio: 1/1) and (min-width: 1200px) {
   /* With room to spare, what hurts each enemy can be compared without a tap. */
-  .bdb-map button { gap: 1.6rem }
-  .bdb-map__name { display: flex; align-items: center; gap: 1.6rem }
-  .bdb-map button:nth-of-type(1) .bdb-map__name { flex-direction: row-reverse }
-  .bdb-map .bdb-natures { display: flex; font-size: 1.3rem }
+  .bdb-map .bdb-natures { display: flex; font-size: 1.1rem }
+  .bdb-map__land { padding-right: 9rem }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .bdb-map [data-state="open"] .bdb-bust { animation: bdb-ready 1.6s ease-in-out infinite }
+  .bdb-map { scroll-behavior: smooth }
+  .bdb-map [data-state="open"] > .bdb-map__token { animation: bdb-ready 1.6s ease-in-out infinite }
+  .bdb-route__foe { animation: bdb-from-left 0.3s var(--swift) backwards }
   .bdb-choice > .bdb-draft__list > li { animation: bdb-from-left 0.3s var(--swift) backwards }
   .bdb-choice > .bdb-draft__list > :nth-child(2) { animation-delay: 0.04s }
   .bdb-choice > .bdb-draft__list > :nth-child(3) { animation-delay: 0.08s }
