@@ -66,7 +66,7 @@
 .bdb-choice {
   --side: calc(var(--go-w) + 6cqw);
   display: grid;
-  grid-template: "top top" auto "head foe" auto "list foe" minmax(0, 1fr) / minmax(0, 1fr) var(--side);
+  grid-template: "top top" auto "head foe" auto "tabs foe" auto "list foe" minmax(0, 1fr) / minmax(0, 1fr) var(--side);
 }
 .bdb-choice::before {
   content: "";
@@ -318,8 +318,9 @@
       "top" auto
       "foe" clamp(9.6rem, 17cqh, 24rem)
       "head" auto
+      "tabs" auto
       "list" minmax(0, 1fr)
-      "." calc(var(--go-h) + var(--below) + 6.8rem) / minmax(0, 1fr);
+      "foot" calc(var(--go-h) + var(--below) + 6.8rem) / minmax(0, 1fr);
   }
   .bdb-choice::before {
     inset: calc(clamp(9.6rem, 17cqh, 24rem) + 6rem) -10cqw 0;
@@ -356,7 +357,7 @@
   }
   .bdb-route__foe > span { font-size: 2.2rem }
   .bdb-choice > .bdb-trek__party {
-    grid-area: 5 / 1;
+    grid-area: foot;
     place-self: start;
     margin: 1.4rem 0 0 calc(var(--gutter) - 0.6rem);
   }

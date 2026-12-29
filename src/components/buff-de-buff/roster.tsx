@@ -9,6 +9,38 @@ import { Sheet, Window } from './windows'
 /** So many fit on a wide screen at once, in three columns. */
 const FEW = 18
 
+export type RoleTab = Role | 'all'
+
+/** One tab for everyone and one for each of the roles there are. */
+export function RoleTabs({
+  kinds,
+  shown,
+  show
+}: {
+  kinds: Role[]
+  shown: RoleTab
+  show: (tab: RoleTab) => void
+}) {
+  return (
+    <fieldset className="bdb-tabs">
+      <legend>役割</legend>
+      {(['all', ...kinds] as const).map((key) => (
+        <button
+          type="button"
+          key={key}
+          aria-pressed={shown === key}
+          style={
+            key === 'all' ? undefined : ({ '--role': roles[key].color } as React.CSSProperties)
+          }
+          onClick={() => show(key)}
+        >
+          {key === 'all' ? '全員' : roles[key].name}
+        </button>
+      ))}
+    </fieldset>
+  )
+}
+
 export function Roster({
   pool,
   order,
@@ -28,7 +60,7 @@ export function Roster({
   undo?: string[]
   close: () => void
 }) {
-  const [role, setRole] = useState<Role | 'all'>('all')
+  const [role, setRole] = useState<RoleTab>('all')
   const [detail, setDetail] = useState<Unit | null>(null)
   const list = useRef<HTMLUListElement>(null)
   const full = order.length === limit
@@ -57,25 +89,14 @@ export function Roster({
         </button>
       }
     >
-      <fieldset className="bdb-tabs">
-        <legend>役割</legend>
-        {(['all', ...tabs] as const).map((key) => (
-          <button
-            type="button"
-            key={key}
-            aria-pressed={role === key}
-            style={
-              key === 'all' ? undefined : ({ '--role': roles[key].color } as React.CSSProperties)
-            }
-            onClick={() => {
-              setRole(key)
-              list.current?.scrollTo(0, 0)
-            }}
-          >
-            {key === 'all' ? '全員' : roles[key].name}
-          </button>
-        ))}
-      </fieldset>
+      <RoleTabs
+        kinds={tabs}
+        shown={role}
+        show={(tab) => {
+          setRole(tab)
+          list.current?.scrollTo(0, 0)
+        }}
+      />
       {guide}
       <ul
         className="bdb-draft__list"
