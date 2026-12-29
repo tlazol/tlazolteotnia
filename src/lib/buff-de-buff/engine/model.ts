@@ -6,8 +6,32 @@ export type Nature = Element | 'physical'
 /** Whose side an effect lands on, seen from whoever acts. */
 export type Target = 'own' | 'foe'
 
+/** Every element has one status of each kind: `blade` puts it on physical attacks, `power` adds to
+ * its attacks and `weakness` multiplies the next one. */
+export const elementStatuses = {
+  fire: { blade: 'fireblade', power: 'ember', weakness: 'oil' },
+  ice: { blade: 'iceblade', power: 'sleet', weakness: 'frostbite' },
+  bolt: { blade: 'boltblade', power: 'spark', weakness: 'conductor' },
+  holy: { blade: 'holyblade', power: 'radiance', weakness: 'judgment' },
+  dark: { blade: 'darkblade', power: 'abyss', weakness: 'eclipse' }
+} as const satisfies Record<Element, Record<string, StatusId>>
+export type Attunement = keyof (typeof elementStatuses)[Element]
+/** Everything an attunement may turn out to give. */
+export const attunements = (kind: Attunement): StatusId[] =>
+  Object.values(elementStatuses).map((own) => own[kind])
+
 export type Scale = {
-  by: 'foeDebuffs' | 'ownBuffs' | 'lost' | 'turn' | 'left' | 'combo' | 'barrier'
+  by:
+    | 'foeDebuffs'
+    | 'ownBuffs'
+    | 'lost'
+    | 'turn'
+    | 'left'
+    | 'combo'
+    | 'barrier'
+    | 'burn'
+    | 'shock'
+    | 'elements'
   add: number
 }
 export type Condition =
@@ -20,7 +44,8 @@ export type Op =
       do: 'hit'
       power: number
       times?: number
-      element?: Element
+      /** `last` is the element its side used last. Before there is any, the attack is physical. */
+      element?: Element | 'last'
       /** An elemental attack that also counts as physical. */
       blade?: boolean
       pierce?: boolean
@@ -28,6 +53,8 @@ export type Op =
       scale?: Scale
     }
   | { do: 'give'; to: Target; status: StatusId; n: number }
+  /** Give the status of this kind that belongs to the element used last. */
+  | { do: 'attune'; kind: Attunement; n: number }
   | { do: 'heal'; n: number }
   | { do: 'pay'; n: number }
   | { do: 'cleanse' }
@@ -63,7 +90,8 @@ export type EnemyForm = {
   art: string
   hp: number
   weak?: Nature[]
-  resist?: Nature[]
+  /** Never an element: choosing one should pay off against some enemies, not fail against others. */
+  resist?: 'physical'[]
   start?: StatusAmounts
   acts: EnemyAct[]
 }

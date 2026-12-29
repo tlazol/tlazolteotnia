@@ -1,4 +1,15 @@
-import { ease, glint, type Ink, polygon, pulse, ring, shield, tau, white } from './battle-art.ts'
+import {
+  ease,
+  glint,
+  type Ink,
+  inks,
+  polygon,
+  pulse,
+  ring,
+  shield,
+  tau,
+  white
+} from './battle-art.ts'
 import { emblem, type Pen, type StatusPainting } from './status-motion.ts'
 import type { StatusId } from './statuses.ts'
 
@@ -580,6 +591,49 @@ export const buffArt = {
       }
     }
     glint(c, 0, 0, 22 * pulse(t), ink[1])
+  },
+
+  resonance(c, t, ink, floor) {
+    // Two tuning forks shake at the same pitch, and their waves meet in the middle.
+    for (const s of sides) {
+      const x = s * (62 - 6 * arrive(t))
+      const shake = 3 * Math.sin(t * 40) * pulse(t)
+      line(c, ink[0], 11, x, floor, x, floor - 34)
+      line(c, ink[1], 6, x, floor, x, floor - 34)
+      for (const width of [11, 6]) {
+        c.beginPath()
+        c.moveTo(x - 13 - shake, floor - 92)
+        c.lineTo(x - 13, floor - 48)
+        c.quadraticCurveTo(x, floor - 26, x + 13, floor - 48)
+        c.lineTo(x + 13 + shake, floor - 92)
+        c.lineWidth = width
+        c.strokeStyle = width === 11 ? ink[0] : ink[2]
+        c.stroke()
+      }
+      for (let i = 0; i < 3; i++) {
+        c.save()
+        c.translate(x, floor - 70)
+        ring(c, 18 + 14 * i + 24 * t, ink[2], 4 * pulse(t), s > 0 ? Math.PI - 0.6 : -0.6, 1.2)
+        c.restore()
+      }
+    }
+    glint(c, 0, floor - 70, 24 * pulse(t), ink[1])
+  },
+  prism(c, t, ink, floor) {
+    // White light falls on a prism and leaves it in the color of every element.
+    const y = -floor - 26
+    const reach = 96 * ease(t)
+    line(c, white, 5, -88, y - 24, -88 + 78 * arrive(t), y - 24 + 20 * arrive(t))
+    const rays = [inks.fire, inks.bolt, inks.holy, inks.ice, inks.dark]
+    for (const [i, ray] of rays.entries()) {
+      const a = -0.12 + i * 0.27
+      const [x, end] = [Math.cos(a) * reach, y + Math.sin(a) * reach]
+      polygon(c, ray[1], 0, y - 2, x + 4, end - 9, x, end + 9, 0, y + 2)
+      glint(c, x, end, 13 * pulse(t), ray[2])
+    }
+    polygon(c, ink[0], 0, y - 31, 32, y + 25, -32, y + 25)
+    polygon(c, white, 0, y - 24, 25, y + 21, -25, y + 21)
+    polygon(c, ink[2], 0, y - 24, 25, y + 21, 0, y + 21)
   },
 
   // Elemental power

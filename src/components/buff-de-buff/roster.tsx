@@ -1,6 +1,6 @@
 import { memo, type ReactNode, useMemo, useRef, useState } from 'react'
 import { actionName, skillText } from '#/lib/buff-de-buff/describe'
-import { getUnit, type Role, roles, type Unit } from '#/lib/buff-de-buff/units'
+import { getUnit, ofRole, type Role, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { Icon } from './icon'
 import { UnitDetail } from './parts'
 import { Sprite } from './sprite'
@@ -36,9 +36,7 @@ export function Roster({
   const { members, tabs } = useMemo(() => {
     const available = pool.map(getUnit)
     // Everyone is listed in the order of the tabs, so that each color stays together.
-    const members = (Object.keys(roles) as Role[]).flatMap((key) =>
-      available.filter((unit) => unit.role === key)
-    )
+    const members = (Object.keys(roles) as Role[]).flatMap((key) => ofRole(key, available))
     return { members, tabs: [...new Set(members.map((unit) => unit.role))] }
   }, [pool])
   const positions = new Map(order.map((id, index) => [id, index + 1]))

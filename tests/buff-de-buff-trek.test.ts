@@ -15,6 +15,7 @@ import { viewForHash } from '#/lib/buff-de-buff/navigation'
 import { randomFrom, shuffled } from '#/lib/buff-de-buff/random'
 import { emptySave } from '#/lib/buff-de-buff/save'
 import { stages } from '#/lib/buff-de-buff/stages'
+import { type StatusId, statuses } from '#/lib/buff-de-buff/statuses'
 import { battleTimeline, lineupCards } from '#/lib/buff-de-buff/timeline'
 import {
   ASPIRANTS,
@@ -228,7 +229,31 @@ describe('buff-de-buff trek', () => {
     const forms = plain.forms.map((form) => ({ ...form, hp: 9999 }))
     const { dealt } = simulate({ ...plain, forms, rounds: 1 }, line)
     const ring = { ...trekStage({ ...trek, relics: ['ring'] }).battle, forms, rounds: 1 }
-    expect(simulate(ring, line).dealt - dealt).toBe(2)
+    expect(simulate(ring, line).dealt - dealt).toBe(3)
+  })
+
+  it('has only relics whose effects last', () => {
+    for (const { start = {} } of relics)
+      for (const id of Object.keys(start) as StatusId[]) expect(statuses[id].permanent).toBe(true)
+  })
+
+  it('offers three relics, none of them without use', () => {
+    const offered = new Set<string>()
+    for (const won of [3, 6, 9])
+      for (let seed = 0; seed < 100; seed++) {
+        const there = runTo(won, seed)
+        const trek = { ...there, relics: there.relics.slice(1) }
+        const skills = JSON.stringify(trek.party.map((id) => getUnit(id).ops))
+        const offers = relicOffers(trek)
+        expect(new Set(offers.map(({ id }) => id)).size).toBe(3)
+        for (const { id, element, rest } of offers) {
+          expect(trek.relics).not.toContain(id)
+          if (element) expect(skills).toMatch(new RegExp(`"(${element}|${element}blade)"`))
+          if (rest) expect(won).toBeLessThan(BATTLES - 1)
+          offered.add(id)
+        }
+      }
+    expect(offered.size).toBe(relics.length)
   })
 
   it('shows the same enemy while recruiting as in the battle, whatever the party', () => {
@@ -304,6 +329,24 @@ describe('buff-de-buff trek', () => {
       for (const name of names) seen.add(name)
     }
     expect(seen.size).toBe(packs.flatMap(({ foes }) => Object.keys(foes)).length)
+  })
+
+  it('gives every enemy one element to fear, in all its forms and as on its stage', () => {
+    const feared: Record<string, number> = {}
+    for (const { from, foes } of packs)
+      for (const id of Object.keys(foes)) {
+        const [[weakness, ...more], ...later] = borrowedFoe(id, from).forms.map(
+          ({ weak = [] }) => weak
+        )
+        expect(more).toEqual([])
+        for (const weak of later) expect(weak).toEqual([weakness])
+        const own = stages.find((stage) => stage.id === id)?.battle.forms ?? []
+        for (const { weak } of own) if (weak) expect(weak).toEqual([weakness])
+        feared[weakness] = (feared[weakness] ?? 0) + 1
+      }
+    // No element is a better bet than the others before the map is seen.
+    expect(Object.keys(feared).sort()).toEqual(['bolt', 'dark', 'fire', 'holy', 'ice'])
+    expect(Math.max(...Object.values(feared)) - Math.min(...Object.values(feared))).toBeLessThan(3)
   })
 
   it('leaves no enemy without a blow of its own', () => {
@@ -561,6 +604,14 @@ describe('buff-de-buff trek save', () => {
   ])('starts over from a broken record: %j', (value) => {
     stubStorage(value)
     expect(readTrek()).toBeUndefined()
+  })
+
+  it('lets a relic that is no more be chosen again', () => {
+    const trek = { ...runTo(4), relics: [] }
+    stubStorage({ ...trek, relics: ['clock'] })
+    const back = readTrek()
+    expect(back).toEqual(trek)
+    expect(back && trekStep(back)).toBe('relic')
   })
 
   it('puts everyone back in line when the stored order does not fit the party', () => {

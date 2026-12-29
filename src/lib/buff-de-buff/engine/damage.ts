@@ -87,10 +87,11 @@ class Damage {
     if (this.state.use(side, index)) this.multiply(factor, statuses[statusIds[index]].name)
   }
 
-  attackerMultipliers({ team, target, physical, element, charge, crit }: Attack) {
+  attackerMultipliers({ team, target, physical, element, charge, crit, sequel }: Attack) {
     const { state } = this
     if (physical) this.apply(team, I.might, 2)
     if (element) this.apply(team, I.arcana, 2)
+    if (sequel) this.apply(team, sequel, 2)
     if (charge) this.multiply(3, statuses.charge.name)
     if (crit) this.multiply(2, statuses.crit.name)
     this.apply(team, I.berserk, 2)
@@ -108,7 +109,8 @@ class Damage {
   private checkNature(nature: Nature) {
     const { weak, resist } = this.state.enemy
     if (weak?.includes(nature)) this.multiply(2, `${natureNames[nature]}弱点`)
-    if (resist?.includes(nature)) this.multiply(0.5, `${natureNames[nature]}耐性`)
+    if (nature === 'physical' && resist?.includes(nature))
+      this.multiply(0.5, `${natureNames[nature]}耐性`)
   }
 
   targetMultipliers({ team, target, physical, element, pierce, affinity }: Attack) {

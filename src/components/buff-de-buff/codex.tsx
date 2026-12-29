@@ -10,7 +10,7 @@ import {
   statusIds,
   statusKindNames
 } from '#/lib/buff-de-buff/statuses'
-import { getUnit, type Role, roles, units } from '#/lib/buff-de-buff/units'
+import { getUnit, ofRole, type Role, roles, units } from '#/lib/buff-de-buff/units'
 import { Icon, StatusIcon } from './icon'
 import { UnitDetail } from './parts'
 import { FoePortrait, Sprite } from './sprite'
@@ -31,7 +31,7 @@ const rules: { topic: string; text: ReactNode; cast: Cast }[] = [
   },
   {
     topic: '出撃（β版）',
-    text: '地図の道をたどり、10戦を続けて勝ち抜く。段ごとに2体の敵がいて、道がつながっている方を選べる。勝つと、敵ごとに決まった報酬がある。「仲間」なら1人が加わり、「回復」なら最大HPの半分を回復する。敵を倒しきれないと「重い一撃」を受け、編成と行動順を変えて次の周へ進む。周に限りはないが、進むたびに敵の攻撃が1発ずつ増える。「この後の1ターンにつき」と書かれた技は、その周の残りだけを数える。減ったHPは次の戦いに持ち越し、なくなるとそこで終わる。',
+    text: '地図の道をたどり、10戦を続けて勝ち抜く。段ごとに2体の敵がいて、道がつながっている方を選べる。どの敵にも、弱点の属性が1つある。勝つと、敵ごとに決まった報酬がある。「仲間」なら1人が加わり、「回復」なら最大HPの半分を回復する。敵を倒しきれないと「重い一撃」を受け、編成と行動順を変えて次の周へ進む。周に限りはないが、進むたびに敵の攻撃が1発ずつ増える。「この後の1ターンにつき」と書かれた技は、その周の残りだけを数える。減ったHPは次の戦いに持ち越し、なくなるとそこで終わる。',
     cast: { units: ['shieldbearer', 'priest', 'warrior'], foes: ['wolf'] }
   },
   {
@@ -95,6 +95,11 @@ const rules: { topic: string; text: ReactNode; cast: Cast }[] = [
     cast: { units: ['swordsman'], foes: ['wasp'] }
   },
   {
+    topic: '最後に使った属性',
+    text: '味方が最後に使った攻撃の属性。属性を追加した物理攻撃や、外れた攻撃も数える。攻撃しない味方や、属性のない攻撃をはさんでも変わらず、敵の形態や周が変わっても残る。まだ属性を使っていなければ、この属性で攻撃する技は物理攻撃になり、この属性のバフやデバフは付かない。',
+    cast: { units: ['pyromancer', 'priest', 'spellarcher', 'prismatist'] }
+  },
+  {
     topic: '敵の形態変化',
     text: '敵のバフ・デバフは、永続のものも次の形態に引き継がれず、連続攻撃の残りも当たらない。味方のバフ・デバフは残る。',
     cast: { foes: ['dragon', 'dragon-awake'] }
@@ -105,7 +110,6 @@ type Entry = { key: string; label: ReactNode; page: (open: (unit: string) => voi
 type Group = { name: string; color?: string; entries: Entry[] }
 
 const roleIds = Object.keys(roles) as Role[]
-const rolesUnits = (role: Role) => units.filter((unit) => unit.role === role)
 
 const books: { id: string; name: string; groups: Group[] }[] = [
   {
@@ -147,7 +151,7 @@ const books: { id: string; name: string; groups: Group[] }[] = [
     groups: roleIds.map((role) => ({
       name: roles[role].name,
       color: roles[role].color,
-      entries: rolesUnits(role).map((unit) => ({
+      entries: ofRole(role).map((unit) => ({
         key: unit.id,
         label: (
           <>
@@ -264,7 +268,7 @@ export function Codex({ close }: { close: () => void }) {
     setAt({
       book: books.findIndex((book) => book.id === 'units'),
       group: roleIds.indexOf(role),
-      entry: rolesUnits(role).findIndex((item) => item.id === unit)
+      entry: ofRole(role).findIndex((item) => item.id === unit)
     })
   }
 

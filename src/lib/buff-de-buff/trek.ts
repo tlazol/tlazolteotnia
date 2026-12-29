@@ -1,7 +1,9 @@
 import {
   attacks,
   type Battle,
+  type Element,
   type EnemyAct,
+  elementStatuses,
   type Op,
   type Result,
   type StatusAmounts,
@@ -42,26 +44,30 @@ export const ASPIRANTS = PER_ROLE * Object.keys(roles).length
 export type Relic = {
   id: string
   name: string
-  /** In effect when a battle begins. */
+  /** In effect when a battle begins, and until something takes it away. */
   start?: StatusAmounts
+  /** Of use only to a party that attacks with it. */
+  element?: Element
   hp?: number
   /** HP given back after every battle won. */
   rest?: number
 }
 
-// Most of them ask for another order rather than only adding damage: a first turn worth more is
-// a reason to put someone else first.
+// What they do lasts: a relic is carried through whole battles of many rounds, and one spent in the
+// first turns is as good as none. Some of them are for one element, a reason to look for allies who
+// strike with it and for the way to whoever fears it.
 export const relics: Relic[] = [
-  { id: 'ring', name: '狼殺しの指輪', start: { strength: 2 } },
-  { id: 'banner', name: '騎士団の旗', start: { might: 4 } },
-  { id: 'candle', name: '賢者の燭台', start: { arcana: 5 } },
-  { id: 'sheath', name: '処刑人の鞘', start: { crit: 1 } },
-  { id: 'clock', name: '急ぎすぎる時計', start: { haste: 1 } },
-  { id: 'gate', name: '城門のかけら', start: { barrier: 15 } },
-  { id: 'nail', name: '空の棺の釘', start: { endure: 1 } },
-  { id: 'seed', name: '千年樹の種', start: { regen: 10 } },
+  { id: 'ring', name: '狼殺しの指輪', start: { strength: 3 } },
+  { id: 'gate', name: '城門のかけら', start: { armor: 4 } },
+  { id: 'nail', name: '空の棺の釘', start: { counter: 8 } },
+  { id: 'thorn', name: '千年樹のとげ', start: { thorns: 10 } },
   { id: 'cup', name: '王の銀杯', hp: 90 },
-  { id: 'lamp', name: '鐘守の灯', rest: 20 }
+  { id: 'lamp', name: '鐘守の灯', rest: 60 },
+  { id: 'fire', name: '賢者の燭台', element: 'fire', start: { ember: 10 } },
+  { id: 'ice', name: '彗星の尾', element: 'ice', start: { sleet: 10 } },
+  { id: 'bolt', name: '星灯る鹿角', element: 'bolt', start: { spark: 10 } },
+  { id: 'holy', name: '騎士団の旗', element: 'holy', start: { radiance: 10 } },
+  { id: 'dark', name: '処刑人の鞘', element: 'dark', start: { abyss: 10 } }
 ]
 
 type Pack = {
@@ -156,6 +162,22 @@ export const packs: Pack[] = [
     }
   }
 ]
+
+/** Every enemy fears one element, which the map tells before the way is chosen: whoever has allies of
+ * an element has a reason to go one way. All its forms share it, and it is the one that hurts it on
+ * the stages, if any does there. */
+const fears: Record<Element, string> = {
+  fire: '1-2 1-5 2-10 2-12 3-3 3-5 3-10 4-3 4-5 4-13',
+  ice: '1-8 1-9 2-6 2-11 3-2 3-8 3-12 4-4 4-6 4-9 4-11',
+  bolt: '1-1 1-4 2-1 2-2 3-1 3-7 3-9 4-1 4-10 4-14',
+  holy: '1-3 2-3 2-7 2-8 2-9 3-11 4-2 4-7 4-8',
+  dark: '1-6 1-7 2-4 2-5 3-4 3-6 4-12 4-15 4-16'
+}
+const weaknesses = new Map(
+  (Object.keys(fears) as Element[]).flatMap((element) =>
+    fears[element].split(' ').map((id) => [id, element] as const)
+  )
+)
 
 /** Everything else about a run follows from these, so a reload never rolls again. */
 export type Trek = {
@@ -299,8 +321,22 @@ export function recruit(trek: Trek, id: string): Trek {
   return { ...trek, party: [...trek.party, id], order }
 }
 
+/** Whether someone attacks with an element, or lends it to the attacks of the others. */
+const wields = (element: Element, ops: Op[]): boolean =>
+  ops.some((op) => {
+    if (op.do === 'if') return wields(element, [...op.then, ...op.else])
+    if (op.do === 'hit') return op.element === element
+    return op.do === 'give' && op.status === elementStatuses[element].blade
+  })
+
+/** All of use: nobody rests after the last battle. Those for any party are enough to choose from. */
 export function relicOffers(trek: Trek) {
-  const others = relics.filter(({ id }) => !trek.relics.includes(id))
+  const others = relics.filter(
+    ({ id, element, rest }) =>
+      !trek.relics.includes(id) &&
+      (!element || trek.party.some((ally) => wields(element, getUnit(ally).ops))) &&
+      (!rest || trek.won < BATTLES - 1)
+  )
   return shuffled(others, 3, draw(trek.seed, 2, trek.relics.length))
 }
 
@@ -364,12 +400,15 @@ export function borrowedFoe(
   const stage = stages.find((item) => item.id === id)
   if (!stage) throw new Error(`Unknown stage: ${id}`)
   const { forms, hp } = stage.battle
+  const weakness = weaknesses.get(id)
+  if (!weakness) throw new Error(`No weakness for ${id}`)
   const whole = forms.reduce((sum, form) => sum + form.hp, 0)
   const by = partyHp(battle) / hp
   return {
     chapter: stage.chapter,
     forms: forms.map((form) => ({
       ...form,
+      weak: [weakness],
       hp: Math.max(1, Math.round((form.hp * total) / whole)),
       acts: armed(form.acts).map((act) => ({ ...act, ops: weigh(act.ops, by) }))
     }))

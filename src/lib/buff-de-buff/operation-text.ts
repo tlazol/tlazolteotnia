@@ -22,7 +22,10 @@ function scaleText(scale: Scale, actor: Team, multiple: boolean) {
     turn: '1ターン目から毎ターン',
     left: 'この後の1ターンにつき',
     combo: 'コンボ1につき',
-    barrier: `${own}の障壁1につき`
+    barrier: `${own}の障壁1につき`,
+    burn: `${foe}のやけど1ターンにつき`,
+    shock: `${foe}の感電1回につき`,
+    elements: 'これまでに使った属性1種類につき'
   }
   return `${basis[scale.by]}${multiple ? '、1回あたり' : ''}＋${scale.add}ダメージ`
 }
@@ -32,7 +35,7 @@ function hitText(op: Hit, actor: Team) {
   const count = times > 1 ? `×${times}回` : ''
   const properties = [
     !op.element || op.blade ? '物理' : '',
-    op.element ? elementNames[op.element] : '',
+    op.element === 'last' ? '最後に使った属性' : op.element ? elementNames[op.element] : '',
     op.pierce ? statuses.pierce.name : '',
     op.sure ? statuses.truesight.name : ''
   ].filter(Boolean)
@@ -71,6 +74,19 @@ function branchText(op: Branch, actor: Team): string {
   }`
 }
 
+/** The element is known only in the lineup, so the skill tells what its status will do. */
+function attuneText({ kind, n }: Extract<Op, { do: 'attune' }>, actor: Team) {
+  const { own, foe } = voices[actor]
+  switch (kind) {
+    case 'blade':
+      return `次の${n}人が使う無属性の物理攻撃に、最後に使った属性を追加する`
+    case 'power':
+      return `${own}が最後に使った属性の攻撃は、1発ごとの威力が${n}上がる（永続）`
+    case 'weakness':
+      return `${foe}が次に受ける、最後に使った属性の攻撃は、${n}発のダメージが3倍になる`
+  }
+}
+
 function opText(op: Op, actor: Team): string {
   const voice = voices[actor]
   switch (op.do) {
@@ -78,6 +94,8 @@ function opText(op: Op, actor: Team): string {
       return hitText(op, actor)
     case 'give':
       return grantText(op, actor)
+    case 'attune':
+      return attuneText(op, actor)
     case 'heal':
       return `${voice.own}のHPを${op.n}回復する`
     case 'pay':
@@ -119,7 +137,7 @@ function opText(op: Op, actor: Team): string {
 function elementalSequence(ops: readonly Op[], power: number) {
   const elements = []
   for (const op of ops) {
-    if (!simpleHit(op) || !op.element || op.power !== power) return
+    if (!simpleHit(op) || !op.element || op.element === 'last' || op.power !== power) return
     elements.push(elementNames[op.element])
   }
   return `各${power}ダメージ（${elements.join('→')}）`
@@ -168,13 +186,14 @@ export function skillReferences(ops: readonly Op[]) {
         case 'hit':
           if (op.pierce) mention('pierce')
           if (op.sure) mention('truesight')
-          if (op.scale?.by === 'combo' || op.scale?.by === 'barrier') mention(op.scale.by)
+          if (op.scale && op.scale.by in statuses) mention(op.scale.by as StatusId)
           break
         case 'if':
           if (op.when.is === 'has') for (const id of op.when.any) mention(id)
           visit(op.then, true)
           visit(op.else, true)
           break
+        case 'attune':
         case 'heal':
         case 'pay':
         case 'cleanse':

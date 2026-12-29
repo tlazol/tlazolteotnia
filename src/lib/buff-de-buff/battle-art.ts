@@ -378,6 +378,7 @@ export function statusInk(id: StatusId) {
     case 'echo':
     case 'grace':
     case 'cadence':
+    case 'prism':
       return inks.rose
     case 'sleep':
     case 'stop':
@@ -412,6 +413,7 @@ export function statusInk(id: StatusId) {
     case 'reflect':
     case 'shelter':
     case 'haste':
+    case 'resonance':
       return inks.tide
     case 'fireblade':
     case 'ember':

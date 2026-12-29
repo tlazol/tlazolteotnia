@@ -16,6 +16,8 @@ import { advanceStatuses } from './engine/time.ts'
 export { attacks } from './engine/actions.ts'
 export {
   type ActionEffects,
+  type Attunement,
+  attunements,
   type Battle,
   type BattleEvent,
   type Condition,
@@ -23,6 +25,7 @@ export {
   type EnemyAct,
   type EnemyForm,
   elementNames,
+  elementStatuses,
   type FlipChange,
   FOE,
   finalStrike,

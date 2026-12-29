@@ -387,11 +387,7 @@ export const stages: Stage[] = [
     battle: {
       hp: 30,
       rounds: 1,
-      forms: [
-        foe('歯車の衛兵', 'automaton', 150, [act('回転のこぎり', 3, [hit(20)])], {
-          resist: ['bolt']
-        })
-      ]
+      forms: [foe('歯車の衛兵', 'automaton', 150, [act('回転のこぎり', 3, [hit(20)])])]
     }
   }),
   stage({
@@ -412,7 +408,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '千年樹の回復',
     hint: '敵にゾンビをかけると、回復がダメージに変わり、聖属性の攻撃で受けるダメージも2倍になる。',
-    pool: 'warrior necromancer bishop paladin sage priest poisoner wizard torturer librarian',
+    pool: 'warrior necromancer bishop paladin sage priest poisoner wizard torturer librarian requiem',
     pick: 5,
     battle: {
       hp: 30,
@@ -468,7 +464,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '属性攻撃の反射',
     hint: '反射はバフなので、盗賊が奪える。奪った反射で敵の「光線」を跳ね返せる。',
-    pool: 'stormcaller elementalist sage spiritist thief changeling windcaller warlock hydromancer mirrorist bishop',
+    pool: 'stormcaller elementalist sage spiritist thief changeling windcaller warlock hydromancer mirrorist bishop prismatist crusader',
     pick: 6,
     battle: {
       hp: 40,
@@ -510,7 +506,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '三つ首',
     hint: '味方のバフは次の首に持ち越せる。連続攻撃は首を倒した時点で終わる。',
-    pool: 'swordsman monk priest strategist wizard mentor cryomancer pyromancer sage twins knight bard warrior bomber',
+    pool: 'swordsman monk priest strategist wizard mentor cryomancer pyromancer sage twins knight bard warrior bomber runeblade frostknight lavamancer',
     pick: 8,
     battle: {
       hp: 45,
@@ -518,8 +514,7 @@ export const stages: Stage[] = [
       forms: [
         foe('石の首', 'hydra-stone', 30, [act('頭突き', 3, [hit(16)])], { start: { cap: 99 } }),
         foe('炎の首', 'hydra-fire', 55, [act('炎の息', 2, [hit(18, { element: 'fire' })], true)], {
-          weak: ['ice'],
-          resist: ['fire']
+          weak: ['ice']
         }),
         foe('王の首', 'hydra-king', 85, [act('丸のみ', 2, [hit(26)])])
       ]
@@ -596,7 +591,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '水晶を砕く氷',
     hint: '「霜割れ」で氷攻撃のたびに鎧くだきが増える。氷の鍛冶師なら無属性の連続攻撃も氷攻撃にできる。',
-    pool: 'blizzard polaris icecarver glazier snowmaker skater frostsmith monk cryomancer medic yeti warder herald trickshot sage twins archer courier',
+    pool: 'blizzard polaris icecarver glazier snowmaker skater frostsmith monk cryomancer medic yeti warder herald trickshot sage twins archer courier icebreaker frostknight coldwind',
     pick: 8,
     battle: {
       hp: 42,
@@ -620,7 +615,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '山の巨人',
     hint: '発動に数ターンかかる技は前半に使う。後半は攻撃役の直前にバフを重ねる。',
-    pool: 'warrior swordsman monk samurai ninja assassin wizard stormcaller hydromancer sage thundersmith priest strategist mentor twins bard dancer drummer poisoner pharmacist bomber reaper knight shieldbearer',
+    pool: 'warrior swordsman monk samurai ninja assassin wizard stormcaller hydromancer sage thundersmith priest strategist mentor twins bard dancer drummer poisoner pharmacist bomber reaper knight shieldbearer spellarcher enchanter resonator boltlancer electrician discharger',
     pick: 10,
     battle: {
       hp: 50,
@@ -639,7 +634,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: 'バフの解除',
     hint: '「夜風」や「夜のとばり」の直後なら、次にバフを解除されるまで4ターン使える。',
-    pool: 'warrior swordsman monk gunner berserker spellblade wizard sage spiritist flamesmith oilman pyromancer bishop priest strategist mentor fortuneteller twins dancer beastmaster locksmith plaguedoctor toxicologist bomber friar exorcist illusionist hypnotist contrarian thief',
+    pool: 'warrior swordsman monk gunner berserker spellblade wizard sage spiritist flamesmith oilman bishop priest strategist mentor fortuneteller twins dancer beastmaster locksmith plaguedoctor bomber friar exorcist hypnotist contrarian thief purifier engraver',
     pick: 10,
     battle: {
       hp: 60,
@@ -663,7 +658,7 @@ export const stages: Stage[] = [
             act('かなしばり', 2, [inflict('weak', 3), inflict('vulnerable', 3)], true),
             act('夜のとばり', 2, [{ do: 'dispel' }, hit(16, { element: 'dark' })], true)
           ],
-          { weak: ['holy'], resist: ['dark'], start: { regen: 99 } }
+          { weak: ['holy'], start: { regen: 99 } }
         )
       ]
     }
@@ -702,7 +697,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '竜の変身',
     hint: 'どちらの竜も氷に弱い。最初の竜に霜割れと連続攻撃を使うなら、次の竜には凍傷と一撃の大きい氷攻撃を残しておこう。',
-    pool: 'swordsman monk berserker gladiator juggler wizard cryomancer sage priest strategist mentor fortuneteller twins drummer beastmaster dancer spiritist bomber reaper knight hypnotist contrarian thief blizzard glazier icecarver snowmaker frostsmith polaris skater',
+    pool: 'swordsman monk berserker gladiator juggler wizard cryomancer sage priest strategist mentor fortuneteller twins drummer beastmaster dancer spiritist reaper hypnotist contrarian blizzard glazier icecarver snowmaker frostsmith polaris skater glacialist tuner knight',
     pick: 10,
     battle: {
       hp: 70,
@@ -711,23 +706,23 @@ export const stages: Stage[] = [
         foe(
           '灰の竜',
           'dragon',
-          250,
+          262,
           [
             act('ひっかき', 3, [hit(18, { times: 2 })]),
             act('灰の息', 3, [hit(24, { element: 'fire' }), inflict('burn', 3)], true),
             act('はばたき', 2, [{ do: 'dispel' }, hit(10)])
           ],
-          { weak: ['ice'], resist: ['fire'], start: { guard: 4 } }
+          { weak: ['ice'], start: { guard: 4 } }
         ),
         foe(
           '目ざめた竜',
           'dragon-awake',
-          710,
+          745,
           [
             act('咆哮', 3, [gain('might', 4), inflict('fear', 1)]),
             act('終の息', 3, [hit(33, { element: 'fire' })], true)
           ],
-          { weak: ['ice'], resist: ['fire'], start: { guard: 5 } }
+          { weak: ['ice'], start: { guard: 5 } }
         )
       ]
     }
@@ -762,7 +757,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '二つの罠',
     hint: '属性の付いた物理攻撃は「地雷」と「魔法の罠」を両方起動する。罠の追加ダメージは金剛で抑えられない。',
-    pool: 'sapper warrior trapper pikeman icecarver polaris spellblade skater coroner gunner warder scribe healer tempest thunderbird trickshot berserker wizard electrician magnetist weaver courier mime frostsmith valkyrie juggler',
+    pool: 'sapper warrior trapper pikeman icecarver polaris spellblade skater coroner gunner warder scribe tempest thunderbird trickshot berserker wizard electrician magnetist weaver courier mime frostsmith valkyrie juggler mandalist chainlighter healer',
     pick: 10,
     battle: {
       hp: 50,
@@ -777,7 +772,7 @@ export const stages: Stage[] = [
             act('炎の柱', 3, [hit(40, { element: 'fire' }), inflict('noheal', 3)], true),
             act('消灯', 3, [{ do: 'cleanse' }, inflict('blind', 2)])
           ],
-          { start: { cap: 99 }, weak: ['ice'], resist: ['fire'] }
+          { start: { cap: 99 }, weak: ['ice'] }
         )
       ]
     }
@@ -787,7 +782,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '嵐の監視塔',
     hint: '「警鐘」で結界が張られても、混乱で矢の雨を敵自身に当てれば、結界が切れるまで待てる。水ぬれと避雷針を重ねて雷を落とす。',
-    pool: 'tempest eel skater gunner tinker harpooner trickshot clown stormcaller mistweaver electrician magnetist thundersmith galvanist thunderbird sage hydromancer archer pikeman bannerman piper priest falconer librarian alchemist rebel warder warrior general',
+    pool: 'tempest eel skater gunner tinker harpooner trickshot clown stormcaller mistweaver electrician magnetist thundersmith galvanist thunderbird sage hydromancer archer bannerman piper falconer librarian alchemist rebel warder general raijin boltlancer priest tuner',
     pick: 10,
     battle: {
       hp: 55,
@@ -842,7 +837,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '煮え立つ猛毒',
     hint: '「煮沸」は魔法なので沈黙で防げる。毒を感染で増やし、厄災と脆弱が重なる間にガス師で使い切ろう。',
-    pool: 'gasman butcher librarian exorcist poisoner ratcatcher desertguide toxicologist oracle beekeeper lender reaver fletcher assassin snaker bogwitch pharmacist chronoburner distiller plaguedoctor gardener torturer coroner wizard alchemist succubus acupuncturist rebel yeti bellringer',
+    pool: 'gasman butcher librarian exorcist poisoner ratcatcher desertguide toxicologist oracle beekeeper lender reaver fletcher snaker bogwitch pharmacist chronoburner distiller plaguedoctor gardener torturer coroner wizard alchemist succubus acupuncturist rebel yeti bellringer nightmare',
     pick: 10,
     battle: {
       hp: 50,
@@ -892,7 +887,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '再生の炎',
     hint: 'ゾンビなら祝福で倍になった回復もダメージになる。食いしばりでHPが1残っても、さらに攻撃を当てれば倒せる。',
-    pool: 'salamander snowmaker valkyrie lightkeeper chaplain sunpriest monk necromancer warder healer skater frostsmith blizzard firebreather priest seraph lamplighter bishop judge sage spiritist polaris icecarver piper bandmaster assassin echoist pyromancer ranger herald',
+    pool: 'salamander snowmaker valkyrie lightkeeper chaplain sunpriest monk necromancer warder healer skater frostsmith blizzard firebreather seraph lamplighter bishop judge sage spiritist polaris icecarver piper bandmaster echoist ranger herald requiem choirmaster icewarden',
     pick: 10,
     battle: {
       hp: 64,
@@ -907,7 +902,7 @@ export const stages: Stage[] = [
             act('蘇生', 3, [heal(170), gain('endure', 1)], true),
             act('紅蓮の翼', 3, [hit(18, { times: 3, element: 'fire' })], true)
           ],
-          { start: { grace: 99, regen: 99, endure: 2 }, weak: ['ice'], resist: ['fire'] }
+          { start: { grace: 99, regen: 99, endure: 2 }, weak: ['ice'] }
         )
       ]
     }
@@ -917,7 +912,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '星を盗む者',
     hint: '「星巡り」の直後は敵のバフが増える。まとめて奪ってから、「大志」や海賊のようにバフの種類で威力が上がる技を使おう。',
-    pool: 'hero pirate monarch ranger swordsman juggler thief mirrorist illusionist bard chaplain valkyrie sage priest monk smuggler judge piper brawler mentor scout warder herald shogun weaver locksmith tinker paladin lamplighter dancer',
+    pool: 'hero pirate monarch ranger swordsman juggler thief mirrorist illusionist bard chaplain valkyrie sage monk smuggler judge piper mentor scout warder herald shogun weaver locksmith tinker paladin lamplighter dancer choirmaster brawler',
     pick: 10,
     battle: {
       hp: 62,
@@ -942,7 +937,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '彗星の尾',
     hint: 'とげや反撃は発数が多いほど危険。炎が弱点なので、油まみれと弱点露出を重ねて大きな一撃を狙おう。',
-    pool: 'firekeeper swordsman spiritist priest spellblade sage oilman ranger woodcutter comet pyromancer salamander firebreather elementalist healer dollmaker weaver exorcist warder yogi herald vampire sniper scout scribe bellringer echoist beastmaster acupuncturist mentor',
+    pool: 'firekeeper swordsman spiritist priest spellblade sage oilman ranger woodcutter comet pyromancer salamander firebreather elementalist dollmaker yogi herald vampire sniper scout scribe bellringer echoist beastmaster acupuncturist mentor pyrotechnist firewalker warder weaver',
     pick: 10,
     battle: {
       hp: 64,
@@ -957,7 +952,7 @@ export const stages: Stage[] = [
             act('凍る尾', 3, [hit(14, { element: 'ice' }), inflict('haze', 2)], true),
             act('氷の核', 3, [gain('veil', 3), heal(120)], true)
           ],
-          { start: { thorns: 4, counter: 5, barrier: 35 }, weak: ['fire'], resist: ['ice'] }
+          { start: { thorns: 4, counter: 5, barrier: 35 }, weak: ['fire'] }
         )
       ]
     }
@@ -967,7 +962,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '逆さの砂時計',
     hint: '敵に時止めがかかっている間はデバフも長持ちする。2周目に威力の伸びる竜騎士や隕石術師にバフを集めよう。',
-    pool: 'comet dragoon oilman cavalry mentor pyromancer gardener beastmaster clockmaker yogi samurai saint scribe sage priest spiritist bannerman surgeon falconknight avenger mime drummer strategist thief librarian stormcaller woodcutter flamesmith courier twins',
+    pool: 'comet dragoon oilman cavalry mentor pyromancer gardener beastmaster clockmaker yogi saint scribe sage priest spiritist surgeon falconknight avenger mime strategist thief librarian stormcaller woodcutter flamesmith twins painter courier detonator firebreather',
     pick: 10,
     battle: {
       hp: 68,
@@ -993,7 +988,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '黒い太陽',
     hint: '「日食」は闇の最初の1発を3倍にする。敵の加護を先に使い切らせてから、祓魔師で日食と弱点露出を移そう。',
-    pool: 'oracle shade blackknight batkeeper warlock stormcaller exorcist astronomer shogun herald bogwitch sunpriest stargazer summoner vampire scribe echoist pikeman mentor changeling potter scout contrarian spiritist twins miner yogi necromancer bodyguard captain',
+    pool: 'oracle shade blackknight batkeeper warlock stormcaller exorcist astronomer shogun herald bogwitch sunpriest stargazer summoner vampire echoist pikeman mentor changeling potter contrarian spiritist twins yogi necromancer captain soulreaper shadowstitcher scribe engraver',
     pick: 10,
     battle: {
       hp: 70,
@@ -1002,7 +997,7 @@ export const stages: Stage[] = [
         foe(
           '黒い太陽',
           'eclipse',
-          2200,
+          2250,
           [
             act('黒い光', 3, [hit(15, { element: 'dark' }), gain('veil', 1)], true),
             act(
@@ -1014,7 +1009,7 @@ export const stages: Stage[] = [
             act('夜明け', 2, [hit(44, { element: 'holy' })], true),
             act('日没', 2, [{ do: 'cleanse' }, { do: 'dispel' }, inflict('insomnia', 3)], true)
           ],
-          { start: { ward: 5, barrier: 40, immunity: 1 }, weak: ['dark'], resist: ['holy'] }
+          { start: { ward: 5, barrier: 40, immunity: 1 }, weak: ['dark'] }
         )
       ]
     }
@@ -1024,7 +1019,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '最後の審判',
     hint: '回避、食いしばり、加護はまとめて奪える。「審判」の直後なら光の剣までに3人動ける。',
-    pool: 'valkyrie gunner batkeeper poisoner sage priest thief mentor brawler twins judge glazier astronomer swordsman fortuneteller snaker warlock stormcaller alchemist dancer echoist librarian thunderbird blizzard pyromancer strategist spiritist scribe pikeman smuggler',
+    pool: 'valkyrie gunner batkeeper poisoner sage priest thief mentor brawler twins judge glazier astronomer swordsman snaker warlock stormcaller alchemist echoist librarian thunderbird blizzard strategist spiritist smuggler painter fortuneteller dancer offering scribe',
     pick: 10,
     battle: {
       hp: 75,
@@ -1033,14 +1028,14 @@ export const stages: Stage[] = [
         foe(
           '六翼の天使',
           'seraph',
-          1210,
+          1260,
           [
             act('審判', 2, [{ do: 'dispel' }, inflict('judgment', 1)], true),
             act('光の剣', 3, [hit(18, { element: 'holy' }), gain('guard', 3)], true),
             act('六連星', 2, [hit(7, { element: 'holy', times: 6 })], true),
             act('天の門', 2, [heal(150), gain('endure', 2)], true)
           ],
-          { start: { evade: 2, endure: 2, immunity: 2 }, resist: ['holy'] }
+          { start: { evade: 2, endure: 2, immunity: 2 } }
         )
       ]
     }

@@ -1,4 +1,5 @@
 import {
+  attunements,
   type BattleEvent,
   type FlipChange,
   FOE,
@@ -68,12 +69,23 @@ export function flipDetails(ops: Op[], card?: CardEffects) {
   return [{ label: '例', text: flipExample.map((id) => statuses[id].name).join('⇄') }]
 }
 
+/** What a skill gave because of the element used last. */
+function attuned(ops: Op[], { grants }: CardEffects) {
+  return ops.flatMap((op) => {
+    if (op.do !== 'attune') return []
+    const ids = attunements(op.kind)
+    return grants.filter(({ id }) => ids.includes(id))
+  })
+}
+
 /** The flow and card labels have no glossary beside the skill. Include the durations here. */
 export function skillText(ops: Op[], card?: CardEffects) {
   const skill = skillSummary(ops)
   const changes = flipDetails(ops, card).map(({ label, text }) => `${label}　${text}`)
   if (!card) return changes.length ? `${skill}（${changes[0]}）` : skill
   changes.push(...extensionDetails(ops, card).map(({ text }) => text))
+  if (ops.some((op) => op.do === 'attune') && !attuned(ops, card).length)
+    changes.push('この順番では効果なし')
 
   if (!changes.length) {
     for (const range of card.grants) {
@@ -121,7 +133,9 @@ export function skillGlossary(ops: Op[], actor: Team, card?: CardEffects): Gloss
   // In the lineup the extender already lists the effects it can reach in this order.
   const listed = card ? ops.filter((op) => op.do !== 'extend') : ops
 
-  return Array.from(skillReferences(listed), ([id, grant]) => {
+  const known = card ? attuned(ops, card) : []
+  const given = known.map(({ id, team }) => ({ id, text: statusText({ id, team }, actor) }))
+  const named = Array.from(skillReferences(listed), ([id, grant]): GlossaryEntry => {
     if (!grant) return { id, text: statuses[id].text }
     const team = grant.to === 'own' ? actor : opposite(actor)
     const text = statusText({ id, team }, actor)
@@ -132,6 +146,7 @@ export function skillGlossary(ops: Op[], actor: Team, card?: CardEffects): Gloss
       return { id, text, amount: amountText(id, grant.n) }
     return { id, text }
   })
+  return [...given, ...named]
 }
 
 /** One line of the battle record. */

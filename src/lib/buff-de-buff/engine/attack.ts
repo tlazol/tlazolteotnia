@@ -7,17 +7,25 @@ import {
   TRAP_DAMAGE
 } from '../statuses.ts'
 import { shotDamage } from './damage.ts'
-import { type Element, FOE, type Op, opposite, type Scale, type Team } from './model.ts'
+import {
+  type Element,
+  elementStatuses,
+  FOE,
+  type Op,
+  opposite,
+  type Scale,
+  type Team
+} from './model.ts'
 import type { BattleState } from './state.ts'
 import { BUFFS, DEBUFFS } from './status-set.ts'
 
-const elements: Record<Element, { blade: number; power: number; weakness: number }> = {
-  dark: { blade: I.darkblade, power: I.abyss, weakness: I.eclipse },
-  holy: { blade: I.holyblade, power: I.radiance, weakness: I.judgment },
-  bolt: { blade: I.boltblade, power: I.spark, weakness: I.conductor },
-  ice: { blade: I.iceblade, power: I.sleet, weakness: I.frostbite },
-  fire: { blade: I.fireblade, power: I.ember, weakness: I.oil }
-}
+// Resolved once: the solver reads these on every attack.
+const elements = Object.fromEntries(
+  Object.entries(elementStatuses).map(([element, { blade, power, weakness }]) => [
+    element,
+    { blade: I[blade], power: I[power], weakness: I[weakness] }
+  ])
+) as Record<Element, { blade: number; power: number; weakness: number }>
 // Several blades can coexist. Their priority is independent of grant order.
 const bladePriority: readonly Element[] = ['dark', 'holy', 'bolt', 'ice', 'fire']
 
@@ -44,6 +52,11 @@ function scaled(state: BattleState, team: Team, scale: Scale) {
       return scale.add * state.use(team, I.combo)
     case 'barrier':
       return scale.add * state.use(team, I.barrier)
+    case 'burn':
+    case 'shock':
+      return scale.add * state.use(opposite(team), I[scale.by])
+    case 'elements':
+      return scale.add * state.elements[team].length
   }
 }
 
@@ -57,8 +70,10 @@ function prepare(state: BattleState, team: Team, op: Hit) {
     target = team
     state.record?.say({ type: 'note', team, by: 'confuse', text: '混乱で自分を攻撃' })
   }
-  const physical = !op.element || !!op.blade
-  const element = op.element ?? bladeElement(state, team)
+  const last = state.elements[team].at(-1)
+  const own = op.element === 'last' ? last : op.element
+  const physical = !own || !!op.blade
+  const element = own ?? bladeElement(state, team)
   const charge = state.spend(team, I.charge) > 0
   const crit = state.spend(team, I.crit) > 0
   const multi = state.spend(team, I.multi)
@@ -67,6 +82,7 @@ function prepare(state: BattleState, team: Team, op: Hit) {
   const sure = !!op.sure || state.use(team, I.truesight) > 0
   const power = op.power + (op.scale ? scaled(state, team, op.scale) : 0)
   const times = (op.times ?? 1) * (multi ? 2 : 1) + (echo ? 1 : 0)
+  if (element) state.noteElement(team, element)
 
   let blocked: StatusId | undefined
   if (physical && state.spend(team, I.disarm)) blocked = 'disarm'
@@ -85,7 +101,9 @@ function prepare(state: BattleState, team: Team, op: Hit) {
     charge,
     crit,
     pierce,
-    affinity: element && elements[element]
+    affinity: element && elements[element],
+    /** The buff for following up on the element used last, with the same one or with another. */
+    sequel: element && last && (element === last ? I.resonance : I.prism)
   }
 }
 
