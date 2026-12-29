@@ -400,7 +400,7 @@ function Choice({
       ) : (
         <Faces party={trek.party} label="今の仲間" />
       )}
-      <ul className="bdb-draft__list" data-pairs={founding || undefined}>
+      <ul className="bdb-draft__list" data-pairs={step !== 'relic' || undefined}>
         {step !== 'relic'
           ? strangers.map((unit) => (
               <li

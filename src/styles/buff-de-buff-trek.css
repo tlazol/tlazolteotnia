@@ -101,7 +101,7 @@
   padding-right: calc(4cqw + 2rem);
 }
 @media (min-aspect-ratio: 1/1) and (min-width: 1200px) {
-  /* The two of a role share a row. */
+  /* Two of a role share a row, and six rows fit: everyone who may join is in sight at once. */
   .bdb-choice > .bdb-draft__list[data-pairs] {
     --tall: clamp(7.8rem, (100cqh - 24rem) / 6 - 0.8rem, 11rem);
     grid-template-columns: repeat(2, minmax(0, 1fr));

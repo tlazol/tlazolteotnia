@@ -15,11 +15,11 @@ import { getUnit, hit, type Role, roles, units } from './units.ts'
 
 // 出撃: ten battles in a row along a map with two enemies in every row, all in sight from the start.
 // Beating one brings either an ally or a rest, so the way is a choice between what is hard to fight
-// and what is needed. Five of twelve set out, and no more than eight act at a time. Wounds stay from
-// one battle to the next, and the run ends once no HP is left. An enemy still standing once everyone
-// has acted strikes hard. Then the battle waits for the order of the next round, so that a plan can
-// follow what has become of the last one. There is no last round, but in each of them the attacks
-// of the enemy land once more than in the one before.
+// and what is needed. Three of twenty-four set out, and no more than eight act at a time. Wounds stay
+// from one battle to the next, and the run ends once no HP is left. An enemy still standing once
+// everyone has acted strikes hard. Then the battle waits for the order of the next round, so that a
+// plan can follow what has become of the last one. There is no last round, but in each of them the
+// attacks of the enemy land once more than in the one before.
 // Skills never grow. Whatever a player learned about someone on the stages stays true here, so
 // the party grows as a whole instead: in number, in HP and through what it carries from the start.
 
@@ -27,18 +27,19 @@ export const BATTLES = 10
 /** How many of the party act in one round. */
 export const LINE = 8
 export const RELIC_EVERY = 3
-/** The strike that ends a round. It lands once more each time, as every attack does. */
-const TOLL = 20
+/** The strike that ends a round, as a share of the enemy's might. It lands once more each time, as
+ * every attack does. */
+const TOLL = 0.4
 /** The HP has to last for the whole run, so there is more of it than against a single enemy. */
 const STAMINA = 3
 /** The share of the most HP that a rest gives back. */
 export const REST = 0.5
 /** Up to here nobody needs a rest yet, and both enemies bring an ally. */
 const FRESH = 2
-export const FOUNDERS = 5
-const PER_ROLE = 2
-/** How many ask to set out. */
-export const ASPIRANTS = PER_ROLE * Object.keys(roles).length
+export const FOUNDERS = 3
+/** How many ask to set out, and how many to join after a battle: as many of each role. */
+export const ASPIRANTS = 24
+export const RECRUITS = 12
 
 /** Something the party carries from then on. */
 export type Relic = {
@@ -86,15 +87,15 @@ export const packs: Pack[] = [
     from: 0,
     to: 2,
     foes: {
-      '1-1': [44, 96],
-      '1-2': [44, 96],
+      '1-1': [32, 96],
+      '1-2': [32, 96],
       '1-3': [20, 32],
-      '1-4': [44, 96],
-      '1-5': [44, 96],
-      '1-6': [36, 92],
+      '1-4': [32, 96],
+      '1-5': [32, 96],
+      '1-6': [32, 92],
       '1-7': [28, 64],
       '1-8': [32, 60],
-      '1-9': [44, 136]
+      '1-9': [20, 136]
     }
   },
   {
@@ -107,10 +108,10 @@ export const packs: Pack[] = [
       '2-5': [48, 488],
       '2-6': [56, 432],
       '2-7': [60, 632],
-      '2-8': [48, 404],
+      '2-8': [48, 360],
       '2-9': [52, 524],
       '2-10': [44, 416],
-      '2-11': [44, 488],
+      '2-11': [44, 440],
       '2-12': [60, 480]
     }
   },
@@ -123,7 +124,7 @@ export const packs: Pack[] = [
       '3-3': [100, 356],
       '3-4': [96, 316],
       '3-7': [236, 548],
-      '3-11': [112, 524]
+      '3-11': [112, 460]
     }
   },
   {
@@ -292,29 +293,23 @@ const recruitable = units.filter(
   ({ ops }) => !ops.some((op) => op.do === 'hit' && op.scale?.by === 'lost')
 )
 
-/** Two of each role, so that any plan can be made up from them. Whoever wields a weapon strikes, so
- * there is always someone who can. */
-export function aspirants({ seed }: Trek) {
-  const random = draw(seed, 0, 0)
-  return (Object.keys(roles) as Role[]).flatMap((role) => {
-    const fit = recruitable.filter((unit) => unit.role === role)
-    return shuffled(fit, PER_ROLE, random).map(({ id }) => id)
+/** As many of each role, so that any plan can be made up from them. Whoever wields a weapon strikes,
+ * so there is always someone who can. */
+function volunteers(count: number, random: () => number, party: string[] = []) {
+  const kinds = Object.keys(roles) as Role[]
+  return kinds.flatMap((role) => {
+    const strangers = recruitable.filter((unit) => unit.role === role && !party.includes(unit.id))
+    return shuffled(strangers, count / kinds.length, random).map(({ id }) => id)
   })
 }
+
+export const aspirants = ({ seed }: Trek) => volunteers(ASPIRANTS, draw(seed, 0, 0))
 
 /** They act in the order they were chosen until told otherwise. */
 export const muster = (trek: Trek, ids: string[]): Trek => ({ ...trek, party: ids, order: ids })
 
-/** Five strangers with five different roles, so that there is always more than one way to grow. */
-export function recruits(trek: Trek) {
-  const random = draw(trek.seed, 1, trek.party.length)
-  return shuffled(Object.keys(roles) as Role[], 5, random).flatMap((role) => {
-    const strangers = recruitable.filter(
-      (unit) => unit.role === role && !trek.party.includes(unit.id)
-    )
-    return shuffled(strangers, 1, random).map(({ id }) => id)
-  })
-}
+export const recruits = ({ seed, party }: Trek) =>
+  volunteers(RECRUITS, draw(seed, 1, party.length), party)
 
 export function recruit(trek: Trek, id: string): Trek {
   const order = trek.order.length < LINE ? [...trek.order, id] : trek.order
@@ -379,15 +374,19 @@ function foeHp(id: string, battle: number) {
   return Math.round(first * (last / first) ** way)
 }
 
-/** What the blows of the enemies are weighed against. */
 const partyHp = (battle: number) => 60 + 4 * battle
+
+/** What the blows of the enemies are weighed against. It grows faster than the HP of the party: with
+ * so many to choose from, the party gets better at winning than its HP tells, and more HP for the
+ * enemies would only make the battles longer. Much faster, and some would end a run in one blow. */
+const might = (battle: number) => 50 + 8 * battle
 
 /** Some enemies only wait for the end of the round. Here everyone has a blow of its own. */
 const charge: EnemyAct = { name: '体当たり', wait: 3, magic: false, ops: [hit(12)] }
 const armed = (acts: EnemyAct[]) =>
   acts.some(({ ops }) => attacks(ops)) ? acts : [...acts, charge]
 
-/** The same blows against a party with other HP. */
+/** The same blows against other HP. */
 const weigh = (ops: Op[], by: number) =>
   ops.map((op) => (op.do === 'hit' ? { ...op, power: Math.max(1, Math.round(op.power * by)) } : op))
 
@@ -403,7 +402,7 @@ export function borrowedFoe(
   const weakness = weaknesses.get(id)
   if (!weakness) throw new Error(`No weakness for ${id}`)
   const whole = forms.reduce((sum, form) => sum + form.hp, 0)
-  const by = partyHp(battle) / hp
+  const by = might(battle) / hp
   return {
     chapter: stage.chapter,
     forms: forms.map((form) => ({
@@ -435,7 +434,7 @@ export function trekStage(trek: Trek): Stage {
       hp: maxHp(trek),
       hurt: trek.hurt,
       rounds: Infinity,
-      toll: TOLL,
+      toll: Math.round(TOLL * might(trek.won)),
       forms,
       start: Object.assign({}, ...carried.map(({ start }) => start))
     },
