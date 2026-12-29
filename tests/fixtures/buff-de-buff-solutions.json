@@ -31,12 +31,21 @@
   "2-12": ["bellringer", "raider", "yogi", "scout", "potter", "reaver", "shogun", "echoist"],
   "3-1": ["priest", "mentor", "wizard", "monk"],
   "3-2": ["hunter", "beekeeper", "pharmacist", "juggler", "executioner"],
-  "3-3": ["necromancer", "wizard", "paladin", "sage", "bishop"],
+  "3-3": ["wizard", "requiem", "sage", "bishop", "necromancer"],
   "3-4": ["warlock", "phoenix", "mentor", "gravekeeper", "twins", "gladiator"],
   "3-5": ["clockmaker", "priest", "beastmaster", "swordsman", "knight", "monk", "duelist"],
   "3-6": ["thief", "elementalist", "warlock", "spiritist", "hydromancer", "changeling"],
   "3-7": ["priest", "strategist", "monk", "mentor", "wizard"],
-  "3-8": ["warrior", "pyromancer", "strategist", "priest", "monk", "mentor", "swordsman", "knight"],
+  "3-8": [
+    "priest",
+    "swordsman",
+    "sage",
+    "frostknight",
+    "wizard",
+    "lavamancer",
+    "runeblade",
+    "monk"
+  ],
   "3-9": ["echoist", "maestro", "stonecutter", "musketeer", "falconknight", "trickshot", "piper"],
   "3-10": ["lender", "inquisitor", "plaguedoctor", "coroner", "rebel", "torturer", "chronoburner"],
   "3-11": [
@@ -61,27 +70,27 @@
   ],
   "4-1": [
     "reaper",
-    "stormcaller",
-    "strategist",
-    "mentor",
+    "electrician",
     "twins",
-    "wizard",
-    "thundersmith",
+    "mentor",
+    "resonator",
     "sage",
-    "swordsman",
-    "shieldbearer"
+    "wizard",
+    "discharger",
+    "poisoner",
+    "drummer"
   ],
   "4-2": [
+    "plaguedoctor",
     "hypnotist",
     "bomber",
-    "wizard",
+    "fortuneteller",
     "mentor",
-    "priest",
-    "beastmaster",
     "twins",
+    "priest",
     "berserker",
-    "spellblade",
-    "plaguedoctor"
+    "swordsman",
+    "locksmith"
   ],
   "4-3": [
     "snaker",
@@ -119,16 +128,16 @@
     "bodyguard"
   ],
   "4-6": [
-    "warder",
-    "magnetist",
     "electrician",
+    "magnetist",
     "coroner",
     "wizard",
     "thunderbird",
-    "juggler",
-    "icecarver",
-    "berserker",
-    "valkyrie"
+    "mandalist",
+    "mime",
+    "warder",
+    "valkyrie",
+    "spellblade"
   ],
   "4-7": [
     "alchemist",
@@ -179,16 +188,16 @@
     "strategist"
   ],
   "4-11": [
-    "snowmaker",
+    "lightkeeper",
+    "judge",
     "herald",
-    "spiritist",
     "sage",
-    "polaris",
-    "necromancer",
-    "seraph",
+    "spiritist",
+    "requiem",
     "skater",
-    "monk",
-    "judge"
+    "polaris",
+    "bandmaster",
+    "healer"
   ],
   "4-12": [
     "mentor",
@@ -203,16 +212,16 @@
     "piper"
   ],
   "4-13": [
-    "oilman",
-    "bellringer",
-    "yogi",
-    "scout",
-    "spiritist",
-    "herald",
-    "beastmaster",
     "firekeeper",
-    "comet",
-    "sniper"
+    "mentor",
+    "sage",
+    "spiritist",
+    "beastmaster",
+    "pyrotechnist",
+    "salamander",
+    "scout",
+    "bellringer",
+    "acupuncturist"
   ],
   "4-14": [
     "librarian",
@@ -240,26 +249,26 @@
   ],
   "4-16": [
     "thief",
-    "glazier",
+    "astronomer",
     "mentor",
+    "fortuneteller",
     "spiritist",
-    "twins",
-    "blizzard",
-    "thunderbird",
-    "poisoner",
-    "strategist",
-    "snaker"
+    "sage",
+    "warlock",
+    "brawler",
+    "valkyrie",
+    "offering"
   ],
   "5-1": [
-    "twins",
-    "yogi",
     "coach",
-    "juggler",
-    "monk",
-    "marauder",
-    "cryomancer",
-    "bomber",
-    "petrifier",
-    "shieldbearer"
+    "mandalist",
+    "pyrotechnist",
+    "mime",
+    "galvanist",
+    "painter",
+    "engraver",
+    "succubus",
+    "beastmaster",
+    "clockmaker"
   ]
 }

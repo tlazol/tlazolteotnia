@@ -217,7 +217,39 @@ export const allySkills: Record<string, SkillArt> = {
   distiller: ['spiral', 'drop', 'poison'],
   surgeon: ['flanks', 'cross', 'heal'],
   courier: ['dash', 'paper', 'buff'],
-  smuggler: ['cross', 'key', 'blade']
+  smuggler: ['cross', 'key', 'blade'],
+
+  mandalist: ['bloom', 'gem', 'rose'],
+  prismatist: ['arch', 'gem', 'debuff'],
+  spellarcher: ['rain', 'arrow', 'ice'],
+  runeblade: ['wheel', 'moon', 'debuff'],
+  resonator: ['echo', 'gem', 'tide'],
+  painter: ['sweep', 'petal', 'rose'],
+  engraver: ['crest', 'needle', 'steel'],
+  enchanter: ['spiral', 'spark', 'debuff'],
+  tuner: ['swing', 'note', 'buff'],
+
+  pyrotechnist: ['fountain', 'star', 'fire'],
+  lavamancer: ['fountain', 'rock', 'fire'],
+  detonator: ['echo', 'flame', 'fire'],
+  firewalker: ['orbit', 'flame', 'fire'],
+  icebreaker: ['crash', 'shard', 'ice'],
+  icewarden: ['crown', 'shard', 'ice'],
+  coldwind: ['wave', 'snow', 'ice'],
+  glacialist: ['cleave', 'shard', 'ice'],
+  frostknight: ['orbit', 'snow', 'ice'],
+  boltlancer: ['dash', 'bolt', 'bolt'],
+  discharger: ['echo', 'bolt', 'bolt'],
+  raijin: ['orbit', 'bolt', 'bolt'],
+  chainlighter: ['spiral', 'bolt', 'bolt'],
+  crusader: ['rush', 'sword', 'holy'],
+  purifier: ['veil', 'cross', 'holy'],
+  requiem: ['wave', 'cross', 'holy'],
+  choirmaster: ['halo', 'note', 'holy'],
+  soulreaper: ['arch', 'moon', 'dark'],
+  nightmare: ['veil', 'eye', 'dark'],
+  offering: ['rise', 'heart', 'dark'],
+  shadowstitcher: ['fan', 'needle', 'dark']
 }
 
 export const foeSkills: Record<string, SkillArt> = {

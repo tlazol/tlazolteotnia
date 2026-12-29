@@ -1,6 +1,14 @@
 import { extendableStacks, statusIndex as I, opposites, statuses, statusIds } from '../statuses.ts'
 import { attack } from './attack.ts'
-import { type Condition, type FlipChange, FOE, type Op, opposite, type Team } from './model.ts'
+import {
+  type Condition,
+  elementStatuses,
+  type FlipChange,
+  FOE,
+  type Op,
+  opposite,
+  type Team
+} from './model.ts'
 import type { BattleState } from './state.ts'
 import { BUFFS, DEBUFFS, isDebuff } from './status-set.ts'
 import { advanceStatuses } from './time.ts'
@@ -70,6 +78,17 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
       case 'give':
         state.give(op.to === 'own' ? team : other, I[op.status], op.n)
         break
+      case 'attune': {
+        const element = state.elements[team].at(-1)
+        if (element)
+          state.give(
+            op.kind === 'weakness' ? other : team,
+            I[elementStatuses[element][op.kind]],
+            op.n
+          )
+        else state.record?.say({ type: 'note', team, text: 'まだ属性を使っていない' })
+        break
+      }
       case 'heal':
         state.heal(team, op.n)
         break

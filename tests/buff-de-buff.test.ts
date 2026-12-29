@@ -21,7 +21,7 @@ import { chapters, stages } from '#/lib/buff-de-buff/stages'
 import { paintStatus } from '#/lib/buff-de-buff/status-art'
 import { statuses, statusIds } from '#/lib/buff-de-buff/statuses'
 import { paintUnit } from '#/lib/buff-de-buff/unit-art'
-import { gain, getUnit, heal, hit, inflict, units } from '#/lib/buff-de-buff/units'
+import { gain, getUnit, heal, hit, inflict, ofRole, roles, units } from '#/lib/buff-de-buff/units'
 import solutions from './fixtures/buff-de-buff-solutions.json'
 
 const skill = (...ops: Op[]): Skill => ({ ops, magic: false })
@@ -139,11 +139,44 @@ describe('buff-de-buff rules', () => {
 })
 
 describe('buff-de-buff cast', () => {
-  it('has 200 different jobs with different skills', () => {
-    expect(units).toHaveLength(200)
+  it('has 230 different jobs with different skills', () => {
+    expect(units).toHaveLength(230)
     expect(new Set(units.map((unit) => unit.id)).size).toBe(units.length)
     expect(new Set(units.map((unit) => unit.name)).size).toBe(units.length)
     expect(new Set(units.map((unit) => skillText(unit.ops))).size).toBe(units.length)
+  })
+
+  it('gives every element enough ways to attack to fill a party on its own', () => {
+    const attacks = (ops: Op[], element: string): boolean =>
+      ops.some((op) => {
+        if (op.do === 'if') return attacks([...op.then, ...op.else], element)
+        return op.do === 'hit' && (op.element === element || op.element === 'last')
+      })
+    for (const element of ['fire', 'ice', 'bolt', 'holy', 'dark']) {
+      const casters = units.filter((unit) => attacks(unit.ops, element))
+      expect(casters.length).toBeGreaterThanOrEqual(17)
+    }
+  })
+
+  it('lists casters by element, and those who suit any element last', () => {
+    const ids = ofRole('spell').map((unit) => unit.id)
+    const at = (id: string) => ids.indexOf(id)
+    const blocks = [
+      ['pyromancer', 'oilman', 'flamesmith', 'firewalker'],
+      ['cryomancer', 'frostsmith', 'frostknight'],
+      ['stormcaller', 'boltlancer'],
+      ['paladin', 'chaplain', 'choirmaster'],
+      ['warlock', 'stargazer', 'shadowstitcher'],
+      ['hydromancer', 'sage', 'elementalist', 'mandalist', 'tuner']
+    ].map((block) => block.map(at))
+    expect(blocks.flat()).not.toContain(-1)
+    for (const [i, block] of blocks.slice(1).entries())
+      expect(Math.min(...block)).toBeGreaterThan(Math.max(...blocks[i]))
+    // Nobody is lost or listed twice, and the other roles keep the order they joined in.
+    const everyone = (Object.keys(roles) as (keyof typeof roles)[]).flatMap((role) => ofRole(role))
+    expect(new Set(everyone)).toEqual(new Set(units))
+    expect(everyone).toHaveLength(units.length)
+    expect(ofRole('blade')).toEqual(units.filter((unit) => unit.role === 'blade'))
   })
 
   it('paints each ally with a look of their own', () => {
@@ -180,8 +213,8 @@ describe('buff-de-buff cast', () => {
     }
   })
 
-  it('offers 62 buffs and 58 debuffs, all obtainable in battle', () => {
-    expect(statusIds.filter((id) => statuses[id].kind === 'buff')).toHaveLength(62)
+  it('offers 64 buffs and 58 debuffs, all obtainable in battle', () => {
+    expect(statusIds.filter((id) => statuses[id].kind === 'buff')).toHaveLength(64)
     expect(statusIds.filter((id) => statuses[id].kind === 'debuff')).toHaveLength(58)
     const granted = new Set<string>()
     for (const unit of units) {
@@ -209,7 +242,7 @@ describe('buff-de-buff cast', () => {
 })
 
 describe('buff-de-buff stages', () => {
-  it('introduces all jobs before the final stage and offers all 200 there', () => {
+  it('introduces all jobs before the final stage and offers all 230 there', () => {
     expect(stages).toHaveLength(50)
     expect(new Set(stages.slice(0, -1).flatMap((stage) => stage.pool))).toEqual(
       new Set(units.map((unit) => unit.id))

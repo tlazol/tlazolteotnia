@@ -1,4 +1,13 @@
-import type { Condition, Element, Op, Scale, Skill, Target } from './engine.ts'
+import {
+  type Attunement,
+  type Condition,
+  type Element,
+  elementStatuses,
+  type Op,
+  type Scale,
+  type Skill,
+  type Target
+} from './engine.ts'
 import { type StatusId, statusKindNames } from './statuses.ts'
 
 // Each ally has exactly one skill, and it never changes between stages,
@@ -23,11 +32,13 @@ export const hit = (power: number, options: HitOptions = {}): Op => ({
   power,
   ...options
 })
-const spell = (power: number, element: Element, options: HitOptions = {}) =>
+const spell = (power: number, element: Element | 'last', options: HitOptions = {}) =>
   hit(power, { element, ...options })
 const per = (by: Scale['by'], add: number): Scale => ({ by, add })
 export const gain = (status: StatusId, n: number): Op => ({ do: 'give', to: 'own', status, n })
 export const inflict = (status: StatusId, n: number): Op => ({ do: 'give', to: 'foe', status, n })
+/** The status depends on the element used last, so one ally suits a party of any element. */
+const attune = (kind: Attunement, n: number): Op => ({ do: 'attune', kind, n })
 export const heal = (n: number): Op => ({ do: 'heal', n })
 const pay = (n: number): Op => ({ do: 'pay', n })
 const extend = (to: Target, n: number): Op => ({ do: 'extend', to, n })
@@ -678,7 +689,156 @@ add('trick', 'smuggler', '密輸商', 'long tricorn key coat chestnut night yell
   { do: 'pass' }
 ])
 
+// ---- Any element ----------------------------------------------------------------
+// A party of one element has only a fifth of the spells to choose from. These fit every one of
+// them, and those who count or change elements give a mixed party a reason of its own.
+cast('spell', 'mandalist', '曼荼羅師', 'bald none talisman kimono ink orange purple 3', [
+  spell(3, 'fire'),
+  spell(3, 'ice'),
+  spell(3, 'bolt'),
+  spell(3, 'holy'),
+  spell(3, 'dark')
+])
+cast('spell', 'prismatist', '虹術士', 'twintails halo wand robe pink ivory sky 0', [
+  spell(6, 'last', { scale: per('elements', 5) })
+])
+add('spell', 'spellarcher', '魔弓士', 'braid hood bow coat snow royal lilac 1', [
+  spell(2, 'last', { times: 6 })
+])
+add('spell', 'runeblade', '魔装剣士', 'long circlet katana armor iron purple night 1', [
+  spell(10, 'last', { blade: true })
+])
+cast('spell', 'resonator', '共鳴術師', 'bob ears pendulum robe teal mint ivory 1', [
+  gain('resonance', 4)
+])
+add('spell', 'painter', '絵師', 'spiky beret wand apron chestnut rose sky 1', [gain('prism', 4)])
+add('spell', 'engraver', '刻印師', 'ponytail glasses needle apron ink royal tan 2', [
+  spell(4, 'last'),
+  attune('weakness', 1)
+])
+cast('spell', 'enchanter', '付与術師', 'long pin book dress blond royal yellow 0', [
+  attune('blade', 4),
+  gain('strength', 1)
+])
+cast('spell', 'tuner', '調律師', 'short glasses lute coat snow teal sand 1', [
+  spell(4, 'last'),
+  attune('power', 5)
+])
+
+// ---- More ways to strike with one element ---------------------------------------
+add('spell', 'pyrotechnist', '花火師', 'short band bomb kimono ink night orange 2', [
+  spell(1, 'fire', { times: 7 })
+])
+cast('spell', 'lavamancer', '溶岩術師', 'bald horned staff robe ink abyss orange 4', [
+  spell(24, 'fire'),
+  gain('burn', 2)
+])
+cast('spell', 'detonator', '爆炎術師', 'spiky goggles orb robe orange wine yellow 2', [
+  spell(6, 'fire', { scale: per('burn', 4) })
+])
+add('spell', 'firewalker', '火渡り僧', 'bald band torch robe ink orange ivory 3', [
+  when(
+    { is: 'hpAtMost', on: 'own', percent: 50 },
+    [spell(7, 'fire', { times: 4 })],
+    [spell(9, 'fire')]
+  )
+])
+add('spell', 'icebreaker', '砕氷兵', 'spiky fur pickaxe coat snow blue ivory 1', [
+  when(foeHas('freeze', 'petrify'), [spell(26, 'ice')], [spell(9, 'ice')])
+])
+add('spell', 'icewarden', '氷壁の番人', 'long fur tower armor sky sky steel 0', [
+  gain('barrier', 7),
+  spell(4, 'ice', { scale: per('barrier', 1) })
+])
+cast('spell', 'coldwind', '木枯らし使い', 'bob hood fan cloak sky ivory blue 0', [
+  when(foeHas('wet'), [spell(6, 'ice', { times: 2 }), inflict('freeze', 2)], [spell(9, 'ice')])
+])
+cast('spell', 'glacialist', '氷河術師', 'long beard staff robe snow blue sky 1', [
+  spell(24, 'ice'),
+  gain('stun', 1)
+])
+add('spell', 'frostknight', '氷の騎士', 'short fullhelm greatsword armor snow sky indigo 0', [
+  hit(8, { element: 'ice', blade: true }),
+  gain('ward', 3)
+])
+add('spell', 'boltlancer', '迅雷兵', 'spiky crest lance armor yellow royal yellow 2', [
+  when(
+    { is: 'hpFull', on: 'foe' },
+    [hit(23, { element: 'bolt', blade: true })],
+    [hit(8, { element: 'bolt', blade: true })]
+  )
+])
+cast('spell', 'discharger', '放電術師', 'buns goggles staff coat yellow night yellow 1', [
+  spell(5, 'bolt', { scale: per('shock', 7) })
+])
+cast('spell', 'raijin', '雷獣使い', 'spiky horned drum bare yellow purple yellow 4', [
+  spell(7, 'bolt'),
+  inflict('stun', 1)
+])
+cast('spell', 'chainlighter', '稲妻術師', 'ponytail wizard wand robe yellow blue yellow 0', [
+  when(foeHas('wet'), [spell(5, 'bolt', { times: 4 })], [spell(9, 'bolt')])
+])
+add('spell', 'crusader', '十字騎士', 'short helm greatsword armor blond red ivory 1', [
+  when(
+    { is: 'hpFull', on: 'own' },
+    [hit(19, { element: 'holy', blade: true })],
+    [hit(8, { element: 'holy', blade: true })]
+  )
+])
+cast('spell', 'purifier', '破邪僧', 'bald eboshi talisman robe ink ivory yellow 2', [
+  { do: 'dispel' },
+  spell(9, 'holy')
+])
+cast('spell', 'requiem', '鎮魂歌手', 'long veil none dress lilac ivory night 0', [
+  inflict('undead', 2),
+  spell(7, 'holy')
+])
+cast('spell', 'choirmaster', '聖歌隊長', 'bob mitre book robe chestnut royal ivory 1', [
+  spell(7, 'holy'),
+  gain('arcana', 2)
+])
+cast('spell', 'soulreaper', '魂狩り', 'long skull scythe robe lilac abyss rose 0', [
+  when({ is: 'hpAtMost', on: 'foe', percent: 35 }, [spell(32, 'dark')], [spell(8, 'dark')])
+])
+cast('spell', 'nightmare', '悪夢使い', 'twintails devil pendulum dress night purple wine 0', [
+  spell(5, 'dark'),
+  extend('foe', 1)
+])
+cast('spell', 'offering', '生贄の巫女', 'long none dagger kimono ink ivory wine 0', [
+  spell(20, 'dark'),
+  gain('vulnerable', 2),
+  gain('expose', 2)
+])
+add('spell', 'shadowstitcher', '影縫い', 'ponytail mask needle kimono night abyss purple 1', [
+  hit(4, { element: 'dark', blade: true, times: 2 }),
+  inflict('blind', 2)
+])
+
 export const units: readonly Unit[] = list
+
+const elements = Object.keys(elementStatuses) as Element[]
+function elementsIn(ops: Op[]): Element[] {
+  return ops.flatMap((op) => {
+    if (op.do === 'if') return elementsIn([...op.then, ...op.else])
+    if (op.do === 'hit') return elements.filter((element) => element === op.element)
+    if (op.do !== 'give') return []
+    return elements.filter((element) =>
+      Object.values(elementStatuses[element]).some((id) => id === op.status)
+    )
+  })
+}
+
+/** Allies of one role. Those devoted to a single element stand together, before the ones who go
+ * with any, so that a party of one element can be picked from one place. */
+export function ofRole(role: Role, from: readonly Unit[] = units) {
+  const members = from.filter((unit) => unit.role === role)
+  if (role !== 'spell') return members
+  const place = ({ ops }: Unit) => {
+    const [first, ...others] = new Set(elementsIn(ops))
+    return first && !others.length ? elements.indexOf(first) : elements.length
+  }
+  return members.sort((a, b) => place(a) - place(b))
+}
 export const unitById = new Map(units.map((unit) => [unit.id, unit]))
 export function getUnit(id: string) {
   const unit = unitById.get(id)

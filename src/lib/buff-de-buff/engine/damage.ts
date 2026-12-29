@@ -87,10 +87,11 @@ class Damage {
     if (this.state.use(side, index)) this.multiply(factor, statuses[statusIds[index]].name)
   }
 
-  attackerMultipliers({ team, target, physical, element, charge, crit }: Attack) {
+  attackerMultipliers({ team, target, physical, element, charge, crit, sequel }: Attack) {
     const { state } = this
     if (physical) this.apply(team, I.might, 2)
     if (element) this.apply(team, I.arcana, 2)
+    if (sequel) this.apply(team, sequel, 2)
     if (charge) this.multiply(3, statuses.charge.name)
     if (crit) this.multiply(2, statuses.crit.name)
     this.apply(team, I.berserk, 2)

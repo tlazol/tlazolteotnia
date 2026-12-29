@@ -1,5 +1,14 @@
 import { statusIndex as I, type StatusId, statusIds } from '../statuses.ts'
-import { type Battle, FOE, type Op, opposite, type ResolvedHit, type Team, US } from './model.ts'
+import {
+  type Battle,
+  type Element,
+  FOE,
+  type Op,
+  opposite,
+  type ResolvedHit,
+  type Team,
+  US
+} from './model.ts'
 import { TurnRecord } from './record.ts'
 import { EnemySchedule, grown, tollAfter } from './schedule.ts'
 import { isDebuff, StatusSet } from './status-set.ts'
@@ -22,6 +31,8 @@ export class BattleState {
   private slot = 0
   dealt = 0
   lastOps: Op[] | null = null
+  /** The elements each side has attacked with, the latest at the end. A new form changes nothing. */
+  readonly elements: [Element[], Element[]] = [[], []]
   private defeated?: Team
 
   get over() {
@@ -100,6 +111,13 @@ export class BattleState {
     const n = this.use(team, i)
     if (n) this.status[team].reduce(i, amount === 'all' ? n : amount)
     return n
+  }
+
+  noteElement(team: Team, element: Element) {
+    const used = this.elements[team]
+    const before = used.indexOf(element)
+    if (before >= 0) used.splice(before, 1)
+    used.push(element)
   }
 
   count(team: Team, list: readonly number[]) {
