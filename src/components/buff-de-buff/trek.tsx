@@ -34,12 +34,12 @@ import {
   trekStep,
   writeTrek
 } from '#/lib/buff-de-buff/trek'
-import { getUnit, roles, type Unit } from '#/lib/buff-de-buff/units'
+import { getUnit, type Role, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { BattleScreen } from './battle'
 import { Health, Natures } from './battle-field'
 import { Icon, StatusIcon } from './icon'
 import { activeStatuses, UnitDetail } from './parts'
-import { Candidate } from './roster'
+import { Candidate, type RoleTab, RoleTabs } from './roster'
 import { FoePortrait, Sprite } from './sprite'
 import { type Place, RewardMark, samePlace, TrekMap } from './trek-map'
 import type { TrekBattle } from './use-battle'
@@ -358,6 +358,8 @@ function Choice({
   const [detail, setDetail] = useState<Unit>()
   const [sheet, setSheet] = useState<'foe' | 'party' | 'map'>()
   const [place, setPlace] = useState<Place>()
+  const [role, setRole] = useState<RoleTab>('all')
+  const list = useRef<HTMLUListElement>(null)
   const { title, many, decide } = choices[step]
   const founding = step === 'muster'
   const offers = useMemo(() => relicOffers(trek), [trek])
@@ -365,6 +367,7 @@ function Choice({
     () => (founding ? aspirants(trek) : recruits(trek)).map(getUnit),
     [founding, trek]
   )
+  const shown = strangers.filter((unit) => role === 'all' || role === unit.role)
   const full = picked.length === many
 
   function pick(id: string) {
@@ -400,9 +403,19 @@ function Choice({
       ) : (
         <Faces party={trek.party} label="今の仲間" />
       )}
-      <ul className="bdb-draft__list" data-pairs={founding || undefined}>
+      {founding && (
+        <RoleTabs
+          kinds={Object.keys(roles) as Role[]}
+          shown={role}
+          show={(tab) => {
+            setRole(tab)
+            list.current?.scrollTo(0, 0)
+          }}
+        />
+      )}
+      <ul className="bdb-draft__list" ref={list} data-pairs={step !== 'relic' || undefined}>
         {step !== 'relic'
-          ? strangers.map((unit) => (
+          ? shown.map((unit) => (
               <li
                 key={unit.id}
                 data-in={picked.includes(unit.id) || undefined}

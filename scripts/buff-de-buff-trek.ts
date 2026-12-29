@@ -106,7 +106,7 @@ function choose(trek: Trek, { drafts }: Player, random: () => number) {
   return headFor(trek, lanes[values.indexOf(Math.max(...values))])
 }
 
-/** The five who do best against the first enemy, with as much thought as for each one who joins. */
+/** Those who do best against the first enemy, out of some parties put together at random. */
 function found(trek: Trek, { drafts }: Player, random: () => number) {
   const pool = aspirants(trek)
   const parties = Array.from({ length: Math.max(1, 5 * drafts) }, () =>
