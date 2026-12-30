@@ -13,7 +13,8 @@ import {
 const seeds = Array.from({ length: 200 }, (_, seed) => seed)
 const acts = Array.from({ length: ACTS }, (_, act) => act)
 const rows = Array.from({ length: ROWS }, (_, row) => row)
-const lanesOf = (row: number) => ((row + 1) % LEGS ? [0, 1] : [0])
+const spotsOf = (seed: number, row: number) =>
+  trekMap(seed)[row].map((_, lane) => spotAt(seed, row, lane))
 
 const upright: Sheet = {
   width: 137,
@@ -34,20 +35,25 @@ describe('buff-de-buff trek land', () => {
   it('leads onwards from row to row and leaves room for the names, on every map', () => {
     for (const seed of seeds) {
       for (const row of rows) {
-        const spots = lanesOf(row).map((lane) => spotAt(seed, row, lane))
+        const spots = spotsOf(seed, row)
         for (const { along, across } of spots) {
           expect(across).toBeGreaterThan(0.12)
           expect(across).toBeLessThan(0.88)
           expect(along).toBeLessThan(1.01)
         }
-        if (spots.length > 1) expect(spots[1].across - spots[0].across).toBeGreaterThan(0.4)
-        else expect(spots).toEqual([{ along: 1, across: 0.5 }])
-        // On the smallest phone a step is 84 pixels, a spot with its name 74 and a boss 90.
-        spots.forEach((spot, lane) => {
-          const before = row % LEGS ? spotAt(seed, row - 1, lane) : CAMP
-          const room = row % LEGS ? (spots.length > 1 ? 74 : 90) : 60
-          expect((spot.along - before.along) * STEPS * 84).toBeGreaterThan(room)
+        spots.slice(1).forEach(({ across }, lane) => {
+          expect(across - spots[lane].across).toBeGreaterThan(0.28)
         })
+        const end = row % LEGS === LEGS - 1
+        if (end) expect(spots).toEqual([{ along: 1, across: 0.5 }])
+        // On the smallest phone a step is 100 pixels, a spot with its name 74 and a boss 90. Those who
+        // stand far enough to the side of each other never meet.
+        const before = row % LEGS ? spotsOf(seed, row - 1) : [CAMP]
+        const room = row % LEGS ? (end ? 90 : 74) : 60
+        for (const { along, across } of spots)
+          for (const other of before)
+            if (Math.abs(across - other.across) < 0.25)
+              expect((along - other.along) * STEPS * 100).toBeGreaterThan(room)
       }
     }
   })
@@ -61,9 +67,11 @@ describe('buff-de-buff trek land', () => {
         const from = (row: number, lane = 0) =>
           ways.filter((way) => way.row === row && way.lane === lane).map(({ to }) => to)
         // The camp of an act stands in for the boss of the one before.
-        expect(from(start - 1)).toEqual([0, 1])
+        expect(from(start - 1)).toEqual([0, 1, 2])
         for (const row of rows.slice(start, bossRow(act)))
-          for (const lane of [0, 1]) expect(from(row, lane)).toEqual(map[row][lane].exits)
+          map[row].forEach(({ exits }, lane) => {
+            expect(from(row, lane)).toEqual(exits)
+          })
         expect(ways.every(({ row }) => start - 1 <= row && row < bossRow(act))).toBe(true)
         for (const { row, lane, to, curves } of ways) {
           expect(curves[0][0]).toEqual(row < start ? CAMP : spotAt(seed, row, lane))
@@ -73,22 +81,21 @@ describe('buff-de-buff trek land', () => {
     }
   })
 
-  it('puts a river into the middle of every act, with one bridge for those who turn', () => {
+  it('puts a river into the middle of every act, with a bridge for every road', () => {
     for (const seed of seeds.slice(0, 40))
       for (const act of acts) {
         const next = act * LEGS + BANK
-        for (const lane of [0, 1]) {
-          expect(spotAt(seed, next - 1, lane).along).toBeLessThan(RIVER)
-          expect(spotAt(seed, next, lane).along).toBeGreaterThan(RIVER)
-        }
+        for (const { along } of spotsOf(seed, next - 1)) expect(along).toBeLessThan(RIVER)
+        for (const { along } of spotsOf(seed, next)) expect(along).toBeGreaterThan(RIVER)
         const ways = roads(seed, act)
-        expect(ways.filter(({ curves }) => curves.length > 1).map(({ row }) => row)).toEqual(
-          ways.filter(({ row }) => row === next - 1).map(({ row }) => row)
-        )
-        const turning = ways.filter(({ row, lane, to }) => row === next - 1 && lane !== to)
-        const bridges = turning.map(({ curves }) => curves[1][0])
-        for (const bridge of bridges)
-          expect(bridge).toEqual({ along: RIVER, across: bridges[0].across })
+        const over = ways.filter(({ row }) => row === next - 1)
+        expect(ways.filter(({ curves }) => curves.length > 1)).toEqual(over)
+        const bridges = over.map(({ curves }) => curves[1][0])
+        bridges.forEach(({ along, across }, i) => {
+          expect(along).toBe(RIVER)
+          // From left to right, and none touches the one before.
+          if (i) expect(across - bridges[i - 1].across).toBeGreaterThan(0.1)
+        })
       }
   })
 

@@ -132,7 +132,7 @@
   display: flex;
   justify-content: end;
   align-items: center;
-  gap: 0.6em;
+  gap: 0.3em;
   margin-top: 2cqh;
   padding-right: var(--gutter);
 }
@@ -327,7 +327,7 @@
     min-height: 100%;
     padding: calc(var(--head) + 9rem) var(--gutter) calc(var(--foot) + 4rem);
   }
-  .bdb-map__plot { --upright: 1; min-width: 0; min-height: calc(11 * 8.4rem) }
+  .bdb-map__plot { --upright: 1; min-width: 0; min-height: calc(11 * 10rem) }
   .bdb-map__plot > svg g { transform: matrix(1, 0, 0, -1, 0, 1) }
   .bdb-map__plot :is(button, .bdb-map__party) {
     left: calc(var(--across) * 100%);

@@ -30,8 +30,8 @@ export const LINE = 8
  * battle takes, as every attack does. */
 const TOLL = 1.1
 /** The HP to set out with, and what every victory adds to it. */
-const STAMINA = 220
-const GROWTH = 8
+const STAMINA = 230
+const GROWTH = 10
 /** The share of the most HP that a rest gives back, or the end of an act. */
 export const REST = 0.3
 export const FOUNDERS = 3
@@ -71,60 +71,113 @@ export type Spot = {
   /** Which spots of the next row can be reached from here. */
   exits: number[]
 } & ({ kind: 'fight' | 'boss'; foe: string } | { kind: 'rest' | 'scout'; foe?: undefined })
-type Kind = Spot['kind']
 
-/** What there is beside a fight in the rows of each act: the first ones, then some in any order, and
- * a rest before the boss. Three are too few for long, so most who join do so early. */
-const sides: readonly { first: Kind[]; mixed: Kind[] }[] = [
-  { first: ['fight', 'scout'], mixed: ['scout', 'scout', 'scout', 'rest', 'fight', 'fight'] },
-  { first: [], mixed: ['scout', 'scout', 'scout', 'rest', 'rest', 'fight', 'fight', 'fight'] },
-  { first: [], mixed: ['scout', 'scout', 'rest', 'rest', 'fight', 'fight', 'fight', 'fight'] }
+/** What waits in the rows of each act, by the first letters of its kinds: the first rows, then some
+ * in any order, and the one before the boss, where there is a rest. Someone can be fought in every
+ * row. Three are too few for long, so the first can join in the second row. */
+const plans = [
+  { first: ['fff', 'ffs'], mixed: ['ffs', 'fs', 'fs', 'frs', 'fr', 'ff'], last: 'ffr' },
+  { first: ['ffs'], mixed: ['ffs', 'fs', 'frs', 'frs', 'fr', 'ff', 'ff'], last: 'ffr' },
+  { first: ['fff'], mixed: ['ffs', 'frs', 'frs', 'fs', 'fr', 'ff', 'ff'], last: 'ffr' }
 ]
+const kinds: Record<string, 'fight' | 'rest' | 'scout'> = { f: 'fight', r: 'rest', s: 'scout' }
 
-const both = [0, 1]
-/** At least one of a row leads to both of the next. The other may only lead straight on, which makes
- * it worth looking down a way before taking it. */
-const crossings = [
-  [both, [1]],
-  [[0], both],
-  [both, both]
-]
+/** How often a way forks, and how often two of them meet. The others run side by side. */
+const FORKS = 0.42
+const MEETS = 0.32
+/** For how many rows in a row someone can be left without a choice. */
+const STRAIGHT = 2
 
-function drawMap(seed: number): Spot[][] {
-  const luck = draw(seed, 4, 0)
-  const ends = shuffled(Object.keys(bosses), ACTS, luck)
+/** The ways from one row to the next. Both are gone through from left to right, so everyone has a way
+ * on, everyone can be reached and no two ways cross. */
+function drawWays(here: number, next: number, random: () => number) {
+  const ways = Array.from({ length: here }, (): number[] => [])
+  for (let [from, to] = [0, 0]; ; ) {
+    ways[from].push(to)
+    const [last, end] = [from === here - 1, to === next - 1]
+    if (last && end) return ways
+    const luck = random()
+    const forks = last || (!end && luck < FORKS)
+    const meets = end || (!last && !forks && luck < FORKS + MEETS)
+    if (!meets) to++
+    if (!forks) from++
+  }
+}
+
+/** All ways of an act up to the row before the boss. Somewhere on them is a fork of three, and nobody
+ * goes straight on for long. */
+function drawAct(sizes: number[], random: () => number) {
+  for (;;) {
+    const ways = sizes.slice(1).map((next, leg) => drawWays(sizes[leg], next, random))
+    let straight = sizes.map(() => 0)
+    let longest = 0
+    for (const row of ways) {
+      const after: number[] = []
+      row.forEach((exits, lane) => {
+        const run = exits.length > 1 ? 0 : straight[lane] + 1
+        longest = Math.max(longest, run)
+        for (const to of exits) after[to] = Math.max(after[to] ?? 0, run)
+      })
+      straight = after
+    }
+    if (longest <= STRAIGHT && ways.flat().some(({ length }) => length > 2)) return ways
+  }
+}
+
+/** Those who wait in a row, each with something else to fear: that is all there is to choose by. */
+function drawFoes(row: number, many: number, met: Set<string>, random: () => number) {
+  const here = packs.filter(({ from, to }) => from <= row && row <= to)
+  const fresh = here.flatMap(({ foes }) => Object.keys(foes)).filter((id) => !met.has(id))
+  const foes = new Map<string, string>()
+  for (const id of shuffled(fresh, fresh.length, random))
+    if (foes.size < many && !foes.has(weaknessOf(id))) foes.set(weaknessOf(id), id)
+  return [...foes.values()]
+}
+
+/** Nothing if the enemies ran out. */
+function tryMap(random: () => number): Spot[][] | undefined {
+  const ends = shuffled(Object.keys(bosses), ACTS, random)
   const met = new Set(ends)
-  return Array.from({ length: ACTS }, (_, act) => {
-    const { first, mixed } = sides[act]
-    const beside: Kind[] = [...first, ...shuffled(mixed, mixed.length, luck), 'rest']
-    const rows = beside.map((side, leg): Spot[] => {
-      const row = act * LEGS + leg
-      const random = draw(seed, 3, row)
-      const here = packs.filter(({ from, to }) => from <= row && row <= to)
-      const all = here.flatMap(({ foes }) => Object.keys(foes))
-      const fresh = all.filter((id) => !met.has(id))
-      const [foe, ...others] = shuffled(fresh, fresh.length, random)
-      // What the two of them fear is all there is to choose by.
-      const other = others.find((id) => weaknessOf(id) !== weaknessOf(foe)) ?? others[0]
-      const [exits] = leg === LEGS - 2 ? [[[0], [0]]] : shuffled(crossings, 1, random)
-      const [left, right] = shuffled(both, 2, random)
-      const spots: Spot[] = []
-      spots[left] = { kind: 'fight', foe, exits: exits[left] }
-      met.add(foe)
-      if (side === 'rest' || side === 'scout') spots[right] = { kind: side, exits: exits[right] }
-      else {
-        spots[right] = { kind: 'fight', foe: other, exits: exits[right] }
-        met.add(other)
-      }
-      return spots
-    })
-    return [...rows, [{ kind: 'boss' as const, foe: ends[act], exits: act < ACTS - 1 ? both : [] }]]
-  }).flat()
+  const map: Spot[][] = []
+  for (const [act, { first, mixed, last }] of plans.entries()) {
+    const rows = [...first, ...shuffled(mixed, mixed.length, random), last]
+    const ways = drawAct(
+      rows.map(({ length }) => length),
+      random
+    )
+    for (const [leg, letters] of rows.entries()) {
+      const many = letters.split('f').length - 1
+      const foes = drawFoes(map.length, many, met, random)
+      if (foes.length < many) return
+      for (const foe of foes) met.add(foe)
+      const spots = shuffled([...letters], letters.length, random)
+      map.push(
+        spots.map((letter, lane): Spot => {
+          const exits = ways[leg]?.[lane] ?? [0]
+          const kind = kinds[letter]
+          return kind === 'fight' ? { kind, foe: foes.pop() ?? '', exits } : { kind, exits }
+        })
+      )
+    }
+    const [next] = plans[act + 1]?.first ?? ['']
+    map.push([{ kind: 'boss', foe: ends[act], exits: [...next].map((_, lane) => lane) }])
+  }
+  return map
+}
+
+/** More than one map in four has to be drawn again. With more fights in the plans it would be nearly
+ * all of them. */
+function drawMap(seed: number) {
+  const luck = draw(seed, 4, 0)
+  for (;;) {
+    const map = tryMap(luck)
+    if (map) return map
+  }
 }
 
 let latest: { seed: number; map: Spot[][] } | undefined
-/** The whole way: two spots in every row, and one boss at the end of each act. No enemy turns up
- * twice. */
+/** The whole way: two or three spots in every row, and one boss at the end of each act. No enemy
+ * turns up twice. */
 export function trekMap(seed: number) {
   if (latest?.seed !== seed) latest = { seed, map: drawMap(seed) }
   return latest.map
@@ -156,10 +209,11 @@ export function trekStep(trek: Trek): TrekStep {
   return spot.kind === 'scout' ? 'recruit' : 'fight'
 }
 
+/** Which spots can be chosen from the one in the row before, or at first. */
+const exitsFrom = (map: Spot[][], row: number, lane: number) =>
+  row ? map[row - 1][lane].exits : map[0].map((_, first) => first)
 /** Which spots of the next row can be chosen. */
-export function openLanes({ seed, row, path }: Trek) {
-  return row ? trekMap(seed)[row - 1][path[row - 1]].exits : both
-}
+export const openLanes = ({ seed, row, path }: Trek) => exitsFrom(trekMap(seed), row, path[row - 1])
 
 /** What can still be reached from here, row by row. Once the way is chosen, only the spot on it is
  * left in the row ahead. */
@@ -364,12 +418,12 @@ function onTheMap(seed: number, path: unknown): path is number[] {
   return (
     Array.isArray(path) &&
     path.length <= ROWS &&
-    path.every((lane, row) => (row ? map[row - 1][path[row - 1]].exits : both).includes(lane))
+    path.every((lane, row) => exitsFrom(map, row, path[row - 1]).includes(lane))
   )
 }
 
 /** A run that can still go on. Anything else starts over, and so does a run from when there were ten
- * battles in a row. */
+ * battles in a row, or one whose way is not on the map as it is drawn now. */
 export function readTrek(): Trek | undefined {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? 'null')

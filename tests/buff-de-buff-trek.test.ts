@@ -239,45 +239,68 @@ describe('buff-de-buff trek', () => {
   })
 
   it('leads through three acts, always with someone to fight and a boss at the end', () => {
-    const forks = new Set<string>()
     const plans = new Set<string>()
     for (const seed of seeds(200)) {
       const map = trekMap(seed)
       expect(trekMap(seed)).toEqual(map)
       expect(map).toHaveLength(ROWS)
       map.forEach((spots, row) => {
-        const ways = spots.flatMap(({ exits }) => exits)
         const kinds = spots.map(({ kind }) => kind)
         if (row === bossRow(actOf(row))) {
           expect(kinds).toEqual(['boss'])
-          expect(ways).toEqual(row === ROWS - 1 ? [] : [0, 1])
           return
         }
-        expect(spots).toHaveLength(2)
         expect(kinds).toContain('fight')
         expect(kinds).not.toContain('boss')
-        for (const { exits } of spots) expect(exits.length).toBeGreaterThan(0)
-        if (row + 1 === bossRow(actOf(row))) {
-          // The last chance to get well.
-          expect(kinds).toContain('rest')
-          expect(ways).toEqual([0, 0])
-          return
-        }
-        expect(new Set(ways)).toEqual(new Set([0, 1]))
-        // Someone always has a choice.
-        expect(ways.length).toBeGreaterThan(2)
-        forks.add(JSON.stringify(spots.map(({ exits }) => exits)))
+        // The last chance to get well.
+        if (row + 1 === bossRow(actOf(row))) expect(kinds).toContain('rest')
       })
       for (let act = 0; act < ACTS; act++) {
         const kinds = map.slice(act * LEGS, bossRow(act)).flat()
         const many = (kind: Spot['kind']) => kinds.filter((spot) => spot.kind === kind).length
-        plans.add([act, many('scout'), many('rest')].join())
+        plans.add([act, many('fight'), many('scout'), many('rest')].join())
       }
       // Three cannot be left to fight on for long.
       expect(map[1].map(({ kind }) => kind)).toContain('scout')
     }
-    expect(forks.size).toBe(3)
-    expect([...plans].sort()).toEqual(['0,4,2', '1,3,3', '2,2,3'])
+    expect([...plans].sort()).toEqual(['0,15,5,3', '1,14,5,4', '2,15,4,4'])
+  })
+
+  it('sets out three ways into every act, which then fork, meet and run straight on', () => {
+    for (const seed of seeds(200)) {
+      const map = trekMap(seed)
+      expect(openLanes(newTrek(seed))).toEqual([0, 1, 2])
+      /** How long the ways to each spot have gone straight on. */
+      let straight: number[] = []
+      map.forEach((spots, row) => {
+        const [leg, act] = [row % LEGS, actOf(row)]
+        const next = map[row + 1] ?? []
+        const ways = spots.flatMap(({ exits }) => exits)
+        if (row === bossRow(act)) {
+          expect(ways).toEqual(row === ROWS - 1 ? [] : [0, 1, 2])
+          return
+        }
+        if (leg === 0) {
+          expect(spots).toHaveLength(3)
+          straight = [0, 0, 0]
+          const inner = map.slice(row, bossRow(act) - 1).flat()
+          expect(new Set(inner.map(({ exits }) => exits.length))).toEqual(new Set([1, 2, 3]))
+        }
+        expect([2, 3]).toContain(spots.length)
+        for (const { exits } of spots) expect(exits.length).toBeGreaterThan(0)
+        // Everyone can be reached, and no two ways cross.
+        expect([...new Set(ways)]).toEqual(next.map((_, lane) => lane))
+        expect(ways).toEqual([...ways].sort())
+        if (row + 1 === bossRow(act)) return
+        const after = next.map(() => 0)
+        spots.forEach(({ exits }, lane) => {
+          const run = exits.length > 1 ? 0 : straight[lane] + 1
+          expect(run).toBeLessThan(3)
+          for (const to of exits) after[to] = Math.max(after[to], run)
+        })
+        straight = after
+      })
+    }
   })
 
   it('knows what can still be reached', () => {

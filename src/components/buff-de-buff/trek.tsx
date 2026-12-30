@@ -305,8 +305,8 @@ function Picked({ trek, place, open }: { trek: Trek; place: Place; open: () => v
   )
 }
 
-/** The way on, over the whole screen. With two to choose from nothing is chosen yet: a tap too many
- * would decide it. */
+/** The way on, over the whole screen. With more than one to choose from nothing is chosen yet: a tap
+ * too many would decide it. */
 function Route({
   trek,
   advance,
