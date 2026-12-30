@@ -261,19 +261,16 @@ describe('buff-de-buff descriptions', () => {
     expect(mentioned([conditional])).toEqual(['pierce'])
   })
 
-  it('groups identical hits without losing their order or the final partial hit', () => {
+  it('groups identical hits, whether or not the last one had that much HP left to take', () => {
     const { log } = simulate(
       { hp: 10, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 11, acts: [] }] },
       [{ magic: false, ops: [hit(3, { times: 5 })] }],
       true
     )
-    expect(turnLines(log[0].events, [])).toEqual([
-      { text: '敵に3ダメージ', count: 3 },
-      { text: '敵に2ダメージ（威力3）', count: 1 }
-    ])
+    expect(turnLines(log[0].events, [])).toEqual([{ text: '敵に3ダメージ', count: 4 }])
   })
 
-  it('omits redundant power but preserves modifiers and damage capped by the remaining HP', () => {
+  it('omits redundant power but preserves modifiers, also when the damage exceeds the remaining HP', () => {
     const { log } = simulate(
       { hp: 10, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 18, acts: [] }] },
       [{ magic: false, ops: [hit(5), gain('charge', 1), hit(4), hit(5)] }],
@@ -282,11 +279,7 @@ describe('buff-de-buff descriptions', () => {
     const hits = log[0].events
       .filter((event) => event.type === 'hit')
       .map((event) => eventText(event, []))
-    expect(hits).toEqual([
-      '敵に5ダメージ',
-      '敵に12ダメージ（威力4、ためる×3）',
-      '敵に1ダメージ（威力5）'
-    ])
+    expect(hits).toEqual(['敵に5ダメージ', '敵に12ダメージ（威力4、ためる×3）', '敵に5ダメージ'])
   })
 
   it("names the target in the battle record when a modifier could be either side's", () => {

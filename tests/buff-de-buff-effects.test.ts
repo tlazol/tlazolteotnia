@@ -674,7 +674,8 @@ describe('the lineup and the full battle list', () => {
     const result = simulate(fight, order.map(getUnit), true)
     const { rounds, final } = battleTimeline(fight, order, result)
     expect(final).toBeUndefined()
-    for (const round of rounds) expect(round.map(({ ally }) => ally.damage)).toEqual([15, 15])
+    // The last blow counts in full, though the enemy had less HP left.
+    for (const round of rounds) expect(round.map(({ ally }) => ally.damage)).toEqual([24, 15])
     expect(rounds[1][0].ally.effects?.index).toBe(position(3, US))
     expect(rounds[1][1].ally.effects).toBeUndefined()
   })

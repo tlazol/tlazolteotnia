@@ -40,7 +40,7 @@ const table = {
   truesight: s('必中', 'buff', 'turn', '攻撃', '回避と暗闇を無視して攻撃'),
   desperation: s('背水', 'buff', 'turn', '攻撃', 'HPが半分以下なら攻撃で与えるダメージが2倍'),
   momentum: s('高揚', 'buff', 'turn', '攻撃', '毎ターン、力が1増える'),
-  drain: s('吸血', 'buff', 'turn', '攻撃', '攻撃1発ごとに、与えたダメージの半分だけHPを回復'),
+  drain: s('吸血', 'buff', 'turn', '攻撃', '攻撃1発ごとに、減らした相手のHPの半分だけHPを回復'),
   toxic: s('毒の刃', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに相手の毒が2増える'),
   combo: s('コンボ', 'buff', 'stack', '攻撃', '攻撃技を使うたびに1増え、攻撃以外の行動で0に戻る'),
   // ---- Buffs: elements
@@ -70,7 +70,7 @@ const table = {
   regen: s('再生', 'buff', 'turn', '守り', '毎ターン、HPを4回復'),
   immunity: s('加護', 'buff', 'use', '守り', 'デバフを1回防ぐ'),
   rage: s('激怒', 'buff', 'turn', '守り', '攻撃を1発受けるたびに力が2増える'),
-  link: s('道連れ', 'buff', 'turn', '守り', '受けたダメージを相手にも与える'),
+  link: s('道連れ', 'buff', 'turn', '守り', 'ダメージで減ったHPの分だけ、相手にもダメージを与える'),
   // ---- Buffs: actions
   haste: s('加速', 'buff', 'use', '行動', '次の行動を2回行う'),
   // ---- Both sides of the coin
