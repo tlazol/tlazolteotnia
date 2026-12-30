@@ -174,6 +174,8 @@ export class BattleState {
   }
 
   // Log the damage between lower and settle, while the old form is still visible at 0 HP.
+  // The log keeps the full amount, however little HP was left to take it. Rules such as
+  // draining and links count only the HP that was really lost, which this returns.
   private lower(team: Team, amount: number) {
     if (this.over) return 0
     let taken = amount
@@ -213,8 +215,8 @@ export class BattleState {
 
   // Direct HP loss respects endure but cannot echo or trigger damage modifiers.
   loseHp(team: Team, amount: number, by: 'doom' | 'link' | 'pay') {
-    const taken = this.lower(team, amount)
-    this.record?.say({ type: 'hurt', team, amount: taken, hp: this.hp[team], by })
+    this.lower(team, amount)
+    this.record?.say({ type: 'hurt', team, amount, hp: this.hp[team], by })
     this.settle(team)
   }
 
@@ -240,7 +242,7 @@ export class BattleState {
 
   takeHit(shot: ResolvedHit) {
     const taken = this.lower(shot.victim, shot.amount)
-    this.record?.hit(shot, taken)
+    this.record?.hit(shot)
     this.settleWithLink(shot.victim, taken)
     return taken
   }
@@ -251,7 +253,7 @@ export class BattleState {
     if (this.use(team, I.peril)) amount *= 2
     if (this.use(team, I.shelter)) amount = Math.floor(amount / 2)
     const taken = this.lower(team, amount)
-    this.record?.say({ type: 'hurt', team, amount: taken, hp: this.hp[team], by })
+    this.record?.say({ type: 'hurt', team, amount, hp: this.hp[team], by })
     this.settleWithLink(team, taken)
   }
 

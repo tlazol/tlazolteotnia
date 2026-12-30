@@ -77,13 +77,42 @@ describe('buff-de-buff battle log boundaries', () => {
     const order = [skill(hit(10, { times: 3 }), inflict('poison', 3)), skill()]
     const [turn] = simulate(battle, order, true).log
     expect(turn.events.slice(1)).toMatchObject([
-      { type: 'hit', team: FOE, hp: 0, amount: 4 },
+      { type: 'hit', team: FOE, hp: 0, amount: 10 },
       { type: 'form', form: 1 },
       { type: 'hurt', team: US, by: 'link', amount: 4 },
       { type: 'status', team: FOE, status: 'poison', n: 3 }
     ])
     expect(turn.after.hp).toEqual([96, 100])
     expect(turn.effects[US].given[FOE]).toEqual({ poison: 3 })
+  })
+
+  it('records overkill in full while draining, links and progress count only the HP lost', () => {
+    const start = { drain: 1, link: 1 }
+    const battle = { hp: 100, hurt: 50, rounds: 1, start, forms: [{ ...foe, hp: 20, start }] }
+    const order = [skill(hit(80))]
+    const { log, ...result } = simulate(battle, order, true)
+    expect(result).toMatchObject({ won: true, dealt: 20, progress: 1, hp: 50 })
+    expect(simulate(battle, order)).toEqual({ ...result, log: [] })
+    expect(log[0].events[1]).toMatchObject({ type: 'hit', team: FOE, amount: 80, hp: 0 })
+
+    const next = { ...battle, forms: [...battle.forms, foe] }
+    expect(simulate(next, order, true).log[0].events.slice(1, 5)).toMatchObject([
+      { type: 'hit', team: FOE, amount: 80, hp: 0 },
+      { type: 'form', form: 1 },
+      { type: 'hurt', team: US, by: 'link', amount: 20, hp: 30 },
+      { type: 'heal', team: US, by: 'drain', amount: 10, hp: 40 }
+    ])
+  })
+
+  it('records the full damage of ticks and of hits that are endured', () => {
+    const start = { poison: 9, endure: 1 }
+    const battle = { hp: 100, rounds: 1, forms: [{ ...foe, hp: 5, start }] }
+    const [turn] = simulate(battle, [skill(hit(30))], true).log
+    expect(turn.events.slice(1)).toMatchObject([
+      { type: 'note', team: FOE, by: 'endure' },
+      { type: 'hit', team: FOE, amount: 30, hp: 1 },
+      { type: 'hurt', team: FOE, by: 'poison', amount: 9, hp: 0 }
+    ])
   })
 
   it('attributes forced ticks to the skill and leaves natural ticks out of its effects', () => {
@@ -185,7 +214,7 @@ describe('buff-de-buff action and form boundaries', () => {
     expect(turn.events.filter((event) => event.type === 'hurt')).toMatchObject([
       { team: US, by: 'pay', amount: 49 },
       { team: FOE, by: 'doom', amount: 50 },
-      { team: US, by: 'doom', amount: 0 }
+      { team: US, by: 'doom', amount: 1 }
     ])
     expect(turn.after.hp).toEqual([1, 50])
     expect(turn.after.statuses[US].endure).toBeUndefined()

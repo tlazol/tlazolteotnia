@@ -87,11 +87,11 @@ export class TurnRecord {
     if (this.action) this.action.given[FOE] = {}
   }
 
-  hit(shot: ResolvedHit, amount: number) {
+  hit(shot: ResolvedHit) {
     this.say({
       type: 'hit',
       team: shot.victim,
-      amount,
+      amount: shot.amount,
       hp: this.state.hp[shot.victim],
       element: shot.element,
       physical: shot.physical,
