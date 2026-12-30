@@ -2,17 +2,19 @@ import { statusIndex as I, type StatusId, statusIds } from '../statuses.ts'
 import {
   type Battle,
   type Boon,
+  type Condition,
   type Element,
   FOE,
   type Op,
   opposite,
   type ResolvedHit,
+  type Skill,
   type Team,
   US
 } from './model.ts'
 import { TurnRecord } from './record.ts'
 import { EnemySchedule, grown, tollAfter } from './schedule.ts'
-import { isDebuff, StatusSet } from './status-set.ts'
+import { isDebuff, isFuse, StatusSet } from './status-set.ts'
 
 /** One simulation owns all mutable data. The solver skips snapshots and event allocation. */
 export class BattleState {
@@ -69,20 +71,33 @@ export class BattleState {
     this.line = line
   }
 
-  beginTurn(slot: number, name?: string) {
+  beginTurn(slot: number, skill: Skill) {
     this.turn++
     this.slot = slot
-    if (this.battle.boons) this.bestow(this.battle.boons)
-    if (this.mode !== 'solve') this.record = new TurnRecord(this, slot, name)
+    if (this.battle.boons) this.bestow(this.battle.boons, skill)
+    if (this.mode !== 'solve') this.record = new TurnRecord(this, slot, skill.name)
     return this.record
+  }
+
+  /** Whether a boon comes before whoever acts now. */
+  private isDue({ at, from = 1, until = Infinity, when }: Boon, { role }: Skill) {
+    const { slot, line, round } = this
+    if (round < from || round > until) return false
+    if (typeof at === 'number') {
+      if (slot !== (at < 0 ? line + at : at)) return false
+    } else if (typeof at === 'object') {
+      if (role !== at.role) return false
+    } else if (slot % 2 !== (at === 'odd' ? 0 : 1)) return false
+    return !when || this.holds(US, when)
   }
 
   /** Nobody's action brings them, so they are simply there when the turn is recorded. Their clocks
    * already run in it: two turns are this one and the next. */
-  private bestow(boons: Boon[]) {
+  private bestow(boons: Boon[], skill: Skill) {
     this.record = undefined
-    for (const { at, to, status, n } of boons) {
-      if (this.slot !== (at < 0 ? this.line + at : at)) continue
+    for (const boon of boons) {
+      if (!this.isDue(boon, skill)) continue
+      const { to, status, n } = boon
       const team = to === 'own' ? US : FOE
       const i = I[status]
       if (isDebuff[i] ? this.spend(team, I.immunity) : this.use(team, I.fear)) continue
@@ -128,6 +143,19 @@ export class BattleState {
     return n
   }
 
+  /** Seen by one side. */
+  holds(team: Team, when: Condition) {
+    const on = when.on === 'own' ? team : opposite(team)
+    switch (when.is) {
+      case 'hpAtMost':
+        return this.hp[on] * 100 <= this.maxHp(on) * when.percent
+      case 'hpFull':
+        return this.hp[on] >= this.maxHp(on)
+      case 'has':
+        return when.any.some((id) => this.use(on, I[id]) > 0)
+    }
+  }
+
   noteElement(team: Team, element: Element) {
     const used = this.elements[team]
     const before = used.indexOf(element)
@@ -163,8 +191,9 @@ export class BattleState {
     this.status[FOE] = ours
   }
 
-  /** A grant can be resisted and a newly granted status skips its first tick. */
-  give(team: Team, i: number, n: number) {
+  /** A grant can be resisted and a newly granted status skips its first tick. A fuse can arrive
+   * from the other side with several `grants` already in it. */
+  give(team: Team, i: number, n: number, grants = 1) {
     if (this.over) return
     if (isDebuff[i]) {
       if (this.spend(team, I.immunity)) {
@@ -175,8 +204,14 @@ export class BattleState {
       this.record?.say({ type: 'resist', team, status: statusIds[i], by: 'fear' })
       return
     }
-    this.status[team].protectFirstTurn(i)
-    this.adjust(team, i, n)
+    if (isFuse[i]) {
+      const left = this.status[team].join(i, n, grants)
+      this.record?.grant(team, i, left)
+      this.record?.say({ type: 'status', team, status: statusIds[i], n: left })
+    } else {
+      this.status[team].protectFirstTurn(i)
+      this.adjust(team, i, n)
+    }
     if (!isDebuff[i] && this.use(team, I.curse)) this.hurt(team, 6, 'curse')
   }
 

@@ -77,6 +77,8 @@ export type Skill = {
   magic: boolean
   /** What the battle record calls it. */
   name?: string
+  /** What an ally does for the party. Nothing but a boon asks for it. */
+  role?: string
 }
 export type EnemyAct = Skill & { name: string; wait: number }
 export const finalStrike: EnemyAct = {
@@ -109,9 +111,21 @@ export type Battle = {
   toll?: number
   boons?: Boon[]
 }
-/** A status that comes back in every round, just before whoever acts at this place in the line.
- * Counted from 0, or from the end with -1 for the last. */
-export type Boon = { at: number; to: Target; status: StatusId; n: number }
+/** Whom a boon comes before: whoever acts at a place in the line, counted from 0, or from the end
+ * with -1 for the last. Or every other one, or everyone of a role. */
+export type Place = number | 'odd' | 'even' | { role: string }
+/** A status that comes back in every round, just before someone acts. */
+export type Boon = {
+  at: Place
+  to: Target
+  status: StatusId
+  n: number
+  /** The first and the last round it comes in, counted from 1. */
+  from?: number
+  until?: number
+  /** Whether it comes is seen each time, from the side of the party. */
+  when?: Condition
+}
 
 /** Rounds already fought, each in the order it was fought in. The battle has no randomness, so
  * these orders are all it takes to stand where it was left. */
@@ -124,10 +138,15 @@ export const FOE = 1
 export const sideNames = ['味方', '敵'] as const
 
 export type StatusAmounts = Partial<Record<StatusId, number>>
-export type FlipChange = { from: StatusId; to: StatusId; n: number }
-export type Snapshot = {
-  hp: [number, number]
+/** What each side has at some moment. */
+export type Held = {
   statuses: [StatusAmounts, StatusAmounts]
+  /** How many grants a fuse holds, where it is more than one. Left out while there is none. */
+  stacks?: [StatusAmounts, StatusAmounts]
+}
+export type FlipChange = { from: StatusId; to: StatusId; n: number }
+export type Snapshot = Held & {
+  hp: [number, number]
   form: number
   /** Turns until the enemy acts, and which of its acts comes next. */
   wait: number
@@ -166,12 +185,13 @@ export type Outcome =
   | { type: 'form'; form: number }
 /** A hit can wake a sleeper, spend a charge or break a barrier before the next hit.
  * Record both sides at contact so playback never has to simulate those rules again. */
-export type BattleEvent = Outcome & { statuses: Snapshot['statuses'] }
+export type BattleEvent = Outcome & Held
 
 /** Each pair is indexed by the side carrying the status, even when the other side acts. */
 export type ActionEffects = {
   form: number
   before: [StatusAmounts, StatusAmounts]
+  stacks?: Held['stacks']
   given: [StatusAmounts, StatusAmounts]
   used: [StatusAmounts, StatusAmounts]
   /** Timer or stack values immediately before and after an extension, before the end-of-turn tick. */

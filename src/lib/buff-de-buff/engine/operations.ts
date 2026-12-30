@@ -1,16 +1,8 @@
 import { extendableStacks, statusIndex as I, opposites, statuses, statusIds } from '../statuses.ts'
 import { attack } from './attack.ts'
-import {
-  type Condition,
-  elementStatuses,
-  type FlipChange,
-  FOE,
-  type Op,
-  opposite,
-  type Team
-} from './model.ts'
+import { elementStatuses, type FlipChange, FOE, type Op, opposite, type Team } from './model.ts'
 import type { BattleState } from './state.ts'
-import { BUFFS, DEBUFFS, isDebuff } from './status-set.ts'
+import { BUFFS, DEBUFFS, isDebuff, isFuse } from './status-set.ts'
 import { advanceStatuses } from './time.ts'
 
 const flips = opposites.map(([a, b]) => [I[a], I[b]] as const)
@@ -22,26 +14,15 @@ function extend(state: BattleState, side: Team, i: number, turns: number) {
   state.record?.extend(side, i, from, to)
 }
 
-function holds(state: BattleState, team: Team, when: Condition) {
-  const on = when.on === 'own' ? team : opposite(team)
-  switch (when.is) {
-    case 'hpAtMost':
-      return state.hp[on] * 100 <= state.maxHp(on) * when.percent
-    case 'hpFull':
-      return state.hp[on] >= state.maxHp(on)
-    case 'has':
-      return when.any.some((id) => state.use(on, I[id]) > 0)
-  }
-}
-
 // Remove each effect before granting it. Resistance and curse apply on the receiving side.
 function transfer(state: BattleState, from: Team, list: readonly number[]) {
   const form = state.form
   const source = state.status[from]
   for (const i of list) {
+    const grants = source.grantsOf(i)
     const n = source.remove(i)
     if (!n) continue
-    state.give(opposite(from), i, n)
+    state.give(opposite(from), i, n, grants)
     if (!state.inForm(form)) return
   }
 }
@@ -52,11 +33,12 @@ function flip(state: BattleState, team: Team) {
   for (const [a, b] of flips) {
     const buff = side.get(a)
     const debuff = side.get(b)
-    if (buff === debuff) continue
+    if (buff === debuff && side.grantsOf(a) === side.grantsOf(b)) continue
     if (buff) changes?.push({ from: statusIds[a], to: statusIds[b], n: buff })
     if (debuff) changes?.push({ from: statusIds[b], to: statusIds[a], n: debuff })
     state.set(team, a, debuff)
     state.set(team, b, buff)
+    side.tradeGrants(a, b)
   }
   if (changes) state.record?.flip(team, changes)
 }
@@ -121,7 +103,7 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
         const side = op.to === 'own' ? team : other
         const extendDebuffs = op.to === 'foe'
         for (const i of state.status[side].runningTimers) {
-          if (isDebuff[i] === extendDebuffs) extend(state, side, i, op.n)
+          if (isDebuff[i] === extendDebuffs && !isFuse[i]) extend(state, side, i, op.n)
         }
         if (extendDebuffs) {
           for (const id of extendableStacks) extend(state, side, I[id], op.n)
@@ -157,7 +139,7 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
         else state.record?.say({ type: 'note', team, text: 'まねる技がない' })
         break
       case 'if':
-        run(state, team, holds(state, team, op.when) ? op.then : op.else)
+        run(state, team, state.holds(team, op.when) ? op.then : op.else)
         break
       default:
         op satisfies never

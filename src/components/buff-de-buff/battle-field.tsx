@@ -67,16 +67,16 @@ export function BattleBar({
         </span>
       </h1>
       <div className="bdb-top__tools">
-        {!!trek?.relics.length && (
+        {!!trek?.run.relics.length && (
           <button
             type="button"
             className="bdb-tool"
-            aria-label={`形見 ${trek.relics.length}個`}
+            aria-label={`形見 ${trek.run.relics.length}個`}
             onClick={openRelics}
           >
             <Icon name="relic" />
             <span>
-              <b>{trek.relics.length}</b>
+              <b>{trek.run.relics.length}</b>
             </span>
           </button>
         )}
@@ -184,14 +184,20 @@ export function BattleField({
           <Natures form={current} />
         </div>
         <HealthBar value={hud.hp[FOE]} max={current.hp} label="敵のHP" />
-        <StatusChips active={activeStatuses(FOE, hud.statuses[FOE])} onPick={onPick} />
+        <StatusChips
+          active={activeStatuses(FOE, hud.statuses[FOE], hud.stacks?.[FOE])}
+          onPick={onPick}
+        />
       </div>
       <div className="bdb-gauge is-party" ref={refs.partyHud}>
         <div className="bdb-gauge__head">
           <span className="bdb-gauge__name">味方</span>
         </div>
         <HealthBar value={hud.hp[US]} max={battle.hp} label="味方のHP" />
-        <StatusChips active={activeStatuses(US, hud.statuses[US])} onPick={onPick} />
+        <StatusChips
+          active={activeStatuses(US, hud.statuses[US], hud.stacks?.[US])}
+          onPick={onPick}
+        />
       </div>
     </>
   )

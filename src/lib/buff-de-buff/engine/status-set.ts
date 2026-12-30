@@ -4,7 +4,9 @@ import type { StatusAmounts } from './model.ts'
 const MAX_AMOUNT = 9999
 const timed = statusIds.map((id) => statuses[id].decay === 'turn')
 export const isDebuff = statusIds.map((id) => statuses[id].kind === 'debuff')
+export const isFuse = statusIds.map((id) => !!statuses[id].fuse)
 const indices = statusIds.map((id) => I[id])
+const FUSES = indices.filter((i) => isFuse[i])
 export const BUFFS = indices.filter((i) => !isDebuff[i])
 export const DEBUFFS = indices.filter((i) => isDebuff[i])
 
@@ -15,6 +17,8 @@ export class StatusSet {
   // Only a few timers are running at once. Keep the end-of-turn scan independent
   // of the size of the glossary, even over millions of solver runs.
   private readonly timers: number[] = []
+  // How many grants each fuse holds. It counts only while the fuse burns, so nothing has to reset it.
+  private readonly grants = new Int16Array(statusCount).fill(1)
 
   constructor(initial?: StatusAmounts) {
     for (const id in initial) {
@@ -61,6 +65,29 @@ export class StatusSet {
     return value
   }
 
+  /** Join the fuse that already burns, if any. The sooner of the two clocks counts, so nothing ever
+   * puts it off. */
+  join(i: number, turns: number, grants: number) {
+    const left = this.amounts[i]
+    this.grants[i] = left ? this.grants[i] + grants : grants
+    if (!left || turns < left) {
+      this.fresh.add(i)
+      this.set(i, turns)
+    }
+    return this.amounts[i]
+  }
+
+  grantsOf(i: number) {
+    return this.amounts[i] ? this.grants[i] : 0
+  }
+
+  /** Flipping a status inside out keeps what was stacked on it. */
+  tradeGrants(a: number, b: number) {
+    const n = this.grants[a]
+    this.grants[a] = this.grants[b]
+    this.grants[b] = n
+  }
+
   // Extending a running effect doesn't restart its first turn.
   protectFirstTurn(i: number) {
     if (!this.amounts[i]) this.fresh.add(i)
@@ -85,6 +112,16 @@ export class StatusSet {
     }
     this.timers.length = kept
     if (this.fresh.size) this.fresh.clear()
+  }
+
+  get stacked() {
+    return FUSES.some((i) => this.grantsOf(i) > 1)
+  }
+
+  stacks(): StatusAmounts {
+    const found: StatusAmounts = {}
+    for (const i of FUSES) if (this.grantsOf(i) > 1) found[statusIds[i]] = this.grants[i]
+    return found
   }
 
   snapshot(): StatusAmounts {

@@ -7,7 +7,7 @@ import {
   type Target
 } from './engine.ts'
 import { randomFrom, shuffled } from './random.ts'
-import { getRelic, isRelic, type Relic, relics, suits } from './relics.ts'
+import { getRelic, isRelic, type Relic, relics, suits, type Tally, weighed } from './relics.ts'
 import type { Stage } from './stages.ts'
 import type { StatusId } from './statuses.ts'
 import {
@@ -53,6 +53,8 @@ export const FOUNDERS = 3
 /** How many ask to set out, and how many to join at a spot for it: as many of each role. */
 const ASPIRANTS = 24
 export const RECRUITS = 12
+/** How many relics there are to choose from after a victory. */
+const OFFERS = 3
 
 /** Everything else about a run follows from these, so a reload never rolls again. */
 export type Trek = {
@@ -86,6 +88,7 @@ export type Spot = {
   /** Which spots of the next row can be reached from here. */
   exits: number[]
 } & ({ kind: Rank; foe: string } | { kind: 'rest' | 'scout'; foe?: undefined })
+type Kind = Spot['kind']
 
 /** What waits in the rows of each act, by the first letters of its kinds: the first rows, then some
  * in any order, and the one before the boss, where there is a rest. Someone can be fought in every
@@ -96,7 +99,7 @@ const plans = [
   { first: ['fff'], mixed: ['efs', 'frs', 'frs', 'fs', 'fr', 'ef', 'ff'], last: 'ffr' }
 ]
 type Plan = (typeof plans)[number]
-const kinds: Record<string, Exclude<Spot['kind'], 'boss'>> = {
+const kinds: Record<string, Exclude<Kind, 'boss'>> = {
   f: 'fight',
   e: 'elite',
   r: 'rest',
@@ -140,7 +143,7 @@ function drawWays(here: number, next: number, random: () => number) {
 }
 
 /** Whether someone who looks ahead from the first row on can stay clear of all the strongest. */
-function hasDetour(rows: Spot['kind'][][], ways: number[][][]) {
+function hasDetour(rows: Kind[][], ways: number[][][]) {
   let lanes = rows[0].map((_, lane) => lane)
   for (const [leg, row] of ways.entries())
     lanes = lanes.flatMap((lane) => row[lane]).filter((to) => rows[leg + 1][to] !== 'elite')
@@ -149,7 +152,7 @@ function hasDetour(rows: Spot['kind'][][], ways: number[][][]) {
 
 /** All ways of an act up to the row before the boss. Somewhere on them is a fork of three, and nobody
  * goes straight on for long. */
-function drawAct(rows: Spot['kind'][][], random: () => number) {
+function drawAct(rows: Kind[][], random: () => number) {
   for (;;) {
     const ways = rows.slice(1).map((next, leg) => drawWays(rows[leg].length, next.length, random))
     let straight = rows[0].map(() => 0)
@@ -179,7 +182,7 @@ function drawFoes(row: number, many: number, met: Set<string>, random: () => num
 }
 
 /** Where someone has to be beaten. */
-const isRank = (kind: Spot['kind']): kind is Rank => kind !== 'rest' && kind !== 'scout'
+const isRank = (kind: Kind): kind is Rank => kind !== 'rest' && kind !== 'scout'
 
 /** Nothing if the enemies ran out. */
 function tryMap(random: () => number): Spot[][] | undefined {
@@ -270,15 +273,23 @@ export function wayAhead(trek: Trek) {
   })
 }
 
-/** Fights stay unknown until the party is there. Bosses are known from afar. */
-export const isKnown = ({ seed, path }: Trek, row: number, lane: number) => {
-  const { kind } = trekMap(seed)[row][lane]
-  return kind === 'boss' || (isRank(kind) && path[row] === lane)
+/** Fights stay unknown until the party is there, or right ahead of one that can tell. Bosses are
+ * known from afar. */
+export const isKnown = (trek: Trek, row: number, lane: number) => {
+  const { kind } = trekMap(trek.seed)[row][lane]
+  if (!isRank(kind) || kind === 'boss') return kind === 'boss'
+  if (trek.path[row] === lane) return true
+  const next = row === trek.row && trek.path.length === row && openLanes(trek).includes(lane)
+  return next && relicsOf(trek).some(({ foresight }) => foresight)
 }
 
+type Share = 'camp' | 'haste' | 'welcome' | 'choice'
+/** What everything carried adds up to. */
+const carried = (trek: Trek, what: Share) =>
+  relicsOf(trek).reduce((sum, relic) => sum + (relic[what] ?? 0), 0)
+
 /** The share of the most HP that a rest gives back. */
-export const restShare = (trek: Trek) =>
-  relicsOf(trek).reduce((sum, { camp = 0 }) => sum + camp, REST)
+export const restShare = (trek: Trek) => Math.max(0, REST + carried(trek, 'camp'))
 /** The HP that a rest gives back now. */
 export const restHere = (trek: Trek) =>
   Math.min(trek.hurt, Math.round(restShare(trek) * maxHp(trek)))
@@ -355,36 +366,82 @@ export const muster = (trek: Trek, ids: string[]): Trek => ({ ...trek, party: id
 export const recruits = ({ seed, party }: Trek) =>
   volunteers(RECRUITS, draw(seed, 1, party.length), party)
 
+/** The HP that someone who joins brings along now. */
+export const welcomeHere = (trek: Trek) =>
+  Math.min(trek.hurt, Math.round(carried(trek, 'welcome') * maxHp(trek)))
+
 /** With whoever joined, the party goes on. */
 export function recruit(trek: Trek, id: string): Trek {
   const order = trek.order.length < LINE ? [...trek.order, id] : trek.order
-  return { ...trek, row: trek.row + 1, party: [...trek.party, id], order }
+  const hurt = trek.hurt - welcomeHere(trek)
+  return { ...trek, row: trek.row + 1, party: [...trek.party, id], order, hurt }
 }
+
+const been = (trek: Trek, kind: Kind) => passed(trek).filter((spot) => spot.kind === kind).length
+const tallies: Record<Tally, (trek: Trek) => number> = {
+  rest: (trek) => been(trek, 'rest'),
+  boss: (trek) => been(trek, 'boss'),
+  victory: victories,
+  ally: ({ party }) => party.length,
+  role: ({ party }) => new Set(party.map((id) => getUnit(id).role)).size,
+  vacancy: ({ party }) => Math.max(0, LINE - party.length)
+}
+/** How much there is by now of what a relic counts. */
+export const tally = (trek: Trek, { per }: Relic) => per && tallies[per.of](trek)
+const times = (trek: Trek, relic: Relic) =>
+  Math.floor((tally(trek, relic) ?? 1) / (relic.per?.each ?? 1))
+
+/** Whether there is, or will be, anything a relic is of use for. */
+function hasChance(trek: Trek, relic: Relic) {
+  const { camp = 0, only, per, welcome, choice, foresight } = relic
+  // Most relics never ask, and there are a lot of them.
+  const left = (...kinds: Kind[]) => {
+    const map = trekMap(trek.seed)
+    return wayAhead(trek)
+      .flatMap((lanes, row) => lanes.map((lane) => map[row][lane].kind))
+      .filter((kind) => kinds.includes(kind)).length
+  }
+  // Near the end there would be no price to pay.
+  if (camp < 0) return left('rest') > 1
+  if (camp || only === 'rest') return left('rest') > 0
+  if (welcome || only === 'scout') return left('scout') > 0
+  if (choice || foresight) return left('fight', 'elite') > 1
+  if (!per || times(trek, relic) > 0) return true
+  // The last boss is the end, and the party never grows smaller.
+  if (per.of === 'boss') return left('boss') > 1
+  return per.of === 'rest' ? left('rest') > 0 : per.of !== 'vacancy'
+}
+/** Of use to the party as it is, on the way it has left. */
+export const isUseful = (trek: Trek, relic: Relic) =>
+  suits(relic, trek.party, relicsOf(trek)) && hasChance(trek, relic)
 
 /** Whether the relic to be chosen now is the prize for beating one of the strongest. */
 export const isPrize = (trek: Trek) =>
   passed(trek).filter(fights)[trek.relics.length]?.kind === 'elite'
 
-/** Three to choose from, all of use to someone in the party. Only a small one that has won a lot can
- * run out of those, and is then shown what may be of use to whoever joins later. */
+/** All of use to the party, and all of them rare if they are a prize. There are so many that not even
+ * three who fight all the way run out. */
 export function relicOffers(trek: Trek) {
   const random = draw(trek.seed, 2, trek.relics.length)
   const prize = isPrize(trek)
-  const others = relics.filter(({ id, rare }) => !!rare === prize && !trek.relics.includes(id))
-  const mixed = shuffled(others, others.length, random)
-  const useful = mixed.filter((relic) => suits(relic, trek.party))
-  return [...new Set([...useful, ...mixed])].slice(0, 3)
+  const others = relics.filter(
+    (relic) => !!relic.rare === prize && !trek.relics.includes(relic.id) && isUseful(trek, relic)
+  )
+  return shuffled(others, OFFERS + carried(trek, 'choice'), random)
 }
 
-export const takeRelic = (trek: Trek, { id }: Relic): Trek => ({
-  ...trek,
-  relics: [...trek.relics, id]
-})
+/** Whatever the price in HP, it does not cost the last of it. */
+export function takeRelic(trek: Trek, { id }: Relic): Trek {
+  const next = { ...trek, relics: [...trek.relics, id] }
+  return { ...next, hurt: Math.min(trek.hurt, maxHp(next) - 1) }
+}
 
 export const relicsOf = (trek: Trek) => trek.relics.map(getRelic)
 
 export const maxHp = (trek: Trek) =>
-  STAMINA + GROWTH * victories(trek) + relicsOf(trek).reduce((sum, { hp = 0 }) => sum + hp, 0)
+  STAMINA +
+  GROWTH * victories(trek) +
+  relicsOf(trek).reduce((sum, relic) => sum + weighed(relic, times(trek, relic)).hp, 0)
 
 /** A round is over and the enemy still stands. */
 export const hold = (trek: Trek): Trek => ({ ...trek, past: [...trek.past, trek.order] })
@@ -393,7 +450,7 @@ export const hold = (trek: Trek): Trek => ({ ...trek, past: [...trek.past, trek.
  * and some relics reward a quick one. */
 export function healing(trek: Trek, hp: number) {
   const camp = spotOf(trek)?.kind === 'boss' && trek.row < ROWS - 1 ? REST : 0
-  const haste = trek.past.length ? 0 : relicsOf(trek).reduce((sum, { haste = 0 }) => sum + haste, 0)
+  const haste = trek.past.length ? 0 : carried(trek, 'haste')
   return Math.min(Math.round((camp + haste) * maxHp(trek)), maxHp(trek) - hp)
 }
 
@@ -413,25 +470,27 @@ export function foeAt({ seed }: Pick<Trek, 'seed'>, row: number, lane = 0): Borr
 /** The row of the boss that ends an act. */
 export const bossRow = (act: number) => (act + 1) * LEGS - 1
 
-function sum(all: StatusAmounts[]) {
-  const total: StatusAmounts = {}
-  for (const amounts of all)
-    for (const [id, n = 0] of Object.entries(amounts) as [StatusId, number][])
-      total[id] = (total[id] ?? 0) + n
-  return total
+/** Whether what a relic brings to a battle is there in this row. */
+export function isAtWork(trek: Trek, { only }: Relic, row: number) {
+  if (!only) return true
+  return only === 'boss' ? row === bossRow(actOf(row)) : passed(trek).at(-1)?.kind === only
 }
 
 /** The party as it is now against someone who waits in this row. */
 export function battleAgainst(trek: Trek, forms: Battle['forms'], row: number): Battle {
-  const carried = relicsOf(trek)
+  const brought = relicsOf(trek)
+    .filter((relic) => isAtWork(trek, relic, row))
+    .map((relic) => weighed(relic, times(trek, relic)))
+  const start: StatusAmounts = {}
+  for (const [id, n] of brought.flatMap((relic) => relic.start)) start[id] = (start[id] ?? 0) + n
   return {
     hp: maxHp(trek),
     hurt: trek.hurt,
     rounds: Infinity,
     toll: Math.round(TOLL * might(row)),
     forms,
-    start: sum(carried.map(({ start = {} }) => start)),
-    boons: carried.flatMap(({ boons = [] }) => boons)
+    start,
+    boons: brought.flatMap(({ boons }) => boons)
   }
 }
 
@@ -485,7 +544,7 @@ export function readTrek(): Trek | undefined {
     const known = new Set(units.map((unit) => unit.id))
     const { seed, row, path } = stored
     const party = strings(stored.party).filter((id) => known.has(id))
-    const carried = strings(stored.relics).filter(isRelic)
+    const relics = strings(stored.relics).filter(isRelic)
     const inParty = (value: unknown) => strings(value).filter((id) => party.includes(id))
     const order = inParty(stored.order)
     if (![seed, row].every(Number.isSafeInteger) || row < 0) return
@@ -493,8 +552,8 @@ export function readTrek(): Trek | undefined {
     // Until there is a bench, everyone has to be in line.
     const benched = party.length > LINE
     const line = benched || order.length === party.length ? order.slice(0, LINE) : party
-    const trek = { seed, row, path, party, hurt: 0, order: line, past: [], relics: carried }
-    if (carried.length > victories(trek)) return
+    const trek = { seed, row, path, party, hurt: 0, order: line, past: [], relics }
+    if (relics.length > victories(trek)) return
     // Nobody has been chosen yet, or everyone who was promised has joined.
     const joined = passed(trek).filter(({ kind }) => kind === 'scout').length
     if (party.length ? party.length !== FOUNDERS + joined : path.length) return

@@ -35,6 +35,7 @@ import {
   trekStage,
   trekStep,
   wayAhead,
+  welcomeHere,
   writeTrek
 } from '#/lib/buff-de-buff/trek'
 import { getUnit, type Role, roles, type Unit } from '#/lib/buff-de-buff/units'
@@ -112,7 +113,7 @@ function TrekFight({
   const [shown, setShown] = useState(trek)
   const won = shown.row > trek.row
   const battle: TrekBattle = {
-    relics: relicsOf(trek),
+    run: trek,
     past: trek.past,
     spoils: (hp) => spoils(trek, maxHp(trek) - hp - shown.hurt),
     command: won ? '進む' : trekStep(shown) === 'lost' ? '結果へ' : undefined,
@@ -272,7 +273,11 @@ function Ahead({ trek, row, look }: { trek: Trek; row: number; look: (place: Pla
 function gain(trek: Trek, { row, lane }: Place) {
   if (row < trek.row) return
   const { kind } = trekMap(trek.seed)[row][lane]
-  if (kind === 'scout') return `${RECRUITS}人から1人を選んで加える`
+  if (kind === 'scout') {
+    // Of no use to know further ahead: more may be lost by then.
+    const healed = row > trek.row ? 0 : welcomeHere(trek)
+    return `${RECRUITS}人から1人を選んで加える${healed ? `＋HP${healed}回復` : ''}`
+  }
   if (kind === 'fight') return '勝つと形見を1つ選べる'
   if (kind === 'elite') return '勝つとレアな形見を1つ選べる'
   if (kind === 'boss')
@@ -495,7 +500,7 @@ function Choice({
                   aria-pressed={picked.includes(relic.id)}
                   onClick={() => pick(relic.id)}
                 >
-                  <RelicCard relic={relic} />
+                  <RelicCard relic={relic} trek={trek} />
                 </button>
               </li>
             ))}
@@ -578,7 +583,7 @@ function Company({
             <Candidate unit={unit} inspect={inspect} />
           </li>
         ))}
-        <CarriedRelics relics={relicsOf(trek)} />
+        <CarriedRelics trek={trek} />
       </ul>
     </Sheet>
   )
