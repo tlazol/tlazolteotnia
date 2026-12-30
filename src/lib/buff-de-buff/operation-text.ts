@@ -13,6 +13,11 @@ import { extendableStacks, type StatusId, statuses } from './statuses.ts'
 type Hit = Extract<Op, { do: 'hit' }>
 type Branch = Extract<Op, { do: 'if' }>
 
+/** The element of an attack that follows the one before it. An attack without an element changes
+ * nothing, so 直前の攻撃 alone would name the wrong one. */
+const lastElement = '直前の属性攻撃と同じ属性'
+const followsLast = (op?: Op) => op?.do === 'hit' && op.element === 'last'
+
 function scaleText(scale: Scale, actor: Team, multiple: boolean) {
   const { own, foe } = voices[actor]
   const basis: Record<Scale['by'], string> = {
@@ -35,7 +40,7 @@ function hitText(op: Hit, actor: Team) {
   const count = times > 1 ? `×${times}回` : ''
   const properties = [
     !op.element || op.blade ? '物理' : '',
-    op.element === 'last' ? '最後に使った属性' : op.element ? elementNames[op.element] : '',
+    op.element === 'last' ? lastElement : op.element ? elementNames[op.element] : '',
     op.pierce ? statuses.pierce.name : '',
     op.sure ? statuses.truesight.name : ''
   ].filter(Boolean)
@@ -74,20 +79,22 @@ function branchText(op: Branch, actor: Team): string {
   }`
 }
 
-/** The element is known only in the lineup, so the skill tells what its status will do. */
-function attuneText({ kind, n }: Extract<Op, { do: 'attune' }>, actor: Team) {
+/** The element is known only in the lineup, so the skill tells what its status will do.
+ * An attack just before it has already named the element. */
+function attuneText({ kind, n }: Extract<Op, { do: 'attune' }>, actor: Team, previous?: Op) {
   const { own, foe } = voices[actor]
+  const element = followsLast(previous) ? 'その属性' : lastElement
   switch (kind) {
     case 'blade':
-      return `次の${n}人が使う無属性の物理攻撃に、最後に使った属性を追加する`
+      return `次の${n}人が使う無属性の物理攻撃に、${element}を追加する`
     case 'power':
-      return `${own}が最後に使った属性の攻撃は、1発ごとの威力が${n}上がる（永続）`
+      return `${own}の${element}の攻撃は、1発ごとの威力が${n}上がる（永続）`
     case 'weakness':
-      return `${foe}が次に受ける、最後に使った属性の攻撃は、${n}発のダメージが3倍になる`
+      return `${foe}が次に受ける${element}の攻撃は、${n}発のダメージが3倍になる`
   }
 }
 
-function opText(op: Op, actor: Team): string {
+function opText(op: Op, actor: Team, previous?: Op): string {
   const voice = voices[actor]
   switch (op.do) {
     case 'hit':
@@ -95,7 +102,7 @@ function opText(op: Op, actor: Team): string {
     case 'give':
       return grantText(op, actor)
     case 'attune':
-      return attuneText(op, actor)
+      return attuneText(op, actor, previous)
     case 'heal':
       return `${voice.own}のHPを${op.n}回復する`
     case 'pay':
@@ -153,7 +160,7 @@ function opsText(ops: readonly Op[], actor: Team): string {
     const pair = pairedGrants(first, second, actor)
     if (pair) return [pair, ...ops.slice(2).map((op) => opText(op, actor))].join('。')
   }
-  return ops.map((op) => opText(op, actor)).join('。')
+  return ops.map((op, i) => opText(op, actor, ops[i - 1])).join('。')
 }
 
 export const skillSummary = (ops: readonly Op[]) => opsText(ops, US)

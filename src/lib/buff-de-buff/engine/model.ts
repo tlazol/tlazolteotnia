@@ -194,6 +194,8 @@ export type ActionEffects = {
   stacks?: Held['stacks']
   given: [StatusAmounts, StatusAmounts]
   used: [StatusAmounts, StatusAmounts]
+  /** The element this side had used last before the action. */
+  last?: Element
   /** Timer or stack values immediately before and after an extension, before the end-of-turn tick. */
   extensions?: { team: Team; id: StatusId; from: number; to: number }[]
   /** One entry per cast, including a second cast that reverses the first. */

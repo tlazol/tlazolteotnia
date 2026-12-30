@@ -104,19 +104,45 @@ describe('allies who follow the element used last', () => {
       lineupEffects(previewEffects(battle, order))[position(order.length, US)]
     const followed = card([getUnit('stormcaller'), getUnit('tuner')])
     expect(skillGlossary(ops, US, followed)[0].id).toBe('spark')
-    expect(skillText(ops, followed)).not.toContain('この順番では効果なし')
-    expect(skillText(ops, card([getUnit('tuner')]))).toContain('この順番では効果なし')
-    expect(skillText(ops)).not.toContain('この順番では効果なし')
+  })
+
+  it('tells in the lineup which element it is, passing over attacks without one', () => {
+    const told = (...ids: string[]) => {
+      const order = ids.map(getUnit)
+      const cards = lineupEffects(previewEffects(battle, order))
+      return skillText(order[order.length - 1].ops, cards[position(order.length, US)])
+    }
+    expect(told('pyromancer', 'priest', 'swordsman', 'spellarcher')).toContain(
+      'この順番では　炎属性'
+    )
+    expect(told('spellarcher')).toContain('この順番では　無属性の物理攻撃')
+    expect(told('stormcaller', 'tuner')).toMatch(/この順番では　雷属性$/)
+    expect(told('tuner')).toMatch(/この順番では　無属性の物理攻撃$/)
+    expect(told('enchanter')).toContain('この順番では　属性なし')
+    expect(told('pyromancer', 'swordsman')).not.toContain('この順番では')
+    const extended = ['pyromancer', 'enchanter', 'bard'].map(getUnit)
+    const [, , enchanter] = lineupEffects(previewEffects(battle, extended))
+    expect(skillText(extended[1].ops, enchanter)).toMatch(
+      /この順番では　炎属性、炎付与は延長で4→\d人分$/
+    )
+    expect(skillText(getUnit('tuner').ops)).not.toContain('この順番では')
   })
 
   it('describes the attack, the bonus and the grant in terms of that element', () => {
     const text = (id: string) => skillText(getUnit(id).ops)
-    expect(text('spellarcher')).toBe('2ダメージ×6回（最後に使った属性）')
-    expect(text('runeblade')).toBe('10ダメージ（物理・最後に使った属性）')
+    expect(text('spellarcher')).toBe('2ダメージ×6回（直前の属性攻撃と同じ属性）')
+    expect(text('runeblade')).toBe('10ダメージ（物理・直前の属性攻撃と同じ属性）')
     expect(text('prismatist')).toBe(
-      '6ダメージ（最後に使った属性）。これまでに使った属性1種類につき＋5ダメージ'
+      '6ダメージ（直前の属性攻撃と同じ属性）。これまでに使った属性1種類につき＋5ダメージ'
     )
-    expect(text('enchanter')).toContain('無属性の物理攻撃に、最後に使った属性を追加する')
+    expect(text('enchanter')).toContain('無属性の物理攻撃に、直前の属性攻撃と同じ属性を追加する')
+    // The attack has already named the element.
+    expect(text('engraver')).toBe(
+      '4ダメージ（直前の属性攻撃と同じ属性）。敵が次に受けるその属性の攻撃は、1発のダメージが3倍になる'
+    )
+    expect(text('tuner')).toBe(
+      '4ダメージ（直前の属性攻撃と同じ属性）。味方のその属性の攻撃は、1発ごとの威力が5上がる（永続）'
+    )
   })
 })
 
