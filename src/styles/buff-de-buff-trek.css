@@ -333,6 +333,7 @@
   .bdb-trek__gate > :is(p, ul:not(.bdb-trek__party)) { font-size: clamp(1.5rem, 2.1cqh, 2.4rem) }
   .bdb-choice {
     --foes: clamp(9.6rem, 17cqh, 24rem);
+    --tools: 6.8rem;
     /* The last row is for the commands. Padding would shrink the unit they are measured in. */
     grid-template:
       "top" auto
@@ -340,10 +341,10 @@
       "head" auto
       "tabs" auto
       "list" minmax(0, 1fr)
-      "foot" calc(var(--go-h) + var(--below) + 6.8rem) / minmax(0, 1fr);
+      "foot" calc(var(--go-h) + var(--below) + var(--tools)) / minmax(0, 1fr);
   }
-  /* No one is shown ahead of the first three. */
-  .bdb-choice:not(:has(> .bdb-choice__foes)) { --foes: 0rem }
+  /* No one is shown ahead of the first three, nor any tools over the button. */
+  .bdb-choice:not(:has(> .bdb-choice__foes)) { --foes: 0rem; --tools: 1rem }
   .bdb-choice::before {
     inset: calc(var(--foes) + 6rem) -10cqw 0;
     transform: skewY(-3deg);
@@ -393,6 +394,16 @@
   }
   .bdb-choice > .bdb-trek__party > li { width: min(4rem, 74cqw / var(--many)) }
   .bdb-choice > .bdb-trek__party .bdb-sprite { width: 4.4rem }
+  /* The first three stand beside the question instead, which leaves them room on any phone. */
+  .bdb-choice:not(:has(> .bdb-choice__foes)) > h1 { font-size: min(clamp(1.9rem, 4cqh, 3.4rem), 6.6cqw) }
+  .bdb-choice:not(:has(> .bdb-choice__foes)) > .bdb-trek__party {
+    grid-area: head;
+    place-self: center end;
+    /* Each picture is wider than its place in the row. */
+    margin: 0 calc(var(--gutter) + min(1.4rem, 3cqw)) 0 0;
+  }
+  .bdb-choice:not(:has(> .bdb-choice__foes)) > .bdb-trek__party > li { width: min(3rem, 7cqw) }
+  .bdb-choice:not(:has(> .bdb-choice__foes)) > .bdb-trek__party .bdb-sprite { width: min(4.4rem, 10cqw) }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
   /* Here they scroll beside the button. */
