@@ -27,6 +27,7 @@ import {
   extendableDebuffs,
   opposites,
   type StatusId,
+  stackText,
   statuses,
   statusFamilies,
   statusIds
@@ -36,11 +37,16 @@ import { StatusIcon } from './icon'
 import { markLabel } from './lineup-effects'
 import { FoeFace, Sprite } from './sprite'
 
-export function activeStatuses(team: Team, amounts: StatusAmounts = {}) {
+export function activeStatuses(
+  team: Team,
+  amounts: StatusAmounts = {},
+  stacks: StatusAmounts = {}
+) {
   const active: StatusValue[] = []
   for (const id of statusIds) {
     const n = amounts[id]
-    if (n) active.push({ id, team, n })
+    const grants = stacks[id]
+    if (n) active.push({ id, team, n, ...(grants && { grants }) })
   }
   return active
 }
@@ -55,7 +61,7 @@ export function StatusChips({
   return (
     <ul className="bdb-chips">
       {active.map((status) => {
-        const { id, n } = status
+        const { id, n, grants } = status
         return (
           <li key={id}>
             <button
@@ -67,6 +73,7 @@ export function StatusChips({
             >
               <StatusIcon id={id} />
               <b>{n}</b>
+              {grants && <small>{stackText(id, grants)}</small>}
             </button>
           </li>
         )
@@ -139,29 +146,34 @@ function SkillList({ title, children }: { title: string; children: ReactNode }) 
   )
 }
 
+const extendableFamilies = statusFamilies
+  .map((family) => ({
+    family,
+    ids: extendableDebuffs.filter((id) => statuses[id].family === family)
+  }))
+  .filter(({ ids }) => ids.length)
+
 function ExtendableDebuffs({ effects }: { effects?: CardEffects }) {
   return (
     <SkillList title={`延長できるデバフ（${extendableDebuffs.length}種）`}>
       <dl>
-        {statusFamilies.map((family) => (
+        {extendableFamilies.map(({ family, ids }) => (
           <div key={family}>
             <dt>{family}</dt>
             <dd>
-              {extendableDebuffs
-                .filter((id) => statuses[id].family === family)
-                .map((id) => (
-                  <span
-                    key={id}
-                    data-active={effects?.extensions?.some((item) => item.id === id) || undefined}
-                  >
-                    {statuses[id].name}
-                  </span>
-                ))}
+              {ids.map((id) => (
+                <span
+                  key={id}
+                  data-active={effects?.extensions?.some((item) => item.id === id) || undefined}
+                >
+                  {statuses[id].name}
+                </span>
+              ))}
             </dd>
           </div>
         ))}
       </dl>
-      <p>仕掛けは延長した分だけ発動も遅れる。</p>
+      <p>爆弾や死の宣告などの仕掛けは延長できず、発動も遅れない。</p>
     </SkillList>
   )
 }

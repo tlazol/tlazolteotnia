@@ -14,7 +14,7 @@ import {
 } from './model.ts'
 import { TurnRecord } from './record.ts'
 import { EnemySchedule, grown, tollAfter } from './schedule.ts'
-import { isDebuff, StatusSet } from './status-set.ts'
+import { isDebuff, isFuse, StatusSet } from './status-set.ts'
 
 /** One simulation owns all mutable data. The solver skips snapshots and event allocation. */
 export class BattleState {
@@ -191,8 +191,9 @@ export class BattleState {
     this.status[FOE] = ours
   }
 
-  /** A grant can be resisted and a newly granted status skips its first tick. */
-  give(team: Team, i: number, n: number) {
+  /** A grant can be resisted and a newly granted status skips its first tick. A fuse can arrive
+   * from the other side with several `grants` already in it. */
+  give(team: Team, i: number, n: number, grants = 1) {
     if (this.over) return
     if (isDebuff[i]) {
       if (this.spend(team, I.immunity)) {
@@ -203,8 +204,14 @@ export class BattleState {
       this.record?.say({ type: 'resist', team, status: statusIds[i], by: 'fear' })
       return
     }
-    this.status[team].protectFirstTurn(i)
-    this.adjust(team, i, n)
+    if (isFuse[i]) {
+      const left = this.status[team].join(i, n, grants)
+      this.record?.grant(team, i, left)
+      this.record?.say({ type: 'status', team, status: statusIds[i], n: left })
+    } else {
+      this.status[team].protectFirstTurn(i)
+      this.adjust(team, i, n)
+    }
     if (!isDebuff[i] && this.use(team, I.curse)) this.hurt(team, 6, 'curse')
   }
 

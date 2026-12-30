@@ -460,8 +460,11 @@ describe('buff-de-buff trek', () => {
     for (const relic of relics) {
       const { start = {}, boons = [] } = relic
       for (const id of Object.keys(start) as StatusId[]) expect(statuses[id].permanent).toBe(true)
-      for (const { to, status } of boons) {
+      for (const { at, to, status, until } of boons) {
         expect(foiling).not.toContain(status)
+        // It would be put off in every round, since a boon adds to the turns that are left. Once, before
+        // anyone can have lit another, is fine.
+        if (statuses[status].fuse) expect({ at, until }).toEqual({ at: 0, until: 1 })
         if (statuses[status].kind !== (to === 'own' ? 'buff' : 'debuff')) priced.add(relic.id)
         if (to === 'foe') expect(statuses[status].family).not.toBe('行動')
       }
@@ -981,6 +984,28 @@ describe('buff-de-buff boons', () => {
     expect(seen(boon(ill), US, 'strength')).toEqual([0, 0, 0, 0, 0, 0])
     const forms = [{ name: '的', art: 'slime', hp: 9999, start: { poison: 2 }, acts: [] }]
     expect(seen(boon(ill, { forms }), US, 'strength')).toEqual([1, 1, 1, 1, 1, 1])
+  })
+
+  it('light a fuse that goes off on time, whoever adds to it', () => {
+    /** The blasts of one round, in which only one of eight does anything. */
+    const blasts = (id: string, who = idle, at = 0) =>
+      simulate(
+        battle(getRelic(id).boons),
+        Array.from({ length: 8 }, (_, i) => (i === at ? who : idle)),
+        true
+      ).log.flatMap(({ events }, i) =>
+        events.flatMap((e) => (e.type === 'hurt' ? [[i + 1, e.by, e.amount]] : []))
+      )
+    const [bomber, reaper] = ['bomber', 'reaper'].map(getUnit)
+    expect(blasts('fuse')).toEqual([[3, 'bomb', 80]])
+    expect(blasts('fuse', bomber)).toEqual([[3, 'bomb', 96]])
+    // Whoever waits for the blast lays another bomb.
+    expect(blasts('fuse', bomber, 3)).toEqual([
+      [3, 'bomb', 80],
+      [8, 'bomb', 80]
+    ])
+    expect(blasts('epitaph')).toEqual([[6, 'doom', 4999]])
+    expect(blasts('epitaph', reaper)).toEqual([[6, 'doom', 5999]])
   })
 
   it('are turned away like whatever a skill brings', () => {

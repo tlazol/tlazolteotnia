@@ -10,10 +10,11 @@ import {
   US
 } from './engine.ts'
 import { hasFinalStrike } from './foe-turns.ts'
+import type { StatusValue } from './status-text.ts'
 import { type StatusId, statuses, statusIndex } from './statuses.ts'
 
 type Status = { team: Team; id: StatusId }
-export type Mark = Status & { n: number; used: boolean }
+export type Mark = StatusValue & { used: boolean }
 type Duration = { from: number; to: number }
 type EffectRange = Status & {
   through: number
@@ -119,11 +120,11 @@ function* actionSteps(log: readonly TurnLog[]): Generator<Step> {
   // The final strike shows the surviving statuses but ignores them all.
   const last = log.at(-1)
   if (!last || !hasFinalStrike(last)) return
-  const { form, statuses } = last.after
+  const { form, statuses, stacks } = last.after
   yield {
     index: position(log.length, 'final'),
     actor: FOE,
-    action: { form, before: statuses, given: [{}, {}], used: [{}, {}] },
+    action: { form, before: statuses, stacks, given: [{}, {}], used: [{}, {}] },
     after: last.after
   }
 }
@@ -169,19 +170,24 @@ function involvedStatuses(...groups: StatusAmounts[]) {
 function cardEffects(
   index: number,
   actor: Team,
-  { before, used, given, extensions, flips }: ActionEffects
+  { before, stacks, used, given, extensions, flips }: ActionEffects
 ): Omit<CardEffects, 'sources'> {
   const marks: Mark[] = []
   const usedFoeStatuses: Mark[] = []
   const grants: EffectRange[] = []
+  const stacked = (team: Team, id: StatusId) => {
+    const held = stacks?.[team][id]
+    return held && { grants: held }
+  }
 
   for (const id of involvedStatuses(before[actor], ...used, ...given)) {
     const n = used[actor][id] ?? before[actor][id]
     if (n && (used[actor][id] || !onlyOnUse(actor, id)))
-      marks.push({ team: actor, id, n, used: !!used[actor][id] })
+      marks.push({ team: actor, id, n, ...stacked(actor, id), used: !!used[actor][id] })
 
     const applied = used[FOE][id]
-    if (actor === US && applied) usedFoeStatuses.push({ team: FOE, id, n: applied, used: true })
+    if (actor === US && applied)
+      usedFoeStatuses.push({ team: FOE, id, n: applied, ...stacked(FOE, id), used: true })
 
     for (const team of [US, FOE] as const) {
       if (!given[team][id] || isEnemyBuff(team, id)) continue

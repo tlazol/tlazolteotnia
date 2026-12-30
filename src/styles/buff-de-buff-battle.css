@@ -222,6 +222,8 @@
   line-height: 1;
 }
 .bdb-chip > b { font: 2rem/1 var(--number); color: var(--bone) }
+/* What a second bomb adds to the first. */
+.bdb-chip > small { font: 1.8rem/1 var(--number); color: var(--bone) }
 .bdb-gauge .bdb-chips { margin-top: 0.9rem }
 .is-party .bdb-chips {
   position: absolute;

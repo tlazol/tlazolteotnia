@@ -104,9 +104,11 @@ describe('buff-de-buff descriptions', () => {
 
   it('explains doom and stop only for the side that has them', () => {
     expect(skillGlossary(getUnit('reaper').ops, US)[0].text).toBe(
-      '残りターン数が0になると、残りHPの半分を失う'
+      '残りターン数が0になると、残りHPの半分を失う。重ねると残りターン数はそのままで、失うHPが1.2倍になる。延長はできない'
     )
-    expect(statusText({ id: 'doom', team: US })).toBe('残りターン数が0になると、HPをすべて失う')
+    expect(statusText({ id: 'doom', team: US })).toContain(
+      '残りターン数が0になると、HPをすべて失う。'
+    )
     expect(statusText({ id: 'stop', team: FOE })).toContain('次の行動までのカウントも止まる')
     expect(statusText({ id: 'stop', team: US })).not.toContain('次の行動')
   })
@@ -220,6 +222,8 @@ describe('buff-de-buff descriptions', () => {
     expect(remainingText(US, 'charge', 1)).toBe('1回')
     expect(remainingText(FOE, 'evade', 6)).toBe('6回')
     expect(remainingText(US, 'strength', 4)).toBe('4')
+    expect(remainingText(FOE, 'bomb', 1, 3)).toBe('残り1ターン（威力×1.44）')
+    expect(remainingText(FOE, 'countdown', 2, 3)).toBe('残り2ターン（回数×3）')
   })
 
   it('explains attack properties even when they do not grant a status', () => {

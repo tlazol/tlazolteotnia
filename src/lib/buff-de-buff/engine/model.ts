@@ -138,10 +138,15 @@ export const FOE = 1
 export const sideNames = ['味方', '敵'] as const
 
 export type StatusAmounts = Partial<Record<StatusId, number>>
-export type FlipChange = { from: StatusId; to: StatusId; n: number }
-export type Snapshot = {
-  hp: [number, number]
+/** What each side has at some moment. */
+export type Held = {
   statuses: [StatusAmounts, StatusAmounts]
+  /** How many grants a fuse holds, where it is more than one. Left out while there is none. */
+  stacks?: [StatusAmounts, StatusAmounts]
+}
+export type FlipChange = { from: StatusId; to: StatusId; n: number }
+export type Snapshot = Held & {
+  hp: [number, number]
   form: number
   /** Turns until the enemy acts, and which of its acts comes next. */
   wait: number
@@ -180,12 +185,13 @@ export type Outcome =
   | { type: 'form'; form: number }
 /** A hit can wake a sleeper, spend a charge or break a barrier before the next hit.
  * Record both sides at contact so playback never has to simulate those rules again. */
-export type BattleEvent = Outcome & { statuses: Snapshot['statuses'] }
+export type BattleEvent = Outcome & Held
 
 /** Each pair is indexed by the side carrying the status, even when the other side acts. */
 export type ActionEffects = {
   form: number
   before: [StatusAmounts, StatusAmounts]
+  stacks?: Held['stacks']
   given: [StatusAmounts, StatusAmounts]
   used: [StatusAmounts, StatusAmounts]
   /** Timer or stack values immediately before and after an extension, before the end-of-turn tick. */

@@ -16,6 +16,9 @@ type StatusSpec = {
   text: string
   /** Neither time nor use lowers it, so a skill that grants it says so. */
   permanent?: true
+  /** It only does something when its turns run out. More turns would just put that off, so another
+   * grant leaves the clock alone and adds to this instead. */
+  fuse?: '威力' | '失うHP' | '回復量' | '回数'
 }
 
 export const BOMB_DAMAGE = 80
@@ -29,6 +32,11 @@ export const TRAP_DAMAGE = 24
 export const SPRING_HEAL = 24
 /** The end of the text of a status that neither time nor use lowers. */
 export const LASTING = '。解除されるまで続く'
+
+/** Each grant on top of the first multiplies what a fuse does. In whole numbers, so that nothing is
+ * lost to rounding before the end. */
+export const stacked = (amount: number, grants: number) =>
+  Math.floor((amount * 12 ** (grants - 1)) / 10 ** (grants - 1))
 
 const table = {
   // ---- Buffs: attack
@@ -160,18 +168,11 @@ const table = {
     '継続',
     '毎ターン、かかっているデバフ1種類につき3ダメージを受ける。疫病も1種類に数える'
   ),
-  bomb: s(
-    '爆弾',
-    'debuff',
-    'turn',
-    '仕掛け',
-    `残りターン数が0になると、${BOMB_DAMAGE}ダメージを受ける`
-  ),
-  doom: s(
+  bomb: fuse('爆弾', 'debuff', '威力', `残りターン数が0になると、${BOMB_DAMAGE}ダメージを受ける`),
+  doom: fuse(
     '死の宣告',
     'debuff',
-    'turn',
-    '仕掛け',
+    '失うHP',
     '残りターン数が0になると、敵は残りHPの半分を、味方はHPをすべて失う'
   ),
   noheal: s('禁癒', 'debuff', 'turn', '継続', 'HPが回復しない'),
@@ -286,8 +287,8 @@ const table = {
     '守り',
     'かかったターンから毎ターン、ダメージを受ける前に毒と猛毒を解除'
   ),
-  focus: s('集中', 'buff', 'turn', '仕掛け', '残りターン数が0になると「ためる」を1回分得る'),
-  spring: s('命の泉', 'buff', 'turn', '仕掛け', `残りターン数が0になるとHPを${SPRING_HEAL}回復`),
+  focus: fuse('集中', 'buff', '回数', '残りターン数が0になると「ためる」を1回分得る'),
+  spring: fuse('命の泉', 'buff', '回復量', `残りターン数が0になるとHPを${SPRING_HEAL}回復`),
   // ---- Weak points and traps
   frostbite: s('凍傷', 'debuff', 'use', '属性', '次に受ける氷攻撃1発のダメージが3倍になる'),
   eclipse: s('日食', 'debuff', 'use', '属性', '次に受ける闇攻撃1発のダメージが3倍になる'),
@@ -333,11 +334,10 @@ const table = {
   seal: s('属性封じ', 'debuff', 'use', '行動', '次の属性攻撃がすべて外れる。必中の攻撃も外れる'),
   curse: s('呪縛', 'debuff', 'turn', '行動', 'バフを受けるたびに、6ダメージを受ける'),
   insomnia: s('不眠', 'debuff', 'turn', '行動', '行動の直前に8ダメージを受ける'),
-  countdown: s(
+  countdown: fuse(
     '時限の鎖',
     'debuff',
-    'turn',
-    '仕掛け',
+    '回数',
     '残りターン数が0になると気絶し、次の行動ができない'
   ),
   // ---- Over time
@@ -390,6 +390,20 @@ function permanent(name: string, kind: StatusKind, family: StatusFamily, text: s
   return { ...s(name, kind, 'stack', family, `${text}${LASTING}`), permanent: true }
 }
 
+export function fuseText(text: string, grows: NonNullable<StatusSpec['fuse']>) {
+  const more = grows === '回数' ? '1回分増える' : `${grows}が1.2倍になる`
+  return `${text}。重ねると残りターン数はそのままで、${more}。延長はできない`
+}
+
+function fuse(
+  name: string,
+  kind: StatusKind,
+  grows: NonNullable<StatusSpec['fuse']>,
+  text: string
+): StatusSpec {
+  return { ...s(name, kind, 'turn', '仕掛け', fuseText(text, grows)), fuse: grows }
+}
+
 export type StatusId = keyof typeof table
 export const statuses: Record<StatusId, StatusSpec> = table
 export const statusIds = Object.keys(table) as StatusId[]
@@ -404,7 +418,7 @@ export const extendableStacks: readonly StatusId[] = ['poison', 'bleed']
 export const extendableDebuffs = statusIds.filter(
   (id) =>
     statuses[id].kind === 'debuff' &&
-    (statuses[id].decay === 'turn' || extendableStacks.includes(id))
+    ((statuses[id].decay === 'turn' && !statuses[id].fuse) || extendableStacks.includes(id))
 )
 
 /** What each status turns into when it is flipped inside out. */
@@ -434,3 +448,7 @@ export const opposites: readonly (readonly [StatusId, StatusId])[] = [
 
 export const amountText = (id: StatusId, n: number) =>
   statuses[id].decay === 'turn' ? `${n}ターン` : statuses[id].decay === 'use' ? `${n}回` : `${n}`
+
+/** How much stronger a fuse has become: `×1.2` for its power, `×2` for what it does twice. */
+export const stackText = (id: StatusId, grants: number) =>
+  `×${statuses[id].fuse === '回数' ? grants : Number((1.2 ** (grants - 1)).toFixed(2))}`
