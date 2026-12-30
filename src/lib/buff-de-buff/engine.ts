@@ -20,6 +20,7 @@ export {
   attunements,
   type Battle,
   type BattleEvent,
+  type Boon,
   type Condition,
   type Element,
   type EnemyAct,
@@ -44,6 +45,7 @@ export {
   type TurnLog,
   US
 } from './engine/model.ts'
+export { GROWS_EVERY, shotsAdded } from './engine/schedule.ts'
 
 // The solver and the screen resolve the same battle. No clock, randomness or shared state.
 /** The order repeats for every round after those in the past. Without a limit, it is fought once. */

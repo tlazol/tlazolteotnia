@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { BATTLES, RELIC_EVERY, trekMap } from '#/lib/buff-de-buff/trek'
+import { ACTS, BANK, bossRow, LEGS, ROWS, trekMap } from '#/lib/buff-de-buff/trek'
 import {
   CAMP,
   paintLand,
-  relicSpots,
+  RIVER,
   roads,
   type Sheet,
+  STEPS,
   spotAt
 } from '#/lib/buff-de-buff/trek-land'
 
 const seeds = Array.from({ length: 200 }, (_, seed) => seed)
-const rows = Array.from({ length: BATTLES }, (_, row) => row)
+const acts = Array.from({ length: ACTS }, (_, act) => act)
+const rows = Array.from({ length: ROWS }, (_, row) => row)
+const lanesOf = (row: number) => ((row + 1) % LEGS ? [0, 1] : [0])
 
 const upright: Sheet = {
   width: 137,
@@ -31,19 +34,20 @@ describe('buff-de-buff trek land', () => {
   it('leads onwards from row to row and leaves room for the names, on every map', () => {
     for (const seed of seeds) {
       for (const row of rows) {
-        const [left, right] = [spotAt(seed, row, 0), spotAt(seed, row, 1)]
-        expect(right.across - left.across).toBeGreaterThan(0.4)
-        for (const spot of [left, right]) {
-          expect(spot.across).toBeGreaterThan(0.12)
-          expect(spot.across).toBeLessThan(0.88)
-          expect(spot.along).toBeLessThan(1.01)
+        const spots = lanesOf(row).map((lane) => spotAt(seed, row, lane))
+        for (const { along, across } of spots) {
+          expect(across).toBeGreaterThan(0.12)
+          expect(across).toBeLessThan(0.88)
+          expect(along).toBeLessThan(1.01)
         }
-        // On the smallest phone a step is 84 pixels, an enemy with its name 74.
-        for (const lane of [0, 1]) {
-          const before = row ? spotAt(seed, row - 1, lane) : CAMP
-          const step = spotAt(seed, row, lane).along - before.along
-          expect(step * 11.5 * 84).toBeGreaterThan(row ? 74 : 60)
-        }
+        if (spots.length > 1) expect(spots[1].across - spots[0].across).toBeGreaterThan(0.4)
+        else expect(spots).toEqual([{ along: 1, across: 0.5 }])
+        // On the smallest phone a step is 84 pixels, a spot with its name 74 and a boss 90.
+        spots.forEach((spot, lane) => {
+          const before = row % LEGS ? spotAt(seed, row - 1, lane) : CAMP
+          const room = row % LEGS ? (spots.length > 1 ? 74 : 90) : 60
+          expect((spot.along - before.along) * STEPS * 84).toBeGreaterThan(room)
+        })
       }
     }
   })
@@ -51,44 +55,52 @@ describe('buff-de-buff trek land', () => {
   it('has a road for every way that is open, and only for those', () => {
     for (const seed of seeds.slice(0, 40)) {
       const map = trekMap(seed)
-      const ways = roads(seed)
-      expect(ways.filter(({ row }) => row < 0).map(({ to }) => to)).toEqual([0, 1])
-      for (const row of rows)
-        for (const lane of [0, 1])
-          expect(
-            ways.filter((way) => way.row === row && way.lane === lane).map(({ to }) => to)
-          ).toEqual(map[row][lane].exits)
-      for (const { row, lane, to, curves } of ways) {
-        expect(curves[0][0]).toEqual(row < 0 ? CAMP : spotAt(seed, row, lane))
-        expect(curves[curves.length - 1][3]).toEqual(spotAt(seed, row + 1, to))
+      for (const act of acts) {
+        const start = act * LEGS
+        const ways = roads(seed, act)
+        const from = (row: number, lane = 0) =>
+          ways.filter((way) => way.row === row && way.lane === lane).map(({ to }) => to)
+        // The camp of an act stands in for the boss of the one before.
+        expect(from(start - 1)).toEqual([0, 1])
+        for (const row of rows.slice(start, bossRow(act)))
+          for (const lane of [0, 1]) expect(from(row, lane)).toEqual(map[row][lane].exits)
+        expect(ways.every(({ row }) => start - 1 <= row && row < bossRow(act))).toBe(true)
+        for (const { row, lane, to, curves } of ways) {
+          expect(curves[0][0]).toEqual(row < start ? CAMP : spotAt(seed, row, lane))
+          expect(curves[curves.length - 1][3]).toEqual(spotAt(seed, row + 1, to))
+        }
       }
     }
   })
 
-  it('puts a river with a relic after every third battle, with one bridge for those who turn', () => {
-    for (const seed of seeds.slice(0, 40)) {
-      const relics = relicSpots(seed)
-      expect(relics).toHaveLength(Math.floor((BATTLES - 1) / RELIC_EVERY))
-      relics.forEach(({ along }, i) => {
-        const next = (i + 1) * RELIC_EVERY
+  it('puts a river into the middle of every act, with one bridge for those who turn', () => {
+    for (const seed of seeds.slice(0, 40))
+      for (const act of acts) {
+        const next = act * LEGS + BANK
         for (const lane of [0, 1]) {
-          expect(spotAt(seed, next - 1, lane).along).toBeLessThan(along)
-          expect(spotAt(seed, next, lane).along).toBeGreaterThan(along)
+          expect(spotAt(seed, next - 1, lane).along).toBeLessThan(RIVER)
+          expect(spotAt(seed, next, lane).along).toBeGreaterThan(RIVER)
         }
-        const turning = roads(seed).filter(({ row, lane, to }) => row === next - 1 && lane !== to)
+        const ways = roads(seed, act)
+        expect(ways.filter(({ curves }) => curves.length > 1).map(({ row }) => row)).toEqual(
+          ways.filter(({ row }) => row === next - 1).map(({ row }) => row)
+        )
+        const turning = ways.filter(({ row, lane, to }) => row === next - 1 && lane !== to)
         const bridges = turning.map(({ curves }) => curves[1][0])
-        for (const bridge of bridges) expect(bridge).toEqual({ along, across: bridges[0].across })
-      })
-    }
+        for (const bridge of bridges)
+          expect(bridge).toEqual({ along: RIVER, across: bridges[0].across })
+      }
   })
 
-  it('paints the same land for the same run, without a gap', () => {
-    for (const sheet of [upright, lying]) {
-      const { data } = paintLand(5, sheet)
-      expect(data).toHaveLength(sheet.width * sheet.height * 4)
-      expect(data.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true)
-      expect(paintLand(5, sheet).data).toEqual(data)
-      expect(paintLand(6, sheet).data).not.toEqual(data)
-    }
+  it('paints the same land for the same act, without a gap', () => {
+    for (const sheet of [upright, lying])
+      for (const act of acts) {
+        const { data } = paintLand(5, act, sheet)
+        expect(data).toHaveLength(sheet.width * sheet.height * 4)
+        expect(data.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true)
+        expect(paintLand(5, act, sheet).data).toEqual(data)
+        expect(paintLand(6, act, sheet).data).not.toEqual(data)
+        expect(paintLand(5, (act + 1) % ACTS, sheet).data).not.toEqual(data)
+      }
   })
 })

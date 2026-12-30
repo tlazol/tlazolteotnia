@@ -1,6 +1,7 @@
 import { statusIndex as I, type StatusId, statusIds } from '../statuses.ts'
 import {
   type Battle,
+  type Boon,
   type Element,
   FOE,
   type Op,
@@ -71,8 +72,22 @@ export class BattleState {
   beginTurn(slot: number, name?: string) {
     this.turn++
     this.slot = slot
+    if (this.battle.boons) this.bestow(this.battle.boons)
     if (this.mode !== 'solve') this.record = new TurnRecord(this, slot, name)
     return this.record
+  }
+
+  /** Nobody's action brings them, so they are simply there when the turn is recorded. Their clocks
+   * already run in it: two turns are this one and the next. */
+  private bestow(boons: Boon[]) {
+    this.record = undefined
+    for (const { at, to, status, n } of boons) {
+      if (this.slot !== (at < 0 ? this.line + at : at)) continue
+      const team = to === 'own' ? US : FOE
+      const i = I[status]
+      if (isDebuff[i] ? this.spend(team, I.immunity) : this.use(team, I.fear)) continue
+      this.set(team, i, this.status[team].get(i) + n)
+    }
   }
 
   get enemy() {

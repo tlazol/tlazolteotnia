@@ -12,6 +12,7 @@ import { enemySound, weaponSound } from '#/lib/buff-de-buff/attack-style'
 import { type BattleSession, battleSession, planRound } from '#/lib/buff-de-buff/battle-session'
 import { type Result, simulate } from '#/lib/buff-de-buff/engine'
 import { opening, playBattle } from '#/lib/buff-de-buff/playback'
+import type { Relic } from '#/lib/buff-de-buff/relics'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import { muteSound, playEnd, playEvent, wakeSound } from '#/lib/buff-de-buff/sound'
 import type { Stage } from '#/lib/buff-de-buff/stages'
@@ -23,6 +24,7 @@ import { useBattleScene } from './use-battle-scene'
 /** A battle on a 出撃. It keeps its own record and decides what comes next.
  * It also pauses after every round, for a new order. */
 export type TrekBattle = {
+  relics: Relic[]
   /** The orders of the rounds fought before the player walked out. */
   past: string[][]
   /** What a victory brings that leaves this much HP. */

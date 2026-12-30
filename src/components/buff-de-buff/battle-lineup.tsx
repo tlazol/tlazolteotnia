@@ -1,4 +1,5 @@
 import { memo, type RefObject, useMemo } from 'react'
+import { shotsAdded } from '#/lib/buff-de-buff/engine'
 import { moveNote } from '#/lib/buff-de-buff/helpers'
 import type { Stage } from '#/lib/buff-de-buff/stages'
 import { type ActionCard, type LineupCard, phoneLineup } from '#/lib/buff-de-buff/timeline'
@@ -140,6 +141,7 @@ const LineupTools = memo(function LineupTools({
 }) {
   const { order, past, phase, round } = model
   const { rounds } = stage.battle
+  const more = shotsAdded(round + 1)
   const first = past.at(-1) ?? stage.first
   const atStart = order.length === first.length && order.every((id, i) => id === first[i])
   // The way back takes the place of a button that has nothing left to do.
@@ -157,7 +159,7 @@ const LineupTools = memo(function LineupTools({
           <p className="bdb-rounds">
             <span>
               <b>{round + 1}</b>周目
-              {round > 0 && <small>敵の攻撃＋{round}発</small>}
+              {more > 0 && <small>敵の攻撃＋{more}発</small>}
             </span>
           </p>
         )}

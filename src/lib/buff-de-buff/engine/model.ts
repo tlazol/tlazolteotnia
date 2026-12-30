@@ -105,9 +105,13 @@ export type Battle = {
   /** HP the party has already lost when the battle begins. */
   hurt?: number
   /** The power of a blow that ends every round but the last. With it, every attack of the enemy
-   * also lands once more in each round than in the one before. */
+   * also lands once more for every two rounds gone by. */
   toll?: number
+  boons?: Boon[]
 }
+/** A status that comes back in every round, just before whoever acts at this place in the line.
+ * Counted from 0, or from the end with -1 for the last. */
+export type Boon = { at: number; to: Target; status: StatusId; n: number }
 
 /** Rounds already fought, each in the order it was fought in. The battle has no randomness, so
  * these orders are all it takes to stand where it was left. */
