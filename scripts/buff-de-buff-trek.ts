@@ -48,7 +48,7 @@ type Player = (typeof players)[number]
 /** What an ally is worth to them, as a share of the most HP. */
 const ALLY = 0.35
 /** How often the middle player should win with this much HP left, from the first battle to the last. */
-const SPARED = 2 / 3
+const SPARED = 3 / 4
 const firstTry = (battle: number) => 0.7 - (0.38 * battle) / (BATTLES - 1)
 
 /** The mode has no limit, but whoever takes this many rounds has lost. */

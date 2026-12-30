@@ -32,8 +32,9 @@ export const RELIC_EVERY = 3
 /** The strike that ends a round, as a share of the enemy's might. It lands once more each time, as
  * every attack does. */
 const TOLL = 0.4
-/** The HP has to last for the whole run, so there is more of it than against a single enemy. */
-const STAMINA = 3
+/** The HP has to last for the whole run, so there is more of it than against a single enemy. Not much
+ * more: heals and defences are as strong as on the stages, and count for less the more there is. */
+const STAMINA = 2
 /** The share of the most HP that a rest gives back. */
 export const REST = 0.5
 /** Up to here nobody needs a rest yet, and both enemies bring an ally. */
@@ -64,8 +65,8 @@ export const relics: Relic[] = [
   { id: 'gate', name: '城門のかけら', start: { armor: 4 } },
   { id: 'nail', name: '空の棺の釘', start: { counter: 8 } },
   { id: 'thorn', name: '千年樹のとげ', start: { thorns: 10 } },
-  { id: 'cup', name: '王の銀杯', hp: 90 },
-  { id: 'lamp', name: '鐘守の灯', rest: 60 },
+  { id: 'cup', name: '王の銀杯', hp: 60 },
+  { id: 'lamp', name: '鐘守の灯', rest: 40 },
   { id: 'fire', name: '賢者の燭台', element: 'fire', start: { ember: 10 } },
   { id: 'ice', name: '彗星の尾', element: 'ice', start: { sleet: 10 } },
   { id: 'bolt', name: '星灯る鹿角', element: 'bolt', start: { spark: 10 } },
@@ -104,64 +105,64 @@ export const packs: Pack[] = [
     from: 1,
     to: 8,
     foes: {
-      '2-1': [48, 184],
-      '2-2': [100, 476],
-      '2-4': [88, 360],
-      '2-5': [52, 268],
-      '2-6': [84, 324],
-      '2-7': [56, 252],
-      '2-8': [68, 156],
-      '2-9': [80, 192],
-      '2-10': [68, 224],
-      '2-11': [68, 180],
-      '2-12': [76, 148]
+      '2-1': [56, 168],
+      '2-2': [108, 472],
+      '2-4': [88, 324],
+      '2-5': [48, 240],
+      '2-6': [96, 296],
+      '2-7': [48, 300],
+      '2-8': [68, 120],
+      '2-9': [92, 176],
+      '2-10': [76, 184],
+      '2-11': [76, 152],
+      '2-12': [80, 168]
     }
   },
   {
     from: 3,
     to: 8,
     foes: {
-      '3-1': [148, 284],
-      '3-2': [188, 424],
-      '3-3': [120, 312],
-      '3-4': [140, 280],
-      '3-7': [256, 544],
-      '3-11': [136, 240]
+      '3-1': [156, 280],
+      '3-2': [200, 452],
+      '3-3': [128, 324],
+      '3-4': [156, 256],
+      '3-7': [256, 560],
+      '3-11': [136, 188]
     }
   },
   {
     from: 5,
     to: 8,
     foes: {
-      '2-3': [192, 312],
-      '3-5': [212, 336],
-      '3-6': [132, 192],
-      '3-8': [144, 204],
-      '3-9': [152, 300],
-      '3-10': [208, 320],
-      '3-12': [100, 216]
+      '2-3': [196, 352],
+      '3-5': [212, 372],
+      '3-6': [124, 292],
+      '3-8': [144, 196],
+      '3-9': [160, 312],
+      '3-10': [184, 304],
+      '3-12': [100, 236]
     }
   },
   {
     from: 9,
     to: 9,
     foes: {
-      '4-1': [400, 400],
-      '4-2': [152, 152],
-      '4-3': [384, 384],
-      '4-4': [384, 384],
-      '4-5': [752, 752],
-      '4-6': [280, 280],
-      '4-7': [328, 328],
-      '4-8': [344, 344],
-      '4-9': [224, 224],
-      '4-10': [344, 344],
-      '4-11': [328, 328],
-      '4-12': [240, 240],
-      '4-13': [312, 312],
-      '4-14': [300, 300],
-      '4-15': [216, 216],
-      '4-16': [156, 156]
+      '4-1': [352, 352],
+      '4-2': [140, 140],
+      '4-3': [364, 364],
+      '4-4': [444, 444],
+      '4-5': [852, 852],
+      '4-6': [272, 272],
+      '4-7': [380, 380],
+      '4-8': [276, 276],
+      '4-9': [252, 252],
+      '4-10': [320, 320],
+      '4-11': [368, 368],
+      '4-12': [216, 216],
+      '4-13': [320, 320],
+      '4-14': [272, 272],
+      '4-15': [200, 200],
+      '4-16': [144, 144]
     }
   }
 ]
@@ -291,7 +292,8 @@ export const headFor = (trek: Trek, lane: number): Trek => ({
   path: [...trek.path, lane]
 })
 
-/** What keeps a blow of the enemy from landing at all, by the side that has it. */
+/** What leaves little or nothing of the blows of the enemy, by the side that has it. Attrition stays
+ * and adds up, so after some rounds none of them is left. */
 const foils: Record<Target, readonly StatusId[]> = {
   foe: [
     'stun',
@@ -306,7 +308,9 @@ const foils: Record<Target, readonly StatusId[]> = {
     'charm',
     'blind',
     'disarm',
-    'seal'
+    'seal',
+    'mini',
+    'attrition'
   ],
   own: ['evade', 'parry', 'veil', 'reflect']
 }
@@ -316,11 +320,23 @@ const foilsBlows = (ops: Op[]): boolean =>
     return op.do === 'delay' || (op.do === 'give' && foils[op.to].includes(op.status))
   })
 
-/** Two kinds of allies never offer to come. Over a whole run, those who keep blows from landing
- * decided nearly every battle, and nobody needed a defence. Whoever strikes harder for every bit of
- * HP lost would never stop growing with this much to lose. */
+/** At their best only with a status that nobody but those who foil blows can bring about. */
+const waitsInVain = (ops: Op[]) =>
+  ops.some((op) => {
+    if (op.do !== 'if' || op.when.is !== 'has') return false
+    const { on, any } = op.when
+    return any.every((id) => foils[on].includes(id))
+  })
+
+/** Three kinds of allies never offer to come. Over a whole run, those who foil blows decided nearly
+ * every battle, and nobody needed a defence. Without them, some would wait for their chance in vain.
+ * And whoever strikes harder for every bit of HP lost would never stop growing with this much to
+ * lose. */
 const recruitable = units.filter(
-  ({ ops }) => !foilsBlows(ops) && !ops.some((op) => op.do === 'hit' && op.scale?.by === 'lost')
+  ({ ops }) =>
+    !foilsBlows(ops) &&
+    !waitsInVain(ops) &&
+    !ops.some((op) => op.do === 'hit' && op.scale?.by === 'lost')
 )
 
 /** As many of each role, so that any plan can be made up from them. Whoever wields a weapon strikes,
@@ -410,7 +426,7 @@ const partyHp = (battle: number) => 60 + 4 * battle
  * so many to choose from, the party gets better at winning than its HP tells, and more HP for the
  * enemies would only make the battles longer. Much faster, and some would end a run in one blow.
  * Much lower, and a defence that takes a little off every blow would take all of it. */
-const might = (battle: number) => 30 + 5 * battle
+const might = (battle: number) => 17 + 3 * battle
 
 /** Some enemies only wait for the end of the round. Here everyone has a blow of its own. */
 const charge: EnemyAct = { name: '体当たり', wait: 3, magic: false, ops: [hit(12)] }
@@ -504,18 +520,24 @@ export function readTrek(): Trek | undefined {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     const known = new Set(units.map((unit) => unit.id))
-    const { seed, won, hurt, path } = stored
+    const { seed, won, path } = stored
     const party = strings(stored.party).filter((id) => known.has(id))
     const carried = strings(stored.relics).filter((id) => relics.some((relic) => relic.id === id))
     const inParty = (value: unknown) => strings(value).filter((id) => party.includes(id))
     const order = inParty(stored.order)
-    if (![seed, won, hurt].every(Number.isSafeInteger) || won < 0 || hurt < 0) return
+    if (![seed, won].every(Number.isSafeInteger) || won < 0) return
     if (carried.length > won / RELIC_EVERY) return
     if (!onTheMap(seed, path) || path.length < won || path.length > won + 1) return
     // Until there is a bench, everyone has to be in line.
     const benched = party.length > LINE
     const line = benched || order.length === party.length ? order.slice(0, LINE) : party
-    const trek = { seed, won, path, party, hurt, order: line, past: [], relics: carried }
+    const trek = { seed, won, path, party, hurt: 0, order: line, past: [], relics: carried }
+    // The same share of the HP is lost, however much there is by now. A run stored without the most
+    // it had is from when that was half as much again.
+    const now = maxHp(trek)
+    const { hurt, most = 1.5 * now } = stored
+    if (![hurt, most].every(Number.isSafeInteger) || hurt < 0 || most <= 0) return
+    trek.hurt = Math.floor((hurt * now) / most)
     const missing = due(trek) - party.length
     // Nobody has been chosen yet, or at most the last one to join. The way may be known all the same:
     // it used to be chosen before them.
@@ -530,7 +552,7 @@ export function readTrek(): Trek | undefined {
 
 export function writeTrek(trek: Trek) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(trek))
+    localStorage.setItem(KEY, JSON.stringify({ ...trek, most: maxHp(trek) }))
   } catch {
     // As with the stages, the run only fails to outlive the page.
   }

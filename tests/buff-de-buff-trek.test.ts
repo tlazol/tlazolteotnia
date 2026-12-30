@@ -8,6 +8,7 @@ import {
   type Skill,
   type StatusAmounts,
   simulate,
+  type Target,
   US
 } from '#/lib/buff-de-buff/engine'
 import { foeFaces } from '#/lib/buff-de-buff/foe-faces'
@@ -288,6 +289,9 @@ describe('buff-de-buff trek', () => {
     expect(seen.size).toBeGreaterThan(190)
   })
 
+  /** Everyone who ever offers to set out. */
+  const offered = new Set(Array.from({ length: 300 }, (_, seed) => aspirants(newTrek(seed))).flat())
+
   it('leaves at home whoever grows with every bit of HP lost', () => {
     const grows = units.filter(({ ops }) =>
       ops.some((op) => op.do === 'hit' && op.scale?.by === 'lost')
@@ -300,25 +304,56 @@ describe('buff-de-buff trek', () => {
     }
   })
 
-  it('leaves at home whoever keeps a blow of the enemy from landing', () => {
-    const offered = new Set<string>()
-    for (let seed = 0; seed < 300; seed++)
-      for (const id of aspirants(newTrek(seed))) offered.add(id)
+  it('leaves at home whoever leaves little or nothing of the blows of the enemy', () => {
     // A blow every turn, by weapon and by magic in turn. One of those left at home needs a wet enemy.
     const blow = (ops: Op[], magic: boolean): EnemyAct => ({ name: '攻撃', wait: 1, magic, ops })
     const acts = [blow([hit(50)], false), blow([hit(50, { element: 'fire' })], true)]
     const forms = [{ name: '的', art: 'slime', hp: 1e6, start: { wet: 9 }, acts }]
     const idle: Skill = { ops: [], magic: false }
+    /** What gets through in a round, after some others just like it. */
+    const blows = (skill: Skill, rounds = 0) => {
+      const line = [skill, ...Array(5).fill(idle)]
+      const past = Array(rounds).fill(line)
+      return simulate({ hp: 1e6, forms, rounds: Infinity, toll: 1 }, line, true, past)
+        .log.slice(rounds * line.length)
+        .flatMap(({ events }) => events)
+        .flatMap((e) => (e.type === 'hit' && e.team === US ? e.amount : []))
+    }
     /** However much a defence takes off, it leaves more of a blow than a frog has. */
-    const landed = (skill: Skill) =>
-      simulate({ hp: 1e6, forms, rounds: Infinity, toll: 1 }, [skill, ...Array(5).fill(idle)], true)
-        .log.flatMap(({ events }) => events)
-        .filter((e) => e.type === 'hit' && e.team === US && e.amount >= 10).length
+    const landed = (skill: Skill) => blows(skill).filter((amount) => amount >= 10).length
     const foiling = units.filter((unit) => landed(unit) < landed(idle)).map(({ id }) => id)
     expect(foiling).toHaveLength(25)
-    expect(units.map(({ id }) => id).filter((id) => !offered.has(id))).toEqual(
-      units.map(({ id }) => id).filter((id) => foiling.includes(id) || id === 'gladiator')
+    // One more leaves a quarter of what comes by weapon, and one takes off more in every round.
+    expect(blows(getUnit('fairy'))).toContain(12)
+    expect(Math.max(...blows(getUnit('bailiff'), 7))).toBeLessThanOrEqual(1)
+    for (const id of [...foiling, 'fairy', 'bailiff']) expect(offered).not.toContain(id)
+  })
+
+  it('leaves at home whoever waits for what nobody who comes along can bring about', () => {
+    const allies = [...offered].map(getUnit)
+    const gives = (ops: Op[], to: Target): StatusId[] =>
+      ops.flatMap((op) => {
+        if (op.do === 'if') return gives([...op.then, ...op.else], to)
+        return op.do === 'give' && op.to === to ? op.status : []
+      })
+    const there = {
+      own: new Set(allies.flatMap(({ ops }) => gives(ops, 'own'))),
+      foe: new Set(allies.flatMap(({ ops }) => gives(ops, 'foe')))
+    }
+    const inVain = units.filter(({ ops }) =>
+      ops.some((op) => {
+        if (op.do !== 'if' || op.when.is !== 'has') return false
+        const { on, any } = op.when
+        return !any.some((id) => there[on].has(id))
+      })
     )
+    expect(inVain.map(({ name }) => name)).toEqual(['鉄球使い', '闘牛士', '砕氷兵'])
+    expect(allies.filter((ally) => inVain.includes(ally))).toEqual([])
+  })
+
+  it('lets everyone else come sooner or later', () => {
+    // 27 who foil blows, three who would wait in vain and one who grows with every bit of HP lost.
+    expect(offered.size).toBe(units.length - 31)
     for (let seed = 0; seed < 300; seed++)
       for (const id of recruits(runTo(1, seed))) expect(offered).toContain(id)
   })
@@ -385,10 +420,10 @@ describe('buff-de-buff trek', () => {
   })
 
   it('strikes harder from battle to battle, but never ends a run in one blow', () => {
-    // On the stage 26 against 24 HP, here against 30.
-    expect(borrowedFoe('1-3', 0).forms[0].acts[0].ops).toEqual([{ do: 'hit', power: 33 }])
+    // On the stage 26 against 24 HP, here against 17.
+    expect(borrowedFoe('1-3', 0).forms[0].acts[0].ops).toEqual([{ do: 'hit', power: 18 }])
     const tolls = Array.from({ length: BATTLES }, (_, won) => trekStage(runTo(won)).battle.toll)
-    expect(tolls).toEqual([12, 14, 16, 18, 20, 22, 24, 26, 28, 30])
+    expect(tolls).toEqual([7, 8, 9, 10, 12, 13, 14, 15, 16, 18])
     // The first round without any defence, from full HP.
     const line: Skill[] = Array(8).fill({ ops: [], magic: false })
     for (const { to, foes } of packs)
@@ -588,12 +623,33 @@ describe('buff-de-buff trek save', () => {
     const store = stubStorage()
     const next = win(runTo(2))
     const equipped = takeRelic(next, relicOffers(next)[0])
-    const steps = [newTrek(5), anyParty(newTrek(5)), runTo(0), next, equipped, runTo(9)]
+    const wounded = settle(runTo(1), { won: true, hp: 7 })
+    const steps = [newTrek(5), anyParty(newTrek(5)), runTo(0), wounded, next, equipped, runTo(9)]
     for (const trek of steps) {
       writeTrek(trek)
       expect(readTrek()).toEqual(trek)
     }
     expect([...store.keys()]).toEqual(['buff-de-buff-trek'])
+  })
+
+  it('keeps the share of the HP lost when the rules give more or less of it', () => {
+    const store = stubStorage()
+    const back = (trek: object) => {
+      store.set('buff-de-buff-trek', JSON.stringify(trek))
+      return readTrek()
+    }
+    const plain = { ...runTo(4), relics: ['ring'] }
+    for (const trek of [plain, { ...plain, relics: ['cup'] }]) {
+      const now = maxHp(trek)
+      // Stored without the most HP while there was half as much again.
+      expect(back({ ...trek, hurt: 0 })).toEqual(trek)
+      expect(back({ ...trek, hurt: 0.75 * now })).toEqual({ ...trek, hurt: now / 2 })
+      // As long as any HP was left the run goes on, though it was more than there is now.
+      expect(back({ ...trek, hurt: 1.5 * now - 1 })).toEqual({ ...trek, hurt: now - 1 })
+      expect(back({ ...trek, hurt: 1.5 * now })).toBeUndefined()
+      expect(back({ ...trek, hurt: 30, most: 5 * now })).toEqual({ ...trek, hurt: 6 })
+      expect(back({ ...trek, hurt: 30, most: now })).toEqual({ ...trek, hurt: 30 })
+    }
   })
 
   it('goes on with a run from when the way was chosen before the party', () => {
@@ -630,8 +686,7 @@ describe('buff-de-buff trek save', () => {
       expect(readTrek()).toEqual({ ...next, past: [] })
     }
     // Everyone has passed out by now.
-    const beaten = { ...next, hurt: maxHp(next) - 1, relics: next.relics }
-    store.set('buff-de-buff-trek', JSON.stringify(beaten))
+    writeTrek({ ...next, hurt: maxHp(next) - 1 })
     expect(readTrek()?.past).toEqual([])
   })
 
@@ -664,7 +719,9 @@ describe('buff-de-buff trek save', () => {
     { seed: 1, won: 2, lights: 3, party: runTo(2).party, order: [], relics: [], hurt: 0 },
     { ...runTo(2), hurt: undefined },
     { ...runTo(2), hurt: -1 },
-    { ...runTo(2), hurt: maxHp(runTo(2)) },
+    { ...runTo(2), hurt: maxHp(runTo(2)), most: maxHp(runTo(2)) },
+    { ...runTo(2), most: 0 },
+    { ...runTo(2), most: 'all' },
     { ...runTo(2), relics: ['ring', 'cup'] }
   ])('starts over from a broken record: %j', (value) => {
     stubStorage(value)
