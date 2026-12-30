@@ -7,10 +7,12 @@ import {
   type Op,
   type Result,
   type StatusAmounts,
-  simulate
+  simulate,
+  type Target
 } from './engine.ts'
 import { randomFrom, shuffled } from './random.ts'
 import { type Stage, stages } from './stages.ts'
+import type { StatusId } from './statuses.ts'
 import { getUnit, hit, type Role, roles, units } from './units.ts'
 
 // 出撃: ten battles in a row along a map with two enemies in every row, all in sight from the start.
@@ -102,64 +104,64 @@ export const packs: Pack[] = [
     from: 1,
     to: 8,
     foes: {
-      '2-1': [28, 284],
-      '2-2': [80, 508],
-      '2-4': [72, 448],
-      '2-5': [48, 488],
-      '2-6': [56, 432],
-      '2-7': [60, 632],
-      '2-8': [48, 360],
-      '2-9': [52, 524],
-      '2-10': [44, 416],
-      '2-11': [44, 440],
-      '2-12': [60, 480]
+      '2-1': [48, 184],
+      '2-2': [100, 476],
+      '2-4': [88, 360],
+      '2-5': [52, 268],
+      '2-6': [84, 324],
+      '2-7': [56, 252],
+      '2-8': [68, 156],
+      '2-9': [80, 192],
+      '2-10': [68, 224],
+      '2-11': [68, 180],
+      '2-12': [76, 148]
     }
   },
   {
     from: 3,
     to: 8,
     foes: {
-      '3-1': [116, 416],
-      '3-2': [164, 460],
-      '3-3': [100, 356],
-      '3-4': [96, 316],
-      '3-7': [236, 548],
-      '3-11': [112, 460]
+      '3-1': [148, 284],
+      '3-2': [188, 424],
+      '3-3': [120, 312],
+      '3-4': [140, 280],
+      '3-7': [256, 544],
+      '3-11': [136, 240]
     }
   },
   {
     from: 5,
     to: 8,
     foes: {
-      '2-3': [212, 392],
-      '3-5': [188, 284],
-      '3-6': [168, 420],
-      '3-8': [136, 240],
-      '3-9': [152, 324],
-      '3-10': [232, 432],
-      '3-12': [84, 240]
+      '2-3': [192, 312],
+      '3-5': [212, 336],
+      '3-6': [132, 192],
+      '3-8': [144, 204],
+      '3-9': [152, 300],
+      '3-10': [208, 320],
+      '3-12': [100, 216]
     }
   },
   {
     from: 9,
     to: 9,
     foes: {
-      '4-1': [512, 512],
-      '4-2': [236, 236],
-      '4-3': [360, 360],
-      '4-4': [452, 452],
-      '4-5': [364, 364],
-      '4-6': [368, 368],
-      '4-7': [412, 412],
-      '4-8': [440, 440],
-      '4-9': [280, 280],
-      '4-10': [352, 352],
-      '4-11': [312, 312],
-      '4-12': [516, 516],
-      '4-13': [308, 308],
-      '4-14': [396, 396],
-      '4-15': [412, 412],
-      '4-16': [204, 204]
+      '4-1': [400, 400],
+      '4-2': [152, 152],
+      '4-3': [384, 384],
+      '4-4': [384, 384],
+      '4-5': [752, 752],
+      '4-6': [280, 280],
+      '4-7': [328, 328],
+      '4-8': [344, 344],
+      '4-9': [224, 224],
+      '4-10': [344, 344],
+      '4-11': [328, 328],
+      '4-12': [240, 240],
+      '4-13': [312, 312],
+      '4-14': [300, 300],
+      '4-15': [216, 216],
+      '4-16': [156, 156]
     }
   }
 ]
@@ -289,9 +291,36 @@ export const headFor = (trek: Trek, lane: number): Trek => ({
   path: [...trek.path, lane]
 })
 
-/** Whoever strikes harder for every bit of HP lost would never stop growing with this much to lose. */
+/** What keeps a blow of the enemy from landing at all, by the side that has it. */
+const foils: Record<Target, readonly StatusId[]> = {
+  foe: [
+    'stun',
+    'freeze',
+    'sleep',
+    'paralyze',
+    'petrify',
+    'countdown',
+    'silence',
+    'frog',
+    'confuse',
+    'charm',
+    'blind',
+    'disarm',
+    'seal'
+  ],
+  own: ['evade', 'parry', 'veil', 'reflect']
+}
+const foilsBlows = (ops: Op[]): boolean =>
+  ops.some((op) => {
+    if (op.do === 'if') return foilsBlows([...op.then, ...op.else])
+    return op.do === 'delay' || (op.do === 'give' && foils[op.to].includes(op.status))
+  })
+
+/** Two kinds of allies never offer to come. Over a whole run, those who keep blows from landing
+ * decided nearly every battle, and nobody needed a defence. Whoever strikes harder for every bit of
+ * HP lost would never stop growing with this much to lose. */
 const recruitable = units.filter(
-  ({ ops }) => !ops.some((op) => op.do === 'hit' && op.scale?.by === 'lost')
+  ({ ops }) => !foilsBlows(ops) && !ops.some((op) => op.do === 'hit' && op.scale?.by === 'lost')
 )
 
 /** As many of each role, so that any plan can be made up from them. Whoever wields a weapon strikes,
@@ -379,8 +408,9 @@ const partyHp = (battle: number) => 60 + 4 * battle
 
 /** What the blows of the enemies are weighed against. It grows faster than the HP of the party: with
  * so many to choose from, the party gets better at winning than its HP tells, and more HP for the
- * enemies would only make the battles longer. Much faster, and some would end a run in one blow. */
-const might = (battle: number) => 50 + 8 * battle
+ * enemies would only make the battles longer. Much faster, and some would end a run in one blow.
+ * Much lower, and a defence that takes a little off every blow would take all of it. */
+const might = (battle: number) => 30 + 5 * battle
 
 /** Some enemies only wait for the end of the round. Here everyone has a blow of its own. */
 const charge: EnemyAct = { name: '体当たり', wait: 3, magic: false, ops: [hit(12)] }

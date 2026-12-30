@@ -300,6 +300,29 @@ describe('buff-de-buff trek', () => {
     }
   })
 
+  it('leaves at home whoever keeps a blow of the enemy from landing', () => {
+    const offered = new Set<string>()
+    for (let seed = 0; seed < 300; seed++)
+      for (const id of aspirants(newTrek(seed))) offered.add(id)
+    // A blow every turn, by weapon and by magic in turn. One of those left at home needs a wet enemy.
+    const blow = (ops: Op[], magic: boolean): EnemyAct => ({ name: '攻撃', wait: 1, magic, ops })
+    const acts = [blow([hit(50)], false), blow([hit(50, { element: 'fire' })], true)]
+    const forms = [{ name: '的', art: 'slime', hp: 1e6, start: { wet: 9 }, acts }]
+    const idle: Skill = { ops: [], magic: false }
+    /** However much a defence takes off, it leaves more of a blow than a frog has. */
+    const landed = (skill: Skill) =>
+      simulate({ hp: 1e6, forms, rounds: Infinity, toll: 1 }, [skill, ...Array(5).fill(idle)], true)
+        .log.flatMap(({ events }) => events)
+        .filter((e) => e.type === 'hit' && e.team === US && e.amount >= 10).length
+    const foiling = units.filter((unit) => landed(unit) < landed(idle)).map(({ id }) => id)
+    expect(foiling).toHaveLength(25)
+    expect(units.map(({ id }) => id).filter((id) => !offered.has(id))).toEqual(
+      units.map(({ id }) => id).filter((id) => foiling.includes(id) || id === 'gladiator')
+    )
+    for (let seed = 0; seed < 300; seed++)
+      for (const id of recruits(runTo(1, seed))) expect(offered).toContain(id)
+  })
+
   it('lines up the three in the order they were chosen', () => {
     const trek = newTrek(3)
     const three = aspirants(trek).slice(-3).reverse()
@@ -362,10 +385,10 @@ describe('buff-de-buff trek', () => {
   })
 
   it('strikes harder from battle to battle, but never ends a run in one blow', () => {
-    // On the stage 26 against 24 HP, here against 50.
-    expect(borrowedFoe('1-3', 0).forms[0].acts[0].ops).toEqual([{ do: 'hit', power: 54 }])
+    // On the stage 26 against 24 HP, here against 30.
+    expect(borrowedFoe('1-3', 0).forms[0].acts[0].ops).toEqual([{ do: 'hit', power: 33 }])
     const tolls = Array.from({ length: BATTLES }, (_, won) => trekStage(runTo(won)).battle.toll)
-    expect(tolls).toEqual([20, 23, 26, 30, 33, 36, 39, 42, 46, 49])
+    expect(tolls).toEqual([12, 14, 16, 18, 20, 22, 24, 26, 28, 30])
     // The first round without any defence, from full HP.
     const line: Skill[] = Array(8).fill({ ops: [], magic: false })
     for (const { to, foes } of packs)
