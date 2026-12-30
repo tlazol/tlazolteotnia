@@ -114,9 +114,9 @@ describe('allies who follow the element used last', () => {
     expect(text('spellarcher')).toBe('2ダメージ×6回（最後に使った属性）')
     expect(text('runeblade')).toBe('10ダメージ（物理・最後に使った属性）')
     expect(text('prismatist')).toBe(
-      '6ダメージ（最後に使った属性）。これまでに使った属性1種類につき＋5ダメージ'
+      '6ダメージ（最後に使った属性）、これまでに使った属性1種類につき＋5ダメージ'
     )
-    expect(text('enchanter')).toContain('無属性の物理攻撃に、最後に使った属性を追加する')
+    expect(text('enchanter')).toContain('無属性の物理攻撃に、最後に使った属性を追加')
   })
 })
 
@@ -183,7 +183,7 @@ describe('what sets the newcomers of one element apart', () => {
     expect(turn.after.statuses[FOE].shock).toBe(2)
     expect(turn.effects[US].used[FOE]).toEqual({ shock: 3 })
     expect(skillText(getUnit('discharger').ops)).toBe(
-      '5ダメージ（雷）。敵の感電1回につき＋7ダメージ'
+      '5ダメージ（雷）、敵の感電1回につき＋7ダメージ'
     )
   })
 
@@ -194,7 +194,7 @@ describe('what sets the newcomers of one element apart', () => {
     // Three shots add two each, and none of it runs out before the next ally acts.
     expect(hits(order).at(-1)).toMatchObject({ element: 'fire', amount: 6 + 6 * 4 })
     const { ops } = getUnit('detonator')
-    expect(skillText(ops)).toBe('6ダメージ（炎）。敵のやけど1ターンにつき＋4ダメージ')
+    expect(skillText(ops)).toBe('6ダメージ（炎）、敵のやけど1ターンにつき＋4ダメージ')
     expect(skillGlossary(ops, US).map(({ id }) => id)).toEqual(['burn'])
   })
 })

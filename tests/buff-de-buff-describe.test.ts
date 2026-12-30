@@ -46,7 +46,7 @@ describe('buff-de-buff descriptions', () => {
       '相手に「脱力」と「脆弱」を順にかける（各4ターン）。相手に鎧くだき6のデバフを付与（永続）'
     )
     expect(skill('pharmacist')).toBe('敵の毒、猛毒、出血を2倍にする（増加量はそれぞれ最大12）')
-    expect(skill('gasman')).toBe('敵の毒をすべて消費し、1つにつき4ダメージを与える')
+    expect(skill('gasman')).toBe('敵の毒をすべて消費し、1つにつき4ダメージ')
   })
 
   it('keeps ailment grants short and shows turns and uses in the glossary', () => {
@@ -88,8 +88,9 @@ describe('buff-de-buff descriptions', () => {
     expect(skill('drummer')).toBe('味方の力を2倍にする（増加量は最大4）。味方の力を1増やす（永続）')
     expect(skill('shieldbearer')).toBe('味方の障壁を14増やす')
     expect(skillText([gain('thorns', 3), gain('counter', 3)])).toBe(
-      '味方のとげと反撃を順に3ずつ増やす（永続）'
+      '味方のとげと反撃を3ずつ増やす（永続）'
     )
+    expect(skill('sentinel')).toBe('味方の反撃を6、装甲を2増やす（永続）')
     expect(skillText([inflict('sunder', 4), inflict('attrition', 3)])).toBe(
       '敵に鎧くだき4と消耗3のデバフを順に付与（永続）'
     )
@@ -146,8 +147,8 @@ describe('buff-de-buff descriptions', () => {
     expect(skill('spellblade')).toBe('10ダメージ（物理・炎）')
     expect(skill('gunner')).toBe('6ダメージ×2回（物理・貫通・必中）')
     expect(skill('elementalist')).toBe('各5ダメージ（炎→氷→雷）')
-    expect(skill('samurai')).toBe('9ダメージ（物理）。敵のHPが最大なら26ダメージ')
-    expect(skill('salamander')).toBe('9ダメージ（炎）。敵がやけどなら22ダメージ')
+    expect(skill('samurai')).toBe('9ダメージ（物理）、敵のHPが最大なら26ダメージ')
+    expect(skill('salamander')).toBe('9ダメージ（炎）、敵にやけどがあれば22ダメージ')
     expect(
       enemyActText([hit(8, { element: 'fire' }), hit(8, { element: 'ice', sure: true })])
     ).toBe('8ダメージ（炎）。8ダメージ（氷・必中）')
@@ -155,19 +156,17 @@ describe('buff-de-buff descriptions', () => {
 
   it('labels magic separately from the damage type', () => {
     expect(actionName(getUnit('windcaller'))).toBe('風使い（魔法）')
-    expect(skill('windcaller')).toBe('敵のバフをすべて解除する。4ダメージ×2回（物理）')
+    expect(skill('windcaller')).toBe('敵のバフをすべて解除。4ダメージ×2回（物理）')
     expect(actionName(getUnit('spellblade'))).toBe('魔法剣士')
     expect(actionName({ name: '雷の角', magic: true })).toBe('雷の角（魔法）')
   })
 
   it('names buffs and debuffs consistently in skills and the battle record', () => {
-    expect(skill('ninja')).toBe(
-      '3ダメージ×2回（物理）。敵のデバフ1種類につき、1回あたり＋2ダメージ'
-    )
-    expect(skill('pirate')).toBe('6ダメージ（物理）。味方のバフ1種類につき＋4ダメージ')
-    expect(skill('saint')).toBe('味方のデバフをすべて解除する。味方のHPを10回復する')
+    expect(skill('ninja')).toBe('3ダメージ×2回（物理）、敵のデバフ1種類につき1回あたり＋2ダメージ')
+    expect(skill('pirate')).toBe('6ダメージ（物理）、味方のバフ1種類につき＋4ダメージ')
+    expect(skill('saint')).toBe('味方のデバフをすべて解除。味方のHPを10回復')
     const act = { name: '夜風', wait: 1, magic: true, ops: [{ do: 'dispel' } as const] }
-    expect(enemyActText(act.ops)).toBe('相手のバフをすべて解除する')
+    expect(enemyActText(act.ops)).toBe('相手のバフをすべて解除')
     const { log } = simulate(
       { hp: 10, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 10, acts: [act] }] },
       [getUnit('saint')],
@@ -181,25 +180,25 @@ describe('buff-de-buff descriptions', () => {
   it('tells a skill from its user and distinguishes turns, uses and strength', () => {
     const ops = [heal(6), gain('guard', 3), gain('evade', 2), inflict('poison', 5)]
     expect(skillText(ops)).toBe(
-      '味方のHPを6回復する。味方全体に「守備アップ」をかける（このターンと次の3ターン）。味方に「回避」を2回分付与する。敵に毒5を付与'
+      '味方のHPを6回復。味方に「守備アップ」をかける（このターンと次の3ターン）。味方に「回避」を2回分付与。敵に毒5を付与'
     )
     expect(enemyActText(ops)).toBe(
-      '自分のHPを6回復する。自分に3ターンの「守備アップ」をかける。自分に「回避」を2回分付与する。相手に毒5を付与'
+      '自分のHPを6回復。自分に3ターンの「守備アップ」をかける。自分に「回避」を2回分付与。相手に毒5を付与'
     )
   })
 
   it('distinguishes immediate party protection from effects that start ticking next turn', () => {
     expect(skill('knight')).toBe(
-      '6ダメージ（物理）。味方全体に「守備アップ」をかける（このターンと次の3ターン）'
+      '6ダメージ（物理）。味方に「守備アップ」をかける（このターンと次の3ターン）'
     )
-    expect(skill('architect')).toBe('味方全体に「城壁」をかける（次のターンから5ターン）')
-    expect(skill('friar')).toContain('味方全体に「再生」をかける（次のターンから5ターン）')
-    expect(skill('bannerman')).toBe('味方全体に「高揚」をかける（次のターンから5ターン）')
-    expect(skill('clockmaker')).toBe('味方全体に「時止め」をかける（このターンと次の3ターン）')
-    expect(skill('beastmaster')).toBe('味方全体に「狂化」をかける（このターンと次の3ターン）')
-    expect(skill('bard')).toBe('味方のバフを2ターン延長する')
+    expect(skill('architect')).toBe('味方に「城壁」をかける（次のターンから5ターン）')
+    expect(skill('friar')).toContain('味方に「再生」をかける（次のターンから5ターン）')
+    expect(skill('bannerman')).toBe('味方に「高揚」をかける（次のターンから5ターン）')
+    expect(skill('clockmaker')).toBe('味方に「時止め」をかける（このターンと次の3ターン）')
+    expect(skill('beastmaster')).toBe('味方に「狂化」をかける（このターンと次の3ターン）')
+    expect(skill('bard')).toBe('味方のバフを2ターン延長')
     expect(skill('torturer')).toBe(
-      '敵のデバフを2ターン延長する。すでにかかっている毒と出血の数も2ずつ増やす'
+      '敵のデバフを2ターン延長。すでにかかっている毒と出血の数も2ずつ増やす'
     )
   })
 
@@ -207,7 +206,7 @@ describe('buff-de-buff descriptions', () => {
     expect(skill('priest')).toBe('次の3人は物理攻撃のダメージが2倍になる')
     expect(skill('falconer')).toBe('5ダメージ（物理・必中）。次の4人の攻撃に「必中」を付ける')
     expect(skill('mentor')).toBe('次の攻撃のダメージが3倍になる')
-    expect(skill('hydromancer')).toBe('味方のHPを6回復する。敵に4ターンの「水ぬれ」をかける')
+    expect(skill('hydromancer')).toBe('味方のHPを6回復。敵に4ターンの「水ぬれ」をかける')
     expect(skill('mercenary')).toBe('22ダメージ（物理）。味方に2ターンの「脱力」をかける')
     expect(enemyActText([inflict('weak', 3)])).toBe('相手に3ターンの「脱力」をかける')
   })
@@ -263,6 +262,35 @@ describe('buff-de-buff descriptions', () => {
       '相手のHPが最大なら、9ダメージ（炎・貫通）。それ以外は5ダメージ（炎）'
     )
     expect(mentioned([conditional])).toEqual(['pierce'])
+  })
+
+  it('ends a sentence only where one operation ends and the next begins', () => {
+    // The bonus belongs to the second attack, and the greater damage replaces the lesser.
+    expect(skill('bandmaster')).toBe(
+      '9ダメージ（物理）。4ダメージ（物理）、コンボ1につき＋3ダメージ'
+    )
+    expect(skill('dragoon')).toBe('5ダメージ（物理）、現在のターン数1につき＋2ダメージ')
+    expect(skill('firewalker')).toBe('9ダメージ（炎）、味方のHPが50%以下なら7ダメージ×4回')
+    // Everything up to 「。」 depends on the condition.
+    expect(skill('surgeon')).toBe(
+      '味方のHPが50%以下なら、味方のHPを15回復、味方のデバフをすべて解除。それ以外は味方の障壁を10増やす'
+    )
+    expect(skill('coldwind')).toBe(
+      '敵に水ぬれがあれば、6ダメージ×2回（氷）、敵に凍結2を付与。それ以外は9ダメージ（氷）'
+    )
+  })
+
+  it('tells how long a fuse takes to go off, not how long it lasts', () => {
+    expect(skill('bomber')).toBe('4ターン後に爆発する爆弾を敵に仕掛ける')
+    expect(skill('reaper')).toBe('5ターン後に発動する「死の宣告」を敵にかける')
+    expect(skillText([gain('focus', 2)])).toBe('2ターン後に発動する「集中」を味方にかける')
+    // Other statuses that last as long still share a sentence, wherever they stand in the skill.
+    expect(skillText([inflict('doom', 3), inflict('weak', 3)])).toBe(
+      '3ターン後に発動する「死の宣告」を敵にかける。敵に3ターンの「脱力」をかける'
+    )
+    expect(skill('offering')).toBe(
+      '20ダメージ（闇）。味方に「脆弱」と「弱点露出」を順にかける（各2ターン）'
+    )
   })
 
   it('groups identical hits, whether or not the last one had that much HP left to take', () => {

@@ -562,7 +562,7 @@ describe('buff-de-buff trek', () => {
     expect(told('strap')).toMatch(/^毎周、「守り」の役割の味方が動く前に「障壁」/)
     expect(told('fetter')).toMatch(/^毎周、3人目が動く前に、味方のHPが50%以下なら「加速」/)
     expect(told('report')).toMatch(
-      /^毎周、最後から2人目が動く前に、敵が毒、猛毒、出血のいずれかなら「ためる」/
+      /^毎周、最後から2人目が動く前に、敵に毒か猛毒か出血があれば「ためる」/
     )
     expect(told('crest')).toMatch(/^毎周、奇数番目の味方が動く前に、味方に障壁があれば「力」/)
     expect(told('regicide')).toMatch(/^ボスとの戦いでは、開戦時に「力」/)

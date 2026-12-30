@@ -63,6 +63,8 @@ export function isAilment(id: StatusId) {
   )
 }
 
+const lasting = (id: StatusId) => (statuses[id].permanent ? '（永続）' : '')
+
 export type Grant = Extract<Op, { do: 'give' }>
 
 function allyGrant(id: StatusId, n: number) {
@@ -72,12 +74,12 @@ function allyGrant(id: StatusId, n: number) {
   if (timing === 'periodic' || timing === 'immediate') {
     const duration =
       timing === 'periodic' ? `次のターンから${n}ターン` : `このターンと次の${n}ターン`
-    return `味方全体に「${status.name}」をかける（${duration}）`
+    return `味方に「${status.name}」をかける（${duration}）`
   }
   if (timing === 'nextAllies') {
     const next = `次の${n}人`
     if (id === 'might' || id === 'arcana') return `${next}は${status.text}になる`
-    if (status.family === '属性') return `${next}が使う${status.text}する`
+    if (status.family === '属性') return `${next}が使う${status.text}`
     if (id === 'truesight' || id === 'pierce') return `${next}の攻撃に「${status.name}」を付ける`
     return `${next}に「${status.name}」をかける`
   }
@@ -88,21 +90,24 @@ export function grantText({ to, status: id, n }: Grant, actor: Team) {
   const status = statuses[id]
   if (isAilment(id)) return `${recipient}に${status.name}${n}を付与`
   if (status.decay === 'stack') {
-    const lasting = status.permanent ? '（永続）' : ''
-    if (status.kind === 'debuff') return `${recipient}に${status.name}${n}のデバフを付与${lasting}`
-    return `${recipient}の${status.name}を${n}増やす${lasting}`
+    // 鎧くだき alone could pass for a power that its bearer gains.
+    if (status.kind === 'debuff')
+      return `${recipient}に${status.name}${n}のデバフを付与${lasting(id)}`
+    return `${recipient}の${status.name}を${n}増やす${lasting(id)}`
   }
   if (id === 'bomb') return `${n}ターン後に爆発する爆弾を${recipient}に仕掛ける`
+  // The turns of a fuse are a wait, not how long it helps.
+  if (status.fuse) return `${n}ターン後に発動する「${status.name}」を${recipient}にかける`
 
   if (actor === US && to === 'own') {
     const special = allyGrant(id, n)
     if (special) return special
   }
-  if (status.decay === 'use') return `${recipient}に「${status.name}」を${n}回分付与する`
+  if (status.decay === 'use') return `${recipient}に「${status.name}」を${n}回分付与`
   return `${recipient}に${n}ターンの「${status.name}」をかける`
 }
 
-// Immunity can block just the first effect, so keep the order explicit.
+// Immunity can block just the first debuff, so keep their order explicit.
 export function pairedGrants(first: Grant, second: Grant, actor: Team) {
   if (first.to !== second.to || first.status === second.status) return
   const a = statuses[first.status]
@@ -112,15 +117,17 @@ export function pairedGrants(first: Grant, second: Grant, actor: Team) {
   if (firstAilment !== isAilment(second.status)) return
   if (firstAilment) return `${to}に${a.name}${first.n}と${b.name}${second.n}を順に付与`
   if (a.kind !== b.kind || a.decay !== b.decay || a.permanent !== b.permanent) return
-  const lasting = a.permanent ? '（永続）' : ''
   if (a.decay === 'stack' && a.kind === 'debuff') {
-    return `${to}に${a.name}${first.n}と${b.name}${second.n}のデバフを順に付与${lasting}`
+    return `${to}に${a.name}${first.n}と${b.name}${second.n}のデバフを順に付与${lasting(first.status)}`
   }
-  if (first.n !== second.n) return
   if (a.decay === 'stack') {
-    return `${to}の${a.name}と${b.name}を順に${first.n}ずつ増やす${lasting}`
+    const amounts =
+      first.n === second.n
+        ? `${a.name}と${b.name}を${first.n}ずつ`
+        : `${a.name}を${first.n}、${b.name}を${second.n}`
+    return `${to}の${amounts}増やす${lasting(first.status)}`
   }
-  if (a.decay === 'turn' && a.kind === 'debuff') {
+  if (a.decay === 'turn' && a.kind === 'debuff' && first.n === second.n && !a.fuse && !b.fuse) {
     return `${to}に「${a.name}」と「${b.name}」を順にかける（各${first.n}ターン）`
   }
 }

@@ -343,10 +343,6 @@ function moment({ at, from = 1, until }: Boon) {
   const rounds = from > 1 ? `${from}周目からは毎周` : until ? `${until}周目` : '毎周'
   return at === FIRST ? `${rounds}の始めに` : `${rounds}、${place(at)}`
 }
-function conditionOf({ when }: Boon) {
-  if (when?.is !== 'has' || when.on === 'foe') return when && conditionText(when, US)
-  return `味方に${when.any.map((id) => statuses[id].name).join('か')}があれば`
-}
 
 /** One after another, without saying again when they come or what they do. */
 function boonTexts(boons: Boon[]) {
@@ -355,7 +351,9 @@ function boonTexts(boons: Boon[]) {
     const { to, status, n } = boon
     const team = to === 'foe' ? FOE : US
     const also = i > 0 && moment(boons[i - 1]) === moment(boon)
-    const terms = [!also && moment(boon), conditionOf(boon)].filter(Boolean).join('、')
+    const terms = [!also && moment(boon), boon.when && conditionText(boon.when, US)]
+      .filter(Boolean)
+      .join('、')
     const text = granted(team, status, n, { also, known: known.has(status) })
     known.add(status)
     return `${terms}${to === 'foe' ? '敵に' : ''}${text}`

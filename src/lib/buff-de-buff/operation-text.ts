@@ -19,39 +19,45 @@ function scaleText(scale: Scale, actor: Team, multiple: boolean) {
     foeDebuffs: `${foe}のデバフ1種類につき`,
     ownBuffs: `${own}のバフ1種類につき`,
     lost: `${own}のHPが最大値から10減るごとに`,
-    turn: '1ターン目から毎ターン',
-    left: 'この後の1ターンにつき',
+    turn: '現在のターン数1につき',
+    left: 'この後のターン数1につき',
     combo: 'コンボ1につき',
     barrier: `${own}の障壁1につき`,
     burn: `${foe}のやけど1ターンにつき`,
     shock: `${foe}の感電1回につき`,
     elements: 'これまでに使った属性1種類につき'
   }
-  return `${basis[scale.by]}${multiple ? '、1回あたり' : ''}＋${scale.add}ダメージ`
+  return `${basis[scale.by]}${multiple ? '1回あたり' : ''}＋${scale.add}ダメージ`
 }
 
-function hitText(op: Hit, actor: Team) {
-  const times = op.times ?? 1
-  const count = times > 1 ? `×${times}回` : ''
-  const properties = [
+function hitAmount({ power, times = 1 }: Hit) {
+  return `${power}ダメージ${times > 1 ? `×${times}回` : ''}`
+}
+
+function hitKind(op: Hit) {
+  return [
     !op.element || op.blade ? '物理' : '',
     op.element === 'last' ? '最後に使った属性' : op.element ? elementNames[op.element] : '',
     op.pierce ? statuses.pierce.name : '',
     op.sure ? statuses.truesight.name : ''
-  ].filter(Boolean)
-  const scale = op.scale ? `。${scaleText(op.scale, actor, times > 1)}` : ''
-  return `${op.power}ダメージ${count}（${properties.join('・')}）${scale}`
+  ]
+    .filter(Boolean)
+    .join('・')
+}
+
+function hitText(op: Hit, actor: Team) {
+  const scale = op.scale ? `、${scaleText(op.scale, actor, (op.times ?? 1) > 1)}` : ''
+  return `${hitAmount(op)}（${hitKind(op)}）${scale}`
 }
 
 export function conditionText(when: Condition, actor: Team) {
   const who = voices[actor][when.on]
   if (when.is === 'hpAtMost') return `${who}のHPが${when.percent}%以下なら`
   if (when.is === 'hpFull') return `${who}のHPが最大なら`
-  const names = when.any.map((id) => statuses[id].name)
-  return `${who}が${names.join('、')}${names.length > 1 ? 'のいずれか' : ''}なら`
+  return `${who}に${when.any.map((id) => statuses[id].name).join('か')}があれば`
 }
 
-// Only combine attacks when doing so preserves every hit and modifier.
+// Only list elements alone when doing so preserves every hit and modifier.
 function simpleHit(op: Op): op is Hit {
   return op.do === 'hit' && !op.times && !op.blade && !op.sure && !op.pierce && !op.scale
 }
@@ -63,14 +69,16 @@ function branchText(op: Branch, actor: Team): string {
   if (
     op.then.length === 1 &&
     op.else.length === 1 &&
-    simpleHit(yes) &&
-    simpleHit(no) &&
-    yes.element === no.element
+    yes.do === 'hit' &&
+    no.do === 'hit' &&
+    !yes.scale &&
+    !no.scale &&
+    hitKind(yes) === hitKind(no)
   ) {
-    return `${hitText(no, actor)}。${when}${yes.power}ダメージ`
+    return `${hitText(no, actor)}、${when}${hitAmount(yes)}`
   }
-  return `${when}、${opsText(op.then, actor)}${
-    op.else.length ? `。それ以外は${opsText(op.else, actor)}` : ''
+  return `${when}、${opsText(op.then, actor, '、')}${
+    op.else.length ? `。それ以外は${opsText(op.else, actor, '、')}` : ''
   }`
 }
 
@@ -79,11 +87,11 @@ function attuneText({ kind, n }: Extract<Op, { do: 'attune' }>, actor: Team) {
   const { own, foe } = voices[actor]
   switch (kind) {
     case 'blade':
-      return `次の${n}人が使う無属性の物理攻撃に、最後に使った属性を追加する`
+      return `次の${n}人が使う無属性の物理攻撃に、最後に使った属性を追加`
     case 'power':
       return `${own}が最後に使った属性の攻撃は、1発ごとの威力が${n}上がる（永続）`
     case 'weakness':
-      return `${foe}が次に受ける、最後に使った属性の攻撃は、${n}発のダメージが3倍になる`
+      return `${foe}が次に受ける、最後に使った属性の攻撃${n}発のダメージが3倍になる`
   }
 }
 
@@ -97,13 +105,13 @@ function opText(op: Op, actor: Team): string {
     case 'attune':
       return attuneText(op, actor)
     case 'heal':
-      return `${voice.own}のHPを${op.n}回復する`
+      return `${voice.own}のHPを${op.n}回復`
     case 'pay':
-      return `${voice.own}のHPを${op.n}消費する（最低1は残る）`
+      return `${voice.own}のHPを${op.n}消費（最低1は残る）`
     case 'cleanse':
-      return `${voice.own}のデバフをすべて解除する`
+      return `${voice.own}のデバフをすべて解除`
     case 'dispel':
-      return `${voice.foe}のバフをすべて解除する`
+      return `${voice.foe}のバフをすべて解除`
     case 'steal':
       return `${voice.foe}のバフをすべて奪う`
     case 'pass':
@@ -113,16 +121,16 @@ function opText(op: Op, actor: Team): string {
     case 'swap':
       return `${voice.foe}と${voice.own}のバフ・デバフをすべて入れ替える`
     case 'extend': {
-      if (op.to === 'own') return `${voice.own}のバフを${op.n}ターン延長する`
+      if (op.to === 'own') return `${voice.own}のバフを${op.n}ターン延長`
       const names = extendableStacks.map((id) => statuses[id].name).join('と')
-      return `${voice.foe}のデバフを${op.n}ターン延長する。すでにかかっている${names}の数も${op.n}ずつ増やす`
+      return `${voice.foe}のデバフを${op.n}ターン延長。すでにかかっている${names}の数も${op.n}ずつ増やす`
     }
     case 'double':
       return `${voice[op.to]}の${op.statuses.map((id) => statuses[id].name).join('、')}を2倍にする（増加量は${op.statuses.length > 1 ? 'それぞれ' : ''}最大${op.most}）`
     case 'burst':
-      return `${voice.foe}の${statuses[op.status].name}をすべて消費し、1つにつき${op.power}ダメージを与える`
+      return `${voice.foe}の${statuses[op.status].name}をすべて消費し、1つにつき${op.power}ダメージ`
     case 'forward':
-      return `${voice.foe}のバフ・デバフの効果を、すぐに${op.n}ターン分発動させる`
+      return `${voice.foe}のバフ・デバフの時間を${op.n}ターン進め、その間の効果を発動`
     case 'delay':
       return `${voice.foe}の次の行動を${op.n}ターン遅らせる`
     case 'finish':
@@ -143,17 +151,23 @@ function elementalSequence(ops: readonly Op[], power: number) {
   return `各${power}ダメージ（${elements.join('→')}）`
 }
 
-function opsText(ops: readonly Op[], actor: Team): string {
+/** One sentence for each operation. 「、」 joins what belongs to the same one, so that nobody takes
+ * a bonus or a condition for something separate, or the next operation for a part of it. */
+function opsText(ops: readonly Op[], actor: Team, separator = '。'): string {
   const [first, second] = ops
   if (first?.do === 'hit' && first.element && second) {
     const sequence = elementalSequence(ops, first.power)
     if (sequence) return sequence
   }
-  if (first?.do === 'give' && second?.do === 'give') {
-    const pair = pairedGrants(first, second, actor)
-    if (pair) return [pair, ...ops.slice(2).map((op) => opText(op, actor))].join('。')
+  const texts: string[] = []
+  for (let i = 0; i < ops.length; i++) {
+    const op = ops[i]
+    const next = ops[i + 1]
+    const pair = op.do === 'give' && next?.do === 'give' && pairedGrants(op, next, actor)
+    texts.push(pair || opText(op, actor))
+    if (pair) i++
   }
-  return ops.map((op) => opText(op, actor)).join('。')
+  return texts.join(separator)
 }
 
 export const skillSummary = (ops: readonly Op[]) => opsText(ops, US)
