@@ -266,9 +266,8 @@ describe('buff-de-buff descriptions', () => {
 
   it('ends a sentence only where one operation ends and the next begins', () => {
     // The bonus belongs to the second attack, and the greater damage replaces the lesser.
-    expect(skill('bandmaster')).toBe(
-      '9ダメージ（物理）。4ダメージ（物理）、コンボ1につき＋3ダメージ'
-    )
+    const twice = [hit(9), hit(4, { scale: { by: 'combo', add: 3 } })]
+    expect(skillText(twice)).toBe('9ダメージ（物理）。4ダメージ（物理）、コンボ1につき＋3ダメージ')
     expect(skill('dragoon')).toBe('5ダメージ（物理）、現在のターン数1につき＋2ダメージ')
     expect(skill('firewalker')).toBe('9ダメージ（炎）、味方のHPが50%以下なら7ダメージ×4回')
     // Everything up to 「。」 depends on the condition.

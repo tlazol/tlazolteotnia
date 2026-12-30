@@ -422,8 +422,8 @@ add('blade', 'marauder', '破戒僧', 'bald band spear robe ink wine night 2', [
   hit(9, { pierce: true })
 ])
 add('blade', 'bandmaster', '楽隊長', 'bob plume drum coat blond blue yellow 3', [
-  hit(9),
-  hit(4, { scale: per('combo', 3) })
+  hit(8),
+  gain('strength', 2)
 ])
 add('blade', 'trickshot', '曲射手', 'twintails cowboy bow tunic chestnut wine orange 2', [
   hit(2, { times: 5, sure: true })
