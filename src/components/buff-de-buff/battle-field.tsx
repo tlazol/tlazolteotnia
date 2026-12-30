@@ -185,7 +185,7 @@ export function BattleField({
         </div>
         <HealthBar value={hud.hp[FOE]} max={current.hp} label="敵のHP" />
         <StatusChips
-          active={activeStatuses(FOE, hud.statuses[FOE], hud.fuses?.[FOE])}
+          active={activeStatuses(FOE, hud.statuses[FOE], hud.stacks?.[FOE])}
           onPick={onPick}
         />
       </div>
@@ -195,7 +195,7 @@ export function BattleField({
         </div>
         <HealthBar value={hud.hp[US]} max={battle.hp} label="味方のHP" />
         <StatusChips
-          active={activeStatuses(US, hud.statuses[US], hud.fuses?.[US])}
+          active={activeStatuses(US, hud.statuses[US], hud.stacks?.[US])}
           onPick={onPick}
         />
       </div>

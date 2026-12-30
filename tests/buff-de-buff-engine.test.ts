@@ -232,6 +232,7 @@ describe('buff-de-buff action and form boundaries', () => {
 
 describe('statuses that go off when their turns run out', () => {
   const wait = skill()
+  const waits = (n: number) => Array.from({ length: n }, () => wait)
   const start = (own: StatusAmounts, target: StatusAmounts = {}, hp = 1000): Battle => ({
     hp: 100,
     rounds: 1,
@@ -244,50 +245,42 @@ describe('statuses that go off when their turns run out', () => {
       events.flatMap((e) => (e.type === 'hurt' && e.by === by ? [[i + 1, e.team, e.amount]] : []))
     )
 
-  it('sets off every bomb on its own turn, however many are waiting', () => {
+  it('adds a fifth to the bomb for each one more, and keeps the clock of the first', () => {
     const bomb = skill(inflict('bomb', 4))
-    const order = [bomb, wait, bomb, bomb, wait, wait, wait, wait, wait]
-    expect(blows(start({}), order, 'bomb')).toEqual([
-      [5, FOE, 80],
-      [7, FOE, 80],
-      [8, FOE, 80]
-    ])
-    // Acting twice plants two at once.
-    expect(blows(start({ haste: 1 }), [bomb, wait, wait, wait, wait, wait], 'bomb')).toEqual([
-      [5, FOE, 80],
-      [5, FOE, 80]
+    expect(blows(start({}), [bomb, ...waits(5)], 'bomb')).toEqual([[5, FOE, 80]])
+    expect(blows(start({}), [bomb, bomb, ...waits(6)], 'bomb')).toEqual([[5, FOE, 96]])
+    expect(blows(start({}), [bomb, bomb, bomb, ...waits(6)], 'bomb')).toEqual([[5, FOE, 115]])
+    // Acting twice does the same, and so does the last turn before it goes off.
+    expect(blows(start({ haste: 1 }), [bomb, ...waits(5)], 'bomb')).toEqual([[5, FOE, 96]])
+    expect(blows(start({}), [bomb, ...waits(3), bomb, ...waits(5)], 'bomb')).toEqual([[5, FOE, 96]])
+    // What comes after the blast is a new bomb.
+    expect(blows(start({}), [bomb, bomb, ...waits(3), bomb, ...waits(4)], 'bomb')).toEqual([
+      [5, FOE, 96],
+      [10, FOE, 80]
     ])
   })
 
-  it('halves what is left of the enemy once for every doom', () => {
+  it('takes a fifth more HP for each doom, but never the last of the enemy', () => {
     const doom = skill(inflict('doom', 5))
-    const rest = [wait, wait, wait, wait, wait, wait]
-    expect(blows(start({}), [doom, doom, ...rest], 'doom')).toEqual([
-      [6, FOE, 500],
-      [7, FOE, 250]
-    ])
-    expect(blows(start({ haste: 1 }), [doom, ...rest], 'doom')).toEqual([
-      [6, FOE, 500],
-      [6, FOE, 250]
-    ])
+    const many = skill(...Array.from({ length: 9 }, () => inflict('doom', 5)))
+    expect(blows(start({}), [doom, ...waits(6)], 'doom')).toEqual([[6, FOE, 500]])
+    expect(blows(start({}), [doom, doom, ...waits(6)], 'doom')).toEqual([[6, FOE, 600]])
+    expect(blows(start({}), [many, ...waits(6)], 'doom')).toEqual([[6, FOE, 999]])
+    expect(blows(start({}, { doom: 1 }, 99), [wait], 'doom')).toEqual([[1, FOE, 49]])
+    expect(blows(start({}, { doom: 1 }, 1), [wait], 'doom')).toEqual([[1, FOE, 0]])
   })
 
-  it('shows every clock and takes each away as it goes off', () => {
-    const bomb = skill(inflict('bomb', 2))
-    const { log } = simulate(start({}, { vulnerable: 3 }), [bomb, bomb, wait, wait], true)
-    expect(log[1].after.statuses[FOE].bomb).toBe(1)
-    expect(log[1].after.fuses).toEqual([
-      [],
-      [
-        { id: 'bomb', n: 1, by: 0 },
-        { id: 'bomb', n: 2, by: 2 }
-      ]
-    ])
-    const blast = log[2].events.find((event) => event.type === 'hurt')
-    expect(blast).toMatchObject({ by: 'bomb', amount: 160 })
-    expect(blast?.fuses?.[FOE]).toEqual([{ id: 'bomb', n: 2, by: 2 }])
-    expect(log[2].after.statuses[FOE]).toEqual({ bomb: 1 })
-    expect(log[3].after.fuses).toBeUndefined()
+  it('multiplies the healing, and counts the charges and the stuns', () => {
+    const springs = skill(gain('spring', 1), gain('spring', 1))
+    const others = skill(
+      gain('focus', 1),
+      gain('focus', 1),
+      inflict('countdown', 1),
+      inflict('countdown', 1)
+    )
+    const { log } = simulate({ ...start({}), hurt: 60 }, [springs, others, wait], true)
+    expect(log[1].after.hp[US]).toBe(40 + 28)
+    expect(log[2].after.statuses).toEqual([{ charge: 2 }, { stun: 2 }])
   })
 
   it('never puts one off, neither by a grant nor by an extension', () => {
@@ -295,92 +288,70 @@ describe('statuses that go off when their turns run out', () => {
     expect(fuses).toEqual(['bomb', 'doom', 'focus', 'spring', 'countdown'])
     for (const id of fuses) {
       const buff = statuses[id].kind === 'buff'
-      const again = skill(buff ? gain(id, 3) : inflict(id, 3), {
+      const side = buff ? US : FOE
+      const again = skill(buff ? gain(id, 5) : inflict(id, 5), {
         do: 'extend',
         to: buff ? 'own' : 'foe',
         n: 2
       })
-      const [first, second] = simulate(
-        start(buff ? { [id]: 3 } : {}, buff ? {} : { [id]: 3 }),
-        [again, wait],
-        true
-      ).log
-      const side = buff ? US : FOE
+      const battle = start(buff ? { [id]: 3 } : {}, buff ? {} : { [id]: 3 })
+      const [first, second] = simulate(battle, [again, wait], true).log
       expect(first.effects[US].extensions).toBeUndefined()
-      expect(first.after.fuses?.[side].map(({ n }) => n)).toEqual([2, 3])
-      expect(second.after.fuses?.[side].map(({ n }) => n)).toEqual([1, 2])
+      expect(first.after.statuses[side]).toEqual({ [id]: 2 })
+      expect(first.after.stacks?.[side]).toEqual({ [id]: 2 })
+      expect(second.after.statuses[side]).toEqual({ [id]: 1 })
     }
   })
 
-  it('gives the charge, the healing and the stun once for each', () => {
-    const twice = skill(gain('focus', 1), gain('focus', 1), gain('spring', 1), gain('spring', 1))
-    const chains = skill(inflict('countdown', 1), inflict('countdown', 1))
-    const battle = { ...start({}), hurt: 60 }
-    const { log } = simulate(battle, [twice, chains, wait], true)
-    expect(log[1].after.statuses[US]).toEqual({ charge: 2 })
-    expect(log[1].after.hp[US]).toBe(40 + 24 * 2)
-    expect(log[2].after.statuses[FOE]).toEqual({ stun: 2 })
-  })
-
-  it('moves, flips and clears them all without starting any clock again', () => {
-    const two = [
-      { n: 1, by: 2 },
-      { n: 3, by: 2 }
-    ]
-    const lay = skill(inflict('countdown', 2), inflict('countdown', 4))
-    const flipped = simulate(start({}), [lay, skill({ do: 'flip' })], true)
-    expect(flipped.log[1].after.fuses?.[FOE]).toEqual(two.map((item) => ({ id: 'focus', ...item })))
-    const flip = flipped.log[1].events.find((event) => event.type === 'note')
-    expect(flip).toMatchObject({
-      flip: [
-        { from: 'countdown', to: 'focus', n: 2 },
-        { from: 'countdown', to: 'focus', n: 4 }
-      ]
-    })
-
-    const swapped = simulate(start({}), [lay, skill({ do: 'swap' })], true)
-    expect(swapped.log[1].after.fuses).toEqual([
-      two.map((item) => ({ id: 'countdown', ...item })),
-      []
-    ])
-
-    // On the other side they are new, so they skip the tick of that turn. A ward takes only one.
-    const ours = skill(gain('spring', 2), gain('spring', 4))
-    const steal = { name: '奪取', wait: 1, magic: false, ops: [{ do: 'steal' } as const] }
-    const stolen = simulate(
-      { ...start({}), forms: [{ ...foe, acts: [{ ...steal, wait: 2 }] }] },
-      [ours, wait],
+  it('takes the shorter clock when that is the one added', () => {
+    const [first, second] = simulate(
+      start({}, { bomb: 5 }),
+      [skill(inflict('bomb', 1)), wait],
       true
+    ).log
+    expect(first.after.statuses[FOE]).toEqual({ bomb: 1 })
+    expect(second.events).toMatchObject([{ type: 'act' }, { by: 'bomb', amount: 96 }, {}, {}])
+  })
+
+  it('keeps what is stacked when it changes sides or is flipped, and loses it when cleared', () => {
+    const lay = skill(inflict('countdown', 4), inflict('countdown', 4))
+    const held = (op: Op, order = [lay, skill(op)]) => {
+      const { statuses, stacks } = simulate(start({}), order, true).log[1].after
+      return { statuses, stacks }
+    }
+    expect(held({ do: 'flip' })).toEqual({
+      statuses: [{}, { focus: 3 }],
+      stacks: [{}, { focus: 2 }]
+    })
+    expect(held({ do: 'swap' })).toEqual({
+      statuses: [{ countdown: 3 }, {}],
+      stacks: [{ countdown: 2 }, {}]
+    })
+    const ours = skill(
+      { do: 'swap' },
+      inflict('bomb', 4),
+      inflict('bomb', 4),
+      { do: 'swap' },
+      { do: 'pass' }
     )
-    expect(stolen.log[1].after.fuses?.[FOE].map(({ n }) => n)).toEqual([2, 4])
-    const passed = simulate(start({ bomb: 3 }, { immunity: 1 }), [skill({ do: 'pass' })], true)
-    expect(passed.log[0].after.fuses).toBeUndefined()
-
-    const cleared = simulate(start({}), [ours, skill({ do: 'swap' }, { do: 'dispel' })], true)
-    expect(cleared.log[1].after.fuses).toBeUndefined()
-    expect(cleared.log[1].after.statuses).toEqual([{}, {}])
+    expect(simulate(start({}), [ours], true).log[0].after).toMatchObject({
+      statuses: [{}, { bomb: 4 }],
+      stacks: [{}, { bomb: 2 }]
+    })
+    const springs = skill(gain('spring', 4), gain('spring', 4))
+    const cleared = [springs, skill({ do: 'swap' }, { do: 'dispel' }, gain('spring', 4))]
+    expect(held({ do: 'dispel' }, cleared)).toEqual({
+      statuses: [{ spring: 4 }, {}],
+      stacks: undefined
+    })
   })
 
-  it('stops with time and runs ahead when a skill forces it', () => {
-    const bombs = skill(inflict('bomb', 2), inflict('bomb', 3))
-    const forward = skill({ do: 'forward', n: 2 })
-    expect(blows(start({}), [bombs, forward, wait], 'bomb')).toEqual([
-      [2, FOE, 80],
-      [2, FOE, 80]
-    ])
-    expect(blows(start({}, { stop: 2, bomb: 1 }), [wait, wait, wait], 'bomb')).toEqual([
-      [3, FOE, 80]
-    ])
-  })
-
-  it('leaves the bombs of a fallen form behind', () => {
+  it('leaves the bomb of a fallen form behind', () => {
     const forms = [
       { ...foe, hp: 80, start: { bomb: 1, doom: 1 } },
       { ...foe, hp: 200 }
     ]
-    const bomb = skill(inflict('bomb', 1))
-    const { log } = simulate({ hp: 100, rounds: 1, forms }, [bomb, wait, wait], true)
-    expect(log[0].after).toMatchObject({ form: 1, hp: [100, 200], statuses: [{}, {}] })
-    expect(log[0].after.fuses).toBeUndefined()
+    const [first] = simulate({ hp: 100, rounds: 1, forms }, [wait, wait], true).log
+    expect(first.after).toMatchObject({ form: 1, hp: [100, 200], statuses: [{}, {}] })
   })
 })

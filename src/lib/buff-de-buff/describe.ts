@@ -12,7 +12,7 @@ import {
 import type { FoeTiming, FoeTurn } from './foe-turns.ts'
 import type { CardEffects } from './lineup-effects.ts'
 import { enemyActText, skillReferences, skillSummary } from './operation-text.ts'
-import { durationUnit, isAilment, statusText } from './status-text.ts'
+import { durationUnit, isAilment, remainingText, statusText } from './status-text.ts'
 import { amountText, opposites, type StatusId, statuses } from './statuses.ts'
 
 export { enemyActText, skillSummary } from './operation-text.ts'
@@ -175,10 +175,13 @@ export function eventText(event: BattleEvent, formNames: string[]): string {
         : `${statuses[event.by].name}で${sideNames[event.team]}に${event.amount}ダメージ`
     case 'heal':
       return `${sideNames[event.team]}のHPが${event.amount}回復`
-    case 'status':
-      return statuses[event.status].fuse
-        ? `${sideNames[event.team]}に${statuses[event.status].name}（残り${amountText(event.status, event.n)}）が加わった`
-        : `${sideNames[event.team]}の${statuses[event.status].name}が${amountText(event.status, event.n)}になった`
+    case 'status': {
+      const { team, status, n } = event
+      const grants = event.stacks?.[team][status]
+      if (statuses[status].fuse && grants)
+        return `${sideNames[team]}の${statuses[status].name}を重ねた　${remainingText(team, status, n, grants)}`
+      return `${sideNames[event.team]}の${statuses[event.status].name}が${amountText(event.status, event.n)}になった`
+    }
     case 'resist':
       return `${sideNames[event.team]}は${statuses[event.by].name}で${statuses[event.status].name}を無効化`
     case 'note':

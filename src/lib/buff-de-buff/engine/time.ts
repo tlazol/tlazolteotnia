@@ -3,7 +3,8 @@ import {
   BURN_DAMAGE,
   statusIndex as I,
   LEECH_DAMAGE,
-  SPRING_HEAL
+  SPRING_HEAL,
+  stacked
 } from '../statuses.ts'
 import { opposite, type Team, US } from './model.ts'
 import type { BattleState } from './state.ts'
@@ -35,23 +36,19 @@ function leech(state: BattleState, team: Team) {
 
 type Tick = (state: BattleState, team: Team, amount: number) => void
 
-/** Each grant goes off by itself, even several in one turn. It is gone before its effect lands. */
-function setOff(state: BattleState, team: Team, i: number, count: number, apply: () => void) {
-  const form = state.form
-  for (; count && state.inForm(form); count--) {
-    state.status[team].burnOut(i)
-    apply()
-  }
-}
-
+/** How many grants go off at the end of this turn, or none if the fuse still burns. */
 const due = (state: BattleState, team: Team, i: number) =>
-  live(state, team, i) ? state.status[team].due(i) : 0
+  live(state, team, i) === 1 ? state.status[team].grantsOf(i) : 0
 
-function fuse(i: number, apply: (state: BattleState, team: Team) => void): [number, Tick] {
-  return [
-    i,
-    (state, team) => setOff(state, team, i, state.status[team].due(i), () => apply(state, team))
-  ]
+/** The fuse is gone before its effect lands. */
+function fuse(i: number, apply: (state: BattleState, team: Team, grants: number) => void) {
+  const tick: Tick = (state, team) => {
+    const grants = due(state, team, i)
+    if (!grants) return
+    state.status[team].remove(i)
+    apply(state, team, grants)
+  }
+  return [i, tick] as const
 }
 
 function erode(index: number, amount: number, by: 'mire' | 'rust'): Tick {
@@ -62,7 +59,7 @@ function erode(index: number, amount: number, by: 'mire' | 'rust'): Tick {
 
 // Order matters. Poison can expire before plague counts debuffs, and newly
 // granted strength and barrier are already present when mire and rust act.
-const ticks: readonly [number, Tick][] = [
+const ticks: readonly (readonly [number, Tick])[] = [
   [I.poison, poison],
   [I.venom, venom],
   [I.burn, (state, team) => state.hurt(team, BURN_DAMAGE, 'burn')],
@@ -77,9 +74,9 @@ const ticks: readonly [number, Tick][] = [
   [I.mire, erode(I.strength, 2, 'mire')],
   [I.rust, erode(I.barrier, 5, 'rust')],
   [I.rot, (state, team) => state.give(team, I.sunder, 2)],
-  fuse(I.focus, (state, team) => state.give(team, I.charge, 1)),
-  fuse(I.spring, (state, team) => state.heal(team, SPRING_HEAL, 'spring')),
-  fuse(I.countdown, (state, team) => state.give(team, I.stun, 1))
+  fuse(I.focus, (state, team, grants) => state.give(team, I.charge, grants)),
+  fuse(I.spring, (state, team, grants) => state.heal(team, stacked(SPRING_HEAL, grants), 'spring')),
+  fuse(I.countdown, (state, team, grants) => state.give(team, I.stun, grants))
 ]
 
 /** One turn of time for one side. Resolve effects before decrementing timers
@@ -105,14 +102,20 @@ export function advanceStatuses(state: BattleState, team: Team) {
     if (!state.inForm(form)) return
   }
 
-  // Check both kinds before either one can remove the current form.
-  const bombs = due(state, team, I.bomb)
-  const dooms = due(state, team, I.doom)
-  setOff(state, team, I.bomb, bombs, () => state.hurt(team, BOMB_DAMAGE, 'bomb'))
+  // Check both timers before either one can remove the current form.
+  const bomb = due(state, team, I.bomb)
+  const doom = due(state, team, I.doom)
+  if (bomb) {
+    side.remove(I.bomb)
+    state.hurt(team, stacked(BOMB_DAMAGE, bomb), 'bomb')
+  }
   if (!state.inForm(form)) return
-  setOff(state, team, I.doom, dooms, () => {
-    state.loseHp(team, team === US ? state.hp[US] : Math.floor(state.hp[team] / 2), 'doom')
-  })
-  if (!state.inForm(form)) return
+  if (doom) {
+    side.remove(I.doom)
+    // However many are stacked, doom alone never finishes the enemy.
+    const hp = state.hp[team]
+    state.loseHp(team, team === US ? hp : Math.min(stacked(hp / 2, doom), hp - 1), 'doom')
+    if (!state.inForm(form)) return
+  }
   side.tick()
 }

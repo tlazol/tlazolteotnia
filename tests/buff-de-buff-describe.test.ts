@@ -102,16 +102,9 @@ describe('buff-de-buff descriptions', () => {
     )
   })
 
-  it('records a fuse as one more, not as a longer one', () => {
-    const event = { type: 'status', team: FOE, status: 'bomb', n: 4, statuses: [{}, {}] } as const
-    expect(eventText({ ...event, statuses: [{}, { bomb: 2 }] }, [])).toBe(
-      '敵に爆弾（残り4ターン）が加わった'
-    )
-  })
-
   it('explains doom and stop only for the side that has them', () => {
     expect(skillGlossary(getUnit('reaper').ops, US)[0].text).toBe(
-      '残りターン数が0になると、残りHPの半分を失う。重ねるとそれぞれ別に発動し、延長はできない'
+      '残りターン数が0になると、残りHPの半分を失う。重ねると残りターン数はそのままで、失うHPが1.2倍になる。延長はできない'
     )
     expect(statusText({ id: 'doom', team: US })).toContain(
       '残りターン数が0になると、HPをすべて失う。'
@@ -229,7 +222,8 @@ describe('buff-de-buff descriptions', () => {
     expect(remainingText(US, 'charge', 1)).toBe('1回')
     expect(remainingText(FOE, 'evade', 6)).toBe('6回')
     expect(remainingText(US, 'strength', 4)).toBe('4')
-    expect(remainingText(FOE, 'bomb', 1, [3, 4])).toBe('残り1・3・4ターン')
+    expect(remainingText(FOE, 'bomb', 1, 3)).toBe('残り1ターン（威力×1.44）')
+    expect(remainingText(FOE, 'countdown', 2, 3)).toBe('残り2ターン（回数×3）')
   })
 
   it('explains attack properties even when they do not grant a status', () => {

@@ -6,7 +6,6 @@ import {
   FOE,
   type Held,
   type Outcome,
-  position,
   type ResolvedHit,
   type Team,
   type TurnLog,
@@ -19,8 +18,6 @@ export class TurnRecord {
   private readonly state: BattleState
   private readonly slot: number
   private action?: ActionEffects
-  /** Whose card is being played. */
-  card = 0
   private readonly effects: TurnLog['effects']
   private readonly events: BattleEvent[] = []
 
@@ -33,18 +30,17 @@ export class TurnRecord {
   private held(): Held {
     const [us, foe] = this.state.status
     const held: Held = { statuses: [us.snapshot(), foe.snapshot()] }
-    if (us.burning || foe.burning) held.fuses = [us.fuseSnapshot(), foe.fuseSnapshot()]
+    if (us.stacked || foe.stacked) held.stacks = [us.stacks(), foe.stacks()]
     return held
   }
 
   private beginAction(team: Team, name?: string): ActionEffects {
     const held = this.held()
-    this.card = position(this.state.turn, team)
     this.events.push({ type: 'act', team, slot: this.slot, name, ...held })
     this.action = {
       form: this.state.form,
       before: held.statuses,
-      ...(held.fuses && { fuses: held.fuses }),
+      ...(held.stacks && { stacks: held.stacks }),
       given: [{}, {}],
       used: [{}, {}]
     }

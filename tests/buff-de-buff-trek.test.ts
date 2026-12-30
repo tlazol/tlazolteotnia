@@ -352,6 +352,8 @@ describe('buff-de-buff trek', () => {
       for (const id of Object.keys(start) as StatusId[]) expect(statuses[id].permanent).toBe(true)
       for (const { to, status } of boons) {
         expect(foiling).not.toContain(status)
+        // It would be put off in every round, since a boon adds to the turns that are left.
+        expect(statuses[status].fuse).toBeUndefined()
         expect(statuses[status].kind).toBe(to === 'own' ? 'buff' : 'debuff')
         if (to === 'foe') expect(statuses[status].family).not.toBe('行動')
       }

@@ -9,6 +9,7 @@ import {
   traceEffects
 } from '#/components/buff-de-buff/lineup-effects'
 import { activeStatuses, StatusChips, UnitDetail } from '#/components/buff-de-buff/parts'
+import { turnLines } from '#/lib/buff-de-buff/describe'
 import {
   type Battle,
   FOE,
@@ -264,23 +265,30 @@ describe('effects on order cards', () => {
     ).not.toContain('延長できるデバフ')
   })
 
-  it('draws a line to where each bomb goes off, not to the last of them all', () => {
-    const order = ['bomber', 'mime', 'warrior', 'swordsman', 'monk', 'priest', 'wizard']
-    const card = line(order)
-    // Each explodes four turns later. The second bomb neither shortens nor lengthens the first line.
-    expect(card(1).grants).toMatchObject([{ id: 'bomb', through: position(5, US) }])
-    expect(card(2).grants).toMatchObject([{ id: 'bomb', through: position(6, US) }])
+  it('draws both lines to the one blast of two bombs', () => {
+    const card = line(['bomber', 'mime', 'warrior', 'swordsman', 'monk', 'priest', 'wizard'])
+    for (const at of [1, 2]) {
+      const [grant] = card(at).grants
+      expect(grant).toMatchObject({ id: 'bomb', through: position(5, US) })
+      expect(grant.duration).toBeUndefined()
+    }
   })
 
-  it('shows two bombs as two chips and names both in one window', () => {
-    const order = ['bomber', 'mime', 'warrior'].map(getUnit)
-    const { after } = previewEffects(battle, order)[2]
-    const active = activeStatuses(FOE, after.statuses[FOE], after.fuses?.[FOE])
-    expect(active).toMatchObject([{ id: 'bomb', n: 2, later: [3] }])
+  it('tells how much stronger a stacked bomb is', () => {
+    const { log } = simulate(battle, ['bomber', 'mime', 'warrior'].map(getUnit), true)
+    const { statuses, stacks } = log[2].after
+    const active = activeStatuses(FOE, statuses[FOE], stacks?.[FOE])
+    expect(active).toEqual([{ id: 'bomb', team: FOE, n: 2, grants: 2 }])
+    expect(markLabel(active[0])).toBe('敵の爆弾 残り2ターン（威力×1.2）')
     const chips = renderToStaticMarkup(createElement(StatusChips, { active, onPick() {} }))
-    expect(chips).toContain('敵の爆弾 残り2ターン')
-    expect(chips).toContain('敵の爆弾 残り3ターン')
-    expect(markLabel(active[0])).toBe('敵の爆弾 残り2・3ターン')
+    expect(chips).toContain('<b>2</b><small>×1.2</small>')
+    const single = activeStatuses(FOE, log[0].after.statuses[FOE], log[0].after.stacks?.[FOE])
+    expect(
+      renderToStaticMarkup(createElement(StatusChips, { active: single, onPick() {} }))
+    ).not.toContain('×')
+    expect(turnLines(log[1].events, []).map(({ text }) => text)).toContain(
+      '敵の爆弾を重ねた　残り4ターン（威力×1.2）'
+    )
   })
 
   it('counts repeated and copied extensions without treating a second grant as one', () => {

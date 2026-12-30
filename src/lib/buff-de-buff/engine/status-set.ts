@@ -1,16 +1,14 @@
 import { statusIndex as I, type StatusId, statusCount, statuses, statusIds } from '../statuses.ts'
-import type { Fuse, StatusAmounts } from './model.ts'
+import type { StatusAmounts } from './model.ts'
 
 const MAX_AMOUNT = 9999
-export const isFuse = statusIds.map((id) => !!statuses[id].fuse)
-const timed = statusIds.map((id, i) => statuses[id].decay === 'turn' && !isFuse[i])
+const timed = statusIds.map((id) => statuses[id].decay === 'turn')
 export const isDebuff = statusIds.map((id) => statuses[id].kind === 'debuff')
+export const isFuse = statusIds.map((id) => !!statuses[id].fuse)
 const indices = statusIds.map((id) => I[id])
+const FUSES = indices.filter((i) => isFuse[i])
 export const BUFFS = indices.filter((i) => !isDebuff[i])
 export const DEBUFFS = indices.filter((i) => isDebuff[i])
-
-type Burning = { i: number; left: number; fresh: boolean; by?: number }
-const isDue = ({ left, fresh }: Burning) => left === 1 && !fresh
 
 /** Values, first-turn flags and timers always travel together, even during a swap. */
 export class StatusSet {
@@ -19,16 +17,13 @@ export class StatusSet {
   // Only a few timers are running at once. Keep the end-of-turn scan independent
   // of the size of the glossary, even over millions of solver runs.
   private readonly timers: number[] = []
-  // One entry per grant, the soonest of its kind first. `amounts` repeats that soonest one,
-  // so whoever only asks whether a status is there never has to look here.
-  private fuses: Burning[] = []
+  // How many grants each fuse holds. It counts only while the fuse burns, so nothing has to reset it.
+  private readonly grants = new Int16Array(statusCount).fill(1)
 
   constructor(initial?: StatusAmounts) {
     for (const id in initial) {
       const i = I[id as StatusId]
-      const n = initial[id as StatusId] ?? 0
-      if (isFuse[i]) this.light(i, n, undefined, false)
-      else this.amounts[i] = n
+      this.amounts[i] = initial[id as StatusId] ?? 0
       if (timed[i]) this.timers.push(i)
     }
   }
@@ -55,68 +50,6 @@ export class StatusSet {
 
   clear(indices: readonly number[]) {
     for (const i of indices) this.amounts[i] = 0
-    if (this.burning) this.fuses = this.fuses.filter(({ i }) => this.amounts[i])
-  }
-
-  get burning() {
-    return this.fuses.length > 0
-  }
-
-  /** Start one more clock beside those of the same kind. A new one skips its first tick. */
-  light(i: number, left: number, by?: number, fresh = true) {
-    const later = this.fuses.findIndex((fuse) => fuse.i === i && fuse.left > left)
-    this.fuses.splice(later < 0 ? this.fuses.length : later, 0, { i, left, fresh, by })
-    this.showSoonest(i)
-  }
-
-  /** The turns left on each of this kind. */
-  clocks(i: number) {
-    return this.fuses.filter((fuse) => fuse.i === i).map(({ left }) => left)
-  }
-
-  /** How many of this kind go off at the end of this turn. */
-  due(i: number) {
-    let n = 0
-    for (const fuse of this.fuses) if (fuse.i === i && isDue(fuse)) n++
-    return n
-  }
-
-  burnOut(i: number) {
-    const at = this.fuses.findIndex((fuse) => fuse.i === i && isDue(fuse))
-    if (at >= 0) this.fuses.splice(at, 1)
-    this.showSoonest(i)
-  }
-
-  /** Everything there is of a status, as one amount per grant. */
-  take(i: number) {
-    if (!isFuse[i]) {
-      const n = this.remove(i)
-      return n ? [n] : []
-    }
-    const clocks = this.clocks(i)
-    this.clear([i])
-    return clocks
-  }
-
-  /** Turn all of one kind into the other. */
-  trade(a: number, b: number, by?: number) {
-    for (const fuse of this.fuses) {
-      if (fuse.i !== a && fuse.i !== b) continue
-      fuse.i = fuse.i === a ? b : a
-      fuse.fresh = false
-      fuse.by = by
-    }
-    this.showSoonest(a)
-    this.showSoonest(b)
-  }
-
-  /** Whoever moves a whole set to the other side is where its fuses come from now. */
-  claim(by?: number) {
-    for (const fuse of this.fuses) fuse.by = by
-  }
-
-  private showSoonest(i: number) {
-    this.amounts[i] = this.fuses.find((fuse) => fuse.i === i)?.left ?? 0
   }
 
   // Growth after a venom tick isn't a new grant and has no grant cap.
@@ -132,24 +65,43 @@ export class StatusSet {
     return value
   }
 
+  /** Join the fuse that already burns, if any. The sooner of the two clocks counts, so nothing ever
+   * puts it off. */
+  join(i: number, turns: number, grants: number) {
+    const left = this.amounts[i]
+    this.grants[i] = left ? this.grants[i] + grants : grants
+    if (!left || turns < left) {
+      this.fresh.add(i)
+      this.set(i, turns)
+    }
+    return this.amounts[i]
+  }
+
+  grantsOf(i: number) {
+    return this.amounts[i] ? this.grants[i] : 0
+  }
+
+  /** Flipping a status inside out keeps what was stacked on it. */
+  tradeGrants(a: number, b: number) {
+    const n = this.grants[a]
+    this.grants[a] = this.grants[b]
+    this.grants[b] = n
+  }
+
   // Extending a running effect doesn't restart its first turn.
   protectFirstTurn(i: number) {
     if (!this.amounts[i]) this.fresh.add(i)
   }
 
   ready(i: number) {
-    if (!this.amounts[i]) return false
-    if (isFuse[i]) return this.fuses.some((fuse) => fuse.i === i && !fuse.fresh)
-    return !this.fresh.has(i)
+    return this.amounts[i] > 0 && !this.fresh.has(i)
   }
 
   // Stop freezes other timers immediately. The turn that granted it still
   // ends first-turn protection for everything granted alongside it.
   tickStop() {
-    if (this.fresh.has(I.stop)) {
-      this.fresh.clear()
-      for (const fuse of this.fuses) fuse.fresh = false
-    } else this.amounts[I.stop]--
+    if (this.fresh.has(I.stop)) this.fresh.clear()
+    else this.amounts[I.stop]--
   }
 
   tick() {
@@ -160,17 +112,16 @@ export class StatusSet {
     }
     this.timers.length = kept
     if (this.fresh.size) this.fresh.clear()
-
-    if (!this.burning) return
-    for (const fuse of this.fuses) {
-      if (fuse.fresh) fuse.fresh = false
-      else fuse.left--
-    }
-    for (const { i } of this.fuses) this.showSoonest(i)
   }
 
-  fuseSnapshot(): Fuse[] {
-    return this.fuses.map(({ i, left, by }) => ({ id: statusIds[i], n: left, by }))
+  get stacked() {
+    return FUSES.some((i) => this.grantsOf(i) > 1)
+  }
+
+  stacks(): StatusAmounts {
+    const found: StatusAmounts = {}
+    for (const i of FUSES) if (this.grantsOf(i) > 1) found[statusIds[i]] = this.grants[i]
+    return found
   }
 
   snapshot(): StatusAmounts {

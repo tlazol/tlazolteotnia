@@ -14,7 +14,6 @@ import {
 import {
   type EnemyForm,
   FOE,
-  type Fuse,
   natureNames,
   type StatusAmounts,
   type Team,
@@ -22,12 +21,13 @@ import {
 } from '#/lib/buff-de-buff/engine'
 import { foeLore } from '#/lib/buff-de-buff/foe-lore'
 import type { FoeTiming, FoeTurn } from '#/lib/buff-de-buff/foe-turns'
-import { type CardEffects, laterFuses } from '#/lib/buff-de-buff/lineup-effects'
+import type { CardEffects } from '#/lib/buff-de-buff/lineup-effects'
 import {
   amountText,
   extendableDebuffs,
   opposites,
   type StatusId,
+  stackText,
   statuses,
   statusFamilies,
   statusIds
@@ -37,16 +37,20 @@ import { StatusIcon } from './icon'
 import { markLabel } from './lineup-effects'
 import { FoeFace, Sprite } from './sprite'
 
-export function activeStatuses(team: Team, amounts: StatusAmounts = {}, fuses?: readonly Fuse[]) {
+export function activeStatuses(
+  team: Team,
+  amounts: StatusAmounts = {},
+  stacks: StatusAmounts = {}
+) {
   const active: StatusValue[] = []
   for (const id of statusIds) {
     const n = amounts[id]
-    if (n) active.push({ id, team, n, ...laterFuses(id, fuses) })
+    const grants = stacks[id]
+    if (n) active.push({ id, team, n, ...(grants && { grants }) })
   }
   return active
 }
 
-/** Two bombs are two chips, so each shows when it goes off. */
 export function StatusChips({
   active,
   onPick
@@ -56,24 +60,24 @@ export function StatusChips({
 }) {
   return (
     <ul className="bdb-chips">
-      {active
-        .flatMap(({ id, team, n, later = [] }) =>
-          [n, ...later].map((left, i) => ({ key: `${id}-${i}`, status: { id, team, n: left } }))
-        )
-        .map(({ key, status }) => (
-          <li key={key}>
+      {active.map((status) => {
+        const { id, n, grants } = status
+        return (
+          <li key={id}>
             <button
               type="button"
               className="bdb-chip"
               onClick={() => onPick(status)}
               aria-label={markLabel(status)}
-              title={`${statuses[status.id].name}　${statusText(status)}`}
+              title={`${statuses[id].name}　${statusText(status)}`}
             >
-              <StatusIcon id={status.id} />
-              <b>{status.n}</b>
+              <StatusIcon id={id} />
+              <b>{n}</b>
+              {grants && <small>{stackText(id, grants)}</small>}
             </button>
           </li>
-        ))}
+        )
+      })}
     </ul>
   )
 }

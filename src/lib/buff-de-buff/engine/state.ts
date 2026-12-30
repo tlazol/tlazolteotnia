@@ -86,8 +86,7 @@ export class BattleState {
       const team = to === 'own' ? US : FOE
       const i = I[status]
       if (isDebuff[i] ? this.spend(team, I.immunity) : this.use(team, I.fear)) continue
-      if (isFuse[i]) this.status[team].light(i, n, undefined, false)
-      else this.set(team, i, this.status[team].get(i) + n)
+      this.set(team, i, this.status[team].get(i) + n)
     }
   }
 
@@ -162,18 +161,11 @@ export class BattleState {
     const ours = this.status[US]
     this.status[US] = this.status[FOE]
     this.status[FOE] = ours
-    for (const side of this.status) side.claim(this.record?.card)
   }
 
-  /** A second fuse beside the first. Neither changes when the other goes off. */
-  private light(team: Team, i: number, n: number) {
-    this.status[team].light(i, n, this.record?.card)
-    this.record?.grant(team, i, n)
-    this.record?.say({ type: 'status', team, status: statusIds[i], n })
-  }
-
-  /** A grant can be resisted and a newly granted status skips its first tick. */
-  give(team: Team, i: number, n: number) {
+  /** A grant can be resisted and a newly granted status skips its first tick. A fuse can arrive
+   * from the other side with several `grants` already in it. */
+  give(team: Team, i: number, n: number, grants = 1) {
     if (this.over) return
     if (isDebuff[i]) {
       if (this.spend(team, I.immunity)) {
@@ -184,8 +176,11 @@ export class BattleState {
       this.record?.say({ type: 'resist', team, status: statusIds[i], by: 'fear' })
       return
     }
-    if (isFuse[i]) this.light(team, i, n)
-    else {
+    if (isFuse[i]) {
+      const left = this.status[team].join(i, n, grants)
+      this.record?.grant(team, i, left)
+      this.record?.say({ type: 'status', team, status: statusIds[i], n: left })
+    } else {
       this.status[team].protectFirstTurn(i)
       this.adjust(team, i, n)
     }

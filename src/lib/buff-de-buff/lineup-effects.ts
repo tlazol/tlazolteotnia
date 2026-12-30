@@ -2,9 +2,7 @@ import {
   type ActionEffects,
   attunements,
   FOE,
-  type Fuse,
   type Op,
-  position,
   type Snapshot,
   type StatusAmounts,
   type Team,
@@ -14,8 +12,6 @@ import {
 import { hasFinalStrike } from './foe-turns.ts'
 import type { StatusValue } from './status-text.ts'
 import { type StatusId, statuses, statusIndex } from './statuses.ts'
-
-export { position } from './engine.ts'
 
 type Status = { team: Team; id: StatusId }
 export type Mark = StatusValue & { used: boolean }
@@ -65,14 +61,12 @@ export function onlyOnUse(team: Team, id: StatusId) {
   return id === 'combo' || (kind === 'buff' && decay === 'use' && family !== '守り')
 }
 
-/** The turns left on every fuse of this kind behind the soonest one. */
-export function laterFuses(id: StatusId, fuses: readonly Fuse[] = []): Pick<StatusValue, 'later'> {
-  const later = fuses.filter((fuse) => fuse.id === id).slice(1)
-  return later.length ? { later: later.map(({ n }) => n) } : {}
-}
+// Reserve two positions per turn, plus one after the last scheduled enemy move.
+export const position = (at: number, slot: Team | 'final') =>
+  slot === 'final' ? 2 * at : 2 * (at - 1) + slot
 
 // A charge waits behind earlier grants. A timed status shares one clock
-// across its sources. Fuses and ordinary grants only need their visible range.
+// across its sources. Ordinary grants only need their visible range.
 type Active = {
   from: number
   range: EffectRange
@@ -86,7 +80,7 @@ function startRange(range: EffectRange, active: Active[], action: ActionEffects)
   const before = action.before[team][id] ?? 0
   const given = action.given[team][id] ?? 0
   if (onlyOnUse(team, id)) return { from, range, charges: { ahead: before, left: given } }
-  if (statuses[id].decay !== 'turn' || statuses[id].fuse) return { from, range }
+  if (statuses[id].decay !== 'turn') return { from, range }
 
   // Reapplying a timed status lengthens the original duration as well.
   // Only an explicit extension makes the two displayed totals differ.
@@ -126,23 +120,20 @@ function* actionSteps(log: readonly TurnLog[]): Generator<Step> {
   // The final strike shows the surviving statuses but ignores them all.
   const last = log.at(-1)
   if (!last || !hasFinalStrike(last)) return
-  const { form, statuses, fuses } = last.after
+  const { form, statuses, stacks } = last.after
   yield {
     index: position(log.length, 'final'),
     actor: FOE,
-    action: { form, before: statuses, fuses, given: [{}, {}], used: [{}, {}] },
+    action: { form, before: statuses, stacks, given: [{}, {}], used: [{}, {}] },
     after: last.after
   }
 }
 
 /** Advance an existing range before adding any grants from this action. */
-function trace({ from, range, charges }: Active, { index, actor, action, after }: Step) {
+function trace({ range, charges }: Active, { index, actor, action, after }: Step) {
   const { team, id } = range
   const n = action.before[team][id]
   if (!n) return false
-  // Another of the same kind can still be burning after this one has gone off.
-  if (statuses[id].fuse && !action.fuses?.[team].some((fuse) => fuse.id === id && fuse.by === from))
-    return false
   // Enemy debuffs span the intervening allies. Party effects count only allies.
   if (team === US && actor === FOE) return true
 
@@ -179,32 +170,24 @@ function involvedStatuses(...groups: StatusAmounts[]) {
 function cardEffects(
   index: number,
   actor: Team,
-  { before, fuses, used, given, extensions, flips }: ActionEffects
+  { before, stacks, used, given, extensions, flips }: ActionEffects
 ): Omit<CardEffects, 'sources'> {
   const marks: Mark[] = []
   const usedFoeStatuses: Mark[] = []
   const grants: EffectRange[] = []
+  const stacked = (team: Team, id: StatusId) => {
+    const held = stacks?.[team][id]
+    return held && { grants: held }
+  }
 
   for (const id of involvedStatuses(before[actor], ...used, ...given)) {
     const n = used[actor][id] ?? before[actor][id]
     if (n && (used[actor][id] || !onlyOnUse(actor, id)))
-      marks.push({
-        team: actor,
-        id,
-        n,
-        ...laterFuses(id, fuses?.[actor]),
-        used: !!used[actor][id]
-      })
+      marks.push({ team: actor, id, n, ...stacked(actor, id), used: !!used[actor][id] })
 
     const applied = used[FOE][id]
     if (actor === US && applied)
-      usedFoeStatuses.push({
-        team: FOE,
-        id,
-        n: applied,
-        ...laterFuses(id, fuses?.[FOE]),
-        used: true
-      })
+      usedFoeStatuses.push({ team: FOE, id, n: applied, ...stacked(FOE, id), used: true })
 
     for (const team of [US, FOE] as const) {
       if (!given[team][id] || isEnemyBuff(team, id)) continue

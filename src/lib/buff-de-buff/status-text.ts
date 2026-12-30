@@ -1,5 +1,5 @@
 import { FOE, type Op, type Team, US } from './engine/model.ts'
-import { amountText, fuseText, type StatusId, statuses } from './statuses.ts'
+import { amountText, fuseText, type StatusId, stackText, statuses } from './statuses.ts'
 
 // A skill is told by whoever uses it: on an enemy's page, 敵 would read as the enemy's own foe.
 // The party shares its HP and statuses, so an ally says 味方 where an enemy says 自分.
@@ -9,14 +9,14 @@ export const voices = {
   [FOE]: { own: '自分', foe: '相手', giver: '技の使い手' }
 } as const
 
-/** `later` holds the turns left on every fuse of the same kind behind the soonest one. */
-export type StatusValue = { id: StatusId; team: Team; n: number; later?: number[] }
+/** `grants` tells how many a fuse holds, if more than one. */
+export type StatusValue = { id: StatusId; team: Team; n: number; grants?: number }
 
 // These work differently on each side. The codex covers both, but a known side needs only its own.
 const textBySide: Partial<Record<StatusId, Record<Team, string>>> = {
   doom: {
-    [US]: fuseText('残りターン数が0になると、HPをすべて失う'),
-    [FOE]: fuseText('残りターン数が0になると、残りHPの半分を失う')
+    [US]: '残りターン数が0になると、HPをすべて失う。重ねても延長しても残りターン数は変わらない',
+    [FOE]: fuseText('残りターン数が0になると、残りHPの半分を失う', '失うHP')
   },
   stop: {
     [US]: 'かかったターンから、他のバフ・デバフの残りターン数が減らず、毎ターンの効果も止まる',
@@ -49,9 +49,11 @@ export function durationUnit(team: Team, id: StatusId) {
   return team === US && allyBuffTiming(id) === 'nextAllies' ? '人分' : 'ターン'
 }
 
-export function remainingText(team: Team, id: StatusId, n: number, later: number[] = []) {
-  if (statuses[id].decay !== 'turn') return amountText(id, n)
-  return `残り${[n, ...later].join('・')}${durationUnit(team, id)}`
+export function remainingText(team: Team, id: StatusId, n: number, grants = 1) {
+  const { decay, fuse } = statuses[id]
+  if (decay !== 'turn') return amountText(id, n)
+  const more = fuse && grants > 1 ? `（${fuse}${stackText(id, grants)}）` : ''
+  return `残り${n}${durationUnit(team, id)}${more}`
 }
 
 export function isAilment(id: StatusId) {

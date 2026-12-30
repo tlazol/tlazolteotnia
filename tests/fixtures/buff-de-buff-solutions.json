@@ -225,15 +225,15 @@
   ],
   "4-14": [
     "thief",
-    "mentor",
+    "yogi",
     "spiritist",
     "oilman",
     "flamesmith",
-    "beastmaster",
     "priest",
+    "beastmaster",
     "sage",
     "dragoon",
-    "mime"
+    "strategist"
   ],
   "4-15": [
     "mentor",
@@ -261,14 +261,14 @@
   ],
   "5-1": [
     "coach",
-    "mandalist",
     "pyrotechnist",
-    "mime",
-    "galvanist",
-    "painter",
-    "engraver",
-    "succubus",
-    "beastmaster",
-    "clockmaker"
+    "clockmaker",
+    "trickshot",
+    "blizzard",
+    "spellarcher",
+    "juggler",
+    "firebreather",
+    "gravekeeper",
+    "firewalker"
   ]
 }

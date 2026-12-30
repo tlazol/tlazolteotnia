@@ -39,42 +39,26 @@ function transfer(state: BattleState, from: Team, list: readonly number[]) {
   const form = state.form
   const source = state.status[from]
   for (const i of list) {
-    for (const n of source.take(i)) {
-      state.give(opposite(from), i, n)
-      if (!state.inForm(form)) return
-    }
+    const grants = source.grantsOf(i)
+    const n = source.remove(i)
+    if (!n) continue
+    state.give(opposite(from), i, n, grants)
+    if (!state.inForm(form)) return
   }
-}
-
-function flipFuses(state: BattleState, team: Team, a: number, b: number): FlipChange[] {
-  const side = state.status[team]
-  const buffs = side.clocks(a)
-  const debuffs = side.clocks(b)
-  if (buffs.join() === debuffs.join()) return []
-  side.trade(a, b, state.record?.card)
-  return [
-    ...buffs.map((n) => ({ from: statusIds[a], to: statusIds[b], n })),
-    ...debuffs.map((n) => ({ from: statusIds[b], to: statusIds[a], n }))
-  ]
 }
 
 function flip(state: BattleState, team: Team) {
   const side = state.status[team]
   const changes: FlipChange[] | undefined = state.record && []
   for (const [a, b] of flips) {
-    if (isFuse[a]) {
-      const flipped = flipFuses(state, team, a, b)
-      changes?.push(...flipped)
-      for (const { to, n } of flipped) state.record?.grant(team, I[to], n)
-      continue
-    }
     const buff = side.get(a)
     const debuff = side.get(b)
-    if (buff === debuff) continue
+    if (buff === debuff && side.grantsOf(a) === side.grantsOf(b)) continue
     if (buff) changes?.push({ from: statusIds[a], to: statusIds[b], n: buff })
     if (debuff) changes?.push({ from: statusIds[b], to: statusIds[a], n: debuff })
     state.set(team, a, debuff)
     state.set(team, b, buff)
+    side.tradeGrants(a, b)
   }
   if (changes) state.record?.flip(team, changes)
 }
@@ -139,7 +123,7 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
         const side = op.to === 'own' ? team : other
         const extendDebuffs = op.to === 'foe'
         for (const i of state.status[side].runningTimers) {
-          if (isDebuff[i] === extendDebuffs) extend(state, side, i, op.n)
+          if (isDebuff[i] === extendDebuffs && !isFuse[i]) extend(state, side, i, op.n)
         }
         if (extendDebuffs) {
           for (const id of extendableStacks) extend(state, side, I[id], op.n)
