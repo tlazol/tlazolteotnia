@@ -39,6 +39,15 @@ export function createSceneEvents(
   const actorOf = (team: Team) => stage.actorAt(team, acting)
   const blow = () => ({ chain, reserveFlash: deciding && side === US })
 
+  const aimAt = (event: EventOf<'hit'>) => ({
+    side,
+    slot: acting,
+    stand,
+    reverse: shots % 2 === 1,
+    maxHp: maxHp[event.team],
+    blow: blow()
+  })
+
   function reset() {
     // Skip can interrupt a flight, a form change or the victory animation.
     run.abort()
@@ -141,12 +150,9 @@ export function createSceneEvents(
     if (signal.aborted) return
     if (enemy && !interrupted) flash(actor, inks.foe, 0.24)
     const pause = enemy ? 0.18 : 0.1
-    const stance = { side, slot: acting, stand }
-    if (following?.type === 'hit' && damage.charges(following, stance)) {
-      const target = actorOf(following.team)
-      if (target) return damage.windUp(actor, target, stand, pause)
-    }
-    return wait(pause)
+    return following?.type === 'hit'
+      ? damage.windUp(following, aimAt(following), pause)
+      : wait(pause)
   }
 
   function restoreOrMark(event: EventOf<'heal' | 'status'>, actor: Actor) {
@@ -170,15 +176,7 @@ export function createSceneEvents(
 
   async function travel(event: EventOf<'hit' | 'status'>, signal: AbortSignal) {
     if (event.type === 'hit') {
-      const aim = {
-        side,
-        slot: acting,
-        stand,
-        reverse: shots % 2 === 1,
-        maxHp: maxHp[event.team],
-        blow: blow()
-      }
-      return damage.approach(event, aim, signal)
+      return damage.approach(event, aimAt(event), signal)
     }
     if (event.by || event.team === side || statuses[event.status].kind !== 'debuff') return
     const victim = actorOf(event.team)

@@ -12,22 +12,23 @@ import { readLook } from './unit-art.ts'
 
 type Hit = Extract<BattleEvent, { type: 'hit' }>
 type Hurt = Extract<BattleEvent, { type: 'hurt' }>
-/** Who is acting, and the spot they stepped forward to. */
-type Stance = {
+type Aim = {
   side: Team
   slot: number
+  /** The spot the attacker stepped forward to, and returns to between blows. */
   stand: Vector3
-}
-type Aim = Stance & {
   reverse: boolean
   maxHp: number
   blow: Blow
 }
 
 /** How far an attacker draws back before a charge, in tiles. */
-const DRAW_BACK = 0.7
+const DRAW_BACK = 0.8
+const DRAW_BACK_HEAVY = 1.3
+/** The pause before a heavy charge. A light one has to fit in the usual pause. */
+const HEAVY_PAUSE = 0.32
 /** How low they crouch. The enemy is far larger, and turns to rubber at an ally's depth. */
-const CROUCH = [0.7, 0.4]
+const CROUCH = [0.8, 0.45]
 const CHARGE = 0.08
 const STEP_BACK = 0.12
 
@@ -64,24 +65,47 @@ export function createSceneDamage(
     )
   }
 
-  const styleOf = ({ side, slot }: Stance) =>
+  const styleOf = ({ side, slot }: Aim) =>
     side === FOE ? enemyWeapon(stage.foeArt) : weapon(readLook(stage.party[slot].look).gear)
 
   /** Whether the attacker runs up to the target instead of sending something across. */
-  const charges = (event: Hit, stance: Stance) =>
+  const charges = (event: Hit, aim: Aim) =>
     !calm &&
     event.physical &&
     event.result !== 'reflected' &&
-    event.team !== stance.side &&
-    styleOf(stance) !== 'shot'
+    event.team !== aim.side &&
+    styleOf(aim) !== 'shot'
 
-  /** Draw back and crouch, to give the charge that follows its weight. */
-  function windUp(caster: Actor, target: Actor, stand: Vector3, span: number) {
-    const back = stand.clone().sub(target.group.position).setLength(DRAW_BACK)
-    const crouch = CROUCH[caster === stage.foe ? FOE : US]
-    return tween(span, (t) => {
-      caster.group.position.copy(stand).addScaledVector(back, ease(t))
-      caster.squash = crouch * ease(t)
+  const inkOf = ({ element }: Hit, side: Team) =>
+    element ? inks[element] : side === FOE ? inks.foe : inks.blade
+
+  /** Each further hit of a combo lands a little harder and comes a little sooner. */
+  const forceBehind = (event: Hit, { maxHp, blow }: Aim) =>
+    event.hp === 0 && event.amount > 0
+      ? 1
+      : event.amount && Math.min(1, forceOf(event.amount, maxHp) + blow.chain * 0.035)
+
+  /**
+   * The pause before a blow. Someone about to charge draws back and crouches, which gives the
+   * charge its weight. Only a heavy blow takes longer: it trembles and gathers light.
+   */
+  function windUp(event: Hit, aim: Aim, pause: number) {
+    const target = actorAt(event.team, aim.slot)
+    const caster = actorAt(aim.side, aim.slot)
+    if (!target || !caster || !charges(event, aim)) return wait(pause)
+    const heavy = forceBehind(event, aim) >= BIG
+    const away = aim.stand
+      .clone()
+      .sub(target.group.position)
+      .setLength(heavy ? DRAW_BACK_HEAVY : DRAW_BACK)
+    if (heavy) {
+      const at = middle(caster).add(away)
+      effects.gather(stage.toScreen(at), inkOf(event, aim.side), 36, HEAVY_PAUSE)
+    }
+    return tween(heavy ? HEAVY_PAUSE : pause, (t) => {
+      caster.group.position.copy(aim.stand).addScaledVector(away, ease(t))
+      caster.squash = CROUCH[aim.side] * ease(t)
+      caster.kick = heavy && t < 1 ? Math.sin(t * 60) * 0.07 * t : 0
     })
   }
 
@@ -109,18 +133,15 @@ export function createSceneDamage(
 
   /** Capture the target before it moves or changes appearance at contact. */
   async function approach(event: Hit, aim: Aim, signal: AbortSignal) {
-    const { side, slot, stand, maxHp, blow } = aim
+    const { side, slot, stand } = aim
     const target = actorAt(event.team, slot)
     if (!target) return
     const caster = actorAt(side, slot)
     const mirror = event.result === 'reflected' ? actorAt(event.team === US ? FOE : US, slot) : null
     const style = styleOf(aim)
-    const ink = event.element ? inks[event.element] : side === FOE ? inks.foe : inks.blade
-    // Each further hit of a combo lands a little harder and comes a little sooner.
+    const ink = inkOf(event, side)
     const lethal = event.hp === 0 && event.amount > 0
-    const force = lethal
-      ? 1
-      : event.amount && Math.min(1, forceOf(event.amount, maxHp) + blow.chain * 0.035)
+    const force = forceBehind(event, aim)
     const scale = target.effectScale * (1 + force * 0.75)
     const at = middle(target)
     const charged = charges(event, aim)
@@ -230,5 +251,5 @@ export function createSceneDamage(
     return wait(heavy ? 0.4 : 0.2)
   }
 
-  return { charges, windUp, approach, land, hurt }
+  return { windUp, approach, land, hurt }
 }

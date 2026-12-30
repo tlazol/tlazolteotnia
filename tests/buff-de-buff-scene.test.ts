@@ -238,18 +238,23 @@ describe('buff-de-buff scene charges', () => {
     return { ...fight, ally, foe, advance, gap }
   }
 
-  it('draws back before the charge in the time it used to stand still', async () => {
-    const { stage, ally, advance, gap, show } = await createDuel()
+  it.each([
+    { name: 'light', amount: 10, pause: 0.1, back: 0.7, gathers: 0 },
+    { name: 'heavy', amount: 60, pause: 0.32, back: 1.2, gathers: 1 }
+  ])('draws back before a $name charge, and takes longer only for a heavy one', async (blowBy) => {
+    const { stage, ally, effects, advance, gap, show } = await createDuel()
     const done = vi.fn()
-    void show(act, blow).then(done)
+    void show(act, { ...blow, amount: blowBy.amount }).then(done)
     await advance(0.2)
     const stood = gap()
-    await advance(0.08)
-    expect(gap()).toBeGreaterThan(stood + 0.6)
-    expect(ally.squash).toBeGreaterThan(0.6)
+    await advance(blowBy.pause - 0.02)
+    expect(gap()).toBeGreaterThan(stood + blowBy.back)
+    expect(ally.squash).toBeGreaterThan(0.7)
     expect(done).not.toHaveBeenCalled()
     await advance(0.03)
     expect(done).toHaveBeenCalledOnce()
+    expect(ally.kick).toBe(0)
+    expect(effects.gather).toHaveBeenCalledTimes(blowBy.gathers)
     stage.dispose()
   })
 
@@ -274,7 +279,7 @@ describe('buff-de-buff scene charges', () => {
     void show(act, blow)
     await advance(0.2)
     const stood = gap()
-    await advance(0.12)
+    await advance(0.33)
 
     const strike = async (event: typeof blow, following?: BattleEvent) => {
       const done = vi.fn()
@@ -305,7 +310,7 @@ describe('buff-de-buff scene charges', () => {
     const bite = { ...blow, team: US } as const
     const turn: BattleEvent = { ...act, team: FOE }
     void show(turn, bite)
-    await advance(0.44)
+    await advance(0.58)
     void show(bite, turn)
     await advance(0.4)
     const close = foe.group.position.clone()
@@ -325,7 +330,7 @@ describe('buff-de-buff scene charges', () => {
     clock.reset()
     stage.reset()
     await pending
-    expect(ally.squash).toBe(0)
+    expect([ally.squash, ally.kick]).toEqual([0, 0])
     expect(ally.group.position).toEqual(ally.home)
     stage.dispose()
   })
