@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from 'react'
 import { GROWS_EVERY } from '#/lib/buff-de-buff/engine'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import {
-  ACTS,
   actOf,
   aspirants,
   bossRow,
@@ -43,7 +42,7 @@ import { Icon } from './icon'
 import { UnitDetail } from './parts'
 import { CarriedRelics, RelicCard } from './relic'
 import { Candidate, type RoleTab, RoleTabs } from './roster'
-import { FoeFace, FoePortrait, Sprite } from './sprite'
+import { FoePortrait, Sprite } from './sprite'
 import { type Place, SpotMark, samePlace, spotKinds, TrekMap, Weakness } from './trek-map'
 import type { TrekBattle } from './use-battle'
 import { FoeInfo, Sheet, Window } from './windows'
@@ -199,54 +198,29 @@ function Gate({
   )
 }
 
-/** How far the party has come, up to each of the bosses. */
-function TrekTop({ trek, leave }: { trek?: Trek; leave: () => void }) {
-  const [boss, setBoss] = useState<number>()
+/** How far the party has come is only told on the way. */
+function TrekTop({
+  trek,
+  underway,
+  leave
+}: {
+  trek?: Trek
+  underway?: boolean
+  leave: () => void
+}) {
   return (
-    <>
-      <header className="bdb-top">
-        <button type="button" className="bdb-tool bdb-back" onClick={leave}>
-          <Icon name="back" />
-          タイトル
-        </button>
-        {trek && (
-          <>
-            <ol className="bdb-stride" aria-label={`${ROWS}段のうち${trek.row}段を通過`}>
-              {Array.from({ length: ACTS }, (_, act) => {
-                const end = bossRow(act)
-                const [{ name, art }] = foeAt(trek, end).forms
-                const done = Math.max(0, Math.min(1, trek.row / LEGS - act))
-                return (
-                  <li
-                    key={end}
-                    data-state={done === 1 ? 'won' : actOf(trek.row) === act ? 'next' : undefined}
-                    style={{ '--done': done } as React.CSSProperties}
-                  >
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      aria-label={`${end + 1}段目のボス ${name}`}
-                      onClick={() => setBoss(end)}
-                    >
-                      <FoeFace art={art} />
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-            <Health hp={maxHp(trek) - trek.hurt} max={maxHp(trek)} />
-          </>
-        )}
-      </header>
-      {trek && boss !== undefined && (
-        <FoeInfo
-          stage={{ battle: foeAt(trek, boss) }}
-          initial={0}
-          back="戻る"
-          close={() => setBoss(undefined)}
-        />
+    <header className="bdb-top">
+      <button type="button" className="bdb-tool bdb-back" onClick={leave}>
+        <Icon name="back" />
+        タイトル
+      </button>
+      {trek && underway && (
+        <span className="bdb-stride" role="img" aria-label={`${ROWS}段のうち${trek.row}段を通過`}>
+          <b>{trek.row}</b>/{ROWS}段
+        </span>
       )}
-    </>
+      {trek && <Health hp={maxHp(trek) - trek.hurt} max={maxHp(trek)} />}
+    </header>
   )
 }
 
@@ -355,7 +329,7 @@ function Route({
     <main className="bdb-trek bdb-route" data-chapter={landOf(row) + 1}>
       <h1 className="sr-only">次の行き先を選ぶ</h1>
       <TrekMap trek={trek} picked={picked} pick={setPicked} />
-      <TrekTop trek={trek} leave={leave} />
+      <TrekTop trek={trek} underway leave={leave} />
       {picked && (
         <Picked
           key={`${picked.row}${picked.lane}`}
@@ -453,7 +427,7 @@ function Choice({
   return (
     <main className="bdb-trek bdb-choice" data-chapter={landOf(trek.row) + 1}>
       <div className="bdb-scenery" />
-      <TrekTop trek={trek} leave={leave} />
+      <TrekTop trek={trek} underway={!founding} leave={leave} />
       {!founding && <Ahead trek={trek} row={row} look={setPlace} />}
       <h1>
         {title}
