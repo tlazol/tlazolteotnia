@@ -332,17 +332,20 @@
   .bdb-trek__gate h1 { font-size: min(22cqw, 13cqh) }
   .bdb-trek__gate > :is(p, ul:not(.bdb-trek__party)) { font-size: clamp(1.5rem, 2.1cqh, 2.4rem) }
   .bdb-choice {
+    --foes: clamp(9.6rem, 17cqh, 24rem);
     /* The last row is for the commands. Padding would shrink the unit they are measured in. */
     grid-template:
       "top" auto
-      "foe" clamp(9.6rem, 17cqh, 24rem)
+      "foe" var(--foes)
       "head" auto
       "tabs" auto
       "list" minmax(0, 1fr)
       "foot" calc(var(--go-h) + var(--below) + 6.8rem) / minmax(0, 1fr);
   }
+  /* No one is shown ahead of the first three. */
+  .bdb-choice:not(:has(> .bdb-choice__foes)) { --foes: 0rem }
   .bdb-choice::before {
-    inset: calc(clamp(9.6rem, 17cqh, 24rem) + 6rem) -10cqw 0;
+    inset: calc(var(--foes) + 6rem) -10cqw 0;
     transform: skewY(-3deg);
     transform-origin: left top;
   }
@@ -350,7 +353,7 @@
   .bdb-choice__art .bdb-sun { height: 17cqh }
   .bdb-choice__name { top: auto; bottom: 1.4rem; right: auto; left: var(--gutter); justify-items: start }
   .bdb-choice__foes[data-fork] {
-    --each: calc(clamp(9.6rem, 17cqh, 24rem) - 1.8rem);
+    --each: calc(var(--foes) - 1.8rem);
     grid-template: 1.8rem var(--each) / repeat(2, minmax(0, 1fr));
   }
   .bdb-choice__foes > p { grid-column: 1 / -1; padding: 0 var(--gutter); line-height: 1.8rem; text-align: left }
