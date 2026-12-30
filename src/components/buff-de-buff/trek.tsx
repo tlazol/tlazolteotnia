@@ -10,6 +10,7 @@ import {
   headFor,
   hold,
   isKnown,
+  isPrize,
   LEGS,
   landOf,
   maxHp,
@@ -27,6 +28,7 @@ import {
   restHere,
   restShare,
   settle,
+  spotOf,
   type Trek,
   takeRelic,
   trekMap,
@@ -112,7 +114,7 @@ function TrekFight({
   const battle: TrekBattle = {
     relics: relicsOf(trek),
     past: trek.past,
-    spoils: (hp) => spoils(trek.row, maxHp(trek) - hp - shown.hurt),
+    spoils: (hp) => spoils(trek, maxHp(trek) - hp - shown.hurt),
     command: won ? '進む' : trekStep(shown) === 'lost' ? '結果へ' : undefined,
     arrange: (order) => commit({ ...latest(), order }),
     hold: () => commit(hold(latest())),
@@ -134,8 +136,13 @@ function TrekFight({
 }
 
 /** Beating the last enemy brings nothing more than the end. */
-const spoils = (row: number, healed: number) =>
-  row < ROWS - 1 ? [...(healed > 0 ? [`HPが${healed}回復した`] : []), '形見を1つ選べる'] : []
+const spoils = (trek: Trek, healed: number) =>
+  trek.row < ROWS - 1
+    ? [
+        ...(healed > 0 ? [`HPが${healed}回復した`] : []),
+        `${spotOf(trek)?.kind === 'elite' ? 'レアな' : ''}形見を1つ選べる`
+      ]
+    : []
 
 const percent = (share: number) => `${Math.round(share * 100)}%`
 
@@ -164,10 +171,12 @@ function Gate({
           </li>
           <li>
             <SpotMark kind="fight" />
-            に勝つと形見を1つ選べる。相手は着くまで弱点しかわからない。
+            に勝つと形見を1つ、
+            <SpotMark kind="elite" />
+            ならレアな形見を1つ選べる。相手は着くまで弱点しかわからない。
           </li>
           <li>
-            戦わずに済む場所もある。
+            戦わない
             <SpotMark kind="rest" />
             では最大HPの{percent(REST)}が回復し、
             <SpotMark kind="scout" />
@@ -265,6 +274,7 @@ function gain(trek: Trek, { row, lane }: Place) {
   const { kind } = trekMap(trek.seed)[row][lane]
   if (kind === 'scout') return `${RECRUITS}人から1人を選んで加える`
   if (kind === 'fight') return '勝つと形見を1つ選べる'
+  if (kind === 'elite') return '勝つとレアな形見を1つ選べる'
   if (kind === 'boss')
     return row < ROWS - 1 ? `勝つと形見＋HP${percent(REST)}回復` : 'ここを越えれば出撃成功'
   if (row > trek.row) return `最大HPの${percent(restShare(trek))}が回復する`
@@ -293,7 +303,7 @@ function Picked({ trek, place, open }: { trek: Trek; place: Place; open: () => v
   const { name, icon } = spotKinds[spot.kind]
   return (
     <div className="bdb-route__spot" role="status">
-      <i className="bdb-map__token">
+      <i className="bdb-map__token" data-kind={spot.kind}>
         <Icon name={icon} />
       </i>
       <span>
@@ -374,7 +384,8 @@ function Route({
 const choices = {
   muster: { title: '最初の仲間を選ぶ', many: FOUNDERS, decide: '決定' },
   recruit: { title: '仲間に加える1人を選ぶ', many: 1, decide: '加える' },
-  relic: { title: '持っていく形見を選ぶ', many: 1, decide: '持つ' }
+  relic: { title: '持っていく形見を選ぶ', many: 1, decide: '持つ' },
+  prize: { title: 'レアな形見を選ぶ', many: 1, decide: '持つ' }
 }
 
 /** A few to choose from, with what lies ahead in sight. The first three are chosen on their own
@@ -386,7 +397,7 @@ function Choice({
   leave
 }: {
   trek: Trek
-  step: keyof typeof choices
+  step: 'muster' | 'recruit' | 'relic'
   advance: (next: Trek) => void
   leave: () => void
 }) {
@@ -397,7 +408,7 @@ function Choice({
   const [place, setPlace] = useState<Place>()
   const [role, setRole] = useState<RoleTab>('all')
   const list = useRef<HTMLUListElement>(null)
-  const { title, many, decide } = choices[step]
+  const { title, many, decide } = choices[step === 'relic' && isPrize(trek) ? 'prize' : step]
   const founding = step === 'muster'
   /** Someone joins where the party stands, but a relic is taken along from the row before. */
   const row = step === 'recruit' ? trek.row + 1 : trek.row

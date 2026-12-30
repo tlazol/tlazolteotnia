@@ -31,6 +31,7 @@ import {
   restHere,
   type Spot,
   settle,
+  spotOf,
   type Trek,
   takeRelic,
   trekMap,
@@ -42,23 +43,32 @@ import {
   type Borrowed,
   borrowedFoe,
   bosses,
-  packs
+  packs,
+  type Rank
 } from '../src/lib/buff-de-buff/trek-foes.ts'
 import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
-// npm run buff-de-buff:trek -- [--fit | --relics]
+// npm run buff-de-buff:trek -- [--elites | --fit | --relics]
 // Play whole runs of 出撃 with three imaginary players and report how far each gets.
+// --elites has the middle player shun the strongest, weigh them up or go after all of them.
 // --fit prints the HP that beats the middle player as often as planned, to paste into trek-foes.ts.
 // --relics tells what each relic is worth to the middle player.
 
 /** `looks` is how many orders someone weighs before each round. It is a stand-in for thought:
- * a person looks at fewer, but not at random. */
-const players = [
+ * a person looks at fewer, but not at random. `nerve` is what draws them to the strongest, whatever
+ * shape they are in. Without it they weigh them up. */
+type Player = { name: string; looks: number; drafts: number; nerve?: number }
+const players: Player[] = [
   { name: 'せっかち', looks: 3, drafts: 0 },
   { name: 'ふつう', looks: 15, drafts: 4 },
   { name: 'じっくり', looks: 60, drafts: 8 }
 ]
-type Player = (typeof players)[number]
+const [, middle] = players
+const daring: Player[] = [
+  { ...middle, name: '強敵を避ける', nerve: -1 },
+  { ...middle, name: '様子を見る' },
+  { ...middle, name: '強敵に挑む', nerve: 1 }
+]
 
 /** The mode has no limit, but whoever takes this many rounds has lost. */
 const HORIZON = 30
@@ -98,10 +108,9 @@ const orders = (party: string[], looks: number, random: () => number) =>
 const roll = (random: () => number) => Math.floor(random() * 2 ** 32)
 
 /** Someone who might wait in this row. They only know it from other runs. */
-function rumour(row: number, random: () => number): Borrowed {
-  const seed = roll(random)
-  const lane = trekMap(seed)[row].findIndex(({ foe }) => foe)
-  return foeAt({ seed }, row, lane)
+function rumour(row: number, random: () => number, rank: Rank = 'fight'): Borrowed {
+  const foe = trekMap(roll(random))[row].flatMap(({ foe }) => foe ?? [])[0]
+  return borrowedFoe(foe, row, rank)
 }
 
 /** On how many they try out a party or a relic, beside the boss they are on the way to. */
@@ -126,7 +135,7 @@ function favorite(parties: Trek[], { drafts }: Player, random: () => number) {
 }
 
 /** What a spot looks like from afar, in shares of the most HP. */
-function appeal(spot: Spot, trek: Trek) {
+function appeal(spot: Spot, trek: Trek, nerve: number) {
   const lost = trek.hurt / maxHp(trek)
   if (spot.kind === 'rest') return restHere(trek) / maxHp(trek)
   if (spot.kind === 'scout') return trek.party.length < LINE ? 0.3 : 0.05
@@ -134,23 +143,39 @@ function appeal(spot: Spot, trek: Trek) {
   const [weakness] = borrowedWeakness(spot)
   const ready = trek.party.length < 5 ? 0 : 0.12
   const suited = suits({ id: '', name: '', needs: weakness }, trek.party) ? 0.05 : 0
+  if (spot.kind === 'elite') return nerve + suited
   return ready + suited - (lost > 0.5 ? 0.2 : 0)
 }
 const borrowedWeakness = ({ foe }: Spot) =>
-  borrowedFoe(foe ?? '', 0, false, 1).forms[0].weak as ['fire']
+  borrowedFoe(foe ?? '', 0, 'fight', 1).forms[0].weak as ['fire']
 
 /** They look down the way as far as the map shows it, less and less closely. */
-function outlook(trek: Trek, row: number, lane: number, left = 3): number {
+function outlook(trek: Trek, row: number, lane: number, nerve: number, left = 3): number {
   const spot = trekMap(trek.seed)[row][lane]
   const next = left && spot.kind !== 'boss' ? spot.exits : []
-  const after = Math.max(0, ...next.map((exit) => outlook(trek, row + 1, exit, left - 1)))
-  return appeal(spot, trek) + 0.7 * after
+  const after = Math.max(0, ...next.map((exit) => outlook(trek, row + 1, exit, nerve, left - 1)))
+  return appeal(spot, trek, nerve) + 0.7 * after
 }
 
-function choose(trek: Trek, { drafts }: Player, random: () => number) {
+/** Whether to go after the strongest: only if enough HP should be left after beating one. */
+function dare(trek: Trek, { drafts }: Player, random: () => number) {
+  const { row } = trek
+  const left = Array.from({ length: GUESSES }, () => {
+    const { forms } = rumour(row, random, 'elite')
+    const battle = { ...battleAgainst(trek, forms, row), rounds: HORIZON }
+    const { won, hp } = plan(battle, orders(trek.party, 2 * drafts, random)).result
+    return won ? hp / battle.hp : 0
+  })
+  return mean(left) > ENOUGH ? 0.3 : -0.4
+}
+const ENOUGH = 0.45
+
+function choose(trek: Trek, player: Player, random: () => number) {
   const lanes = openLanes(trek)
-  if (!drafts || lanes.length < 2) return headFor(trek, lanes[Math.floor(random() * lanes.length)])
-  const values = lanes.map((lane) => outlook(trek, trek.row, lane))
+  if (!player.drafts || lanes.length < 2)
+    return headFor(trek, lanes[Math.floor(random() * lanes.length)])
+  const nerve = player.nerve ?? dare(trek, player, random)
+  const values = lanes.map((lane) => outlook(trek, trek.row, lane, nerve))
   return headFor(trek, lanes[values.indexOf(Math.max(...values))])
 }
 
@@ -190,6 +215,7 @@ function prepare(start: Trek, player: Player, random: () => number) {
 /** One battle as it went. */
 type Fought = {
   row: number
+  elite: boolean
   rounds: number
   /** Shares of the most HP: what was left at the start, and what the battle cost. */
   fit: number
@@ -223,7 +249,8 @@ function play(seed: number, player: Player) {
     )
     const cost = (before - result.hp) / battle.hp
     const { row } = trek
-    fought.push({ row, rounds, fit: before / battle.hp, cost, won: result.won, stale })
+    const elite = spotOf(trek)?.kind === 'elite'
+    fought.push({ row, elite, rounds, fit: before / battle.hp, cost, won: result.won, stale })
     last = line
     // The rounds are known here, not their orders: only their number matters.
     trek = settle({ ...trek, past: Array(rounds - 1).fill([]) }, result)
@@ -265,7 +292,7 @@ function limits(seed: number, player: Player) {
       if (random() > SAMPLED) return
       let low = 0
       for (let step = 8192; step >= 4; step /= 2) {
-        const { forms } = borrowedFoe(id, row, boss, low + step)
+        const { forms } = borrowedFoe(id, row, boss ? 'boss' : 'fight', low + step)
         const battle = { ...battleAgainst(trek, forms, row), rounds: PACE }
         let round = 0
         const { won, hp } = fight(battle, () => looks[round++]).result
@@ -313,7 +340,7 @@ function values(seed: number, player: Player) {
   return found
 }
 
-const mode = ['--fit', '--relics'].find((flag) => process.argv.includes(flag))
+const mode = ['--elites', '--fit', '--relics'].find((flag) => process.argv.includes(flag))
 
 /** The same work on several threads, each with seeds of its own. */
 async function inParallel<T>(): Promise<T[]> {
@@ -338,7 +365,7 @@ const percent = (value: number) => (100 * value).toFixed(0)
 const byAct = (tell: (act: number) => string) =>
   Array.from({ length: ACTS }, (_, act) => tell(act)).join(' ')
 
-async function reportRuns() {
+async function reportRuns(players: Player[]) {
   const parts = await inParallel<ReturnType<typeof play>[][]>()
   for (const [i, { name }] of players.entries()) {
     const runs = parts.flatMap((part) => part[i])
@@ -354,12 +381,16 @@ async function reportRuns() {
     const count = (tell: (run: (typeof runs)[number]) => number) =>
       mean(cleared.map(tell)).toFixed(1)
     console.log(
-      `  達成した人の平均　戦闘${count(({ fought }) => fought.length)} 回復${count(({ rests }) => rests)} 仲間${count(({ party }) => party)} 形見${count(({ relics }) => relics.length)}`
+      `  達成した人の平均　戦闘${count(({ fought }) => fought.length)}（強敵${count(({ fought }) => fought.filter(({ elite }) => elite).length)}） 回復${count(({ rests }) => rests)} 仲間${count(({ party }) => party)} 形見${count(({ relics }) => relics.length)}`
     )
     const average = (tell: (one: Fought) => number) =>
       byAct((act) => percent(mean(inAct(act).map(tell))))
     console.log(
       `  章ごと%　開戦時のHP ${average(({ fit }) => fit)}｜1戦で失うHP ${average(({ cost }) => cost)}｜前の並びのままで楽に勝てる ${average(({ stale }) => Number(!!stale))}`
+    )
+    const elites = (act: number) => inAct(act).filter(({ elite }) => elite)
+    console.log(
+      `  強敵　失うHP ${byAct((act) => percent(mean(elites(act).map(({ cost }) => cost))))}｜そこで倒れる ${byAct((act) => percent(mean(elites(act).map(({ won }) => Number(!won)))))}`
     )
     const lengths = byAct((act) => {
       const here = inAct(act).filter(({ won }) => won)
@@ -405,16 +436,15 @@ async function reportRelics() {
 if (isMainThread) {
   if (mode === '--fit') await reportFit()
   else if (mode === '--relics') await reportRelics()
-  else await reportRuns()
+  else await reportRuns(mode ? daring : players)
 } else {
   const { lane } = workerData as { lane: number }
   const seeds = (count: number) => Array.from({ length: count }, (_, i) => (lane + 1) * 10_000 + i)
-  const [, middle] = players
   parentPort?.postMessage(
     mode === '--fit'
       ? seeds(45).map((seed) => limits(seed, middle))
       : mode === '--relics'
         ? seeds(40).map((seed) => values(seed, middle))
-        : players.map((player) => seeds(50).map((seed) => play(seed, player)))
+        : (mode ? daring : players).map((player) => seeds(50).map((seed) => play(seed, player)))
   )
 }

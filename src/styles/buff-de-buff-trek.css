@@ -102,6 +102,8 @@
 /* Still legible, to weigh them against those already chosen. */
 .bdb-choice > .bdb-draft__list :disabled { opacity: 0.6 }
 .bdb-draft__list .bdb-relic { --role: #3b3643; display: grid; place-items: center }
+.bdb-draft__list .bdb-relic[data-rare] { --role: #b07a1c }
+.bdb-draft__unit .bdb-rare { margin-left: 0.8em; padding: 0.15em 0.6em; font: 900 0.6em/1 "Noto Sans JP", sans-serif; vertical-align: 0.2em; background: #ffc34d; color: var(--ink) }
 .bdb-relic > :is(.bdb-icon, .bdb-status-icon) { --badge: 4.4rem; width: 4.4rem; height: 4.4rem; color: #ffc06a }
 
 .bdb-choice__foes { grid-area: foe; position: relative; display: flex; flex-direction: column; align-items: stretch; text-shadow: var(--shade) }
@@ -178,6 +180,7 @@
 .bdb-map__plot > svg path[data-state="open"][data-picked] { stroke: var(--fire); stroke-width: 0.6rem; stroke-dasharray: none }
 .bdb-map__plot :is(button, .bdb-map__party) {
   position: absolute;
+  z-index: 1;
   left: calc(var(--along) * 100%);
   top: calc(var(--across) * 100%);
   translate: -50% -50%;
@@ -200,6 +203,19 @@
 /* Where nobody has to be fought. */
 :is([data-kind="rest"], [data-kind="scout"]) > .bdb-map__token { background: var(--bone); color: var(--ink) }
 :is([data-kind="rest"], [data-kind="scout"])[data-state="taken"] > .bdb-map__token { background: #8c8784 }
+/* Much stronger than the others, and gold is what is to be had for it: a crown of spikes sticks out
+   behind the token, and behind the name of whoever is next to it. */
+.bdb-map__plot button[data-kind="elite"] { --rare: #ffc34d; z-index: 0 }
+.bdb-map [data-kind="elite"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--token) * -0.27);
+  clip-path: polygon(50% 0%, 60% 11%, 75% 7%, 78% 22%, 93% 25%, 89% 40%, 100% 50%, 89% 60%, 93% 75%, 78% 78%, 75% 93%, 60% 89%, 50% 100%, 40% 89%, 25% 93%, 22% 78%, 7% 75%, 11% 60%, 0% 50%, 11% 40%, 7% 25%, 22% 22%, 25% 7%, 40% 11%);
+  background: var(--rare);
+}
+[data-kind="elite"] > .bdb-map__token,
+.bdb-map__token[data-kind="elite"] { color: #ffc34d }
 .bdb-map__name {
   position: absolute;
   top: calc(100% + 0.5rem);
@@ -226,6 +242,9 @@
 .bdb-map button[aria-pressed="true"] > .bdb-map__token { background: var(--fire); color: var(--ink); box-shadow: 0 0 0 0.4rem var(--fire), 0 0 2.4rem 0.6rem var(--fire) }
 .bdb-map button[aria-pressed="true"] > .bdb-map__name { color: var(--ink); text-shadow: none; background: var(--fire) }
 .bdb-map button[aria-pressed="true"] .bdb-natures > span::before { background: none }
+.bdb-map [data-kind="elite"]:not([aria-pressed="true"]) .bdb-natures > span::before { background: var(--rare) }
+.bdb-map__plot button[data-kind="elite"][aria-pressed="true"] { --rare: var(--fire) }
+.bdb-map__plot button[data-kind="elite"]:is([data-state="shut"], [data-state="taken"]):not([aria-pressed="true"]) { --rare: #6b5a3c }
 /* The party has just been here, or has yet to leave the camp. */
 .bdb-map__party { display: flex; margin-top: -0.4rem; pointer-events: none; filter: drop-shadow(0 2px 0 #08070b) }
 .bdb-map__party .bdb-sprite { flex: none; width: 5.2rem }

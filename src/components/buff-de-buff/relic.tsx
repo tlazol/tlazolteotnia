@@ -3,10 +3,10 @@ import type { StatusId } from '#/lib/buff-de-buff/statuses'
 import { Icon, StatusIcon } from './icon'
 
 /** The first status it brings is its face. */
-function RelicMark({ relic: { start = {}, boons = [], haste } }: { relic: Relic }) {
+function RelicMark({ relic: { start = {}, boons = [], haste, rare } }: { relic: Relic }) {
   const [status] = [...(Object.keys(start) as StatusId[]), ...boons.map((boon) => boon.status)]
   return (
-    <span className="bdb-bust bdb-relic" aria-hidden="true">
+    <span className="bdb-bust bdb-relic" data-rare={rare} aria-hidden="true">
       {status ? <StatusIcon id={status} /> : <Icon name={haste ? 'speed' : 'heart'} />}
     </span>
   )
@@ -17,7 +17,10 @@ export function RelicCard({ relic }: { relic: Relic }) {
     <>
       <RelicMark relic={relic} />
       <span>
-        <b>{relic.name}</b>
+        <b>
+          {relic.name}
+          {relic.rare && <small className="bdb-rare">レア</small>}
+        </b>
         {relicText(relic)}
       </span>
     </>

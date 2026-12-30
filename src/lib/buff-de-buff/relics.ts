@@ -21,9 +21,11 @@ type Need = Element | 'physical' | 'magic' | 'single' | 'multi'
 export type Relic = {
   id: string
   name: string
+  /** Only those much stronger than the others leave one behind. */
+  rare?: true
   /** In effect when a battle begins, and until something takes it away. */
   start?: StatusAmounts
-  /** In every round, before someone acts. */
+  /** In every round, before someone acts: all of them at one place in the line, for one side. */
   boons?: Boon[]
   needs?: Need
   hp?: number
@@ -92,7 +94,33 @@ export const relics: Relic[] = [
   { id: 'shield', name: '門番の盾', boons: own('barrier', 10) },
   { id: 'charm', name: '母のお守り', boons: own('immunity', 2) },
   { id: 'blanket', name: '野営の毛布', camp: 0.2 },
-  { id: 'spurs', name: '早馬の拍車', haste: 0.1 }
+  { id: 'spurs', name: '早馬の拍車', haste: 0.1 },
+
+  // ---- Rare. All are worth more than the others, up to three of them. Most ask for a line of their own:
+  // many blows or few, strikers at the front or behind, a quick end or a long siege.
+  { id: 'watch', name: '止まらない懐中時計', rare: true, boons: own('haste', 2, 1) },
+  {
+    id: 'crown',
+    name: '建国王の冠',
+    rare: true,
+    boons: [...own('might', 4), ...own('arcana', 4)]
+  },
+  { id: 'cauldron', name: '魔女の大釜', rare: true, boons: foe('vulnerable', 4, 2) },
+  { id: 'knell', name: '弔いの大鐘', rare: true, boons: own('echo', 8) },
+  { id: 'medal', name: '百戦の勲章', rare: true, boons: own('ambition', 8) },
+  { id: 'hammer', name: '落城の大槌', rare: true, boons: foe('sunder', 9) },
+  { id: 'wolf', name: '狼王の牙', rare: true, boons: foe('bleed', 25) },
+  { id: 'serpent', name: '大蛇の毒袋', rare: true, boons: foe('poison', 25) },
+  { id: 'briar', name: '茨の兜', rare: true, start: { counter: 40 } },
+  { id: 'aegis', name: '女神像の盾', rare: true, boons: own('barrier', 20) },
+  {
+    id: 'crest',
+    name: '近衛隊長の紋章',
+    rare: true,
+    boons: [...own('guard', 3, -3), ...own('ward', 3, -3)]
+  },
+  { id: 'phoenix', name: '不死鳥の尾羽', rare: true, hp: 70, boons: own('endure', 1) },
+  { id: 'heart', name: '巨人の心臓', rare: true, hp: 100 }
 ]
 
 const byId = new Map(relics.map((relic) => [relic.id, relic]))
@@ -103,32 +131,40 @@ export function getRelic(id: string) {
   return relic
 }
 
-const granted = (team: Team, id: StatusId, n: number) => {
-  const { name, decay } = statuses[id]
-  const amount = decay === 'turn' ? `${n}${durationUnit(team, id)}` : amountText(id, n)
-  return `「${name}」（${amount}）が付く。${statusText({ id, team })}`
+const granted = (team: Team, all: [StatusId, number][]) => {
+  const names = all.map(([id, n]) => {
+    const { name, decay } = statuses[id]
+    return `「${name}」（${decay === 'turn' ? `${n}${durationUnit(team, id)}` : amountText(id, n)}）`
+  })
+  const texts = all.map(([id]) => statusText({ id, team }))
+  return `${names.join('と')}が付く。${texts.join('。')}`
 }
 const moment = (at: number) => {
   if (at === FIRST) return '毎周の始めに'
-  return at === LAST ? '毎周、最後の味方が動く前に' : `毎周、${at + 1}人目が動く前に`
+  if (at === LAST) return '毎周、最後の味方が動く前に'
+  return at < 0 ? `毎周、最後から${-at}人目が動く前に` : `毎周、${at + 1}人目が動く前に`
 }
 
 export function relicText({ start = {}, boons = [], hp, camp, haste }: Relic) {
   const share = (part: number) => `最大HPの${Math.round(part * 100)}%`
+  const [boon] = boons
   return [
     ...(Object.entries(start) as [StatusId, number][]).map(
-      ([id, n]) => `開戦時に${granted(US, id, n)}`
+      (status) => `開戦時に${granted(US, [status])}`
     ),
-    ...boons.map(
-      ({ at, to, status, n }) =>
-        `${moment(at)}${to === 'foe' ? '敵に' : ''}${granted(to === 'foe' ? FOE : US, status, n)}`
-    ),
+    boon &&
+      moment(boon.at) +
+        (boon.to === 'foe' ? '敵に' : '') +
+        granted(
+          boon.to === 'foe' ? FOE : US,
+          boons.map(({ status, n }) => [status, n])
+        ),
     hp && `最大HPが${hp}増える`,
     camp && `休息で回復するHPが、${share(camp)}増える`,
     haste && `1周で勝つと、${share(haste)}が回復する`
   ]
     .filter((text) => typeof text === 'string')
-    .join('')
+    .join('。')
 }
 
 type Hit = Extract<Op, { do: 'hit' }>

@@ -1,9 +1,24 @@
-import { type Battle, type Op, type Result, simulate, type Target } from './engine.ts'
+import {
+  type Battle,
+  type Op,
+  type Result,
+  type StatusAmounts,
+  simulate,
+  type Target
+} from './engine.ts'
 import { randomFrom, shuffled } from './random.ts'
 import { getRelic, isRelic, type Relic, relics, suits } from './relics.ts'
 import type { Stage } from './stages.ts'
 import type { StatusId } from './statuses.ts'
-import { type Borrowed, borrowedFoe, bosses, might, packs, weaknessOf } from './trek-foes.ts'
+import {
+  type Borrowed,
+  borrowedFoe,
+  bosses,
+  might,
+  packs,
+  type Rank,
+  weaknessOf
+} from './trek-foes.ts'
 import { getUnit, type Role, roles, units } from './units.ts'
 
 // 出撃: a long way through three acts of ten rows, each with a boss at its end. The bosses can be
@@ -70,23 +85,43 @@ const draw = (seed: number, kind: number, count: number) =>
 export type Spot = {
   /** Which spots of the next row can be reached from here. */
   exits: number[]
-} & ({ kind: 'fight' | 'boss'; foe: string } | { kind: 'rest' | 'scout'; foe?: undefined })
+} & ({ kind: Rank; foe: string } | { kind: 'rest' | 'scout'; foe?: undefined })
 
 /** What waits in the rows of each act, by the first letters of its kinds: the first rows, then some
  * in any order, and the one before the boss, where there is a rest. Someone can be fought in every
  * row. Three are too few for long, so the first can join in the second row. */
 const plans = [
-  { first: ['fff', 'ffs'], mixed: ['ffs', 'fs', 'fs', 'frs', 'fr', 'ff'], last: 'ffr' },
-  { first: ['ffs'], mixed: ['ffs', 'fs', 'frs', 'frs', 'fr', 'ff', 'ff'], last: 'ffr' },
-  { first: ['fff'], mixed: ['ffs', 'frs', 'frs', 'fs', 'fr', 'ff', 'ff'], last: 'ffr' }
+  { first: ['fff', 'ffs'], mixed: ['efs', 'fs', 'fs', 'frs', 'fr', 'ff'], last: 'ffr' },
+  { first: ['ffs'], mixed: ['efs', 'fs', 'frs', 'frs', 'fr', 'ef', 'ff'], last: 'ffr' },
+  { first: ['fff'], mixed: ['efs', 'frs', 'frs', 'fs', 'fr', 'ef', 'ff'], last: 'ffr' }
 ]
-const kinds: Record<string, 'fight' | 'rest' | 'scout'> = { f: 'fight', r: 'rest', s: 'scout' }
+type Plan = (typeof plans)[number]
+const kinds: Record<string, Exclude<Spot['kind'], 'boss'>> = {
+  f: 'fight',
+  e: 'elite',
+  r: 'rest',
+  s: 'scout'
+}
+/** The first row of an act with someone much stronger. By then others have had the time to join. */
+const ELITES_FROM = 3
 
 /** How often a way forks, and how often two of them meet. The others run side by side. */
 const FORKS = 0.42
 const MEETS = 0.32
 /** For how many rows in a row someone can be left without a choice. */
 const STRAIGHT = 2
+
+/** The rows of an act, never with two of the strongest right after each other. */
+function drawRows({ first, mixed, last }: Plan, random: () => number) {
+  for (;;) {
+    const rows = [...first, ...shuffled(mixed, mixed.length, random), last]
+    const elites = rows.flatMap((letters, leg) => (letters.includes('e') ? leg : []))
+    if (elites[0] >= ELITES_FROM && elites.every((leg, i) => !i || leg > elites[i - 1] + 1))
+      return rows.map((letters) =>
+        shuffled([...letters], letters.length, random).map((letter) => kinds[letter])
+      )
+  }
+}
 
 /** The ways from one row to the next. Both are gone through from left to right, so everyone has a way
  * on, everyone can be reached and no two ways cross. */
@@ -104,12 +139,20 @@ function drawWays(here: number, next: number, random: () => number) {
   }
 }
 
+/** Whether someone who looks ahead from the first row on can stay clear of all the strongest. */
+function hasDetour(rows: Spot['kind'][][], ways: number[][][]) {
+  let lanes = rows[0].map((_, lane) => lane)
+  for (const [leg, row] of ways.entries())
+    lanes = lanes.flatMap((lane) => row[lane]).filter((to) => rows[leg + 1][to] !== 'elite')
+  return lanes.length > 0
+}
+
 /** All ways of an act up to the row before the boss. Somewhere on them is a fork of three, and nobody
  * goes straight on for long. */
-function drawAct(sizes: number[], random: () => number) {
+function drawAct(rows: Spot['kind'][][], random: () => number) {
   for (;;) {
-    const ways = sizes.slice(1).map((next, leg) => drawWays(sizes[leg], next, random))
-    let straight = sizes.map(() => 0)
+    const ways = rows.slice(1).map((next, leg) => drawWays(rows[leg].length, next.length, random))
+    let straight = rows[0].map(() => 0)
     let longest = 0
     for (const row of ways) {
       const after: number[] = []
@@ -120,7 +163,8 @@ function drawAct(sizes: number[], random: () => number) {
       })
       straight = after
     }
-    if (longest <= STRAIGHT && ways.flat().some(({ length }) => length > 2)) return ways
+    const forked = ways.flat().some(({ length }) => length > 2)
+    if (longest <= STRAIGHT && forked && hasDetour(rows, ways)) return ways
   }
 }
 
@@ -134,28 +178,26 @@ function drawFoes(row: number, many: number, met: Set<string>, random: () => num
   return [...foes.values()]
 }
 
+/** Where someone has to be beaten. */
+const isRank = (kind: Spot['kind']): kind is Rank => kind !== 'rest' && kind !== 'scout'
+
 /** Nothing if the enemies ran out. */
 function tryMap(random: () => number): Spot[][] | undefined {
   const ends = shuffled(Object.keys(bosses), ACTS, random)
   const met = new Set(ends)
   const map: Spot[][] = []
-  for (const [act, { first, mixed, last }] of plans.entries()) {
-    const rows = [...first, ...shuffled(mixed, mixed.length, random), last]
-    const ways = drawAct(
-      rows.map(({ length }) => length),
-      random
-    )
-    for (const [leg, letters] of rows.entries()) {
-      const many = letters.split('f').length - 1
+  for (const [act, plan] of plans.entries()) {
+    const rows = drawRows(plan, random)
+    const ways = drawAct(rows, random)
+    for (const [leg, row] of rows.entries()) {
+      const many = row.filter(isRank).length
       const foes = drawFoes(map.length, many, met, random)
       if (foes.length < many) return
       for (const foe of foes) met.add(foe)
-      const spots = shuffled([...letters], letters.length, random)
       map.push(
-        spots.map((letter, lane): Spot => {
+        row.map((kind, lane): Spot => {
           const exits = ways[leg]?.[lane] ?? [0]
-          const kind = kinds[letter]
-          return kind === 'fight' ? { kind, foe: foes.pop() ?? '', exits } : { kind, exits }
+          return isRank(kind) ? { kind, foe: foes.pop() ?? '', exits } : { kind, exits }
         })
       )
     }
@@ -183,7 +225,7 @@ export function trekMap(seed: number) {
   return latest.map
 }
 
-const fights = ({ kind }: Spot) => kind === 'fight' || kind === 'boss'
+const fights = ({ kind }: Spot) => isRank(kind)
 /** The spots behind the party. */
 const passed = ({ seed, row, path }: Trek) =>
   trekMap(seed)
@@ -231,7 +273,7 @@ export function wayAhead(trek: Trek) {
 /** Fights stay unknown until the party is there. Bosses are known from afar. */
 export const isKnown = ({ seed, path }: Trek, row: number, lane: number) => {
   const { kind } = trekMap(seed)[row][lane]
-  return kind === 'boss' || (kind === 'fight' && path[row] === lane)
+  return kind === 'boss' || (isRank(kind) && path[row] === lane)
 }
 
 /** The share of the most HP that a rest gives back. */
@@ -319,11 +361,16 @@ export function recruit(trek: Trek, id: string): Trek {
   return { ...trek, row: trek.row + 1, party: [...trek.party, id], order }
 }
 
+/** Whether the relic to be chosen now is the prize for beating one of the strongest. */
+export const isPrize = (trek: Trek) =>
+  passed(trek).filter(fights)[trek.relics.length]?.kind === 'elite'
+
 /** Three to choose from, all of use to someone in the party. Only a small one that has won a lot can
  * run out of those, and is then shown what may be of use to whoever joins later. */
 export function relicOffers(trek: Trek) {
   const random = draw(trek.seed, 2, trek.relics.length)
-  const others = relics.filter(({ id }) => !trek.relics.includes(id))
+  const prize = isPrize(trek)
+  const others = relics.filter(({ id, rare }) => !!rare === prize && !trek.relics.includes(id))
   const mixed = shuffled(others, others.length, random)
   const useful = mixed.filter((relic) => suits(relic, trek.party))
   return [...new Set([...useful, ...mixed])].slice(0, 3)
@@ -361,10 +408,18 @@ export function settle(trek: Trek, { won, hp }: Pick<Result, 'won' | 'hp'>): Tre
 export function foeAt({ seed }: Pick<Trek, 'seed'>, row: number, lane = 0): Borrowed {
   const { foe, kind } = trekMap(seed)[row][lane]
   if (!foe) throw new Error(`Nobody waits in row ${row}`)
-  return borrowedFoe(foe, row, kind === 'boss')
+  return borrowedFoe(foe, row, kind)
 }
 /** The row of the boss that ends an act. */
 export const bossRow = (act: number) => (act + 1) * LEGS - 1
+
+function sum(all: StatusAmounts[]) {
+  const total: StatusAmounts = {}
+  for (const amounts of all)
+    for (const [id, n = 0] of Object.entries(amounts) as [StatusId, number][])
+      total[id] = (total[id] ?? 0) + n
+  return total
+}
 
 /** The party as it is now against someone who waits in this row. */
 export function battleAgainst(trek: Trek, forms: Battle['forms'], row: number): Battle {
@@ -375,7 +430,7 @@ export function battleAgainst(trek: Trek, forms: Battle['forms'], row: number): 
     rounds: Infinity,
     toll: Math.round(TOLL * might(row)),
     forms,
-    start: Object.assign({}, ...carried.map(({ start }) => start)),
+    start: sum(carried.map(({ start = {} }) => start)),
     boons: carried.flatMap(({ boons = [] }) => boons)
   }
 }
@@ -386,7 +441,7 @@ export function trekStage(trek: Trek): Stage {
   return {
     id: `${trek.row + 1}/${ROWS}`,
     chapter: landOf(trek.row),
-    name: forms[0].name,
+    name: spotOf(trek)?.kind === 'elite' ? '強敵' : forms[0].name,
     hint: '',
     pool: trek.party,
     pick: Math.min(LINE, trek.party.length),
