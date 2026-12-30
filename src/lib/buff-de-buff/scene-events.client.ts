@@ -26,6 +26,8 @@ export function createSceneEvents(
   let run = new AbortController()
   let acting = 0
   let side: Team = US
+  /** Where the attacker returns to between blows. */
+  let stand = new Vector3()
   // A miss alternates the weapon direction without advancing the combo.
   let shots = 0
   let chain = 0
@@ -113,8 +115,10 @@ export function createSceneEvents(
     const enemy = event.team === FOE
     if (enemy) effects.restTally()
     else actor.active = true
-    const from = actor.home
-    const to = enemy ? from.clone().add(new Vector3(0, 0, 1.1)) : new Vector3(-1.55, 0, -0.85)
+    // An enemy acting twice may still be up close from its last blow.
+    const from = actor.group.position.clone()
+    const to = enemy ? actor.home.clone().add(new Vector3(0, 0, 1.1)) : new Vector3(-1.55, 0, -0.85)
+    stand = to
     const interrupted =
       following?.type === 'blocked' || (following?.type === 'note' && following.by === 'frog')
     const move = tween(enemy ? 0.25 : 0.2, (t) => {
@@ -136,7 +140,13 @@ export function createSceneEvents(
     await move
     if (signal.aborted) return
     if (enemy && !interrupted) flash(actor, inks.foe, 0.24)
-    return wait(enemy ? 0.18 : 0.1)
+    const pause = enemy ? 0.18 : 0.1
+    const stance = { side, slot: acting, stand }
+    if (following?.type === 'hit' && damage.charges(following, stance)) {
+      const target = actorOf(following.team)
+      if (target) return damage.windUp(actor, target, stand, pause)
+    }
+    return wait(pause)
   }
 
   function restoreOrMark(event: EventOf<'heal' | 'status'>, actor: Actor) {
@@ -163,6 +173,7 @@ export function createSceneEvents(
       const aim = {
         side,
         slot: acting,
+        stand,
         reverse: shots % 2 === 1,
         maxHp: maxHp[event.team],
         blow: blow()
@@ -201,7 +212,7 @@ export function createSceneEvents(
       if (shot.lethal) decide()
       shots++
       if (event.result !== 'miss') chain++
-      return damage.land(shot)
+      return damage.land(shot, following?.type !== 'hit')
     }
     if (event.type === 'form') return changeForm(event, art, signal)
     if (event.type === 'act') return act(event, signal, following)

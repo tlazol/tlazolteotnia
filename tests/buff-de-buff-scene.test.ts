@@ -108,12 +108,14 @@ async function createFight(calm = false) {
     pop: vi.fn(),
     paint: vi.fn(),
     tally: vi.fn(),
+    restTally: vi.fn(),
     gather: vi.fn()
   }
   const events = createSceneEvents(stage, effects as unknown as SceneEffects, clock, calm)
   events.begin({ hp: 40, rounds: 1, forms: [{ name: '的', art: 'bat', hp: 100, acts: [] }] })
   const contact = vi.fn()
-  const show = (event: BattleEvent) => events.show(event, () => 'bat', contact)
+  const show = (event: BattleEvent, following?: BattleEvent) =>
+    events.show(event, () => 'bat', contact, following)
   return { stage, clock, effects, events, contact, show }
 }
 
@@ -200,6 +202,133 @@ describe('buff-de-buff scene contact', () => {
       stage.dispose()
     }
   )
+})
+
+describe('buff-de-buff scene charges', () => {
+  const statuses: BattleEvent['statuses'] = [{}, {}]
+  const act: BattleEvent = { type: 'act', team: US, slot: 0, statuses }
+  const blow: Extract<BattleEvent, { type: 'hit' }> = {
+    type: 'hit',
+    team: FOE,
+    amount: 60,
+    hp: 40,
+    physical: true,
+    result: 'hit',
+    terms: [],
+    statuses
+  }
+
+  /** A fight on a hand-cranked clock, with the distance between the two at each moment. */
+  async function createDuel(calm = false) {
+    const fight = await createFight(calm)
+    const { stage, clock } = fight
+    const [ally] = stage.line
+    const { foe } = stage
+    if (!foe) throw new Error('Expected the foe to arrive')
+    vi.mocked(clock.wait).mockImplementation((span) => clock.tween(span, () => {}))
+    // Whoever is waiting for a tween gets to start the next one before the clock moves on.
+    const advance = async (seconds: number) => {
+      for (let left = Math.round(seconds * 100); left > 0; left--) {
+        await new Promise((resolve) => setTimeout(resolve))
+        clock.animate(clock.tick(0.01, 1))
+      }
+      await new Promise((resolve) => setTimeout(resolve))
+    }
+    const gap = () => ally.group.position.distanceTo(foe.group.position)
+    return { ...fight, ally, foe, advance, gap }
+  }
+
+  it('draws back before the charge in the time it used to stand still', async () => {
+    const { stage, ally, advance, gap, show } = await createDuel()
+    const done = vi.fn()
+    void show(act, blow).then(done)
+    await advance(0.2)
+    const stood = gap()
+    await advance(0.08)
+    expect(gap()).toBeGreaterThan(stood + 0.6)
+    expect(ally.squash).toBeGreaterThan(0.6)
+    expect(done).not.toHaveBeenCalled()
+    await advance(0.03)
+    expect(done).toHaveBeenCalledOnce()
+    stage.dispose()
+  })
+
+  it.each<[string, BattleEvent | undefined, boolean]>([
+    ['a spell', { ...blow, physical: false, element: 'fire' }, false],
+    ['a reflected blow', { ...blow, team: US, result: 'reflected' }, false],
+    ['no blow', undefined, false],
+    ['a blow without motion', blow, true]
+  ])('stands still before %s', async (_, following, calm) => {
+    const { stage, ally, advance, gap, show } = await createDuel(calm)
+    void show(act, following)
+    await advance(0.2)
+    const stood = gap()
+    await advance(0.08)
+    expect(gap()).toBeCloseTo(stood)
+    expect(ally.squash).toBe(0)
+    stage.dispose()
+  })
+
+  it('stays on a heavy blow until the pause is over, but not between or after light ones', async () => {
+    const { stage, ally, advance, gap, show } = await createDuel()
+    void show(act, blow)
+    await advance(0.2)
+    const stood = gap()
+    await advance(0.12)
+
+    const strike = async (event: typeof blow, following?: BattleEvent) => {
+      const done = vi.fn()
+      void show(event, following).then(done)
+      await advance(0.09)
+      const close = gap()
+      expect(close).toBeLessThan(stood * 0.6)
+      expect(ally.squash).toBe(0)
+      await advance(0.14)
+      const after = gap()
+      await advance(0.45)
+      expect(done).toHaveBeenCalledOnce()
+      // Always back where they stood, even after several blows in a row.
+      expect(gap()).toBeCloseTo(stood)
+      return { close, after }
+    }
+    const between = await strike(blow, blow)
+    expect(between.after).toBeCloseTo(stood)
+    const light = await strike({ ...blow, amount: 10 })
+    expect(light.after).toBeCloseTo(stood)
+    const heavy = await strike(blow)
+    expect(heavy.after).toBeCloseTo(heavy.close)
+    stage.dispose()
+  })
+
+  it('starts a second enemy action from where the last one left it', async () => {
+    const { stage, foe, advance, show } = await createDuel()
+    const bite = { ...blow, team: US } as const
+    const turn: BattleEvent = { ...act, team: FOE }
+    void show(turn, bite)
+    await advance(0.44)
+    void show(bite, turn)
+    await advance(0.4)
+    const close = foe.group.position.clone()
+    expect(close.distanceTo(foe.home)).toBeGreaterThan(1.5)
+    void show(turn, bite)
+    await advance(0.01)
+    expect(foe.group.position.distanceTo(close)).toBeLessThan(0.5)
+    stage.dispose()
+  })
+
+  it('leaves nobody crouching after a skip', async () => {
+    const { stage, clock, events, ally, advance, contact, show } = await createDuel()
+    const pending = show(act, blow)
+    await advance(0.26)
+    contact.mockClear()
+    events.reset()
+    clock.reset()
+    stage.reset()
+    await pending
+    expect(ally.squash).toBe(0)
+    expect(ally.group.position).toEqual(ally.home)
+    stage.dispose()
+  })
 })
 
 describe('buff-de-buff scene actors', () => {
