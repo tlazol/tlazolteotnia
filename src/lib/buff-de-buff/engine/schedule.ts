@@ -15,10 +15,15 @@ const addShots = (ops: Op[], n: number): Op[] =>
     return { ...op, then, else: addShots(op.else, n) }
   })
 
+/** Where the enemy grows, its attacks land once more after every so many rounds. */
+export const GROWS_EVERY = 2
+export const shotsAdded = (round: number) => Math.floor((round - 1) / GROWS_EVERY)
+
 /** What a move has grown to by this round. More shots rather than more power: they also wear down
  * whatever stops one at a time, so a party cannot dodge forever. */
 export function grown({ toll }: Battle, act: EnemyAct, round: number): EnemyAct {
-  return toll && round > 1 ? { ...act, ops: addShots(act.ops, round - 1) } : act
+  const more = toll ? shotsAdded(round) : 0
+  return more ? { ...act, ops: addShots(act.ops, more) } : act
 }
 
 /** The clock belongs to one enemy form. A new form always starts at its first move. */

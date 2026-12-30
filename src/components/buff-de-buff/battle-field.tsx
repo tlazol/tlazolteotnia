@@ -45,8 +45,9 @@ export function BattleBar({
   save,
   update,
   leave,
-  trek
-}: Pick<BattleProps, 'stage' | 'save' | 'update' | 'leave' | 'trek'>) {
+  trek,
+  openRelics
+}: Pick<BattleProps, 'stage' | 'save' | 'update' | 'leave' | 'trek'> & { openRelics: () => void }) {
   const nextSpeed: Save['speed'] = save.speed === 4 ? 1 : save.speed * 2
   return (
     <header className="bdb-top">
@@ -66,6 +67,19 @@ export function BattleBar({
         </span>
       </h1>
       <div className="bdb-top__tools">
+        {!!trek?.relics.length && (
+          <button
+            type="button"
+            className="bdb-tool"
+            aria-label={`形見 ${trek.relics.length}個`}
+            onClick={openRelics}
+          >
+            <Icon name="relic" />
+            <span>
+              <b>{trek.relics.length}</b>
+            </span>
+          </button>
+        )}
         <button
           type="button"
           className="bdb-tool"
@@ -84,7 +98,7 @@ export function BattleBar({
 }
 
 /** The one thing worth knowing about an enemy at a glance: what hurts it, and what does not. */
-export function Natures({ form }: { form: EnemyForm }) {
+export function Natures({ form }: { form: Pick<EnemyForm, 'weak' | 'resist'> }) {
   if (!form.weak && !form.resist) return null
   return (
     <span className="bdb-natures">

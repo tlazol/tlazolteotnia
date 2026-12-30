@@ -1,39 +1,45 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react'
 import { natureNames } from '#/lib/buff-de-buff/engine'
 import {
+  actOf,
   foeAt,
+  isKnown,
+  LEGS,
   openLanes,
-  type Reward,
+  type Spot,
   type Trek,
   trekMap,
   wayAhead
 } from '#/lib/buff-de-buff/trek'
-import {
-  CAMP,
-  type Point,
-  paintLand,
-  relicSpots,
-  roads,
-  spotAt
-} from '#/lib/buff-de-buff/trek-land'
+import { weaknessOf } from '#/lib/buff-de-buff/trek-foes'
+import { CAMP, type Point, paintLand, roads, spotAt } from '#/lib/buff-de-buff/trek-land'
 import { Natures } from './battle-field'
 import { Icon } from './icon'
 import { FoeFace, Sprite } from './sprite'
 
-/** Where an enemy stands on the map. */
+/** A spot on the map. */
 export type Place = { row: number; lane: number }
 
 export const samePlace = (a?: Place, b?: Place) => a?.row === b?.row && a?.lane === b?.lane
 
-const RewardIcon = ({ reward }: { reward: Reward }) => (
-  <Icon name={reward === 'ally' ? 'party' : 'heart'} />
-)
+export const spotKinds = {
+  fight: { name: '戦闘', icon: 'swords' },
+  boss: { name: 'ボス', icon: 'swords' },
+  rest: { name: '休息', icon: 'heart' },
+  scout: { name: '仲間', icon: 'party' }
+} as const
 
-export function RewardMark({ reward }: { reward: Reward }) {
+/** What someone unknown fears is all there is to tell. */
+export const Weakness = ({ spot }: { spot: Spot }) =>
+  spot.foe && <Natures form={{ weak: [weaknessOf(spot.foe)] }} />
+
+/** A spot in the middle of a text. */
+export function SpotMark({ kind, spot }: { kind: Spot['kind']; spot?: Spot }) {
+  const { name, icon } = spotKinds[kind]
   return (
-    <span className="bdb-reward">
-      <RewardIcon reward={reward} />
-      {reward === 'ally' ? '仲間' : '回復'}
+    <span className="bdb-mark">
+      <Icon name={icon} />
+      {spot?.foe ? <Weakness spot={spot} /> : name}
     </span>
   )
 }
@@ -50,22 +56,26 @@ const pathOf = (curves: ReturnType<typeof roads>[number]['curves']) =>
     })
     .join('')
 
-/** The whole run on one piece of land, from the camp to the last enemy. Anyone can be looked at,
- * even where no way leads any more. */
+/** The act the party is in, from the camp to its boss. Any spot can be looked at, even where no way
+ * leads any more, unless only those with someone to show are asked for. */
 export function TrekMap({
   trek,
   picked,
-  pick
+  pick,
+  onlyKnown
 }: {
   trek: Trek
   picked?: Place
   pick: (place: Place) => void
+  onlyKnown?: boolean
 }) {
-  const { seed, won, path } = trek
-  const map = useMemo(() => trekMap(seed), [seed])
-  const ways = useMemo(() => roads(seed), [seed])
+  const { seed, row: here, path } = trek
+  const act = actOf(here)
+  const start = act * LEGS
+  const map = useMemo(() => trekMap(seed).slice(start, start + LEGS), [seed, start])
+  const ways = useMemo(() => roads(seed, act), [seed, act])
   const ahead = useMemo(() => wayAhead(trek), [trek])
-  const open = path.length > won ? [] : openLanes(trek)
+  const open = path.length > here ? [] : openLanes(trek)
   const plot = useRef<HTMLDivElement>(null)
   const next = useRef<HTMLButtonElement>(null)
   // The map is larger than most screens.
@@ -76,10 +86,10 @@ export function TrekMap({
   function state(row: number, lane: number) {
     if (row < path.length) return row < 0 || path[row] === lane ? 'taken' : 'shut'
     if (!ahead[row].includes(lane)) return 'shut'
-    return row === won ? 'open' : undefined
+    return row === here ? 'open' : undefined
   }
 
-  /** The road between two enemies looks like the way it is part of. */
+  /** The road between two spots looks like the way it is part of. */
   function roadState(row: number, lane: number, to: number) {
     const from = state(row, lane)
     const end = state(row + 1, to)
@@ -110,37 +120,31 @@ export function TrekMap({
               ))}
             </g>
           </svg>
-          {relicSpots(seed).map((spot, i) => (
-            <small
-              key={spot.along}
-              className="bdb-map__relic"
-              style={at(spot)}
-              hidden={trek.relics.length > i}
-            >
-              形見
-            </small>
-          ))}
           <ol>
-            {map.map((spots, row) => (
-              <li key={row}>
-                {spots.map(({ reward }, lane) => {
-                  const { forms } = foeAt(trek, row, lane)
-                  const [{ name, art, weak = [] }] = forms
+            {map.map((spots, leg) => (
+              <li key={leg}>
+                {spots.map((spot, lane) => {
+                  const row = start + leg
                   const place = { row, lane }
+                  const known = isKnown(trek, row, lane)
+                  const form = known ? foeAt(trek, row, lane).forms[0] : undefined
+                  const { name, icon } = spotKinds[spot.kind]
+                  const reachable = open.includes(lane) && row === here
                   return (
                     <button
                       key={lane}
                       type="button"
-                      ref={row === won && lane === (path[won] ?? open[0]) ? next : undefined}
+                      ref={row === here && lane === (path[here] ?? open[0]) ? next : undefined}
                       aria-label={[
-                        `${row + 1}戦目 ${name}`,
-                        `弱点は${weak.map((nature) => natureNames[nature]).join('と')}`,
-                        reward && (reward === 'ally' ? '勝つと仲間が加わる' : '勝つとHPが回復'),
-                        open.includes(lane) && row === won && '次に進める'
+                        `${row + 1}段目 ${form ? `${name} ${form.name}` : name}`,
+                        spot.foe && `弱点は${natureNames[weaknessOf(spot.foe)]}`,
+                        reachable && '次に進める'
                       ]
                         .filter(Boolean)
                         .join('、')}
                       aria-pressed={samePlace(picked, place)}
+                      disabled={onlyKnown && !known}
+                      data-kind={spot.kind}
                       data-state={state(row, lane)}
                       style={at(spotAt(seed, row, lane))}
                       onClick={({ currentTarget }) => {
@@ -149,16 +153,11 @@ export function TrekMap({
                       }}
                     >
                       <span className="bdb-map__token">
-                        <FoeFace art={art} />
+                        {form ? <FoeFace art={form.art} /> : <Icon name={icon} />}
                       </span>
-                      {reward && (
-                        <span className="bdb-map__gain">
-                          <RewardIcon reward={reward} />
-                        </span>
-                      )}
                       <span className="bdb-map__name">
-                        {name}
-                        <Natures form={forms[0]} />
+                        {form ? form.name : !spot.foe && name}
+                        {form ? <Natures form={form} /> : <Weakness spot={spot} />}
                       </span>
                     </button>
                   )
@@ -169,7 +168,7 @@ export function TrekMap({
           {trek.party.length > 0 && (
             <span
               className="bdb-map__party"
-              style={at(won ? spotAt(seed, won - 1, path[won - 1]) : CAMP)}
+              style={at(here > start ? spotAt(seed, here - 1, path[here - 1]) : CAMP)}
             >
               {trek.order.slice(0, 3).map((id) => (
                 <Sprite key={id} id={id} />
@@ -177,14 +176,22 @@ export function TrekMap({
             </span>
           )}
         </div>
-        <Land seed={seed} plot={plot} />
+        <Land seed={seed} act={act} plot={plot} />
       </div>
     </div>
   )
 }
 
 /** The land is painted to the size of the map. It comes after the plot, which it measures. */
-function Land({ seed, plot }: { seed: number; plot: RefObject<HTMLDivElement | null> }) {
+function Land({
+  seed,
+  act,
+  plot
+}: {
+  seed: number
+  act: number
+  plot: RefObject<HTMLDivElement | null>
+}) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const canvas = ref.current
@@ -195,7 +202,7 @@ function Land({ seed, plot }: { seed: number; plot: RefObject<HTMLDivElement | n
       const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
       const texel = Math.max(1, Math.round(rem * 0.3))
       const token = room.querySelector<HTMLElement>('.bdb-map__token')?.offsetWidth ?? 0
-      const { width, height, data } = paintLand(seed, {
+      const { width, height, data } = paintLand(seed, act, {
         width: Math.ceil(land.offsetWidth / texel),
         height: Math.ceil(land.offsetHeight / texel),
         plot: {
@@ -214,6 +221,6 @@ function Land({ seed, plot }: { seed: number; plot: RefObject<HTMLDivElement | n
     })
     watch.observe(land)
     return () => watch.disconnect()
-  }, [seed, plot])
+  }, [seed, act, plot])
   return <canvas ref={ref} aria-hidden="true" tabIndex={-1} />
 }

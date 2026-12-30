@@ -10,14 +10,15 @@ import { Caption } from './caption'
 import { Flow } from './flow'
 import { markLabel, type StatusList } from './lineup-effects'
 import { Glossary } from './parts'
+import { CarriedRelics } from './relic'
 import { Roster } from './roster'
 import { Bubble, Coach, hasLight, Spotlight, useTutorial } from './tutorial'
 import { type BattleProps, useBattle } from './use-battle'
-import { FoeInfo, RecordBook, Window } from './windows'
+import { FoeInfo, RecordBook, Sheet, Window } from './windows'
 
 export type Panel =
   | null
-  | { kind: 'flow' | 'foe' | 'hint' | 'result' | 'roster' }
+  | { kind: 'flow' | 'foe' | 'hint' | 'relics' | 'result' | 'roster' }
   | { kind: 'unit'; id: string }
   | { kind: 'enemy'; at: FoeTiming }
   | { kind: 'record'; index: number }
@@ -134,7 +135,14 @@ export function BattleScreen(props: BattleProps) {
       }}
     >
       <div className="bdb-scenery" />
-      <BattleBar stage={stage} save={save} update={update} leave={leave} trek={trek} />
+      <BattleBar
+        stage={stage}
+        save={save}
+        update={update}
+        leave={leave}
+        trek={trek}
+        openRelics={() => openPanel({ kind: 'relics' })}
+      />
       <Caption active={lineup.active} />
 
       <BattleField
@@ -181,6 +189,13 @@ export function BattleScreen(props: BattleProps) {
         <Window title="ヒント" close={close}>
           <p>{stage.hint}</p>
         </Window>
+      )}
+      {panel?.kind === 'relics' && trek && (
+        <Sheet title="形見" close={close} className="bdb-draft">
+          <ul className="bdb-draft__list">
+            <CarriedRelics relics={trek.relics} />
+          </ul>
+        </Sheet>
       )}
       {selected && (
         <Inspector

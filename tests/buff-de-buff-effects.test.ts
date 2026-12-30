@@ -744,15 +744,15 @@ describe('the lineup and the full battle list', () => {
       [1, 2],
       [3, 4, 5]
     ])
-    // The heavy blow ends each round, wherever that falls, and lands once more in every one.
+    // The heavy blow ends each round, wherever that falls. Two rounds go by before it grows.
     const blows = paused.rounds.map((round) => round.map(({ foe }) => foe?.move.toll))
     expect(blows).toEqual([
       [undefined, true],
       [undefined, undefined, true]
     ])
     const { act: blow, shots } = paused.rounds[1][2].foe?.move ?? {}
-    expect(blow?.ops).toEqual([hit(10, { times: 2 })])
-    expect(shots).toBe(2)
+    expect(blow?.ops).toEqual([hit(10)])
+    expect(shots).toBeUndefined()
     const planned = paused.rounds.map((round) => round.map(({ ally }) => ally.planned))
     expect(planned).toEqual([
       [false, false],

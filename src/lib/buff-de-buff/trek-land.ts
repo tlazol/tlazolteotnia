@@ -1,52 +1,41 @@
 import { Pixels, type Rgb, rgb } from './pixels.ts'
 import { randomFrom } from './random.ts'
-import { BATTLES, RELIC_EVERY, trekMap } from './trek.ts'
+import { ACTS, BANK, LEGS, landOf, trekMap } from './trek.ts'
 
-// The land under the map of a run. It climbs through the places of the story, three battles each,
-// and a river lies wherever a relic waits. Everything follows from the seed, as the map does.
+// The land under the map of a run, one piece for every act. Each leads from one place of the story
+// into the next, with a river in between. Everything follows from the seed, as the map does.
 
-/** A point of the map: how far along the way, and how far across it, both from 0 to 1. The way
- * climbs on an upright screen and leads to the right on a wide one. */
+/** A point of the map: how far along the way of its act, and how far across it, both from 0 to 1.
+ * The way climbs on an upright screen and leads to the right on a wide one. */
 export type Point = { along: number; across: number }
 
-/** Where the party sets out. */
+/** Where the party sets out into an act. */
 export const CAMP: Point = { along: 0, across: 0.5 }
 
-/** Every river takes half a step more, so that no enemy stands in it. */
+/** The river takes half a step more, so that nobody stands in it, and so does the boss, who is larger
+ * than the others. */
 const FORD = 0.5
-const FORDS = Math.floor((BATTLES - 1) / RELIC_EVERY)
-const STEP = 1 / (BATTLES + FORDS * FORD)
-const stepsTo = (row: number) => row + 1 + Math.floor(row / RELIC_EVERY) * FORD
+const LAIR = 0.5
+export const STEPS = LEGS + FORD + LAIR
+const STEP = 1 / STEPS
+const stepsTo = (leg: number) => leg + 1 + (leg < BANK ? 0 : FORD) + (leg < LEGS - 1 ? 0 : LAIR)
+/** How far along the way the river runs. */
+export const RIVER = (BANK + (1 + FORD) / 2) * STEP
 
-/** How far along the way the rivers run, each after a third battle. */
-const fords = Array.from(
-  { length: FORDS },
-  (_, i) => ((i + 1) * RELIC_EVERY + i * FORD + (1 + FORD) / 2) * STEP
-)
-
-/** Where an enemy waits. The two lanes wander side by side, so that their names never meet. */
+/** Where someone waits. The two lanes wander side by side, so that their names never meet. The boss
+ * stands where they end. */
 export function spotAt(seed: number, row: number, lane: number): Point {
+  const leg = row % LEGS
+  if (leg === LEGS - 1) return { along: stepsTo(leg) * STEP, across: 0.5 }
   const random = randomFrom(seed ^ 0x5bd1e995)
   const [start, turn, lead] = [random() * 7, 0.75 + random() * 0.5, random() < 0.5 ? -1 : 1]
   const own = randomFrom(seed ^ Math.imul(row * 2 + lane + 1, 0x9e3779b1))
-  const last = row === BATTLES - 1
   const side = lane ? 1 : -1
   return {
-    along:
-      stepsTo(row) * STEP + (last ? 0 : side * lead * 0.13 * STEP) + (own() - 0.5) * 0.1 * STEP,
-    across:
-      0.5 + side * 0.235 + (last ? 0 : Math.sin(start + row * turn) * 0.085) + (own() - 0.5) * 0.05
+    along: stepsTo(leg) * STEP + side * lead * 0.13 * STEP + (own() - 0.5) * 0.1 * STEP,
+    across: 0.5 + side * 0.235 + Math.sin(start + row * turn) * 0.085 + (own() - 0.5) * 0.05
   }
 }
-
-/** Where the map tells of the relic at each river: on the side that the lanes lean away from. */
-export const relicSpots = (seed: number): Point[] =>
-  fords.map((along, i) => {
-    const row = (i + 1) * RELIC_EVERY
-    const banks = [row - 1, row].flatMap((near) => [0, 1].map((lane) => spotAt(seed, near, lane)))
-    const lean = banks.reduce((sum, { across }) => sum + across - 0.5, 0)
-    return { along, across: lean > 0 ? 0.04 : 0.96 }
-  })
 
 type Curve = readonly [Point, Point, Point, Point]
 
@@ -61,36 +50,36 @@ function bend(from: Point, to: Point): Curve {
   ]
 }
 
-/** A river is crossed straight. The two roads that change lanes share a bridge: whoever could turn
+/** The river is crossed straight. The two roads that change lanes share a bridge: whoever could turn
  * there may take any of the four anyway. */
 function road(seed: number, row: number, lane: number, to: number): Curve[] {
   const [from, end] = [spotAt(seed, row, lane), spotAt(seed, row + 1, to)]
-  const along = fords.find((ford) => from.along < ford && ford < end.along)
-  if (along === undefined) return [bend(from, end)]
+  if (row % LEGS !== BANK - 1) return [bend(from, end)]
   const lanes = lane === to ? [lane] : [0, 1]
   const banks = lanes.flatMap((side) => [spotAt(seed, row, side), spotAt(seed, row + 1, side)])
   const across = banks.reduce((sum, spot) => sum + spot.across, 0) / banks.length
-  const bridge = { along, across }
+  const bridge = { along: RIVER, across }
   return [bend(from, bridge), bend(bridge, end)]
 }
 
-/** Every road of the run. The first two lead out of the camp, from a row of their own. */
-export function roads(seed: number) {
-  const ways = trekMap(seed).flatMap((spots, row) =>
-    spots.flatMap(({ exits }, lane) =>
-      exits.map((to) => ({
-        row,
-        lane,
-        to,
-        curves: road(seed, row, lane, to)
-      }))
+/** Every road of an act. The first two lead out of the camp, in the place of the row before. */
+export function roads(seed: number, act: number) {
+  const start = act * LEGS
+  const ways = trekMap(seed)
+    .slice(start, start + LEGS - 1)
+    .flatMap((spots, leg) =>
+      spots.flatMap(({ exits }, lane) =>
+        exits.map((to) => {
+          const row = start + leg
+          return { row, lane, to, curves: road(seed, row, lane, to) }
+        })
+      )
     )
-  )
   const out = [0, 1].map((to) => ({
-    row: -1,
+    row: start - 1,
     lane: 0,
     to,
-    curves: [bend(CAMP, spotAt(seed, 0, to))]
+    curves: [bend(CAMP, spotAt(seed, start, to))]
   }))
   return [...out, ...ways]
 }
@@ -101,14 +90,14 @@ export type Sheet = {
   height: number
   plot: { x: number; y: number; width: number; height: number }
   upright: boolean
-  /** The size of an enemy on the map. The land is kept clear around it. */
+  /** The size of a spot on the map. The land is kept clear around it. */
   token: number
 }
 
 type Land = {
   /** From the shade to the light. */
   ground: readonly Rgb[]
-  /** The one that ends it: its bed and its light. */
+  /** The one at its far end: its bed and its light. */
   river?: readonly [Rgb, Rgb]
   /** How likely something stands on a patch, and what. */
   crowd: number
@@ -351,11 +340,14 @@ function noise(seed: number) {
   }
 }
 
-export function paintLand(seed: number, sheet: Sheet) {
+export function paintLand(seed: number, act: number, sheet: Sheet) {
   const { width, height, plot, upright, token } = sheet
   const land = new Pixels(width, height)
-  const random = randomFrom(seed ^ 0x2545f491)
-  const rough = noise(seed)
+  const own = seed ^ Math.imul(act + 1, 0x2545f491)
+  const random = randomFrom(own)
+  const rough = noise(own)
+  const start = act * LEGS
+  const [near, far] = [start, start + BANK].map((row) => lands[landOf(row)])
   const place = ({ along, across }: Point) =>
     upright
       ? { x: plot.x + across * plot.width, y: plot.y + (1 - along) * plot.height }
@@ -363,7 +355,7 @@ export function paintLand(seed: number, sheet: Sheet) {
   const length = upright ? plot.height : plot.width
   /** How far along the way a pixel is, in pixels. */
   const reach = (x: number, y: number) => (upright ? plot.y + plot.height - y : x - plot.x)
-  /** The rivers wind, and the lands follow them. */
+  /** The river winds, and the lands follow it. */
   const winding = (x: number, y: number) => {
     const across = upright ? x : y
     return (rough(across / 17, 40) - 0.5) * 10 + (rough(across / 6, 80) - 0.5) * 4
@@ -383,7 +375,7 @@ export function paintLand(seed: number, sheet: Sheet) {
     })
   }
 
-  // What has to stay open: the roads, the enemies with their names, the camp and the fortress.
+  // What has to stay open: the roads, the spots with their names, the camp and the fortress.
   const open = new Uint8Array(width * height)
   const clear = (left: number, top: number, right: number, bottom: number) => {
     for (let y = Math.max(0, Math.floor(top)); y <= Math.min(height - 1, bottom); y++)
@@ -393,36 +385,33 @@ export function paintLand(seed: number, sheet: Sheet) {
         y * width + Math.min(width, right + 1)
       )
   }
-  const ways = roads(seed)
+  const ways = roads(seed, act)
   for (const { x, y } of ways.flatMap(({ curves }) => curves.flatMap(trace)))
     clear(x - 3, y - 2, x + 3, y + 3)
-  for (let row = 0; row < BATTLES; row++)
-    for (const lane of [0, 1]) {
-      const { x, y } = place(spotAt(seed, row, lane))
-      clear(x - token * 0.9, y - token * 0.6, x + token * 0.9, y + token)
-    }
+  for (const { to, row } of ways) {
+    const { x, y } = place(spotAt(seed, row + 1, to))
+    clear(x - token * 0.9, y - token * 0.6, x + token * 0.9, y + token)
+  }
 
-  const beds = fords.map((along) => along * length)
+  const bed = RIVER * length
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const way = reach(x, y) - winding(x, y)
-      const here = beds.filter((bed) => way > bed).length
-      const river = beds.findIndex((bed) => Math.abs(way - bed) < 4)
+      const river = Math.abs(way - bed)
       const slope = rough(x / 13, y / 9) - rough((x + 3) / 13, (y + 3) / 9)
       const lit = 1.1 + slope * 5 + rough(x / 4, y / 3) * 0.5 + ((x + y) % 2 ? 0.16 : -0.16)
-      const { ground } = lands[here]
-      if (river < 0) {
+      const { ground } = way > bed ? far : near
+      if (river >= 4) {
         land.set(x, y, ground[Math.max(0, Math.min(3, Math.floor(lit)))])
         continue
       }
-      const off = Math.abs(way - beds[river])
-      const [deep, bright] = lands[river].river ?? ground
+      const [deep, bright] = near.river ?? ground
       const drift = upright ? x + (y % 3) * 3 : y + (x % 3) * 3
-      land.set(x, y, off > 3 ? ground[0] : off < 1.6 && drift % 9 < 4 ? bright : deep)
+      land.set(x, y, river > 3 ? ground[0] : river < 1.6 && drift % 9 < 4 ? bright : deep)
       open[y * width + x] = 1
     }
 
-  // A bridge wherever a road meets a river, straight across.
+  // A bridge wherever a road meets the river, straight across.
   const [plank, gap] = tones('8a7466', '3a2d2c')
   for (const { curves } of ways) {
     if (curves.length === 1) continue
@@ -445,10 +434,12 @@ export function paintLand(seed: number, sheet: Sheet) {
         if (open[j * width + i]) return
     things.push({ x, y, thing })
   }
-  for (const [thing, along, below] of [
-    [fortress, 1, upright ? 2 : 10],
-    [camp, 0, 5]
-  ] as const) {
+  // Only the last act ends at the fortress. Before that the boss stands in the open.
+  const marks = [
+    { thing: camp, along: 0, below: 5 },
+    { thing: fortress, along: 1, below: upright ? 2 : 10 }
+  ]
+  for (const { thing, along, below } of marks.slice(0, act === ACTS - 1 ? 2 : 1)) {
     const spot = place({ along, across: 0.5 })
     const [x, y] = [Math.round(spot.x), Math.round(spot.y + below)]
     things.push({ x, y, thing })
@@ -461,7 +452,7 @@ export function paintLand(seed: number, sheet: Sheet) {
       const y = Math.round(cy + random() * cellY)
       const [lot, luck] = [random(), random()]
       const way = reach(x, y) - winding(x, y)
-      const { crowd, grows } = lands[beds.filter((bed) => way > bed).length]
+      const { crowd, grows } = way > bed ? far : near
       // They gather in some places and leave others bare.
       if (lot > crowd * (0.35 + rough(x / 19 + 9, y / 15 + 9) * 1.3)) continue
       let sum = 0
