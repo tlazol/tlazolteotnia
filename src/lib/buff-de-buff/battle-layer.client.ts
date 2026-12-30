@@ -1,12 +1,17 @@
 import { type OrthographicCamera, Vector3 } from 'three'
 import { type Painting, PIXELS } from './battle-art.ts'
+import type { StageSize } from './scene-stage.client.ts'
 import { drawStatus } from './status-art.ts'
 import { type StatusId, statuses } from './statuses.ts'
 
 type Tween = (span: number, run: (t: number) => void) => Promise<void>
 
-/** One transparent, pixel-scaled sheet for the whole field. The scene owns the clock. */
+/**
+ * One transparent, pixel-scaled sheet over the whole battle screen, so that a heavy blow is not
+ * cut off at the edges of the field. The numbers stay in the field. The scene owns the clock.
+ */
 export function createBattleLayer(
+  holder: HTMLElement,
   overlay: HTMLElement,
   camera: OrthographicCamera,
   tween: Tween,
@@ -15,24 +20,23 @@ export function createBattleLayer(
   const canvas = document.createElement('canvas')
   canvas.className = 'bdb-magic'
   const pen = canvas.getContext('2d')
-  overlay.appendChild(canvas)
+  holder.appendChild(canvas)
   let width = 1
   let height = 1
-  let top = 0
+  let headroom = 0
   let tile = 1
   let pixel = 1
   let dirty = false
   const labels: { node: HTMLSpanElement; foe: boolean; lift: number }[] = []
 
-  function resize(perTile: number, canvasHeight: number) {
-    const box = canvas.getBoundingClientRect()
-    width = box.width
-    height = canvasHeight
-    top = overlay.getBoundingClientRect().top - box.top
-    tile = perTile
-    pixel = Math.max(1, perTile / PIXELS)
-    canvas.width = Math.ceil(box.width / pixel)
-    canvas.height = Math.ceil(box.height / pixel)
+  function resize(size: Pick<StageSize, 'width' | 'screenHeight' | 'headroom' | 'perTile'>) {
+    width = size.width
+    height = size.screenHeight
+    headroom = size.headroom
+    tile = size.perTile
+    pixel = Math.max(1, tile / PIXELS)
+    canvas.width = Math.ceil(width / pixel)
+    canvas.height = Math.ceil(height / pixel)
   }
 
   function clear() {
@@ -49,7 +53,7 @@ export function createBattleLayer(
     point.copy(at).project(camera)
     const unit = tile / (pixel * PIXELS)
     pen.save()
-    pen.translate(((point.x + 1) * canvas.width) / 2, (top + ((1 - point.y) * height) / 2) / pixel)
+    pen.translate(((point.x + 1) * canvas.width) / 2, ((1 - point.y) * canvas.height) / 2)
     pen.scale(unit * scale, unit * scale)
     pen.globalAlpha = opacity
     draw(pen, t)
@@ -96,7 +100,7 @@ export function createBattleLayer(
     const edge = (label.offsetWidth / 2) * (1 + force * 0.6) + 6
     const left = ((x + 1) * width) / 2 + (foe ? 1 : -1) * (tile * 2.77 + edge * 0.82)
     label.style.left = `${Math.min(width - edge, Math.max(edge, left))}px`
-    const start = Math.max(30, ((1 - y) * height) / 2 + 0.12 * tile)
+    const start = Math.max(30, ((1 - y) * height) / 2 - headroom + 0.12 * tile)
     label.style.top = `${start}px`
     const entry = { node: label, foe, lift: 0 }
     for (const other of labels) {

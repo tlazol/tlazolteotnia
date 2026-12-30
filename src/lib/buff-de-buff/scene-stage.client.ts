@@ -58,7 +58,7 @@ export type StageSize = NonNullable<ReturnType<SceneStage['resize']>>
 
 /** Places the actors, frames them in the camera and aligns the HTML targets with the stage. */
 export function createSceneStage(parts: SceneParts, clock: SceneClock) {
-  const { screen, canvas, overlay, foeTarget } = parts
+  const { screen, overlay, foeTarget } = parts
   const offset = new Vector3(40, 34, 40)
   const shadowTexture = createShadowTexture()
   let disposed = false
@@ -71,10 +71,10 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
   const spot = new Vector3()
   let width = 1
   let height = 1
-  let canvasHeight = 1
-  /** Where the canvas starts on the battle screen. */
-  let canvasTop = 0
+  /** The canvas covers the whole battle screen. The actors keep to a frame inside it. */
   let screenHeight = 1
+  /** How far down the screen that frame starts. */
+  let headroom = 0
 
   let line: Actor[] = []
   let texelOnDevice = 1
@@ -226,7 +226,7 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
   /** A point of the stage in the pixels of the battle screen, before any shaking. */
   function toScreen(at: Vector3) {
     const { x, y } = at.clone().project(camera)
-    return { x: ((x + 1) * width) / 2, y: canvasTop + ((1 - y) * canvasHeight) / 2 }
+    return { x: ((x + 1) * width) / 2, y: ((1 - y) * screenHeight) / 2 }
   }
 
   function sizeFoeTarget() {
@@ -244,7 +244,7 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
     if (foe && foe.melt < 1) {
       spot.copy(foe.group.position).project(camera)
       const x = Math.round(((spot.x + 1) / 2) * width)
-      const y = Math.round(((1 - spot.y) / 2) * canvasHeight)
+      const y = Math.round(((1 - spot.y) / 2) * screenHeight - headroom)
       position = `translate(${x}px, ${y}px)`
     }
     if (position === targetPosition) return
@@ -254,9 +254,10 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
   }
 
   function look() {
-    camera.top = halfHeight + lift
-    // Frame the actors above the lineup, but draw the ground behind it.
-    camera.bottom = camera.top - 2 * halfHeight * (canvasHeight / height)
+    // Frame the actors above the lineup, but draw the sky over them and the ground behind it.
+    const tiles = (2 * halfHeight) / height
+    camera.top = halfHeight + lift + headroom * tiles
+    camera.bottom = camera.top - screenHeight * tiles
     camera.updateProjectionMatrix()
     sizeFoeTarget()
   }
@@ -268,11 +269,9 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
     if (!box.width || !box.height) return
     width = box.width
     height = box.height
-    const sheet = canvas.getBoundingClientRect()
     const whole = screen.getBoundingClientRect()
-    canvasHeight = sheet.height
-    canvasTop = sheet.top - whole.top
     screenHeight = whole.height
+    headroom = box.top - whole.top
     const ratio = Math.min(window.devicePixelRatio || 1, 3)
     // Crop the outer tiles on phones. The sprites still snap to whole device pixels.
     const rows = partyRows()
@@ -287,7 +286,7 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
     camera.left = -width / 2 / perTile
     camera.right = width / 2 / perTile
     look()
-    return { width, canvasHeight, ratio, perTile, screenWidth: whole.width, screenHeight }
+    return { width, screenHeight, headroom, ratio, perTile }
   }
 
   function aim(dt: number) {
