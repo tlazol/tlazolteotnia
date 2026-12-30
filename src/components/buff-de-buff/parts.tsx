@@ -14,6 +14,7 @@ import {
 import {
   type EnemyForm,
   FOE,
+  type Fuse,
   natureNames,
   type StatusAmounts,
   type Team,
@@ -21,7 +22,7 @@ import {
 } from '#/lib/buff-de-buff/engine'
 import { foeLore } from '#/lib/buff-de-buff/foe-lore'
 import type { FoeTiming, FoeTurn } from '#/lib/buff-de-buff/foe-turns'
-import type { CardEffects } from '#/lib/buff-de-buff/lineup-effects'
+import { type CardEffects, laterFuses } from '#/lib/buff-de-buff/lineup-effects'
 import {
   amountText,
   extendableDebuffs,
@@ -36,15 +37,16 @@ import { StatusIcon } from './icon'
 import { markLabel } from './lineup-effects'
 import { FoeFace, Sprite } from './sprite'
 
-export function activeStatuses(team: Team, amounts: StatusAmounts = {}) {
+export function activeStatuses(team: Team, amounts: StatusAmounts = {}, fuses?: readonly Fuse[]) {
   const active: StatusValue[] = []
   for (const id of statusIds) {
     const n = amounts[id]
-    if (n) active.push({ id, team, n })
+    if (n) active.push({ id, team, n, ...laterFuses(id, fuses) })
   }
   return active
 }
 
+/** Two bombs are two chips, so each shows when it goes off. */
 export function StatusChips({
   active,
   onPick
@@ -54,23 +56,24 @@ export function StatusChips({
 }) {
   return (
     <ul className="bdb-chips">
-      {active.map((status) => {
-        const { id, n } = status
-        return (
-          <li key={id}>
+      {active
+        .flatMap(({ id, team, n, later = [] }) =>
+          [n, ...later].map((left, i) => ({ key: `${id}-${i}`, status: { id, team, n: left } }))
+        )
+        .map(({ key, status }) => (
+          <li key={key}>
             <button
               type="button"
               className="bdb-chip"
               onClick={() => onPick(status)}
               aria-label={markLabel(status)}
-              title={`${statuses[id].name}　${statusText(status)}`}
+              title={`${statuses[status.id].name}　${statusText(status)}`}
             >
-              <StatusIcon id={id} />
-              <b>{n}</b>
+              <StatusIcon id={status.id} />
+              <b>{status.n}</b>
             </button>
           </li>
-        )
-      })}
+        ))}
     </ul>
   )
 }
@@ -139,29 +142,34 @@ function SkillList({ title, children }: { title: string; children: ReactNode }) 
   )
 }
 
+const extendableFamilies = statusFamilies
+  .map((family) => ({
+    family,
+    ids: extendableDebuffs.filter((id) => statuses[id].family === family)
+  }))
+  .filter(({ ids }) => ids.length)
+
 function ExtendableDebuffs({ effects }: { effects?: CardEffects }) {
   return (
     <SkillList title={`延長できるデバフ（${extendableDebuffs.length}種）`}>
       <dl>
-        {statusFamilies.map((family) => (
+        {extendableFamilies.map(({ family, ids }) => (
           <div key={family}>
             <dt>{family}</dt>
             <dd>
-              {extendableDebuffs
-                .filter((id) => statuses[id].family === family)
-                .map((id) => (
-                  <span
-                    key={id}
-                    data-active={effects?.extensions?.some((item) => item.id === id) || undefined}
-                  >
-                    {statuses[id].name}
-                  </span>
-                ))}
+              {ids.map((id) => (
+                <span
+                  key={id}
+                  data-active={effects?.extensions?.some((item) => item.id === id) || undefined}
+                >
+                  {statuses[id].name}
+                </span>
+              ))}
             </dd>
           </div>
         ))}
       </dl>
-      <p>仕掛けは延長した分だけ発動も遅れる。</p>
+      <p>爆弾や死の宣告などの仕掛けは延長できず、発動も遅れない。</p>
     </SkillList>
   )
 }

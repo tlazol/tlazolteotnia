@@ -1,4 +1,4 @@
-import type { StatusId } from '../statuses.ts'
+import type { CountedId, StatusId } from '../statuses.ts'
 
 export type Element = 'fire' | 'ice' | 'bolt' | 'holy' | 'dark'
 /** What a body can be weak to or shrug off. */
@@ -64,8 +64,8 @@ export type Op =
   | { do: 'flip' }
   | { do: 'swap' }
   | { do: 'extend'; to: Target; n: number }
-  | { do: 'double'; to: Target; statuses: StatusId[]; most: number }
-  | { do: 'burst'; status: StatusId; power: number }
+  | { do: 'double'; to: Target; statuses: CountedId[]; most: number }
+  | { do: 'burst'; status: CountedId; power: number }
   | { do: 'forward'; n: number }
   | { do: 'delay'; n: number }
   | { do: 'finish' }
@@ -124,10 +124,17 @@ export const FOE = 1
 export const sideNames = ['味方', '敵'] as const
 
 export type StatusAmounts = Partial<Record<StatusId, number>>
-export type FlipChange = { from: StatusId; to: StatusId; n: number }
-export type Snapshot = {
-  hp: [number, number]
+/** One grant of a status that goes off at zero. `by` is the card it came from (`position`). */
+export type Fuse = { id: StatusId; n: number; by?: number }
+/** What each side has. For a fuse, the amount is the one that goes off first. */
+export type Held = {
   statuses: [StatusAmounts, StatusAmounts]
+  /** Every fuse, the soonest of its kind first. Left out while neither side has any. */
+  fuses?: [Fuse[], Fuse[]]
+}
+export type FlipChange = { from: StatusId; to: StatusId; n: number }
+export type Snapshot = Held & {
+  hp: [number, number]
   form: number
   /** Turns until the enemy acts, and which of its acts comes next. */
   wait: number
@@ -166,12 +173,13 @@ export type Outcome =
   | { type: 'form'; form: number }
 /** A hit can wake a sleeper, spend a charge or break a barrier before the next hit.
  * Record both sides at contact so playback never has to simulate those rules again. */
-export type BattleEvent = Outcome & { statuses: Snapshot['statuses'] }
+export type BattleEvent = Outcome & Held
 
 /** Each pair is indexed by the side carrying the status, even when the other side acts. */
 export type ActionEffects = {
   form: number
   before: [StatusAmounts, StatusAmounts]
+  fuses?: Held['fuses']
   given: [StatusAmounts, StatusAmounts]
   used: [StatusAmounts, StatusAmounts]
   /** Timer or stack values immediately before and after an extension, before the end-of-turn tick. */
@@ -201,6 +209,11 @@ export type Result = {
 export function opposite(team: Team): Team {
   return team === US ? FOE : US
 }
+
+/** Every action has a place in the battle: an ally's turn, then the enemy's in the same turn, plus
+ * one after the last scheduled enemy move. */
+export const position = (at: number, slot: Team | 'final') =>
+  slot === 'final' ? 2 * at : 2 * (at - 1) + slot
 
 export const elementNames: Record<Element, string> = {
   fire: '炎',

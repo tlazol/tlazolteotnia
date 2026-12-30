@@ -10,7 +10,7 @@ import {
   type Team
 } from './model.ts'
 import type { BattleState } from './state.ts'
-import { BUFFS, DEBUFFS, isDebuff } from './status-set.ts'
+import { BUFFS, DEBUFFS, isDebuff, isFuse } from './status-set.ts'
 import { advanceStatuses } from './time.ts'
 
 const flips = opposites.map(([a, b]) => [I[a], I[b]] as const)
@@ -39,17 +39,35 @@ function transfer(state: BattleState, from: Team, list: readonly number[]) {
   const form = state.form
   const source = state.status[from]
   for (const i of list) {
-    const n = source.remove(i)
-    if (!n) continue
-    state.give(opposite(from), i, n)
-    if (!state.inForm(form)) return
+    for (const n of source.take(i)) {
+      state.give(opposite(from), i, n)
+      if (!state.inForm(form)) return
+    }
   }
+}
+
+function flipFuses(state: BattleState, team: Team, a: number, b: number): FlipChange[] {
+  const side = state.status[team]
+  const buffs = side.clocks(a)
+  const debuffs = side.clocks(b)
+  if (buffs.join() === debuffs.join()) return []
+  side.trade(a, b, state.record?.card)
+  return [
+    ...buffs.map((n) => ({ from: statusIds[a], to: statusIds[b], n })),
+    ...debuffs.map((n) => ({ from: statusIds[b], to: statusIds[a], n }))
+  ]
 }
 
 function flip(state: BattleState, team: Team) {
   const side = state.status[team]
   const changes: FlipChange[] | undefined = state.record && []
   for (const [a, b] of flips) {
+    if (isFuse[a]) {
+      const flipped = flipFuses(state, team, a, b)
+      changes?.push(...flipped)
+      for (const { to, n } of flipped) state.record?.grant(team, I[to], n)
+      continue
+    }
     const buff = side.get(a)
     const debuff = side.get(b)
     if (buff === debuff) continue

@@ -2,8 +2,13 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Flow } from '#/components/buff-de-buff/flow'
-import { CardContents, effectsText, traceEffects } from '#/components/buff-de-buff/lineup-effects'
-import { UnitDetail } from '#/components/buff-de-buff/parts'
+import {
+  CardContents,
+  effectsText,
+  markLabel,
+  traceEffects
+} from '#/components/buff-de-buff/lineup-effects'
+import { activeStatuses, StatusChips, UnitDetail } from '#/components/buff-de-buff/parts'
 import {
   type Battle,
   FOE,
@@ -257,6 +262,25 @@ describe('effects on order cards', () => {
     expect(
       renderToStaticMarkup(createElement(UnitDetail, { unit: getUnit('bard') }))
     ).not.toContain('延長できるデバフ')
+  })
+
+  it('draws a line to where each bomb goes off, not to the last of them all', () => {
+    const order = ['bomber', 'mime', 'warrior', 'swordsman', 'monk', 'priest', 'wizard']
+    const card = line(order)
+    // Each explodes four turns later. The second bomb neither shortens nor lengthens the first line.
+    expect(card(1).grants).toMatchObject([{ id: 'bomb', through: position(5, US) }])
+    expect(card(2).grants).toMatchObject([{ id: 'bomb', through: position(6, US) }])
+  })
+
+  it('shows two bombs as two chips and names both in one window', () => {
+    const order = ['bomber', 'mime', 'warrior'].map(getUnit)
+    const { after } = previewEffects(battle, order)[2]
+    const active = activeStatuses(FOE, after.statuses[FOE], after.fuses?.[FOE])
+    expect(active).toMatchObject([{ id: 'bomb', n: 2, later: [3] }])
+    const chips = renderToStaticMarkup(createElement(StatusChips, { active, onPick() {} }))
+    expect(chips).toContain('敵の爆弾 残り2ターン')
+    expect(chips).toContain('敵の爆弾 残り3ターン')
+    expect(markLabel(active[0])).toBe('敵の爆弾 残り2・3ターン')
   })
 
   it('counts repeated and copied extensions without treating a second grant as one', () => {

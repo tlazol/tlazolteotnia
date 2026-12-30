@@ -23,7 +23,7 @@ export type StatusList = { title: string; entries: GlossaryEntry[] }
 const label = ({ team, id }: StatusValue) => `${sideNames[team]}の${statuses[id].name}`
 
 export function markLabel(mark: StatusValue) {
-  return `${label(mark)} ${remainingText(mark.team, mark.id, mark.n)}`
+  return `${label(mark)} ${remainingText(mark.team, mark.id, mark.n, mark.later)}`
 }
 
 /** The statuses held or used here, each of the holder's own with whoever gave it. */
@@ -247,10 +247,10 @@ export function EffectIcons({
       onClick={() =>
         onOpen({
           title,
-          entries: marks.map(({ team, id, n }) => ({
+          entries: marks.map(({ team, id, n, later }) => ({
             id,
             text: statusText({ team, id }),
-            amount: remainingText(team, id, n)
+            amount: remainingText(team, id, n, later)
           }))
         })
       }

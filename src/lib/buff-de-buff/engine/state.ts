@@ -12,7 +12,7 @@ import {
 } from './model.ts'
 import { TurnRecord } from './record.ts'
 import { EnemySchedule, grown, tollAfter } from './schedule.ts'
-import { isDebuff, StatusSet } from './status-set.ts'
+import { isDebuff, isFuse, StatusSet } from './status-set.ts'
 
 /** One simulation owns all mutable data. The solver skips snapshots and event allocation. */
 export class BattleState {
@@ -86,7 +86,8 @@ export class BattleState {
       const team = to === 'own' ? US : FOE
       const i = I[status]
       if (isDebuff[i] ? this.spend(team, I.immunity) : this.use(team, I.fear)) continue
-      this.set(team, i, this.status[team].get(i) + n)
+      if (isFuse[i]) this.status[team].light(i, n, undefined, false)
+      else this.set(team, i, this.status[team].get(i) + n)
     }
   }
 
@@ -161,6 +162,14 @@ export class BattleState {
     const ours = this.status[US]
     this.status[US] = this.status[FOE]
     this.status[FOE] = ours
+    for (const side of this.status) side.claim(this.record?.card)
+  }
+
+  /** A second fuse beside the first. Neither changes when the other goes off. */
+  private light(team: Team, i: number, n: number) {
+    this.status[team].light(i, n, this.record?.card)
+    this.record?.grant(team, i, n)
+    this.record?.say({ type: 'status', team, status: statusIds[i], n })
   }
 
   /** A grant can be resisted and a newly granted status skips its first tick. */
@@ -175,8 +184,11 @@ export class BattleState {
       this.record?.say({ type: 'resist', team, status: statusIds[i], by: 'fear' })
       return
     }
-    this.status[team].protectFirstTurn(i)
-    this.adjust(team, i, n)
+    if (isFuse[i]) this.light(team, i, n)
+    else {
+      this.status[team].protectFirstTurn(i)
+      this.adjust(team, i, n)
+    }
     if (!isDebuff[i] && this.use(team, I.curse)) this.hurt(team, 6, 'curse')
   }
 

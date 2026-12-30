@@ -176,7 +176,9 @@ export function eventText(event: BattleEvent, formNames: string[]): string {
     case 'heal':
       return `${sideNames[event.team]}のHPが${event.amount}回復`
     case 'status':
-      return `${sideNames[event.team]}の${statuses[event.status].name}が${amountText(event.status, event.n)}になった`
+      return statuses[event.status].fuse
+        ? `${sideNames[event.team]}に${statuses[event.status].name}（残り${amountText(event.status, event.n)}）が加わった`
+        : `${sideNames[event.team]}の${statuses[event.status].name}が${amountText(event.status, event.n)}になった`
     case 'resist':
       return `${sideNames[event.team]}は${statuses[event.by].name}で${statuses[event.status].name}を無効化`
     case 'note':

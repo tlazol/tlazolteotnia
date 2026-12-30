@@ -35,10 +35,23 @@ function leech(state: BattleState, team: Team) {
 
 type Tick = (state: BattleState, team: Team, amount: number) => void
 
-function onExpiry(apply: (state: BattleState, team: Team) => void): Tick {
-  return (state, team, n) => {
-    if (n === 1) apply(state, team)
+/** Each grant goes off by itself, even several in one turn. It is gone before its effect lands. */
+function setOff(state: BattleState, team: Team, i: number, count: number, apply: () => void) {
+  const form = state.form
+  for (; count && state.inForm(form); count--) {
+    state.status[team].burnOut(i)
+    apply()
   }
+}
+
+const due = (state: BattleState, team: Team, i: number) =>
+  live(state, team, i) ? state.status[team].due(i) : 0
+
+function fuse(i: number, apply: (state: BattleState, team: Team) => void): [number, Tick] {
+  return [
+    i,
+    (state, team) => setOff(state, team, i, state.status[team].due(i), () => apply(state, team))
+  ]
 }
 
 function erode(index: number, amount: number, by: 'mire' | 'rust'): Tick {
@@ -64,9 +77,9 @@ const ticks: readonly [number, Tick][] = [
   [I.mire, erode(I.strength, 2, 'mire')],
   [I.rust, erode(I.barrier, 5, 'rust')],
   [I.rot, (state, team) => state.give(team, I.sunder, 2)],
-  [I.focus, onExpiry((state, team) => state.give(team, I.charge, 1))],
-  [I.spring, onExpiry((state, team) => state.heal(team, SPRING_HEAL, 'spring'))],
-  [I.countdown, onExpiry((state, team) => state.give(team, I.stun, 1))]
+  fuse(I.focus, (state, team) => state.give(team, I.charge, 1)),
+  fuse(I.spring, (state, team) => state.heal(team, SPRING_HEAL, 'spring')),
+  fuse(I.countdown, (state, team) => state.give(team, I.stun, 1))
 ]
 
 /** One turn of time for one side. Resolve effects before decrementing timers
@@ -92,15 +105,14 @@ export function advanceStatuses(state: BattleState, team: Team) {
     if (!state.inForm(form)) return
   }
 
-  // Check both timers before either one can remove the current form.
-  const bomb = live(state, team, I.bomb) === 1
-  const doom = live(state, team, I.doom) === 1
-  if (bomb) state.hurt(team, BOMB_DAMAGE, 'bomb')
+  // Check both kinds before either one can remove the current form.
+  const bombs = due(state, team, I.bomb)
+  const dooms = due(state, team, I.doom)
+  setOff(state, team, I.bomb, bombs, () => state.hurt(team, BOMB_DAMAGE, 'bomb'))
   if (!state.inForm(form)) return
-  if (doom) {
-    side.remove(I.doom)
+  setOff(state, team, I.doom, dooms, () => {
     state.loseHp(team, team === US ? state.hp[US] : Math.floor(state.hp[team] / 2), 'doom')
-    if (!state.inForm(form)) return
-  }
+  })
+  if (!state.inForm(form)) return
   side.tick()
 }

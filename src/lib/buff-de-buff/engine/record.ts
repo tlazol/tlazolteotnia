@@ -4,9 +4,10 @@ import {
   type BattleEvent,
   type FlipChange,
   FOE,
+  type Held,
   type Outcome,
+  position,
   type ResolvedHit,
-  type Snapshot,
   type Team,
   type TurnLog,
   US
@@ -18,6 +19,8 @@ export class TurnRecord {
   private readonly state: BattleState
   private readonly slot: number
   private action?: ActionEffects
+  /** Whose card is being played. */
+  card = 0
   private readonly effects: TurnLog['effects']
   private readonly events: BattleEvent[] = []
 
@@ -27,16 +30,21 @@ export class TurnRecord {
     this.effects = [this.beginAction(US, name)]
   }
 
-  private statuses(): Snapshot['statuses'] {
-    return [this.state.status[US].snapshot(), this.state.status[FOE].snapshot()]
+  private held(): Held {
+    const [us, foe] = this.state.status
+    const held: Held = { statuses: [us.snapshot(), foe.snapshot()] }
+    if (us.burning || foe.burning) held.fuses = [us.fuseSnapshot(), foe.fuseSnapshot()]
+    return held
   }
 
   private beginAction(team: Team, name?: string): ActionEffects {
-    const before = this.statuses()
-    this.events.push({ type: 'act', team, slot: this.slot, name, statuses: before })
+    const held = this.held()
+    this.card = position(this.state.turn, team)
+    this.events.push({ type: 'act', team, slot: this.slot, name, ...held })
     this.action = {
       form: this.state.form,
-      before,
+      before: held.statuses,
+      ...(held.fuses && { fuses: held.fuses }),
       given: [{}, {}],
       used: [{}, {}]
     }
@@ -102,7 +110,7 @@ export class TurnRecord {
   }
 
   say(event: Outcome) {
-    this.events.push({ ...event, statuses: this.statuses() })
+    this.events.push({ ...event, ...this.held() })
   }
 
   swap() {
@@ -126,7 +134,7 @@ export class TurnRecord {
       slot: this.slot,
       events: this.events,
       effects: this.effects,
-      after: { hp: [hp[US], hp[FOE]], statuses: this.statuses(), form, wait, act }
+      after: { hp: [hp[US], hp[FOE]], ...this.held(), form, wait, act }
     }
   }
 }
