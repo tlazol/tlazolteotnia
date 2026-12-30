@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three'
 import { enemyWeapon, weapon } from './attack-style.ts'
 import { ease, impact, inks, shockwave, sparks, spell, statusInk, strike } from './battle-art.ts'
 import { type BattleEvent, FOE, type Team, US } from './engine.ts'
@@ -14,10 +15,22 @@ type Hurt = Extract<BattleEvent, { type: 'hurt' }>
 type Aim = {
   side: Team
   slot: number
+  /** The spot the attacker stepped forward to, and returns to between blows. */
+  stand: Vector3
   reverse: boolean
   maxHp: number
   blow: Blow
 }
+
+/** How far an attacker draws back before a charge, in tiles. */
+const DRAW_BACK = 0.8
+const DRAW_BACK_HEAVY = 1.3
+/** The pause before a heavy charge. A light one has to fit in the usual pause. */
+const HEAVY_PAUSE = 0.32
+/** How low they crouch. The enemy is far larger, and turns to rubber at an ally's depth. */
+const CROUCH = [0.8, 0.45]
+const CHARGE = 0.08
+const STEP_BACK = 0.12
 
 /** Play the travel and the impact separately so the log advances at contact. */
 export function createSceneDamage(
@@ -52,33 +65,86 @@ export function createSceneDamage(
     )
   }
 
-  async function lunge(caster: Actor, target: Actor, reachScale: number, signal: AbortSignal) {
-    const origin = caster.group.position.clone()
-    const reach = target.group.position.clone().sub(origin).multiplyScalar(reachScale)
-    await tween(0.08, (t) => caster.group.position.copy(origin).addScaledVector(reach, t * t))
-    if (signal.aborted) return
-    void tween(0.12, (t) => caster.group.position.copy(origin).addScaledVector(reach, 1 - ease(t)))
+  const styleOf = ({ side, slot }: Aim) =>
+    side === FOE ? enemyWeapon(stage.foeArt) : weapon(readLook(stage.party[slot].look).gear)
+
+  /** Whether the attacker runs up to the target instead of sending something across. */
+  const charges = (event: Hit, aim: Aim) =>
+    !calm &&
+    event.physical &&
+    event.result !== 'reflected' &&
+    event.team !== aim.side &&
+    styleOf(aim) !== 'shot'
+
+  const inkOf = ({ element }: Hit, side: Team) =>
+    element ? inks[element] : side === FOE ? inks.foe : inks.blade
+
+  /** Each further hit of a combo lands a little harder and comes a little sooner. */
+  const forceBehind = (event: Hit, { maxHp, blow }: Aim) =>
+    event.hp === 0 && event.amount > 0
+      ? 1
+      : event.amount && Math.min(1, forceOf(event.amount, maxHp) + blow.chain * 0.035)
+
+  /**
+   * The pause before a blow. Someone about to charge draws back and crouches, which gives the
+   * charge its weight. Only a heavy blow takes longer: it trembles and gathers light.
+   */
+  function windUp(event: Hit, aim: Aim, pause: number) {
+    const target = actorAt(event.team, aim.slot)
+    const caster = actorAt(aim.side, aim.slot)
+    if (!target || !caster || !charges(event, aim)) return wait(pause)
+    const heavy = forceBehind(event, aim) >= BIG
+    const away = aim.stand
+      .clone()
+      .sub(target.group.position)
+      .setLength(heavy ? DRAW_BACK_HEAVY : DRAW_BACK)
+    if (heavy) {
+      const at = middle(caster).add(away)
+      effects.gather(stage.toScreen(at), inkOf(event, aim.side), 36, HEAVY_PAUSE)
+    }
+    return tween(heavy ? HEAVY_PAUSE : pause, (t) => {
+      caster.group.position.copy(aim.stand).addScaledVector(away, ease(t))
+      caster.squash = CROUCH[aim.side] * ease(t)
+      caster.kick = heavy && t < 1 ? Math.sin(t * 60) * 0.07 * t : 0
+    })
+  }
+
+  function charge(caster: Actor, target: Actor, stand: Vector3, reach: number) {
+    const from = caster.group.position.clone()
+    const to = stand.clone().lerp(target.group.position, reach)
+    const crouch = caster.squash
+    return tween(CHARGE, (t) => {
+      caster.group.position.lerpVectors(from, to, t * t)
+      caster.squash = crouch * (1 - t)
+    })
+  }
+
+  /** Hold the pose of the blow for `stay`, then step back. */
+  function stepBack(caster: Actor, stand: Vector3, stay: number) {
+    const from = caster.group.position.clone()
+    const span = stay + STEP_BACK
+    void tween(span, (t) => {
+      const back = Math.max(0, 1 - ((1 - t) * span) / STEP_BACK)
+      caster.group.position.lerpVectors(from, stand, ease(back))
+    })
   }
 
   type Shot = NonNullable<Awaited<ReturnType<typeof approach>>>
 
   /** Capture the target before it moves or changes appearance at contact. */
   async function approach(event: Hit, aim: Aim, signal: AbortSignal) {
-    const { side, slot, maxHp, blow } = aim
+    const { side, slot, stand } = aim
     const target = actorAt(event.team, slot)
     if (!target) return
     const caster = actorAt(side, slot)
     const mirror = event.result === 'reflected' ? actorAt(event.team === US ? FOE : US, slot) : null
-    const style =
-      side === FOE ? enemyWeapon(stage.foeArt) : weapon(readLook(stage.party[slot].look).gear)
-    const ink = event.element ? inks[event.element] : side === FOE ? inks.foe : inks.blade
-    // Each further hit of a combo lands a little harder and comes a little sooner.
+    const style = styleOf(aim)
+    const ink = inkOf(event, side)
     const lethal = event.hp === 0 && event.amount > 0
-    const force = lethal
-      ? 1
-      : event.amount && Math.min(1, forceOf(event.amount, maxHp) + blow.chain * 0.035)
+    const force = forceBehind(event, aim)
     const scale = target.effectScale * (1 + force * 0.75)
     const at = middle(target)
+    const charged = charges(event, aim)
     if (mirror) {
       if (caster && caster !== mirror) await fly(caster, mirror, ink, 26)
       if (signal.aborted) return
@@ -86,14 +152,13 @@ export function createSceneDamage(
       showStatus(mirror, 'reflect', 0.44)
       await fly(mirror, target, ink, -18)
     } else if (caster && caster !== target) {
-      if (!event.physical || style === 'shot')
-        await fly(caster, target, ink, event.physical ? 0 : 32)
-      else if (!calm) {
+      if (charged) {
         const reach = side === FOE ? 0.24 + force * 0.24 : 0.5 + force * 0.32
-        await lunge(caster, target, reach, signal)
-      }
+        await charge(caster, target, stand, reach)
+      } else if (!event.physical || style === 'shot')
+        await fly(caster, target, ink, event.physical ? 0 : 32)
     }
-    return { event, target, caster, style, ink, force, lethal, scale, at, aim } as const
+    return { event, target, caster, charged, style, ink, force, lethal, scale, at, aim } as const
   }
 
   /** The flash gate decides which layers may light up on this hit. */
@@ -133,10 +198,15 @@ export function createSceneDamage(
     return lit
   }
 
-  function land(shot: Shot) {
-    const { event, target, caster, ink, force, at, scale } = shot
-    if (event.result === 'miss') return miss(event, target, caster)
+  /** Until the `last` blow of a combo, the attacker needs the room for another run-up. */
+  function land(shot: Shot, last: boolean) {
+    const { event, target, caster, charged, ink, force, at, scale, aim } = shot
     const big = force >= BIG
+    const pause = big ? 0.3 + force * 0.16 : event.element ? 0.24 : 0.17
+    const rest = Math.max(0.08, pause * 0.88 ** aim.blow.chain)
+    // The light of a heavy blow hides the attacker. Let it fade on the pose, not on the way back.
+    if (charged && caster) stepBack(caster, aim.stand, big && last ? rest : 0)
+    if (event.result === 'miss') return miss(event, target, caster)
     const guarded = event.by === 'barrier'
     if (guarded) showStatus(target, 'barrier', 0.38)
     // Even a fully absorbed hit throws sparks and keeps the combo going.
@@ -148,8 +218,7 @@ export function createSceneDamage(
       lit ? scale : scale * 0.7
     )
     damage(target, event, force, big, guarded ? 'barrier' : undefined)
-    const rest = big ? 0.3 + force * 0.16 : event.element ? 0.24 : 0.17
-    return wait(Math.max(0.08, rest * 0.88 ** shot.aim.blow.chain))
+    return wait(rest)
   }
 
   function hurt(event: Hurt, actor: Actor, maxHp: number, blow: Blow) {
@@ -182,5 +251,5 @@ export function createSceneDamage(
     return wait(heavy ? 0.4 : 0.2)
   }
 
-  return { approach, land, hurt }
+  return { windUp, approach, land, hurt }
 }
