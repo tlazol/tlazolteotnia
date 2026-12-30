@@ -46,14 +46,14 @@ describe('buff-de-buff trek land', () => {
         })
         const end = row % LEGS === LEGS - 1
         if (end) expect(spots).toEqual([{ along: 1, across: 0.5 }])
-        // On the smallest phone a step is 100 pixels, a spot with its name 74 and a boss 90. Those who
-        // stand far enough to the side of each other never meet.
+        // On the smallest phone a step is 140 pixels, a spot with its name 74 and a boss 90. Between
+        // them 40 are left for the road. Those who stand far enough to the side never meet.
         const before = row % LEGS ? spotsOf(seed, row - 1) : [CAMP]
-        const room = row % LEGS ? (end ? 90 : 74) : 60
+        const room = (row % LEGS ? (end ? 90 : 74) : 60) + 40
         for (const { along, across } of spots)
           for (const other of before)
             if (Math.abs(across - other.across) < 0.25)
-              expect((along - other.along) * STEPS * 100).toBeGreaterThan(room)
+              expect((along - other.along) * STEPS * 140).toBeGreaterThan(room)
       }
     }
   })
