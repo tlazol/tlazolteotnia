@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { type Battle, FOE, type Op, type Skill, simulate, US } from '#/lib/buff-de-buff/engine'
-import { getUnit, hit, inflict } from '#/lib/buff-de-buff/units'
+import {
+  type Battle,
+  FOE,
+  type Op,
+  type Skill,
+  type StatusAmounts,
+  simulate,
+  US
+} from '#/lib/buff-de-buff/engine'
+import { type StatusId, statuses, statusIds } from '#/lib/buff-de-buff/statuses'
+import { gain, getUnit, hit, inflict } from '#/lib/buff-de-buff/units'
 
 const skill = (...ops: Op[]): Skill => ({ magic: false, ops })
 const foe = { name: '的', art: 'slime', hp: 100, acts: [] }
@@ -218,5 +227,131 @@ describe('buff-de-buff action and form boundaries', () => {
     ])
     expect(turn.after.hp).toEqual([1, 50])
     expect(turn.after.statuses[US].endure).toBeUndefined()
+  })
+})
+
+describe('statuses that go off when their turns run out', () => {
+  const wait = skill()
+  const waits = (n: number) => Array.from({ length: n }, () => wait)
+  const start = (own: StatusAmounts, target: StatusAmounts = {}, hp = 1000): Battle => ({
+    hp: 100,
+    rounds: 1,
+    start: own,
+    forms: [{ ...foe, hp, start: target }]
+  })
+  /** The turns in which each side was hurt by this, and by how much. */
+  const blows = (battle: Battle, order: Skill[], by: StatusId) =>
+    simulate(battle, order, true).log.flatMap(({ events }, i) =>
+      events.flatMap((e) => (e.type === 'hurt' && e.by === by ? [[i + 1, e.team, e.amount]] : []))
+    )
+
+  it('adds a fifth to the bomb for each one more, and keeps the clock of the first', () => {
+    const bomb = skill(inflict('bomb', 4))
+    expect(blows(start({}), [bomb, ...waits(5)], 'bomb')).toEqual([[5, FOE, 80]])
+    expect(blows(start({}), [bomb, bomb, ...waits(6)], 'bomb')).toEqual([[5, FOE, 96]])
+    expect(blows(start({}), [bomb, bomb, bomb, ...waits(6)], 'bomb')).toEqual([[5, FOE, 115]])
+    // Acting twice does the same, and so does the last turn before it goes off.
+    expect(blows(start({ haste: 1 }), [bomb, ...waits(5)], 'bomb')).toEqual([[5, FOE, 96]])
+    expect(blows(start({}), [bomb, ...waits(3), bomb, ...waits(5)], 'bomb')).toEqual([[5, FOE, 96]])
+    // What comes after the blast is a new bomb.
+    expect(blows(start({}), [bomb, bomb, ...waits(3), bomb, ...waits(4)], 'bomb')).toEqual([
+      [5, FOE, 96],
+      [10, FOE, 80]
+    ])
+  })
+
+  it('takes a fifth more HP for each doom, but never the last of the enemy', () => {
+    const doom = skill(inflict('doom', 5))
+    const many = skill(...Array.from({ length: 9 }, () => inflict('doom', 5)))
+    expect(blows(start({}), [doom, ...waits(6)], 'doom')).toEqual([[6, FOE, 500]])
+    expect(blows(start({}), [doom, doom, ...waits(6)], 'doom')).toEqual([[6, FOE, 600]])
+    expect(blows(start({}), [many, ...waits(6)], 'doom')).toEqual([[6, FOE, 999]])
+    expect(blows(start({}, { doom: 1 }, 99), [wait], 'doom')).toEqual([[1, FOE, 49]])
+    expect(blows(start({}, { doom: 1 }, 1), [wait], 'doom')).toEqual([[1, FOE, 0]])
+  })
+
+  it('multiplies the healing, and counts the charges and the stuns', () => {
+    const springs = skill(gain('spring', 1), gain('spring', 1))
+    const others = skill(
+      gain('focus', 1),
+      gain('focus', 1),
+      inflict('countdown', 1),
+      inflict('countdown', 1)
+    )
+    const { log } = simulate({ ...start({}), hurt: 60 }, [springs, others, wait], true)
+    expect(log[1].after.hp[US]).toBe(40 + 28)
+    expect(log[2].after.statuses).toEqual([{ charge: 2 }, { stun: 2 }])
+  })
+
+  it('never puts one off, neither by a grant nor by an extension', () => {
+    const fuses = statusIds.filter((id) => statuses[id].fuse)
+    expect(fuses).toEqual(['bomb', 'doom', 'focus', 'spring', 'countdown'])
+    for (const id of fuses) {
+      const buff = statuses[id].kind === 'buff'
+      const side = buff ? US : FOE
+      const again = skill(buff ? gain(id, 5) : inflict(id, 5), {
+        do: 'extend',
+        to: buff ? 'own' : 'foe',
+        n: 2
+      })
+      const battle = start(buff ? { [id]: 3 } : {}, buff ? {} : { [id]: 3 })
+      const [first, second] = simulate(battle, [again, wait], true).log
+      expect(first.effects[US].extensions).toBeUndefined()
+      expect(first.after.statuses[side]).toEqual({ [id]: 2 })
+      expect(first.after.stacks?.[side]).toEqual({ [id]: 2 })
+      expect(second.after.statuses[side]).toEqual({ [id]: 1 })
+    }
+  })
+
+  it('takes the shorter clock when that is the one added', () => {
+    const [first, second] = simulate(
+      start({}, { bomb: 5 }),
+      [skill(inflict('bomb', 1)), wait],
+      true
+    ).log
+    expect(first.after.statuses[FOE]).toEqual({ bomb: 1 })
+    expect(second.events).toMatchObject([{ type: 'act' }, { by: 'bomb', amount: 96 }, {}, {}])
+  })
+
+  it('keeps what is stacked when it changes sides or is flipped, and loses it when cleared', () => {
+    const lay = skill(inflict('countdown', 4), inflict('countdown', 4))
+    const held = (op: Op, order = [lay, skill(op)]) => {
+      const { statuses, stacks } = simulate(start({}), order, true).log[1].after
+      return { statuses, stacks }
+    }
+    expect(held({ do: 'flip' })).toEqual({
+      statuses: [{}, { focus: 3 }],
+      stacks: [{}, { focus: 2 }]
+    })
+    expect(held({ do: 'swap' })).toEqual({
+      statuses: [{ countdown: 3 }, {}],
+      stacks: [{ countdown: 2 }, {}]
+    })
+    const ours = skill(
+      { do: 'swap' },
+      inflict('bomb', 4),
+      inflict('bomb', 4),
+      { do: 'swap' },
+      { do: 'pass' }
+    )
+    expect(simulate(start({}), [ours], true).log[0].after).toMatchObject({
+      statuses: [{}, { bomb: 4 }],
+      stacks: [{}, { bomb: 2 }]
+    })
+    const springs = skill(gain('spring', 4), gain('spring', 4))
+    const cleared = [springs, skill({ do: 'swap' }, { do: 'dispel' }, gain('spring', 4))]
+    expect(held({ do: 'dispel' }, cleared)).toEqual({
+      statuses: [{ spring: 4 }, {}],
+      stacks: undefined
+    })
+  })
+
+  it('leaves the bomb of a fallen form behind', () => {
+    const forms = [
+      { ...foe, hp: 80, start: { bomb: 1, doom: 1 } },
+      { ...foe, hp: 200 }
+    ]
+    const [first] = simulate({ hp: 100, rounds: 1, forms }, [wait, wait], true).log
+    expect(first.after).toMatchObject({ form: 1, hp: [100, 200], statuses: [{}, {}] })
   })
 })

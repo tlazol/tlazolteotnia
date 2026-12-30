@@ -2,8 +2,14 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Flow } from '#/components/buff-de-buff/flow'
-import { CardContents, effectsText, traceEffects } from '#/components/buff-de-buff/lineup-effects'
-import { UnitDetail } from '#/components/buff-de-buff/parts'
+import {
+  CardContents,
+  effectsText,
+  markLabel,
+  traceEffects
+} from '#/components/buff-de-buff/lineup-effects'
+import { activeStatuses, StatusChips, UnitDetail } from '#/components/buff-de-buff/parts'
+import { turnLines } from '#/lib/buff-de-buff/describe'
 import {
   type Battle,
   FOE,
@@ -257,6 +263,32 @@ describe('effects on order cards', () => {
     expect(
       renderToStaticMarkup(createElement(UnitDetail, { unit: getUnit('bard') }))
     ).not.toContain('延長できるデバフ')
+  })
+
+  it('draws both lines to the one blast of two bombs', () => {
+    const card = line(['bomber', 'mime', 'warrior', 'swordsman', 'monk', 'priest', 'wizard'])
+    for (const at of [1, 2]) {
+      const [grant] = card(at).grants
+      expect(grant).toMatchObject({ id: 'bomb', through: position(5, US) })
+      expect(grant.duration).toBeUndefined()
+    }
+  })
+
+  it('tells how much stronger a stacked bomb is', () => {
+    const { log } = simulate(battle, ['bomber', 'mime', 'warrior'].map(getUnit), true)
+    const { statuses, stacks } = log[2].after
+    const active = activeStatuses(FOE, statuses[FOE], stacks?.[FOE])
+    expect(active).toEqual([{ id: 'bomb', team: FOE, n: 2, grants: 2 }])
+    expect(markLabel(active[0])).toBe('敵の爆弾 残り2ターン（威力×1.2）')
+    const chips = renderToStaticMarkup(createElement(StatusChips, { active, onPick() {} }))
+    expect(chips).toContain('<b>2</b><small>×1.2</small>')
+    const single = activeStatuses(FOE, log[0].after.statuses[FOE], log[0].after.stacks?.[FOE])
+    expect(
+      renderToStaticMarkup(createElement(StatusChips, { active: single, onPick() {} }))
+    ).not.toContain('×')
+    expect(turnLines(log[1].events, []).map(({ text }) => text)).toContain(
+      '敵の爆弾を重ねた　残り4ターン（威力×1.2）'
+    )
   })
 
   it('counts repeated and copied extensions without treating a second grant as one', () => {

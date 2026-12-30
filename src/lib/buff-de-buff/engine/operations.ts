@@ -10,7 +10,7 @@ import {
   type Team
 } from './model.ts'
 import type { BattleState } from './state.ts'
-import { BUFFS, DEBUFFS, isDebuff } from './status-set.ts'
+import { BUFFS, DEBUFFS, isDebuff, isFuse } from './status-set.ts'
 import { advanceStatuses } from './time.ts'
 
 const flips = opposites.map(([a, b]) => [I[a], I[b]] as const)
@@ -39,9 +39,10 @@ function transfer(state: BattleState, from: Team, list: readonly number[]) {
   const form = state.form
   const source = state.status[from]
   for (const i of list) {
+    const grants = source.grantsOf(i)
     const n = source.remove(i)
     if (!n) continue
-    state.give(opposite(from), i, n)
+    state.give(opposite(from), i, n, grants)
     if (!state.inForm(form)) return
   }
 }
@@ -52,11 +53,12 @@ function flip(state: BattleState, team: Team) {
   for (const [a, b] of flips) {
     const buff = side.get(a)
     const debuff = side.get(b)
-    if (buff === debuff) continue
+    if (buff === debuff && side.grantsOf(a) === side.grantsOf(b)) continue
     if (buff) changes?.push({ from: statusIds[a], to: statusIds[b], n: buff })
     if (debuff) changes?.push({ from: statusIds[b], to: statusIds[a], n: debuff })
     state.set(team, a, debuff)
     state.set(team, b, buff)
+    side.tradeGrants(a, b)
   }
   if (changes) state.record?.flip(team, changes)
 }
@@ -121,7 +123,7 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
         const side = op.to === 'own' ? team : other
         const extendDebuffs = op.to === 'foe'
         for (const i of state.status[side].runningTimers) {
-          if (isDebuff[i] === extendDebuffs) extend(state, side, i, op.n)
+          if (isDebuff[i] === extendDebuffs && !isFuse[i]) extend(state, side, i, op.n)
         }
         if (extendDebuffs) {
           for (const id of extendableStacks) extend(state, side, I[id], op.n)

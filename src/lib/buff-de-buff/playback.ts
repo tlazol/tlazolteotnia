@@ -1,7 +1,7 @@
 import { type Battle, type BattleEvent, type Result, type Snapshot, US } from './engine.ts'
 import type { BattleScene, Speed } from './scene.client.ts'
 
-export type Hud = Pick<Snapshot, 'hp' | 'statuses' | 'form'>
+export type Hud = Pick<Snapshot, 'hp' | 'statuses' | 'stacks' | 'form'>
 export type Frame = { hud: Hud; turn: number; actor: 'ally' | 'foe' | 'final' }
 
 export function opening(battle: Battle): Hud {
@@ -22,7 +22,7 @@ function acting(actor: Frame['actor'], event: BattleEvent): Frame['actor'] {
 // At contact, the log already knows which effects were consumed. Use the
 // complete end-of-turn snapshot only after the last event has landed.
 function contact(battle: Battle, frame: Frame, event: BattleEvent): Frame {
-  const { statuses } = event
+  const { statuses, stacks } = event
   let { form, hp } = frame.hud
   if (event.type === 'form') {
     form = event.form
@@ -31,7 +31,11 @@ function contact(battle: Battle, frame: Frame, event: BattleEvent): Frame {
     hp = [...hp]
     hp[event.team] = event.hp
   }
-  return { turn: frame.turn, actor: acting(frame.actor, event), hud: { form, hp, statuses } }
+  return {
+    turn: frame.turn,
+    actor: acting(frame.actor, event),
+    hud: { form, hp, statuses, stacks }
+  }
 }
 
 type Scene = Pick<
