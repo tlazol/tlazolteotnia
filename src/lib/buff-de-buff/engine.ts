@@ -34,6 +34,7 @@ export {
   natureNames,
   type Op,
   type Past,
+  type Place,
   type Result,
   type Scale,
   type Skill,
@@ -98,7 +99,7 @@ function playTurns(state: BattleState, order: readonly Skill[], past: Past) {
 }
 
 function playTurn(state: BattleState, slot: number, skill: Skill) {
-  const record = state.beginTurn(slot, skill.name)
+  const record = state.beginTurn(slot, skill)
   act(state, US, skill)
 
   const move = !state.over && state.scheduledMove()

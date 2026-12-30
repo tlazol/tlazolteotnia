@@ -43,7 +43,7 @@ function hitText(op: Hit, actor: Team) {
   return `${op.power}ダメージ${count}（${properties.join('・')}）${scale}`
 }
 
-function conditionText(when: Condition, actor: Team) {
+export function conditionText(when: Condition, actor: Team) {
   const who = voices[actor][when.on]
   if (when.is === 'hpAtMost') return `${who}のHPが${when.percent}%以下なら`
   if (when.is === 'hpFull') return `${who}のHPが最大なら`

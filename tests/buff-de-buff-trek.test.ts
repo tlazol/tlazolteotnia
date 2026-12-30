@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   attacks,
   type Battle,
+  type Boon,
   type EnemyAct,
   FOE,
   type Op,
@@ -30,6 +31,7 @@ import {
   headFor,
   hold,
   isKnown,
+  isUseful,
   LEGS,
   landOf,
   maxHp,
@@ -48,6 +50,7 @@ import {
   spotOf,
   type Trek,
   takeRelic,
+  tally,
   trekMap,
   trekStage,
   trekStep,
@@ -299,7 +302,7 @@ describe('buff-de-buff trek', () => {
 
   it('tells nobody but the bosses before the party is there', () => {
     for (const seed of seeds(20)) {
-      const trek = runTo(4, seed)
+      const trek = { ...runTo(4, seed), relics: [] }
       trekMap(seed).forEach((spots, row) => {
         spots.forEach(({ kind }, lane) => {
           const met = kind === 'fight' && trek.path[row] === lane
@@ -330,14 +333,18 @@ describe('buff-de-buff trek', () => {
   it('gives the party the effects of its relics', () => {
     const trek = { ...runTo(0), relics: [] }
     const plain = trekStage(trek).battle
-    for (const relic of relics) {
+    // The others follow below.
+    const steady = relics.filter(({ only, per }) => !only && !per)
+    for (const relic of steady) {
       const { battle } = trekStage(takeRelic(trek, relic))
       expect(battle.hp - plain.hp).toBe(relic.hp ?? 0)
       expect(battle.start).toEqual(relic.start ?? {})
       expect(battle.boons).toEqual(relic.boons ?? [])
     }
-    const all = trekStage({ ...trek, relics: relics.map(({ id }) => id) }).battle
-    expect(all.boons).toEqual(relics.flatMap(({ boons = [] }) => boons))
+    const all = trekStage({ ...trek, relics: steady.map(({ id }) => id) }).battle
+    expect(all.boons).toEqual(steady.flatMap(({ boons = [] }) => boons))
+    // Two with the same status add up.
+    expect(all.start?.strength).toBe(3 + 10)
     const line = ['warrior', 'priest', 'wizard'].map(getUnit)
     const forms = plain.forms.map((form) => ({ ...form, hp: 9999 }))
     const { dealt } = simulate({ ...plain, forms, rounds: 1 }, line)
@@ -345,18 +352,122 @@ describe('buff-de-buff trek', () => {
     expect(simulate(ring, line).dealt - dealt).toBe(3)
   })
 
+  const carrying = (trek: Trek, ...ids: string[]): Trek => ({ ...trek, relics: ids })
+  const startOf = (trek: Trek, row = trek.row) => battleAgainst(trek, [], row).start
+
+  it('has relics for a boss, and for the battle after a rest or a new companion', () => {
+    const after = (trek: Trek, kind: Spot['kind']): Trek => {
+      const lane = trekMap(trek.seed)[trek.row - 1].findIndex((spot) => spot.kind === kind)
+      return { ...trek, path: [...trek.path.slice(0, trek.row - 1), lane, ...trek.path.slice(-1)] }
+    }
+    const seen = new Set<string>()
+    for (const seed of seeds(20))
+      for (const { trek, step } of walk(seed, 'scout')) {
+        if (step !== 'fight' || !trek.row) continue
+        for (const { kind } of trekMap(seed)[trek.row - 1]) {
+          const there = carrying(after(trek, kind), 'regicide', 'flask', 'goblet')
+          const boss = trek.row === bossRow(actOf(trek.row))
+          const strength = (boss ? 12 : 0) + (kind === 'rest' ? 8 : 0)
+          expect(startOf(there)).toEqual(strength ? { strength } : {})
+          expect(battleAgainst(there, [], trek.row).boons).toHaveLength(Number(kind === 'scout'))
+          seen.add(`${kind} ${boss}`)
+        }
+      }
+    expect([...seen].sort()).toEqual([
+      'boss false',
+      'fight false',
+      'fight true',
+      'rest false',
+      'rest true',
+      'scout false'
+    ])
+  })
+
+  it('has relics that count what the party has been through, and who is in it', () => {
+    const counts = (trek: Trek, id: string) => tally(trek, getRelic(id))
+    const early = runTo(0)
+    expect(startOf(carrying(early, 'pelt'))).toEqual({ strength: 5 })
+    expect(startOf(carrying(early, 'ledger', 'notch'))).toEqual({})
+    expect(maxHp(carrying(early, 'pennant')) - maxHp(carrying(early))).toBe(3 * 7)
+    expect(maxHp(carrying(early, 'laurel'))).toBe(maxHp(carrying(early)))
+
+    const late = runTo(25, 2, 'scout')
+    const spots = late.path.slice(0, late.row).map((lane, row) => trekMap(late.seed)[row][lane])
+    const passed = (kind: Spot['kind']) => spots.filter((spot) => spot.kind === kind).length
+    expect(counts(late, 'ledger')).toBe(passed('rest'))
+    expect(counts(late, 'laurel')).toBe(2)
+    expect(counts(late, 'notch')).toBe(victories(late))
+    expect(counts(late, 'pennant')).toBe(late.party.length)
+    expect(counts(late, 'weave')).toBe(new Set(late.party.map((id) => getUnit(id).role)).size)
+    expect(late.party.length).toBeGreaterThanOrEqual(8)
+    expect(counts(late, 'pelt')).toBe(0)
+    expect(counts(late, 'ring')).toBeUndefined()
+    expect(startOf(carrying(late, 'pelt'))).toEqual({})
+    expect(startOf(carrying(late, 'notch'))).toEqual({ strength: Math.floor(victories(late) / 2) })
+    expect(maxHp(carrying(late, 'laurel')) - maxHp(carrying(late))).toBe(2 * 35)
+    const [boon] = battleAgainst(carrying(late, 'weave'), [], late.row).boons ?? []
+    expect(boon.n).toBe(4 * (counts(late, 'weave') ?? 0))
+  })
+
+  it('never takes the last HP for a relic', () => {
+    const trek = carrying(runTo(0))
+    const most = maxHp(trek)
+    const at = (hurt: number) => takeRelic({ ...trek, hurt }, getRelic('contract'))
+    expect(at(10)).toMatchObject({ hurt: 10 })
+    expect(maxHp(at(10))).toBe(most - 25)
+    for (const hurt of [most - 25, most - 1]) {
+      expect(maxHp(at(hurt)) - at(hurt).hurt).toBe(1)
+      expect(trekStep(at(hurt))).not.toBe('lost')
+    }
+  })
+
+  it('has relics for the way on the map', () => {
+    // No good to rest any more, unless something else helps.
+    const resting = runToStep('route', 5)
+    expect(restHere({ ...carrying(resting, 'candle'), hurt: 99 })).toBe(0)
+    const both = { ...carrying(resting, 'candle', 'blanket'), hurt: 99 }
+    expect(restHere(both)).toBe(Math.round(0.2 * maxHp(both)))
+
+    // Whoever joins brings something to eat.
+    const joining = { ...carrying(runToStep('recruit', 5, 1, 'scout'), 'soup'), hurt: 90 }
+    const [id] = recruits(joining)
+    expect(recruit(joining, id).hurt).toBe(90 - Math.round(0.1 * maxHp(joining)))
+    expect(recruit({ ...joining, hurt: 3 }, id).hurt).toBe(0)
+
+    // Only the enemies right ahead are known.
+    for (const seed of seeds(20))
+      for (const { trek, step } of walk(seed)) {
+        if (step !== 'route') continue
+        const there = carrying(trek, 'orb')
+        trekMap(seed).forEach((spots, row) => {
+          spots.forEach(({ kind }, lane) => {
+            const next = kind === 'fight' && row === trek.row && openLanes(trek).includes(lane)
+            expect(isKnown(there, row, lane)).toBe(isKnown(carrying(trek), row, lane) || next)
+          })
+        })
+      }
+
+    const choosing = runToStep('relic', 5)
+    const [, ...others] = choosing.relics
+    expect(relicOffers(carrying(choosing, 'ring', ...others))).toHaveLength(3)
+    expect(relicOffers(carrying(choosing, 'keys', ...others))).toHaveLength(4)
+  })
+
   it('has only relics that leave the enemy its blows, and tells what each of them does', () => {
-    const foiling: StatusId[] = ['evade', 'parry', 'veil', 'reflect']
+    const foiling: StatusId[] = ['evade', 'parry', 'veil', 'reflect', 'blind', 'mini', 'attrition']
+    /** Those that come at a price bring something bad as well. */
+    const priced = new Set<string>()
     for (const relic of relics) {
       const { start = {}, boons = [] } = relic
       for (const id of Object.keys(start) as StatusId[]) expect(statuses[id].permanent).toBe(true)
       for (const { to, status } of boons) {
         expect(foiling).not.toContain(status)
-        expect(statuses[status].kind).toBe(to === 'own' ? 'buff' : 'debuff')
+        if (statuses[status].kind !== (to === 'own' ? 'buff' : 'debuff')) priced.add(relic.id)
         if (to === 'foe') expect(statuses[status].family).not.toBe('行動')
       }
-      expect(relicText(relic)).not.toMatch(/undefined|NaN/)
+      expect(relicText(relic, relic.per && 1)).not.toMatch(/undefined|NaN|。。|。$/)
     }
+    expect([...priced]).toEqual(['gauntlet', 'pillow'])
     expect(new Set(relics.map(({ id }) => id)).size).toBe(relics.length)
     expect(new Set(relics.map(({ name }) => name)).size).toBe(relics.length)
     expect(new Set(relics.map(relicText)).size).toBe(relics.length)
@@ -364,8 +475,27 @@ describe('buff-de-buff trek', () => {
     expect(told('powder')).toMatch(/^毎周、4人目が動く前に「ためる」（1回）が付く。/)
     expect(told('curtain')).toMatch(/^毎周、最後の味方が動く前に「ためる」（1回）が付く。/)
     expect(told('fang')).toMatch(/^毎周の始めに敵に「毒」（6）が付く。/)
-    expect(told('ring')).toMatch(/^開戦時に「力」（3）が付く。/)
+    expect(told('ring')).toBe('開戦時に「力」（3、永続）が付く。攻撃1発ごとの威力に力の数を足す')
     expect(told('blanket')).toBe('休息で回復するHPが、最大HPの20%増える')
+    expect(told('candle')).toBe('最大HPが100増える。休息で回復するHPが、最大HPの30%減る')
+    expect(told('door')).toMatch(/^1周目の始めに「障壁」/)
+    expect(told('liquor')).toMatch(/^2周目からは毎周、2人目が動く前に「ためる」/)
+    expect(told('relay')).toMatch(/^毎周、偶数番目の味方が動く前に「残響」/)
+    expect(told('strap')).toMatch(/^毎周、「守り」の役割の味方が動く前に「障壁」/)
+    expect(told('fetter')).toMatch(/^毎周、3人目が動く前に、味方のHPが50%以下なら「加速」/)
+    expect(told('report')).toMatch(
+      /^毎周、最後から2人目が動く前に、敵が毒、猛毒、出血のいずれかなら「ためる」/
+    )
+    expect(told('crest')).toMatch(/^毎周、奇数番目の味方が動く前に、味方に障壁があれば「力」/)
+    expect(told('regicide')).toMatch(/^ボスとの戦いでは、開戦時に「力」/)
+    // Neither when they come nor what they do is told twice.
+    expect(told('chisel')).toMatch(
+      /^毎周の始めに「貫通」（8人分）が付く。.+。「必中」（8人分）も付く。/
+    )
+    expect(told('gauntlet')).toMatch(/敵に「力」（2、永続）も付く$/)
+    expect(relicText(getRelic('laurel'), 2)).toBe(
+      '倒したボス1体につき、最大HPが35増える（今は2体）'
+    )
   })
 
   it('offers three relics of use to the party, even to one that fights all the way', () => {
@@ -376,15 +506,30 @@ describe('buff-de-buff trek', () => {
           if (step !== 'relic') continue
           const offers = relicOffers(trek)
           expect(relicOffers({ ...trek })).toEqual(offers)
-          expect(new Set(offers.map(({ id }) => id)).size).toBe(3)
+          expect(new Set(offers.map(({ id }) => id)).size).toBe(
+            trek.relics.includes('keys') ? 4 : 3
+          )
           for (const relic of offers) {
             expect(trek.relics).not.toContain(relic.id)
-            // Three who fight all the way run out of what is of use to them.
-            if (kind === 'scout') expect(suits(relic, trek.party)).toBe(true)
+            expect(isUseful(trek, relic)).toBe(true)
             offered.add(relic.id)
           }
         }
     expect(offered.size).toBe(relics.length)
+  })
+
+  it('offers nothing for what will not come any more', () => {
+    const left = (id: string, row: number) =>
+      seeds(30).filter((seed) => isUseful(runTo(row, seed), getRelic(id))).length
+    for (const id of ['blanket', 'candle', 'soup', 'flask', 'goblet', 'orb', 'keys']) {
+      expect(left(id, 5), id).toBe(30)
+      expect(left(id, ROWS - 1), id).toBe(0)
+    }
+    // What counts something is of use as long as there is any of it, or more to come.
+    const last = runTo(ROWS - 1, 1, 'scout')
+    expect(isUseful(last, getRelic('laurel'))).toBe(true)
+    expect(isUseful(last, getRelic('pelt'))).toBe(false)
+    expect(isUseful(runTo(0), getRelic('pelt'))).toBe(true)
   })
 
   it('knows who a relic is of use to', () => {
@@ -395,6 +540,20 @@ describe('buff-de-buff trek', () => {
     expect(useful('twins', 'warrior')).toBe(false)
     expect(useful('twins', 'warrior', 'priest')).toBe(true)
     expect(useful('curtain', 'warrior')).toBe(true)
+    expect(useful('relay', 'warrior')).toBe(false)
+    expect(useful('relay', 'warrior', 'priest')).toBe(true)
+    expect(useful('strap', 'warrior', 'pyromancer')).toBe(false)
+    expect(useful('baton', 'warrior', 'pyromancer')).toBe(true)
+    // What another relic brings about counts as well.
+    const given = (id: string, party: string[], ...carried: string[]) =>
+      suits(getRelic(id), party, carried.map(getRelic))
+    const four = ['warrior', 'monk', 'samurai', 'lancer']
+    expect(given('mud', four)).toBe(false)
+    expect(given('mud', four, 'fang')).toBe(true)
+    expect(given('dark', ['warrior'], 'balm')).toBe(false)
+    expect(given('dark', ['warrior'], 'crape')).toBe(true)
+    // Nobody has a weapon to put the element on.
+    expect(given('dark', ['pyromancer'], 'crape')).toBe(false)
   })
 
   it('lets three set out of twenty-four, four of each role, with someone among them who strikes', () => {
@@ -782,6 +941,48 @@ describe('buff-de-buff boons', () => {
     expect(dealt(-1)).toEqual([12, 0, 36])
   })
 
+  it('come in some of the rounds only', () => {
+    const rounds = (terms: Partial<Boon>) =>
+      simulate(battle([{ at: 0, to: 'own', status: 'strength', n: 1, ...terms }]), line, true, [
+        line,
+        line,
+        line
+      ]).log.map(({ effects }) => effects[0].before[US].strength ?? 0)
+    const each = (...n: number[]) => n.flatMap((n) => [n, n, n])
+    expect(rounds({})).toEqual(each(1, 2, 3, 4))
+    expect(rounds({ until: 1 })).toEqual(each(1, 1, 1, 1))
+    expect(rounds({ from: 2 })).toEqual(each(0, 1, 2, 3))
+    expect(rounds({ from: 2, until: 3 })).toEqual(each(0, 1, 2, 2))
+  })
+
+  it('come before every other one, or before everyone of a role', () => {
+    const boon = (at: Boon['at']) => battle([{ at, to: 'own', status: 'strength', n: 1 }])
+    expect(seen(boon('odd'), US, 'strength')).toEqual([1, 1, 2, 3, 3, 4])
+    expect(seen(boon('even'), US, 'strength')).toEqual([0, 1, 1, 1, 2, 2])
+    const party = ['priest', 'warrior', 'monk'].map(getUnit)
+    const standing = (role: string) =>
+      simulate(boon({ role }), party, true).log.map(
+        ({ effects }) => effects[0].before[US].strength ?? 0
+      )
+    expect(standing('blade')).toEqual([0, 1, 2])
+    expect(standing(party[0].role)).toEqual([1, 1, 1])
+    expect(standing('venom')).toEqual([0, 0, 0])
+  })
+
+  it('may ask how the battle stands, each time anew', () => {
+    const boon = (when: Boon['when'], more: Partial<Battle> = {}) =>
+      battle([{ at: 'odd', to: 'own', status: 'strength', n: 1, when }], more)
+    const weary = { is: 'hpAtMost', on: 'own', percent: 50 } as const
+    expect(seen(boon(weary), US, 'strength')).toEqual([0, 0, 0, 0, 0, 0])
+    expect(seen(boon(weary, { hurt: 100 }), US, 'strength')).toEqual([1, 1, 2, 3, 3, 4])
+    // The blow at the end of the first round brings it about.
+    expect(seen(boon(weary, { hurt: 90, toll: 20 }), US, 'strength')).toEqual([0, 0, 0, 1, 1, 2])
+    const ill: Boon['when'] = { is: 'has', on: 'foe', any: ['poison', 'bleed'] }
+    expect(seen(boon(ill), US, 'strength')).toEqual([0, 0, 0, 0, 0, 0])
+    const forms = [{ name: '的', art: 'slime', hp: 9999, start: { poison: 2 }, acts: [] }]
+    expect(seen(boon(ill, { forms }), US, 'strength')).toEqual([1, 1, 1, 1, 1, 1])
+  })
+
   it('are turned away like whatever a skill brings', () => {
     const poison = { at: 0, to: 'foe', status: 'poison', n: 6 } as const
     const immune = [{ name: '的', art: 'slime', hp: 9999, start: { immunity: 1 }, acts: [] }]
@@ -808,7 +1009,8 @@ describe('buff-de-buff trek save', () => {
     for (let seed = 0; ; seed++) {
       const trek = runTo(17, seed, 'scout')
       const line = trek.order.map(getUnit)
-      if (trek.party.length === line.length) continue
+      // With the feather nobody passes out below.
+      if (trek.party.length === line.length || trek.relics.includes('feather')) continue
       if (simulate(trekStage(trek).battle, line).end === 'paused') return hold(trek)
     }
   }
