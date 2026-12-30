@@ -23,7 +23,7 @@ export function createBattleScene(parts: SceneParts, speed: Speed) {
     const size = stage.resize()
     if (!size) return
     renderer.setPixelRatio(size.ratio)
-    renderer.setSize(size.width, size.canvasHeight, false)
+    renderer.setSize(size.width, size.screenHeight, false)
     effects.resize(size)
   }
   const observer = new ResizeObserver(resize)

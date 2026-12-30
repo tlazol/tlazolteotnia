@@ -38,14 +38,14 @@ export function createSceneEffects(
   const { scene, camera, right, up, middle, toScreen } = stage
   const { tween, wait } = clock
   const ground = createGround(scene)
-  const layer = createBattleLayer(overlay, camera, tween, calm)
-  const { paint } = layer
 
   // What the whole screen does when a blow lands.
   const gloom = document.createElement('div')
   gloom.className = 'bdb-gloom'
   fx.appendChild(gloom)
   const burst = createBurstLayer(fx, tween, calm)
+  const layer = createBattleLayer(fx, overlay, camera, tween, calm)
+  const { paint } = layer
   const tally = createTally(fx, calm)
   const lens = createLens(renderer)
   const shaker = createShaker()
@@ -300,9 +300,9 @@ export function createSceneEffects(
 
   return {
     setTheme: ground.setTheme,
-    resize({ screenWidth, screenHeight, perTile, canvasHeight }: StageSize) {
-      burst.resize(screenWidth, screenHeight)
-      layer.resize(perTile, canvasHeight)
+    resize(size: StageSize) {
+      burst.resize(size.width, size.screenHeight)
+      layer.resize(size)
     },
     prepareFrame,
     render,

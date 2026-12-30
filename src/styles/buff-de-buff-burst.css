@@ -1,7 +1,7 @@
 /* Full-screen battle effects. The scene drives every transform, so they follow the battle
    speed and stop on a skip. The sheets share the battle screen's own stacking order. */
 .bdb-fx { display: contents }
-.bdb-gloom, .bdb-burst {
+.bdb-gloom, .bdb-burst, .bdb-magic {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -13,13 +13,13 @@
   opacity: 0;
 }
 /* Above the cards and the sky, below the gauges and numbers. */
-.bdb-burst {
+.bdb-burst, .bdb-magic {
   z-index: 1;
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
-  mix-blend-mode: plus-lighter;
 }
+.bdb-burst { mix-blend-mode: plus-lighter }
 .bdb-battle[data-phase="play"] { will-change: transform }
 .bdb-show {
   position: absolute;

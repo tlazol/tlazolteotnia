@@ -69,7 +69,8 @@ describe('buff-de-buff scene clock', () => {
   })
 })
 
-function createStage() {
+/** `above` and `below` are how far the screen reaches beyond the frame of the actors. */
+function createStage(above = 0, below = 0) {
   const decode = vi.fn(async () => {})
   vi.stubGlobal(
     'Image',
@@ -80,11 +81,13 @@ function createStage() {
     }
   )
   vi.stubGlobal('window', { devicePixelRatio: 2 })
-  const box = { getBoundingClientRect: () => ({ width: 800, height: 480, top: 0 }), style: {} }
+  const box = (top: number, height: number) => ({
+    getBoundingClientRect: () => ({ width: 800, height, top }),
+    style: {}
+  })
   const parts = {
-    canvas: box,
-    overlay: box,
-    screen: box,
+    overlay: box(above, 480),
+    screen: box(0, above + 480 + below),
     foeHud: { style: { setProperty() {} } },
     foeTarget: { style: {} }
   } as unknown as SceneParts
@@ -372,6 +375,28 @@ describe('buff-de-buff scene actors', () => {
     expect(stage.scene.children).toEqual([stage.foe?.group])
     stage.dispose()
     expect(stage.scene.children).toHaveLength(0)
+  })
+
+  it('draws on the whole screen without moving or resizing the actors in their frame', async () => {
+    async function place(above: number, below: number) {
+      const { stage, target } = createStage(above, below)
+      await stage.setFoe('bat')
+      const foe = stage.foe
+      if (!foe) throw new Error('Expected the foe to arrive')
+      stage.aim(0.05)
+      stage.camera.updateMatrixWorld()
+      stage.placeFoeTarget()
+      const { x, y } = stage.toScreen(foe.home)
+      stage.dispose()
+      return { x, y, size: foe.size, target: { ...target.style } }
+    }
+    const alone = await place(0, 0)
+    const inside = await place(110, 360)
+    expect(inside.x).toBeCloseTo(alone.x)
+    expect(inside.y).toBeCloseTo(alone.y + 110)
+    expect(inside.size).toBe(alone.size)
+    // The button sits in the frame, so it stays put.
+    expect(inside.target).toEqual(alone.target)
   })
 
   it('anchors the target to the moving sprite and hides it after the explosion', async () => {
