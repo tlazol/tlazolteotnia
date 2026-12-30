@@ -26,6 +26,8 @@ export type Tally = 'rest' | 'boss' | 'victory' | 'ally' | 'role' | 'vacancy'
 export type Relic = {
   id: string
   name: string
+  /** Only those much stronger than the others leave one behind. */
+  rare?: true
   /** In effect when a battle begins, and until something takes it away. */
   start?: StatusAmounts
   /** In every round, before someone acts. */
@@ -277,7 +279,33 @@ export const relics: Relic[] = [
     id: 'pillow',
     name: '寝坊した番兵の枕',
     boons: [...own('weak', 2), ...own('charge', 2, 2)]
-  }
+  },
+
+  // ---- Rare. Each is worth more than most of the others, for they bring far more of the same. It has to
+  // be plain to see, or nobody would go after the strongest.
+  { id: 'watch', name: '止まらない懐中時計', rare: true, boons: own('haste', 2, 1) },
+  {
+    id: 'regalia',
+    name: '建国王の宝剣',
+    rare: true,
+    boons: [...own('might', 4), ...own('arcana', 4)]
+  },
+  { id: 'cauldron', name: '魔女の大釜', rare: true, boons: foe('vulnerable', 4, 2) },
+  { id: 'knell', name: '弔いの大鐘', rare: true, boons: own('echo', 8) },
+  { id: 'medal', name: '百戦の勲章', rare: true, boons: own('ambition', 8) },
+  { id: 'hammer', name: '落城の大槌', rare: true, boons: foe('sunder', 9) },
+  { id: 'wolf', name: '狼王の牙', rare: true, boons: foe('bleed', 25) },
+  { id: 'serpent', name: '大蛇の毒袋', rare: true, boons: foe('poison', 25) },
+  { id: 'briar', name: '茨の兜', rare: true, start: { counter: 40 } },
+  { id: 'aegis', name: '女神像の盾', rare: true, boons: own('barrier', 20) },
+  {
+    id: 'emblem',
+    name: '近衛隊長の紋章',
+    rare: true,
+    boons: [...own('guard', 3, -3), ...own('ward', 3, -3)]
+  },
+  { id: 'mail', name: '不死身の将軍の鎧', rare: true, hp: 70, boons: own('endure', 1) },
+  { id: 'heart', name: '巨人の心臓', rare: true, hp: 100 }
 ]
 
 const byId = new Map(relics.map((relic) => [relic.id, relic]))
@@ -364,7 +392,7 @@ export function relicText(relic: Relic, count?: number) {
     haste && `1周で勝つと、${share(haste)}が回復する。`,
     welcome && `仲間が加わると、${share(welcome)}が回復する。`,
     choice && `形見を選ぶとき、候補が${choice}つ増える。`,
-    foresight && '次に進める「戦闘」の敵が、着く前にわかる。'
+    foresight && '次に進めるマスの敵が、着く前にわかる。'
   ]
     .filter((part) => typeof part === 'string')
     .join('')

@@ -22,18 +22,20 @@ const stepsTo = (leg: number) => leg + 1 + (leg < BANK ? 0 : FORD) + (leg < LEGS
 /** How far along the way the river runs. */
 export const RIVER = (BANK + (1 + FORD) / 2) * STEP
 
-/** Where someone waits. The two lanes wander side by side, so that their names never meet. The boss
- * stands where they end. */
+/** Where someone waits. The lanes of a row spread over the land, and all rows of an act wander and lean
+ * alike, so that their names never meet. The boss stands where the ways end. */
 export function spotAt(seed: number, row: number, lane: number): Point {
   const leg = row % LEGS
   if (leg === LEGS - 1) return { along: stepsTo(leg) * STEP, across: 0.5 }
+  const wide = trekMap(seed)[row].length > 2
   const random = randomFrom(seed ^ 0x5bd1e995)
   const [start, turn, lead] = [random() * 7, 0.75 + random() * 0.5, random() < 0.5 ? -1 : 1]
-  const own = randomFrom(seed ^ Math.imul(row * 2 + lane + 1, 0x9e3779b1))
-  const side = lane ? 1 : -1
+  const own = randomFrom(seed ^ Math.imul(row * 3 + lane + 1, 0x9e3779b1))
+  const side = wide ? (lane - 1) * 0.33 : (lane - 0.5) * 0.38
+  const wander = Math.sin(start + row * turn) * (wide ? 0.02 : 0.1)
   return {
-    along: stepsTo(leg) * STEP + side * lead * 0.13 * STEP + (own() - 0.5) * 0.1 * STEP,
-    across: 0.5 + side * 0.235 + Math.sin(start + row * turn) * 0.085 + (own() - 0.5) * 0.05
+    along: (stepsTo(leg) + side * lead * 0.4 + (own() - 0.5) * 0.1) * STEP,
+    across: 0.5 + side + wander + (own() - 0.5) * 0.04
   }
 }
 
@@ -50,32 +52,27 @@ function bend(from: Point, to: Point): Curve {
   ]
 }
 
-/** The river is crossed straight. The two roads that change lanes share a bridge: whoever could turn
- * there may take any of the four anyway. */
+/** The river is crossed straight, on a bridge for every road. */
 function road(seed: number, row: number, lane: number, to: number): Curve[] {
   const [from, end] = [spotAt(seed, row, lane), spotAt(seed, row + 1, to)]
   if (row % LEGS !== BANK - 1) return [bend(from, end)]
-  const lanes = lane === to ? [lane] : [0, 1]
-  const banks = lanes.flatMap((side) => [spotAt(seed, row, side), spotAt(seed, row + 1, side)])
-  const across = banks.reduce((sum, spot) => sum + spot.across, 0) / banks.length
-  const bridge = { along: RIVER, across }
+  const bridge = { along: RIVER, across: (from.across + end.across) / 2 }
   return [bend(from, bridge), bend(bridge, end)]
 }
 
-/** Every road of an act. The first two lead out of the camp, in the place of the row before. */
+/** Every road of an act. The first ones lead out of the camp, in the place of the row before. */
 export function roads(seed: number, act: number) {
   const start = act * LEGS
-  const ways = trekMap(seed)
-    .slice(start, start + LEGS - 1)
-    .flatMap((spots, leg) =>
-      spots.flatMap(({ exits }, lane) =>
-        exits.map((to) => {
-          const row = start + leg
-          return { row, lane, to, curves: road(seed, row, lane, to) }
-        })
-      )
+  const map = trekMap(seed).slice(start, start + LEGS - 1)
+  const ways = map.flatMap((spots, leg) =>
+    spots.flatMap(({ exits }, lane) =>
+      exits.map((to) => {
+        const row = start + leg
+        return { row, lane, to, curves: road(seed, row, lane, to) }
+      })
     )
-  const out = [0, 1].map((to) => ({
+  )
+  const out = map[0].map((_, to) => ({
     row: start - 1,
     lane: 0,
     to,

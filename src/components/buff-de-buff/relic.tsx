@@ -20,6 +20,7 @@ function RelicMark({ relic }: { relic: Relic }) {
   return (
     <span
       className="bdb-bust bdb-relic"
+      data-rare={relic.rare}
       aria-hidden="true"
       style={color ? ({ '--role': color } as React.CSSProperties) : undefined}
     >
@@ -34,7 +35,10 @@ export function RelicCard({ relic, trek }: { relic: Relic; trek: Trek }) {
     <>
       <RelicMark relic={relic} />
       <span>
-        <b>{relic.name}</b>
+        <b>
+          {relic.name}
+          {relic.rare && <small className="bdb-rare">レア</small>}
+        </b>
         {relicText(relic, tally(trek, relic))}
       </span>
     </>
