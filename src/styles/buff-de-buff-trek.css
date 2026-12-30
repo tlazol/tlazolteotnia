@@ -23,37 +23,8 @@
 .bdb-trek { overflow: clip }
 .bdb-trek > .bdb-scenery { filter: brightness(0.5) saturate(0.85) }
 .bdb-trek > .bdb-top { padding-right: var(--gutter) }
-.bdb-stride { display: flex; gap: 0.8rem; width: min(48cqw, 52rem) }
-.bdb-stride li {
-  --color: var(--bone);
-  flex: 1;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-.bdb-stride [data-state="next"] { --color: var(--corona) }
-.bdb-stride li::before {
-  content: "";
-  flex: 1;
-  height: 0.9rem;
-  margin-right: 0.4rem;
-  transform: skewX(var(--slant));
-  background: linear-gradient(90deg, var(--color) calc(var(--done) * 100%), #f4f0e633 0);
-}
-/* Larger under a finger than to the eye. */
-.bdb-stride button { flex: none; margin: -0.8rem 0; padding: 0.8rem 0 }
-.bdb-stride .bdb-face {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  width: 3.2rem;
-  height: 3.2rem;
-  border-radius: 50%;
-  background: var(--ink);
-  box-shadow: 0 0 0 2px #9d958f;
-}
-.bdb-stride [data-state="next"] .bdb-face { box-shadow: 0 0 0 2px var(--corona) }
-.bdb-stride [data-state="won"] .bdb-face { filter: brightness(0.5) saturate(0.5) }
+.bdb-stride { font: 1.3rem/1 var(--number); text-shadow: var(--shade) }
+.bdb-stride b { font: 2.2rem/1 var(--number); margin-right: 1px }
 
 /* The kind of a spot, in a line of text. */
 .bdb-mark { display: inline-flex; align-items: center; gap: 0.35em; margin: 0 0.15em; font-weight: 700; text-indent: 0; white-space: nowrap }
@@ -203,8 +174,8 @@
 }
 .bdb-map__plot > svg path[data-state="shut"] { stroke: #d9d0c440 }
 .bdb-map__plot > svg path:is([data-state="taken"], [data-state="open"]) { stroke: var(--bone); stroke-width: 0.4rem; stroke-dasharray: none }
-.bdb-map__plot > svg path[data-state="open"] { stroke: var(--corona); stroke-dasharray: 0.9rem 0.5rem }
-.bdb-map__plot > svg path[data-state="open"][data-picked] { stroke-width: 0.6rem; stroke-dasharray: none }
+.bdb-map__plot > svg path[data-state="open"] { stroke-dasharray: 0.9rem 0.5rem }
+.bdb-map__plot > svg path[data-state="open"][data-picked] { stroke: var(--fire); stroke-width: 0.6rem; stroke-dasharray: none }
 .bdb-map__plot :is(button, .bdb-map__party) {
   position: absolute;
   left: calc(var(--along) * 100%);
@@ -250,9 +221,11 @@
 .bdb-map [data-state="shut"]:not([aria-pressed="true"]) > .bdb-map__name { opacity: 0.45 }
 .bdb-map [data-state="taken"]:not([aria-pressed="true"]) .bdb-map__token > * { filter: brightness(0.5) saturate(0.6) }
 .bdb-map [data-state="taken"] > .bdb-map__token { box-shadow: 0 0 0 0.3rem var(--bone), 0 0 0 0.6rem #08070bb3 }
-.bdb-map [data-state="open"] > .bdb-map__token { box-shadow: 0 0 0 0.4rem var(--corona), 0 0 2.4rem 0.6rem var(--corona) }
-.bdb-map button[aria-pressed="true"] > .bdb-map__token { background: var(--bone); color: var(--ink); box-shadow: 0 0 0 0.4rem var(--bone), 0 0 0 0.7rem #08070bb3 }
-.bdb-map button[aria-pressed="true"] > .bdb-map__name { color: var(--ink); text-shadow: none; background: var(--bone) }
+.bdb-map [data-state="open"] > .bdb-map__token { box-shadow: 0 0 0 0.3rem var(--ink), 0 0 0 0.6rem var(--bone), 0 0 2rem 0.6rem #f4f0e680 }
+/* Nothing but the choice is as red as the main command, whatever color the land has. */
+.bdb-map button[aria-pressed="true"] > .bdb-map__token { background: var(--fire); color: var(--ink); box-shadow: 0 0 0 0.4rem var(--fire), 0 0 2.4rem 0.6rem var(--fire) }
+.bdb-map button[aria-pressed="true"] > .bdb-map__name { color: var(--ink); text-shadow: none; background: var(--fire) }
+.bdb-map button[aria-pressed="true"] .bdb-natures > span::before { background: none }
 /* The party has just been here, or has yet to leave the camp. */
 .bdb-map__party { display: flex; margin-top: -0.4rem; pointer-events: none; filter: drop-shadow(0 2px 0 #08070b) }
 .bdb-map__party .bdb-sprite { flex: none; width: 5.2rem }
@@ -313,8 +286,6 @@
 .bdb-route__spot small { font: 700 clamp(1.2rem, 2cqh, 1.7rem)/1 "Noto Sans JP", sans-serif }
 
 @media (max-aspect-ratio: 1/1) {
-  .bdb-stride { flex: 1; gap: 0.6rem; width: auto }
-  .bdb-stride .bdb-face { width: 2.8rem; height: 2.8rem }
   /* The rules can outgrow the smallest phones. They scroll above the button. */
   .bdb-trek__gate {
     inset: 13cqh var(--gutter) calc(var(--go-h) + var(--below)) var(--gutter);
