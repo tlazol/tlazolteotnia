@@ -128,6 +128,8 @@ export function TrekMap({
                   const place = { row, lane }
                   const known = isKnown(trek, row, lane)
                   const form = known ? foeAt(trek, row, lane).forms[0] : undefined
+                  // Of someone foreseen the face is enough: below the name, the party would be covered.
+                  const named = spot.kind === 'boss' || path[row] === lane ? form : undefined
                   const { name, icon } = spotKinds[spot.kind]
                   const reachable = open.includes(lane) && row === here
                   return (
@@ -156,8 +158,8 @@ export function TrekMap({
                         {form ? <FoeFace art={form.art} /> : <Icon name={icon} />}
                       </span>
                       <span className="bdb-map__name">
-                        {form ? form.name : !spot.foe && name}
-                        {form ? <Natures form={form} /> : <Weakness spot={spot} />}
+                        {named ? named.name : !spot.foe && name}
+                        {named ? <Natures form={named} /> : <Weakness spot={spot} />}
                       </span>
                     </button>
                   )

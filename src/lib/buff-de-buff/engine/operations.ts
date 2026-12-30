@@ -1,14 +1,6 @@
 import { extendableStacks, statusIndex as I, opposites, statuses, statusIds } from '../statuses.ts'
 import { attack } from './attack.ts'
-import {
-  type Condition,
-  elementStatuses,
-  type FlipChange,
-  FOE,
-  type Op,
-  opposite,
-  type Team
-} from './model.ts'
+import { elementStatuses, type FlipChange, FOE, type Op, opposite, type Team } from './model.ts'
 import type { BattleState } from './state.ts'
 import { BUFFS, DEBUFFS, isDebuff, isFuse } from './status-set.ts'
 import { advanceStatuses } from './time.ts'
@@ -20,18 +12,6 @@ function extend(state: BattleState, side: Team, i: number, turns: number) {
   if (!from) return
   const to = state.adjust(side, i, turns)
   state.record?.extend(side, i, from, to)
-}
-
-function holds(state: BattleState, team: Team, when: Condition) {
-  const on = when.on === 'own' ? team : opposite(team)
-  switch (when.is) {
-    case 'hpAtMost':
-      return state.hp[on] * 100 <= state.maxHp(on) * when.percent
-    case 'hpFull':
-      return state.hp[on] >= state.maxHp(on)
-    case 'has':
-      return when.any.some((id) => state.use(on, I[id]) > 0)
-  }
 }
 
 // Remove each effect before granting it. Resistance and curse apply on the receiving side.
@@ -159,7 +139,7 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
         else state.record?.say({ type: 'note', team, text: 'まねる技がない' })
         break
       case 'if':
-        run(state, team, holds(state, team, op.when) ? op.then : op.else)
+        run(state, team, state.holds(team, op.when) ? op.then : op.else)
         break
       default:
         op satisfies never

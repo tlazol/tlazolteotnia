@@ -67,16 +67,16 @@ export function BattleBar({
         </span>
       </h1>
       <div className="bdb-top__tools">
-        {!!trek?.relics.length && (
+        {!!trek?.run.relics.length && (
           <button
             type="button"
             className="bdb-tool"
-            aria-label={`形見 ${trek.relics.length}個`}
+            aria-label={`形見 ${trek.run.relics.length}個`}
             onClick={openRelics}
           >
             <Icon name="relic" />
             <span>
-              <b>{trek.relics.length}</b>
+              <b>{trek.run.relics.length}</b>
             </span>
           </button>
         )}

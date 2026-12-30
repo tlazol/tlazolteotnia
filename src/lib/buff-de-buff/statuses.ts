@@ -30,6 +30,8 @@ export const FROG_DAMAGE = 3
 export const MINE_DAMAGE = 30
 export const TRAP_DAMAGE = 24
 export const SPRING_HEAL = 24
+/** The end of the text of a status that neither time nor use lowers. */
+export const LASTING = '。解除されるまで続く'
 
 /** Each grant on top of the first multiplies what a fuse does. In whole numbers, so that nothing is
  * lost to rounding before the end. */
@@ -385,7 +387,7 @@ function s(
 }
 
 function permanent(name: string, kind: StatusKind, family: StatusFamily, text: string): StatusSpec {
-  return { ...s(name, kind, 'stack', family, `${text}。解除されるまで続く`), permanent: true }
+  return { ...s(name, kind, 'stack', family, `${text}${LASTING}`), permanent: true }
 }
 
 export function fuseText(text: string, grows: NonNullable<StatusSpec['fuse']>) {

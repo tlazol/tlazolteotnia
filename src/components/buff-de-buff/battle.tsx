@@ -193,7 +193,7 @@ export function BattleScreen(props: BattleProps) {
       {panel?.kind === 'relics' && trek && (
         <Sheet title="形見" close={close} className="bdb-draft">
           <ul className="bdb-draft__list">
-            <CarriedRelics relics={trek.relics} />
+            <CarriedRelics trek={trek.run} />
           </ul>
         </Sheet>
       )}

@@ -17,6 +17,8 @@ import {
   FOUNDERS,
   foeAt,
   headFor,
+  isAtWork,
+  isUseful,
   LEGS,
   LINE,
   maxHp,
@@ -28,6 +30,7 @@ import {
   recruit,
   recruits,
   relicOffers,
+  relicsOf,
   restHere,
   type Spot,
   settle,
@@ -46,10 +49,12 @@ import {
 } from '../src/lib/buff-de-buff/trek-foes.ts'
 import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
-// npm run buff-de-buff:trek -- [--fit | --relics]
+// npm run buff-de-buff:trek -- [--fit | --relics | --first=blanket,cup]
 // Play whole runs of 出撃 with three imaginary players and report how far each gets.
 // --fit prints the HP that beats the middle player as often as planned, to paste into trek-foes.ts.
-// --relics tells what each relic is worth to the middle player.
+// --relics tells what each relic is worth to the middle player in one battle.
+// --first tells how many of their runs succeed with each of these as the first relic. It takes longer,
+// but nothing else shows the worth of what is for the map rather than for a battle.
 
 /** `looks` is how many orders someone weighs before each round. It is a stand-in for thought:
  * a person looks at fewer, but not at random. */
@@ -133,7 +138,7 @@ function appeal(spot: Spot, trek: Trek) {
   if (spot.kind === 'boss') return 0
   const [weakness] = borrowedWeakness(spot)
   const ready = trek.party.length < 5 ? 0 : 0.12
-  const suited = suits({ id: '', name: '', needs: weakness }, trek.party) ? 0.05 : 0
+  const suited = suits({ id: '', name: '', needs: weakness }, trek.party, relicsOf(trek)) ? 0.05 : 0
   return ready + suited - (lost > 0.5 ? 0.2 : 0)
 }
 const borrowedWeakness = ({ foe }: Spot) =>
@@ -169,20 +174,21 @@ function draft(trek: Trek, player: Player, random: () => number) {
   return player.drafts ? favorite(parties, player, random) : parties[0]
 }
 
-function pickUp(trek: Trek, player: Player, random: () => number) {
+function pickUp(trek: Trek, player: Player, random: () => number, first?: string) {
+  if (first && !trek.relics.length) return takeRelic(trek, getRelic(first))
   const offers = relicOffers(trek)
   const carried = shuffled(offers, offers.length, random).map((relic) => takeRelic(trek, relic))
   return player.drafts ? favorite(carried, player, random) : carried[0]
 }
 
-function prepare(start: Trek, player: Player, random: () => number) {
+function prepare(start: Trek, player: Player, random: () => number, first?: string) {
   let trek = start
   for (;;) {
     const step = trekStep(trek)
     if (step === 'route') trek = choose(trek, player, random)
     else if (step === 'muster') trek = found(trek, player, random)
     else if (step === 'recruit') trek = draft(trek, player, random)
-    else if (step === 'relic') trek = pickUp(trek, player, random)
+    else if (step === 'relic') trek = pickUp(trek, player, random, first)
     else return trek
   }
 }
@@ -200,13 +206,13 @@ type Fought = {
 }
 const LITTLE = 0.2
 
-function play(seed: number, player: Player) {
+function play(seed: number, player: Player, first?: string) {
   const random = randomFrom(seed ^ 0x5bd1e995)
   const fought: Fought[] = []
   let last: Skill[] | undefined
   let trek = newTrek(seed)
   for (;;) {
-    trek = prepare(trek, player, random)
+    trek = prepare(trek, player, random, first)
     if (trekStep(trek) !== 'fight') {
       const { row, party, relics, path } = trek
       const rests = path.filter((lane, i) => trekMap(seed)[i][lane].kind === 'rest').length
@@ -287,33 +293,50 @@ function limits(seed: number, player: Player) {
   return found
 }
 
-/** What each relic adds on its own to parties on their way, in shares of the most HP. A defeat costs
- * all of it. */
+/** The share of the relics tried out at each battle, for the same reason. */
+const PONDERED = 0.6
+/** The shares of the most HP lost before a battle: some relics only help who is close to defeat. */
+const WOUNDS = [0.2, 0.6]
+
+/** What each relic adds on its own to parties on their way, in shares of the most HP, where it is at
+ * work at all. A defeat costs all of it. For each of the wounds they may have. */
+type Worths = Record<string, number[][]>
 function values(seed: number, player: Player) {
-  const found: Record<string, number[]> = {}
+  const found: Worths = {}
   for (const { trek, random } of stroll(seed, player)) {
     if (trek.relics.length % 3 !== 1) continue
-    const bare = { ...trek, relics: trek.relics.slice(0, -1), hurt: Math.round(0.2 * maxHp(trek)) }
+    const wound = Math.floor(random() * WOUNDS.length)
+    const hurt = Math.round(WOUNDS[wound] * maxHp(trek))
+    const bare = { ...trek, relics: trek.relics.slice(0, -1), hurt }
     const { forms } = rumour(trek.row % LEGS === LEGS - 1 ? trek.row - 1 : trek.row, random)
     const look = Array.from({ length: HORIZON }, () => orders(trek.party, player.looks, random))
     function left(there: Trek) {
       const battle = { ...battleAgainst(there, forms, trek.row), rounds: HORIZON }
       let round = 0
       const { result, rounds } = fight(battle, () => look[round++])
-      const quick = there.relics.map(getRelic).reduce((sum, { haste = 0 }) => sum + haste, 0)
+      const quick = relicsOf(there).reduce((sum, { haste = 0 }) => sum + haste, 0)
       return result.won ? result.hp / battle.hp + (rounds === 1 ? quick : 0) : 0
     }
     const plain = left(bare)
     for (const relic of relics)
-      if (!bare.relics.includes(relic.id) && suits(relic, trek.party)) {
-        found[relic.id] ??= []
-        found[relic.id].push(left(takeRelic(bare, relic)) - plain)
+      if (
+        random() < PONDERED &&
+        !bare.relics.includes(relic.id) &&
+        isUseful(bare, relic) &&
+        isAtWork(bare, relic, trek.row)
+      ) {
+        found[relic.id] ??= WOUNDS.map(() => [])
+        found[relic.id][wound].push(left(takeRelic(bare, relic)) - plain)
       }
   }
   return found
 }
 
 const mode = ['--fit', '--relics'].find((flag) => process.argv.includes(flag))
+const firsts = process.argv
+  .find((flag) => flag.startsWith('--first='))
+  ?.split(/[=,]/)
+  .slice(1)
 
 /** The same work on several threads, each with seeds of its own. */
 async function inParallel<T>(): Promise<T[]> {
@@ -393,17 +416,32 @@ async function reportFit() {
 }
 
 async function reportRelics() {
-  const found = (await inParallel<Record<string, number[]>[]>()).flat()
+  const found = (await inParallel<Worths[]>()).flat()
   const table = relics.map(({ id, name }) => {
-    const all = found.flatMap((run) => run[id] ?? [])
-    return { name, id, worth: mean(all), often: all.length }
+    const all = WOUNDS.map((_, wound) => found.flatMap((run) => run[id]?.[wound] ?? []))
+    return { name, id, worths: all.map(mean), often: all.flat().length }
   })
-  for (const { name, id, worth, often } of table.sort((a, b) => b.worth - a.worth))
-    console.log(`${(100 * worth).toFixed(1).padStart(5)}  ${name}（${id}、${often}回）`)
+  console.log(`${WOUNDS.map((wound) => `${percent(wound)}%減`).join(' ')}`)
+  for (const { name, id, worths, often } of table.sort((a, b) => mean(b.worths) - mean(a.worths)))
+    console.log(
+      `${worths.map((worth) => (100 * worth).toFixed(1).padStart(5)).join(' ')}  ${name}（${id}、${often}回）`
+    )
+}
+
+async function reportFirsts(ids: string[]) {
+  const parts = await inParallel<number[][]>()
+  for (const [i, id] of ids.entries()) {
+    const rows = parts.flatMap((part) => part[i])
+    const cleared = rows.filter((row) => row === ROWS).length
+    console.log(
+      `${getRelic(id).name}（${id}）　達成${percent(share(cleared, rows.length))}%　平均${mean(rows).toFixed(1)}段`
+    )
+  }
 }
 
 if (isMainThread) {
-  if (mode === '--fit') await reportFit()
+  if (firsts) await reportFirsts(firsts)
+  else if (mode === '--fit') await reportFit()
   else if (mode === '--relics') await reportRelics()
   else await reportRuns()
 } else {
@@ -411,10 +449,12 @@ if (isMainThread) {
   const seeds = (count: number) => Array.from({ length: count }, (_, i) => (lane + 1) * 10_000 + i)
   const [, middle] = players
   parentPort?.postMessage(
-    mode === '--fit'
-      ? seeds(45).map((seed) => limits(seed, middle))
-      : mode === '--relics'
-        ? seeds(40).map((seed) => values(seed, middle))
-        : players.map((player) => seeds(50).map((seed) => play(seed, player)))
+    firsts
+      ? firsts.map((id) => seeds(100).map((seed) => play(seed, middle, id).row))
+      : mode === '--fit'
+        ? seeds(45).map((seed) => limits(seed, middle))
+        : mode === '--relics'
+          ? seeds(40).map((seed) => values(seed, middle))
+          : players.map((player) => seeds(50).map((seed) => play(seed, player)))
   )
 }
