@@ -268,7 +268,7 @@ add('boost', 'cook', '料理人', 'short chef ladle apron brown ivory red 1', [
   heal(12),
   gain('strength', 1)
 ])
-cast('boost', 'hero', '勇者', 'spiky circlet greatsword cloak blond red blue 0', [
+cast('spell', 'hero', '勇者', 'spiky circlet greatsword cloak blond red blue 0', [
   hit(6, { element: 'holy', blade: true, scale: per('ownBuffs', 3) })
 ])
 cast('boost', 'gravekeeper', '墓守', 'long straw lantern cloak iron night sand 1', [
