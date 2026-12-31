@@ -470,10 +470,11 @@ function Choice({
       )}
       <ul className="bdb-draft__list" ref={list} data-pairs={step !== 'relic' || undefined}>
         {step !== 'relic'
-          ? shown.map((unit) => (
+          ? shown.map((unit, i) => (
               <li
                 key={unit.id}
                 data-in={picked.includes(unit.id) || undefined}
+                data-first={unit.role !== shown[i - 1]?.role || undefined}
                 style={{ '--role': roles[unit.role].color } as React.CSSProperties}
               >
                 <Candidate

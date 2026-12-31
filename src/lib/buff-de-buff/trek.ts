@@ -19,13 +19,13 @@ import {
   type Rank,
   weaknessOf
 } from './trek-foes.ts'
-import { getUnit, type Role, roles, units } from './units.ts'
+import { devotionOf, elements, getUnit, type Role, roles, type Unit, units } from './units.ts'
 
 // 出撃: a long way through three acts of ten rows, each with a boss at its end. The bosses can be
 // seen from the start. Whoever else waits on the way stays unknown until the party gets there, but
 // for the element it fears. Beating someone brings a relic. The other spots cost nothing but that
 // relic: at some the party rests, at others someone joins.
-// Three of twenty-four set out, and no more than eight act at a time. Wounds stay from one battle to
+// Three of twenty-five set out, and no more than eight act at a time. Wounds stay from one battle to
 // the next, and the run ends once no HP is left. An enemy still standing once everyone has acted
 // strikes hard. Then the battle waits for the order of the next round, so that a plan can follow
 // what has become of the last one. There is no last round, but the attacks of the enemy land more
@@ -50,8 +50,11 @@ const GROWTH = 10
 /** The share of the most HP that a rest gives back, or the end of an act. */
 export const REST = 0.3
 export const FOUNDERS = 3
-/** How many ask to set out, and how many to join at a spot for it: as many of each role. */
-const ASPIRANTS = 24
+/** How many of each role ask to set out. Of those with spells it is as many of each element instead:
+ * a pair is what a party of one element starts from. */
+const ASPIRANTS = 3
+const KINDRED = 2
+/** How many ask to join at a spot for it: as many of each role. */
 export const RECRUITS = 12
 /** How many relics there are to choose from after a victory. */
 const OFFERS = 3
@@ -348,23 +351,42 @@ const recruitable = units.filter(
     !ops.some((op) => op.do === 'hit' && op.scale?.by === 'lost')
 )
 
-/** As many of each role, so that any plan can be made up from them. Whoever wields a weapon strikes,
- * so there is always someone who can. */
-function volunteers(count: number, random: () => number, party: string[] = []) {
-  const kinds = Object.keys(roles) as Role[]
-  return kinds.flatMap((role) => {
-    const strangers = recruitable.filter((unit) => unit.role === role && !party.includes(unit.id))
-    return shuffled(strangers, count / kinds.length, random).map(({ id }) => id)
+const roleIds = Object.keys(roles) as Role[]
+const some = (from: Unit[], many: number, random: () => number) =>
+  shuffled(from, many, random).map(({ id }) => id)
+
+/** Some of each role, so that any plan can be made up from them. Whoever wields a weapon strikes, so
+ * there is always someone who can. Those who go with any element only join on the way. */
+export function aspirants({ seed }: Trek) {
+  const random = draw(seed, 0, 0)
+  return roleIds.flatMap((role) => {
+    const members = recruitable.filter((unit) => unit.role === role)
+    if (role !== 'spell') return some(members, ASPIRANTS, random)
+    return elements.flatMap((element) =>
+      some(
+        members.filter((unit) => devotionOf(unit) === element),
+        KINDRED,
+        random
+      )
+    )
   })
 }
 
-export const aspirants = ({ seed }: Trek) => volunteers(ASPIRANTS, draw(seed, 0, 0))
+/** As many of each role, whatever their element. */
+export function recruits({ seed, party }: Trek) {
+  const random = draw(seed, 1, party.length)
+  const strangers = recruitable.filter(({ id }) => !party.includes(id))
+  return roleIds.flatMap((role) =>
+    some(
+      strangers.filter((unit) => unit.role === role),
+      RECRUITS / roleIds.length,
+      random
+    )
+  )
+}
 
 /** They act in the order they were chosen until told otherwise. */
 export const muster = (trek: Trek, ids: string[]): Trek => ({ ...trek, party: ids, order: ids })
-
-export const recruits = ({ seed, party }: Trek) =>
-  volunteers(RECRUITS, draw(seed, 1, party.length), party)
 
 /** The HP that someone who joins brings along now. */
 export const welcomeHere = (trek: Trek) =>

@@ -806,7 +806,7 @@ add('spell', 'shadowstitcher', '影縫い', 'ponytail mask needle kimono night a
 
 export const units: readonly Unit[] = list
 
-const elements = Object.keys(elementStatuses) as Element[]
+export const elements = Object.keys(elementStatuses) as Element[]
 function elementsIn(ops: Op[]): Element[] {
   return ops.flatMap((op) => {
     if (op.do === 'if') return elementsIn([...op.then, ...op.else])
@@ -818,14 +818,20 @@ function elementsIn(ops: Op[]): Element[] {
   })
 }
 
+/** The one element an ally is devoted to. Whoever goes with any has none. */
+export function devotionOf({ ops }: Unit): Element | undefined {
+  const [first, ...others] = new Set(elementsIn(ops))
+  return others.length ? undefined : first
+}
+
 /** Allies of one role. Those devoted to a single element stand together, before the ones who go
  * with any, so that a party of one element can be picked from one place. */
 export function ofRole(role: Role, from: readonly Unit[] = units) {
   const members = from.filter((unit) => unit.role === role)
   if (role !== 'spell') return members
-  const place = ({ ops }: Unit) => {
-    const [first, ...others] = new Set(elementsIn(ops))
-    return first && !others.length ? elements.indexOf(first) : elements.length
+  const place = (unit: Unit) => {
+    const element = devotionOf(unit)
+    return element ? elements.indexOf(element) : elements.length
   }
   return members.sort((a, b) => place(a) - place(b))
 }
