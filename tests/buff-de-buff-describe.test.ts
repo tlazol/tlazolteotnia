@@ -145,7 +145,7 @@ describe('buff-de-buff descriptions', () => {
     expect(enemyActText([hit(20)])).toBe('20ダメージ（物理）')
     expect(enemyActText([hit(20, { times: 1 })])).toBe('20ダメージ（物理）')
     expect(skill('stormcaller')).toBe('16ダメージ（雷）')
-    expect(skill('spellblade')).toBe('10ダメージ（物理・炎）')
+    expect(skill('spellblade')).toBe('6ダメージ×2回（物理・炎・必中）')
     expect(skill('gunner')).toBe('6ダメージ×2回（物理・貫通・必中）')
     expect(skill('elementalist')).toBe('各5ダメージ（炎→氷→雷）')
     expect(skill('samurai')).toBe('9ダメージ（物理）、敵のHPが最大なら26ダメージ')
@@ -268,7 +268,7 @@ describe('buff-de-buff descriptions', () => {
     const twice = [hit(9), hit(4, { scale: { by: 'combo', add: 3 } })]
     expect(skillText(twice)).toBe('9ダメージ（物理）。4ダメージ（物理）、コンボ1につき＋3ダメージ')
     expect(skill('dragoon')).toBe('5ダメージ（物理）、現在のターン数1につき＋2ダメージ')
-    expect(skill('firewalker')).toBe('9ダメージ（炎）、味方のHPが50%以下なら7ダメージ×4回')
+    expect(skill('firewalker')).toBe('5ダメージ×2回（炎）、味方のHPが50%以下なら7ダメージ×4回')
     expect(skill('coldwind')).toBe('9ダメージ（氷）、敵に水ぬれがあれば6ダメージ×4回')
     expect(skill('surgeon')).toBe('味方のHPを10回復、味方のHPが50%以下なら30回復')
     // Everything up to 「。」 depends on the condition.

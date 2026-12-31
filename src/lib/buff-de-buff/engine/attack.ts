@@ -38,14 +38,10 @@ function bladeElement(state: BattleState, team: Team) {
 function scaled(state: BattleState, team: Team, scale: Scale) {
   const other = opposite(team)
   switch (scale.by) {
-    case 'foeBuffs':
-      return scale.add * state.count(other, BUFFS)
     case 'foeDebuffs':
       return scale.add * state.count(other, DEBUFFS)
     case 'ownBuffs':
       return scale.add * state.count(team, BUFFS)
-    case 'ownDebuffs':
-      return scale.add * state.count(team, DEBUFFS)
     case 'lost':
       return scale.add * Math.floor((state.maxHp(team) - state.hp[team]) / 10)
     case 'turn':

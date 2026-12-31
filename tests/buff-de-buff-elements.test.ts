@@ -299,7 +299,8 @@ describe('what sets the newcomers of one element apart', () => {
   it.each([
     ['lavamancer', 24, { burn: 2 }],
     ['glacialist', 24, { stun: 1 }],
-    ['offering', 24, { vulnerable: 2 }]
+    ['dazzler', 24, { blind: 2 }],
+    ['offering', 10, { debt: 4 }]
   ] as const)('%s pays for a great blow with debuffs on its own side', (id, amount, debts) => {
     const [turn] = simulate(battle, [getUnit(id)], true).log
     expect(turn.events).toContainEqual(expect.objectContaining({ type: 'hit', amount }))
@@ -320,29 +321,26 @@ describe('what sets the newcomers of one element apart', () => {
     )
   })
 
-  it('adds power for each kind of buff on the foe, or of debuff on its own side', () => {
-    const boons = { regen: 3, guard: 2, armor: 1 }
-    expect(damage('holygunner')).toBe(6)
-    expect(damage('holygunner', { regen: 3, guard: 2, strength: 1, poison: 9 })).toBe(6 + 3 * 6)
-    const cursed = (start: Battle['start']) => hits([getUnit('grudgekeeper')], { ...battle, start })
-    expect(cursed({})).toMatchObject([{ element: 'dark', amount: 8 }])
-    expect(cursed({ ...boons, poison: 9, burn: 2 })).toMatchObject([{ amount: 8 + 2 * 8 }])
-    expect(skillText(getUnit('holygunner').ops)).toBe(
-      '6ダメージ（聖）、敵のバフ1種類につき＋6ダメージ'
-    )
-    expect(skillText(getUnit('grudgekeeper').ops)).toBe(
-      '8ダメージ（闇）、味方のデバフ1種類につき＋8ダメージ'
+  it('strikes with the barrier there is, and the one it has just put up', () => {
+    const blow = (start: Battle['start']) => hits([getUnit('icewarden')], { ...battle, start })
+    expect(blow({})).toMatchObject([{ element: 'ice', amount: 5 + 7 }])
+    expect(blow({ barrier: 20 })).toMatchObject([{ amount: 5 + 20 + 7 }])
+    expect(skillText(getUnit('icewarden').ops)).toBe(
+      '味方の障壁を7増やす。5ダメージ（氷）、味方の障壁1につき＋1ダメージ'
     )
   })
 
   it('stokes one blow with a burn that several shots have piled up', () => {
-    expect(damage('detonator')).toBe(6)
-    expect(damage('detonator', { burn: 3 })).toBe(6 + 3 * 4)
+    // It adds a turn of its own first.
+    expect(damage('detonator')).toBe(6 + 3)
+    expect(damage('detonator', { burn: 3 })).toBe(6 + 4 * 3)
     const order = ['woodcutter', 'firebreather', 'detonator'].map(getUnit)
     // Three shots add two each, and none of it runs out before the next ally acts.
-    expect(hits(order).at(-1)).toMatchObject({ element: 'fire', amount: 6 + 6 * 4 })
+    expect(hits(order).at(-1)).toMatchObject({ element: 'fire', amount: 6 + 7 * 3 })
     const { ops } = getUnit('detonator')
-    expect(skillText(ops)).toBe('6ダメージ（炎）、敵のやけど1ターンにつき＋4ダメージ')
+    expect(skillText(ops)).toBe(
+      '敵にやけど1を付与。6ダメージ（炎）、敵のやけど1ターンにつき＋3ダメージ'
+    )
     expect(skillGlossary(ops, US).map(({ id }) => id)).toEqual(['burn'])
   })
 })

@@ -20,10 +20,8 @@ const lastElement = '前の味方と同じ属性'
 function scaleText(scale: Scale, actor: Team, multiple: boolean) {
   const { own, foe } = voices[actor]
   const basis: Record<Scale['by'], string> = {
-    foeBuffs: `${foe}のバフ1種類につき`,
     foeDebuffs: `${foe}のデバフ1種類につき`,
     ownBuffs: `${own}のバフ1種類につき`,
-    ownDebuffs: `${own}のデバフ1種類につき`,
     lost: `${own}のHPが最大値から10減るごとに`,
     turn: '現在のターン数1につき',
     left: 'この後のターン数1につき',

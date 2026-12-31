@@ -1035,10 +1035,6 @@ const gears = {
     at: [11, 5],
     rows: ['   ooo', '   okoy', '   ooo', '  Wwoo', ' WWwwo', ' WWwo', 'WWw', 'W gg', '  mm']
   },
-  crow: {
-    at: [11, 5],
-    rows: ['   uuu', '   uhuy', '   uuu', '  UUuu', ' UUUuu', ' UUUu', 'UUU', 'U gg', '  mm']
-  },
   key: {
     at: [11, 4],
     rows: [

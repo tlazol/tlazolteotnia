@@ -23,10 +23,8 @@ export const attunements = (kind: Attunement): StatusId[] =>
 
 export type Scale = {
   by:
-    | 'foeBuffs'
     | 'foeDebuffs'
     | 'ownBuffs'
-    | 'ownDebuffs'
     | 'lost'
     | 'turn'
     | 'left'
