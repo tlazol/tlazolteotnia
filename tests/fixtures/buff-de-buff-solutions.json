@@ -28,7 +28,7 @@
   "2-9": ["chaplain", "judge", "weaver", "sniper", "mercenary", "paladin", "lightkeeper"],
   "2-10": ["poisoner", "ratcatcher", "bandit", "coroner", "reaver", "gasman", "distiller"],
   "2-11": ["galvanist", "tinker", "mistweaver", "sage", "stormcaller", "thunderbird", "weaver"],
-  "2-12": ["bellringer", "raider", "yogi", "scout", "potter", "reaver", "shogun", "echoist"],
+  "2-12": ["bellringer", "raider", "yogi", "potter", "echoist", "reaver", "shogun", "scout"],
   "3-1": ["priest", "mentor", "wizard", "monk"],
   "3-2": ["hunter", "beekeeper", "pharmacist", "juggler", "executioner"],
   "3-3": ["wizard", "requiem", "sage", "bishop", "necromancer"],
@@ -81,16 +81,16 @@
     "drummer"
   ],
   "4-2": [
-    "plaguedoctor",
-    "hypnotist",
     "bomber",
+    "wizard",
+    "hypnotist",
     "fortuneteller",
     "mentor",
-    "twins",
-    "priest",
-    "berserker",
-    "swordsman",
-    "locksmith"
+    "engraver",
+    "bishop",
+    "flamesmith",
+    "spiritist",
+    "thief"
   ],
   "4-3": [
     "snaker",
@@ -212,16 +212,16 @@
     "piper"
   ],
   "4-13": [
-    "firekeeper",
-    "mentor",
-    "sage",
-    "spiritist",
-    "beastmaster",
-    "pyrotechnist",
-    "salamander",
     "scout",
+    "yogi",
     "bellringer",
-    "acupuncturist"
+    "engraver",
+    "sage",
+    "beastmaster",
+    "spiritist",
+    "pyromancer",
+    "dollmaker",
+    "weaver"
   ],
   "4-14": [
     "thief",
@@ -236,16 +236,16 @@
     "strategist"
   ],
   "4-15": [
-    "mentor",
-    "contrarian",
-    "echoist",
-    "astronomer",
-    "captain",
-    "exorcist",
-    "oracle",
-    "pikeman",
+    "necromancer",
+    "yogi",
+    "potter",
+    "stargazer",
     "twins",
-    "stormcaller"
+    "exorcist",
+    "herald",
+    "blackknight",
+    "soulreaper",
+    "shogun"
   ],
   "4-16": [
     "thief",
@@ -260,15 +260,15 @@
     "offering"
   ],
   "5-1": [
+    "twins",
     "coach",
-    "pyrotechnist",
-    "clockmaker",
-    "trickshot",
-    "blizzard",
     "spellarcher",
+    "dancer",
     "juggler",
-    "firebreather",
-    "gravekeeper",
-    "firewalker"
+    "pyrotechnist",
+    "mime",
+    "blizzard",
+    "contrarian",
+    "succubus"
   ]
 }

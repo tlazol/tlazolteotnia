@@ -1,6 +1,8 @@
 import {
   BOMB_DAMAGE,
   BURN_DAMAGE,
+  CHAIN_STUNS,
+  FOCUS_CHARGES,
   statusIndex as I,
   LEECH_DAMAGE,
   SPRING_HEAL,
@@ -74,9 +76,9 @@ const ticks: readonly (readonly [number, Tick])[] = [
   [I.mire, erode(I.strength, 2, 'mire')],
   [I.rust, erode(I.barrier, 5, 'rust')],
   [I.rot, (state, team) => state.give(team, I.sunder, 2)],
-  fuse(I.focus, (state, team, grants) => state.give(team, I.charge, grants)),
+  fuse(I.focus, (state, team, grants) => state.give(team, I.charge, FOCUS_CHARGES * grants)),
   fuse(I.spring, (state, team, grants) => state.heal(team, stacked(SPRING_HEAL, grants), 'spring')),
-  fuse(I.countdown, (state, team, grants) => state.give(team, I.stun, grants))
+  fuse(I.countdown, (state, team, grants) => state.give(team, I.stun, CHAIN_STUNS * grants))
 ]
 
 /** One turn of time for one side. Resolve effects before decrementing timers

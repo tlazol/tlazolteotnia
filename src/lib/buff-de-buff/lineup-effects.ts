@@ -21,8 +21,6 @@ type EffectRange = Status & {
   targets: number[]
   /** Duration on the granting card, including later extensions even beyond the last card. */
   duration?: Duration
-  /** Poison and bleeding lose points as they deal damage. Show only what was added. */
-  extraStacks?: number
 }
 /** Whose card a status came from. One status can have several sources. */
 export type Source = Status & { from: number; used: boolean }
@@ -36,14 +34,15 @@ export type CardEffects = {
   extensions?: ActionEffects['extensions']
   flips?: ActionEffects['flips']
   last?: ActionEffects['last']
+  weak?: ActionEffects['weak']
 }
 
 // Enemy buffs get no line. They stay under their holder, and Details and Flow also show their use.
 const isEnemyBuff = (team: Team, id: StatusId) => team === FOE && statuses[id].kind === 'buff'
 
-/** The statuses a skill itself gives or doubles. One that follows the element used last may give any
- * of five. An action can also raise others, by extending, copying or stealing whatever is there, and
- * those say nothing about who is acting. */
+/** The statuses a skill itself gives or doubles. One that leaves the element to the battle may give
+ * any of five. An action can also raise others, by extending, copying or stealing whatever is there,
+ * and those say nothing about who is acting. */
 export function ownStatuses(ops: Op[]): StatusId[] {
   return ops.flatMap((op) => {
     if (op.do === 'give') return op.status
@@ -138,11 +137,6 @@ function trace({ range, charges }: Active, { index, actor, action, after }: Step
   // Enemy debuffs span the intervening allies. Party effects count only allies.
   if (team === US && actor === FOE) return true
 
-  if (action.extensions && statuses[id].decay === 'stack') {
-    const change = action.extensions.find((item) => item.team === team && item.id === id)
-    if (change) range.extraStacks = (range.extraStacks ?? 0) + change.to - change.from
-  }
-
   const used = action.used[team][id]
   if (charges) {
     if (!used) return true
@@ -171,7 +165,7 @@ function involvedStatuses(...groups: StatusAmounts[]) {
 function cardEffects(
   index: number,
   actor: Team,
-  { before, stacks, used, given, extensions, flips, last }: ActionEffects
+  { before, stacks, used, given, extensions, flips, last, weak }: ActionEffects
 ): Omit<CardEffects, 'sources'> {
   const marks: Mark[] = []
   const usedFoeStatuses: Mark[] = []
@@ -198,7 +192,7 @@ function cardEffects(
   }
   // Keep effects which actually apply visible first on narrow cards.
   marks.sort((a, b) => Number(b.used) - Number(a.used))
-  return { index, marks, usedFoeStatuses, grants, extensions, flips, last }
+  return { index, marks, usedFoeStatuses, grants, extensions, flips, last, weak }
 }
 
 export function lineupEffects(log: readonly TurnLog[]) {

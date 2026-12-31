@@ -263,7 +263,7 @@ export const stages: Stage[] = [
     battle: {
       hp: 30,
       rounds: 1,
-      forms: [foe('沼の主', 'toad', 150, [act('のみこみ', 3, [hit(18)])])]
+      forms: [foe('沼の主', 'toad', 140, [act('のみこみ', 3, [hit(18)])])]
     }
   }),
   stage({
@@ -370,7 +370,7 @@ export const stages: Stage[] = [
       hp: 32,
       rounds: 1,
       forms: [
-        foe('眠り蛾', 'moth', 220, [
+        foe('眠り蛾', 'moth', 240, [
           act('眠りの鱗粉', 4, [inflict('sleep', 4)], true),
           act('夢食い', 3, [hit(24, { element: 'dark' })], true)
         ])
@@ -621,7 +621,7 @@ export const stages: Stage[] = [
       hp: 50,
       rounds: 1,
       forms: [
-        foe('山の巨人', 'colossus', 1300, [
+        foe('山の巨人', 'colossus', 1250, [
           act('岩落とし', 3, [hit(20)]),
           act('地ならし', 3, [hit(16), inflict('weak', 2)]),
           act('大岩落とし', 3, [hit(60)])
@@ -697,7 +697,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '竜の変身',
     hint: 'どちらの竜も氷に弱い。最初の竜に霜割れと連続攻撃を使うなら、次の竜には凍傷と一撃の大きい氷攻撃を残しておこう。',
-    pool: 'swordsman monk berserker gladiator juggler wizard cryomancer sage priest strategist mentor fortuneteller twins drummer beastmaster dancer spiritist reaper hypnotist contrarian blizzard glazier icecarver snowmaker frostsmith polaris skater glacialist tuner knight',
+    pool: 'swordsman monk berserker gladiator juggler wizard cryomancer sage priest strategist mentor fortuneteller twins beastmaster dancer spiritist reaper hypnotist contrarian blizzard glazier icecarver snowmaker frostsmith polaris skater glacialist tuner engraver knight',
     pick: 10,
     battle: {
       hp: 70,
@@ -732,7 +732,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '弾幕を跳ね返せ',
     hint: '装甲は弾を1発ずつ防ぐ。「反撃」や「とげ」で弾数を逆手に取り、敵が撃つターンに「厄災」を合わせよう。',
-    pool: 'bodyguard sentinel smith drummer surgeon trapper fencer knight swordsman lancer bailiff thornknight tailor mason hermit bandit illusionist wrestler coroner nun dollmaker fairy shieldbreaker shieldbearer',
+    pool: 'bodyguard sentinel smith drummer surgeon trapper brewer knight swordsman lancer bailiff thornknight tailor mason hermit bandit illusionist wrestler coroner nun dollmaker fairy shieldbreaker shieldbearer',
     pick: 9,
     battle: {
       hp: 45,
@@ -782,7 +782,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '嵐の監視塔',
     hint: '「警鐘」で結界が張られても、混乱で矢の雨を敵自身に当てれば、結界が切れるまで待てる。水ぬれと避雷針を重ねて雷を落とす。',
-    pool: 'tempest eel skater gunner tinker harpooner trickshot clown stormcaller mistweaver electrician magnetist thundersmith galvanist thunderbird sage hydromancer archer bannerman piper falconer librarian alchemist rebel warder general raijin boltlancer priest tuner',
+    pool: 'tempest eel skater gunner tinker harpooner trickshot clown stormcaller mistweaver electrician magnetist thundersmith galvanist thunderbird sage hydromancer archer bannerman piper falconer librarian alchemist rebel warder general raijin boltlancer priest scribe',
     pick: 10,
     battle: {
       hp: 55,
@@ -791,7 +791,7 @@ export const stages: Stage[] = [
         foe(
           '嵐の見張り塔',
           'rook',
-          395,
+          380,
           [
             act('警鐘', 3, [gain('evade', 2), gain('ward', 3)]),
             act('矢の雨', 3, [hit(14, { times: 3 })]),
@@ -846,7 +846,7 @@ export const stages: Stage[] = [
         foe(
           '錬金釜',
           'cauldron',
-          1320,
+          1300,
           [
             act('あく取り', 2, [inflict('poison', 6), inflict('venom', 3)]),
             act('煮沸', 3, [{ do: 'cleanse' }, heal(50)], true),
@@ -937,7 +937,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '彗星の尾',
     hint: 'とげや反撃は発数が多いほど危険。炎が弱点なので、油まみれと弱点露出を重ねて大きな一撃を狙おう。',
-    pool: 'firekeeper swordsman spiritist priest spellblade sage oilman ranger woodcutter comet pyromancer salamander firebreather elementalist dollmaker yogi herald vampire sniper scout scribe bellringer echoist beastmaster acupuncturist mentor pyrotechnist firewalker warder weaver',
+    pool: 'firekeeper swordsman spiritist priest spellblade sage oilman ranger woodcutter comet pyromancer salamander firebreather elementalist dollmaker yogi herald vampire sniper scout engraver bellringer echoist beastmaster acupuncturist mentor pyrotechnist firewalker warder weaver',
     pick: 10,
     battle: {
       hp: 64,
@@ -946,7 +946,7 @@ export const stages: Stage[] = [
         foe(
           '彗星クラゲ',
           'comet',
-          1900,
+          2700,
           [
             act('流星群', 3, [hit(8, { times: 3, element: 'ice' }), inflict('frostbite', 1)], true),
             act('凍る尾', 3, [hit(14, { element: 'ice' }), inflict('haze', 2)], true),
@@ -962,7 +962,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '逆さの砂時計',
     hint: '敵に時止めがかかっている間はデバフも長持ちする。2周目に威力の伸びる竜騎士や隕石術師にバフを集めよう。',
-    pool: 'comet dragoon oilman cavalry mentor pyromancer gardener beastmaster clockmaker yogi saint scribe sage priest spiritist surgeon falconknight avenger mime strategist thief librarian stormcaller woodcutter flamesmith twins painter courier detonator firebreather',
+    pool: 'comet dragoon oilman cavalry mentor pyromancer gardener beastmaster clockmaker yogi saint sage priest spiritist surgeon falconknight avenger mime strategist thief librarian stormcaller woodcutter flamesmith twins painter courier detonator firebreather',
     pick: 10,
     battle: {
       hp: 68,
@@ -971,7 +971,7 @@ export const stages: Stage[] = [
         foe(
           '砂時計の番人',
           'hourglass',
-          2330,
+          2700,
           [
             act('砂の静寂', 2, [gain('stop', 3), gain('guard', 2)], true),
             act('砂嵐', 2, [hit(23), inflict('blind', 2)]),
@@ -997,7 +997,7 @@ export const stages: Stage[] = [
         foe(
           '黒い太陽',
           'eclipse',
-          2250,
+          2480,
           [
             act('黒い光', 3, [hit(15, { element: 'dark' }), gain('veil', 1)], true),
             act(
@@ -1075,7 +1075,7 @@ export const stages: Stage[] = [
         foe(
           '第三相・霧',
           'omega-mist',
-          110,
+          120,
           [
             act('霧散', 3, [{ do: 'dispel' }, gain('evade', 2)], true),
             act('霧の爪', 2, [hit(16, { times: 2 })])
@@ -1095,7 +1095,7 @@ export const stages: Stage[] = [
         foe(
           '終相・万象王',
           'omega',
-          350,
+          400,
           [
             act('万象', 3, [{ do: 'dispel' }, inflict('weak', 2)], true),
             act('終焉', 3, [hit(150)])

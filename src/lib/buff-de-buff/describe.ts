@@ -23,22 +23,18 @@ function durationChange(team: Team, id: StatusId, { from, to }: { from: number; 
   return `${from}→${to}${durationUnit(team, id)}`
 }
 
-/** The source shows the total duration, while the extender shows what was left.
- * Stacks lose points as they deal damage, so only show the increase at the source. */
-function extendedAmount({ team, id, extraStacks, duration }: CardEffects['grants'][number]) {
-  if (extraStacks) return `+${extraStacks}${id === 'bleed' ? '発分' : 'ターン分'}`
+/** The source shows the total duration, while the extender shows what was left. */
+function extendedAmount({ team, id, duration }: CardEffects['grants'][number]) {
   if (duration) return durationChange(team, id, duration)
 }
 
-/** Remaining time or count at the moment this skill extends each effect. */
+/** Remaining time at the moment this skill extends each effect. */
 export function extensionDetails(ops: Op[], card?: CardEffects): { id?: StatusId; text: string }[] {
   if (!card) return []
   if (card.extensions?.length) {
     return card.extensions.map((change) => {
-      const { id, team, from, to } = change
-      const amount =
-        statuses[id].decay === 'stack' ? `${from}→${to}` : `残り${durationChange(team, id, change)}`
-      return { id, text: `${statuses[id].name} ${amount}` }
+      const { id, team } = change
+      return { id, text: `${statuses[id].name} 残り${durationChange(team, id, change)}` }
     })
   }
   return ops.some((op) => op.do === 'extend') ? [{ text: 'この順番では延長なし' }] : []
@@ -70,7 +66,7 @@ export function flipDetails(ops: Op[], card?: CardEffects) {
   return [{ label: '例', text: flipExample.map((id) => statuses[id].name).join('⇄') }]
 }
 
-/** What a skill gave because of the element used last. */
+/** What a skill gave because of an element the battle decided. */
 function attuned(ops: Op[], { grants }: CardEffects) {
   return ops.flatMap((op) => {
     if (op.do !== 'attune') return []
@@ -79,24 +75,34 @@ function attuned(ops: Op[], { grants }: CardEffects) {
   })
 }
 
-const attunes = (ops: Op[]) => ops.some((op) => op.do === 'attune')
-const strikesLast = (ops: Op[]) => ops.some((op) => op.do === 'hit' && op.element === 'last')
+/** Which element of the battle a skill goes by, if any. */
+function goesBy(ops: Op[]) {
+  for (const op of ops) {
+    if (op.do === 'attune') return op.kind === 'blade' ? 'last' : 'weak'
+    if (op.do === 'hit' && (op.element === 'last' || op.element === 'weak')) return op.element
+  }
+}
 
 /** What 前の味方と同じ属性 leaves out. */
 export function followingNote(ops: Op[]) {
-  if (attunes(ops) || strikesLast(ops))
+  if (goesBy(ops) === 'last')
     return '攻撃しない味方や無属性の攻撃は飛ばして、その前の属性を引き継ぐ'
 }
 
-/** In the lineup a skill that follows the element used last tells which one that is. */
+/** In the lineup a skill that goes by an element of the battle tells which one that is. */
 export function elementDetails(ops: Op[], card?: CardEffects) {
-  if (!card || !followingNote(ops)) return []
-  const { last } = card
-  let text = strikesLast(ops) ? '無属性の物理攻撃' : '属性なし'
-  if (last) {
+  const by = goesBy(ops)
+  if (!card || !by) return []
+  const attunes = ops.some((op) => op.do === 'attune')
+  const elements = card[by] ?? []
+  let text = '無属性の物理攻撃'
+  if (attunes) text = by === 'last' ? '属性なし' : '弱点の属性なし'
+  if (elements.length) {
+    // An attack has room for only one.
+    const names = (attunes ? elements : elements.slice(0, 1)).map((id) => elementNames[id])
     // Silence or an immunity can still keep the status away.
-    const failed = attunes(ops) && !attuned(ops, card).length
-    text = `${elementNames[last]}属性${failed ? '、追加効果なし' : ''}`
+    const failed = attunes && !attuned(ops, card).length
+    text = `${names.join('・')}属性${failed ? '、追加効果なし' : ''}`
   }
   return [{ label: 'この順番では', text }]
 }
