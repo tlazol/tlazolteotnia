@@ -67,7 +67,7 @@ import {
   type Rank,
   weaknessOf
 } from '#/lib/buff-de-buff/trek-foes'
-import { getUnit, hit, roles, units } from '#/lib/buff-de-buff/units'
+import { devotionOf, getUnit, hit, roles, units } from '#/lib/buff-de-buff/units'
 
 const win = (trek: Trek) => settle(trek, { won: true, hp: maxHp(trek) - trek.hurt })
 const lose = (trek: Trek) => settle(trek, { won: false, hp: 0 })
@@ -634,26 +634,35 @@ describe('buff-de-buff trek', () => {
     expect(given('dark', ['pyromancer'], 'crape')).toBe(false)
   })
 
-  it('lets three set out of twenty-four, four of each role, with someone among them who strikes', () => {
+  it('lets three set out of twenty-five, three of each role but two of each element', () => {
     const seen = new Set<string>()
     for (let seed = 0; seed < 200; seed++) {
       const trek = newTrek(seed)
       const ids = aspirants(trek)
       expect(aspirants({ ...trek })).toEqual(ids)
-      expect(ids).toHaveLength(24)
-      expect(new Set(ids).size).toBe(24)
+      expect(ids).toHaveLength(25)
+      expect(new Set(ids).size).toBe(25)
       const others = ids.map(getUnit)
-      expect(others.map(({ role }) => role)).toEqual(
-        Object.keys(roles).flatMap((role) => Array(4).fill(role))
+      expect(others.map((unit) => (unit.role === 'spell' ? devotionOf(unit) : unit.role))).toEqual(
+        Object.keys(roles).flatMap((role) =>
+          role === 'spell'
+            ? ['fire', 'fire', 'ice', 'ice', 'bolt', 'bolt', 'holy', 'holy', 'dark', 'dark']
+            : [role, role, role]
+        )
       )
       expect(others.some(({ ops }) => attacks(ops))).toBe(true)
       for (const id of ids) seen.add(id)
     }
-    expect(seen.size).toBeGreaterThan(190)
+    expect(seen.size).toBeGreaterThan(175)
   })
 
-  /** Everyone who ever offers to set out. */
-  const offered = new Set(Array.from({ length: 300 }, (_, seed) => aspirants(newTrek(seed))).flat())
+  /** Everyone who ever offers to come, at the start or on the way. */
+  const offered = new Set(
+    Array.from({ length: 300 }, (_, seed) => [
+      ...aspirants(newTrek(seed)),
+      ...recruits(runToStep('recruit', 0, seed, 'scout'))
+    ]).flat()
+  )
 
   it('leaves at home whoever grows with every bit of HP lost', () => {
     const grows = units.filter(({ ops }) =>
@@ -717,9 +726,11 @@ describe('buff-de-buff trek', () => {
   it('lets everyone else come sooner or later', () => {
     // 26 who foil blows, three who would wait in vain and one who grows with every bit of HP lost.
     expect(offered.size).toBe(units.length - 30)
-    for (let seed = 0; seed < 300; seed++)
-      for (const id of recruits(runToStep('recruit', 0, seed, 'scout')))
-        expect(offered).toContain(id)
+    // Whoever goes with any element is not there at the start.
+    const first = new Set(Array.from({ length: 300 }, (_, seed) => aspirants(newTrek(seed))).flat())
+    const later = [...offered].map(getUnit).filter(({ id }) => !first.has(id))
+    expect(later).toHaveLength(15)
+    expect(later.every((unit) => unit.role === 'spell' && !devotionOf(unit))).toBe(true)
   })
 
   it('lines up the three in the order they were chosen', () => {

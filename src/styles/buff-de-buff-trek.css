@@ -98,6 +98,8 @@
     --tall: clamp(7.8rem, (100cqh - 24rem) / 6 - 0.8rem, 11rem);
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* Three of a role would leave the two of each element after them in different rows. */
+  .bdb-choice > .bdb-draft__list > [data-first] { grid-column-start: 1 }
 }
 /* Still legible, to weigh them against those already chosen. */
 .bdb-choice > .bdb-draft__list :disabled { opacity: 0.6 }
