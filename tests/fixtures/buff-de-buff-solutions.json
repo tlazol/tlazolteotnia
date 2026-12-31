@@ -59,14 +59,14 @@
     "warrior"
   ],
   "3-12": [
+    "rimemaiden",
     "twins",
-    "frostsmith",
-    "glazier",
+    "blizzard",
     "trickshot",
-    "cryomancer",
     "monk",
-    "herald",
-    "courier"
+    "skater",
+    "icebreaker",
+    "cryomancer"
   ],
   "4-1": [
     "reaper",
@@ -82,15 +82,15 @@
   ],
   "4-2": [
     "bomber",
-    "wizard",
-    "hypnotist",
     "fortuneteller",
+    "hypnotist",
     "mentor",
+    "wizard",
     "engraver",
     "bishop",
-    "flamesmith",
-    "spiritist",
-    "thief"
+    "grailknight",
+    "twins",
+    "flamesmith"
   ],
   "4-3": [
     "snaker",
@@ -107,14 +107,14 @@
   "4-4": [
     "dancer",
     "mentor",
-    "snowmaker",
-    "beastmaster",
-    "sage",
-    "icecarver",
-    "blizzard",
-    "wizard",
     "hypnotist",
-    "reaper"
+    "beastmaster",
+    "tuner",
+    "engraver",
+    "glacialist",
+    "spiritist",
+    "icekeeper",
+    "wizard"
   ],
   "4-5": [
     "thornknight",
@@ -140,28 +140,28 @@
     "spellblade"
   ],
   "4-7": [
-    "alchemist",
-    "galvanist",
+    "bannerman",
     "tinker",
     "clown",
-    "sage",
     "hydromancer",
-    "stormcaller",
+    "sage",
+    "galvanist",
     "thunderbird",
-    "rebel",
-    "harpooner"
+    "telegrapher",
+    "harpooner",
+    "raijin"
   ],
   "4-8": [
-    "potter",
-    "echoist",
+    "berserker",
     "outlaw",
-    "priest",
     "fairy",
-    "gladiator",
-    "brawler",
-    "ranger",
-    "surgeon",
-    "blackknight"
+    "gravekeeper",
+    "shogun",
+    "trickshot",
+    "pikeman",
+    "blackknight",
+    "maestro",
+    "matador"
   ],
   "4-9": [
     "desertguide",
@@ -226,26 +226,26 @@
   "4-14": [
     "thief",
     "yogi",
-    "spiritist",
     "oilman",
-    "flamesmith",
-    "priest",
+    "strategist",
+    "painter",
     "beastmaster",
     "sage",
-    "dragoon",
-    "strategist"
+    "radiographer",
+    "comet",
+    "dragoon"
   ],
   "4-15": [
-    "necromancer",
     "yogi",
-    "potter",
-    "stargazer",
-    "twins",
+    "contrarian",
+    "echoist",
+    "astronomer",
+    "engraver",
     "exorcist",
-    "herald",
-    "blackknight",
+    "warlock",
     "soulreaper",
-    "shogun"
+    "stormcaller",
+    "batkeeper"
   ],
   "4-16": [
     "thief",
@@ -260,15 +260,15 @@
     "offering"
   ],
   "5-1": [
-    "twins",
-    "coach",
-    "spellarcher",
-    "dancer",
-    "juggler",
+    "torchdancer",
     "pyrotechnist",
-    "mime",
-    "blizzard",
-    "contrarian",
-    "succubus"
+    "clockmaker",
+    "sage",
+    "juggler",
+    "gravekeeper",
+    "batkeeper",
+    "flamearcher",
+    "missionary",
+    "mandalist"
   ]
 }

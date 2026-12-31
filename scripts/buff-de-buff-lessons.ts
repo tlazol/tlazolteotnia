@@ -229,6 +229,7 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
 const examples: Record<string, string> = {
   '1-7': 'fencer priest wizard vanguard swordsman warrior',
   '3-11': 'architect fencer mason juggler priest twins shieldbreaker',
+  '3-12': 'twins frostsmith glazier trickshot cryomancer monk herald courier',
   '4-2': 'friar bomber plaguedoctor monk mentor fortuneteller priest wizard berserker',
   '4-3': 'bannerman twins priest mentor wizard juggler phoenix petrifier',
   '4-4': 'glazier dancer blizzard snowmaker mentor hypnotist sage skater',

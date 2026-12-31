@@ -3,6 +3,7 @@ import { followingNote, skillGlossary, skillText, statusText } from '#/lib/buff-
 import {
   attunements,
   type Battle,
+  type Element,
   elementStatuses,
   FOE,
   type Nature,
@@ -13,7 +14,7 @@ import {
   US
 } from '#/lib/buff-de-buff/engine'
 import { lineupEffects, ownStatuses, position } from '#/lib/buff-de-buff/lineup-effects'
-import { gain, getUnit, hit } from '#/lib/buff-de-buff/units'
+import { devotionOf, elements, gain, getUnit, hit, units } from '#/lib/buff-de-buff/units'
 
 const skill = (...ops: Op[]): Skill => ({ magic: false, ops })
 const foe = { name: '的', art: 'slime', hp: 1000, acts: [] }
@@ -227,6 +228,58 @@ describe('resonance and prism', () => {
   })
 })
 
+describe('allies who wait for their own element to come before them', () => {
+  const blows = (order: Skill[]) =>
+    simulate(battle, order, true)
+      .log.at(-1)
+      ?.events.flatMap((e) => (e.type === 'hit' && e.team === FOE ? [e.amount] : []))
+  const shot = (element?: Element) => skill(hit(1, { element }))
+
+  it.each([
+    ['wisp', 'fire', 'ice', [8], [6, 6, 6]],
+    ['stormherd', 'bolt', 'fire', [8], [5, 5, 5, 5]],
+    ['shadowtag', 'dark', 'holy', [8], [22]]
+  ] as const)('%s strikes harder after its own element alone', (id, own, other, plain, primed) => {
+    const unit = getUnit(id)
+    expect(blows([unit])).toEqual(plain)
+    expect(blows([shot(other), unit])).toEqual(plain)
+    expect(blows([shot(own), shot(other), unit])).toEqual(plain)
+    expect(blows([shot(own), unit])).toEqual(primed)
+    // Support and plain attacks in between make no difference.
+    expect(blows([shot(own), skill(gain('guard', 2)), shot(), unit])).toEqual(primed)
+  })
+
+  it('protects or heals before the same blow as ever', () => {
+    const wounded = { ...battle, hurt: 50 }
+    const outcome = (id: string, element: Element) =>
+      simulate(wounded, [shot(element), getUnit(id), skill()], true).log[1].after
+    expect(outcome('igloobuilder', 'ice').statuses[US]).toMatchObject({ barrier: 12 })
+    expect(outcome('igloobuilder', 'fire').statuses[US]).not.toHaveProperty('barrier')
+    expect(outcome('pilgrim', 'holy').hp[US]).toBe(50 + 14)
+    expect(outcome('pilgrim', 'dark').hp[US]).toBe(50)
+    expect(blows([shot('ice'), getUnit('igloobuilder')])).toEqual([8])
+  })
+
+  it('has one for each element, who tells the rule and in the lineup what came before', () => {
+    const waiting = units.filter(({ ops }) =>
+      ops.some((op) => op.do === 'if' && op.when.is === 'follows')
+    )
+    expect(waiting.map(devotionOf)).toEqual(elements)
+    for (const { ops } of waiting) expect(followingNote(ops)).toContain('飛ばして')
+    const wisp = getUnit('wisp')
+    const plain = '8ダメージ（炎）、前の味方も炎属性なら6ダメージ×3回'
+    expect(skillText(wisp.ops)).toBe(plain)
+    const told = (...order: Skill[]) => {
+      const cards = lineupEffects(previewEffects(battle, order))
+      return skillText(wisp.ops, cards[position(order.length, US)])
+    }
+    expect(told(wisp)).toBe(`${plain}。この順番では　前の味方は属性なし`)
+    expect(told(shot('ice'), skill(gain('guard', 2)), wisp)).toBe(
+      `${plain}。この順番では　前の味方は氷属性`
+    )
+  })
+})
+
 describe('what sets the newcomers of one element apart', () => {
   const damage = (id: string, start: Battle['start'] = {}) =>
     hits([getUnit(id)], { ...battle, forms: [{ ...foe, start }] }).reduce(
@@ -264,6 +317,21 @@ describe('what sets the newcomers of one element apart', () => {
     expect(turn.effects[US].used[FOE]).toEqual({ shock: 3 })
     expect(skillText(getUnit('discharger').ops)).toBe(
       '5ダメージ（雷）、敵の感電1回につき＋7ダメージ'
+    )
+  })
+
+  it('adds power for each kind of buff on the foe, or of debuff on its own side', () => {
+    const boons = { regen: 3, guard: 2, armor: 1 }
+    expect(damage('holygunner')).toBe(6)
+    expect(damage('holygunner', { regen: 3, guard: 2, strength: 1, poison: 9 })).toBe(6 + 3 * 6)
+    const cursed = (start: Battle['start']) => hits([getUnit('grudgekeeper')], { ...battle, start })
+    expect(cursed({})).toMatchObject([{ element: 'dark', amount: 8 }])
+    expect(cursed({ ...boons, poison: 9, burn: 2 })).toMatchObject([{ amount: 8 + 2 * 8 }])
+    expect(skillText(getUnit('holygunner').ops)).toBe(
+      '6ダメージ（聖）、敵のバフ1種類につき＋6ダメージ'
+    )
+    expect(skillText(getUnit('grudgekeeper').ops)).toBe(
+      '8ダメージ（闇）、味方のデバフ1種類につき＋8ダメージ'
     )
   })
 

@@ -140,8 +140,8 @@ describe('buff-de-buff rules', () => {
 })
 
 describe('buff-de-buff cast', () => {
-  it('has 230 different jobs with different skills', () => {
-    expect(units).toHaveLength(230)
+  it('has 280 different jobs with different skills', () => {
+    expect(units).toHaveLength(280)
     expect(new Set(units.map((unit) => unit.id)).size).toBe(units.length)
     expect(new Set(units.map((unit) => unit.name)).size).toBe(units.length)
     expect(new Set(units.map((unit) => skillText(unit.ops))).size).toBe(units.length)
@@ -156,7 +156,7 @@ describe('buff-de-buff cast', () => {
       })
     for (const element of ['fire', 'ice', 'bolt', 'holy', 'dark']) {
       const casters = units.filter((unit) => attacksWith(unit.ops, element))
-      expect(casters.length).toBeGreaterThanOrEqual(15)
+      expect(casters.length).toBeGreaterThanOrEqual(25)
     }
   })
 
@@ -248,7 +248,7 @@ describe('buff-de-buff cast', () => {
 })
 
 describe('buff-de-buff stages', () => {
-  it('introduces all jobs before the final stage and offers all 230 there', () => {
+  it('introduces all jobs before the final stage and offers all 280 there', () => {
     expect(stages).toHaveLength(50)
     expect(new Set(stages.slice(0, -1).flatMap((stage) => stage.pool))).toEqual(
       new Set(units.map((unit) => unit.id))

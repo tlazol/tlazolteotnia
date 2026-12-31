@@ -23,8 +23,10 @@ export const attunements = (kind: Attunement): StatusId[] =>
 
 export type Scale = {
   by:
+    | 'foeBuffs'
     | 'foeDebuffs'
     | 'ownBuffs'
+    | 'ownDebuffs'
     | 'lost'
     | 'turn'
     | 'left'
@@ -39,6 +41,8 @@ export type Condition =
   | { is: 'hpAtMost'; on: Target; percent: number }
   | { is: 'hpFull'; on: Target }
   | { is: 'has'; on: Target; any: StatusId[] }
+  /** Whether the element its side used last is this one. */
+  | { is: 'follows'; element: Element }
 
 export type Op =
   | {

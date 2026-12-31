@@ -653,7 +653,7 @@ describe('buff-de-buff trek', () => {
       expect(others.some(({ ops }) => attacks(ops))).toBe(true)
       for (const id of ids) seen.add(id)
     }
-    expect(seen.size).toBeGreaterThan(175)
+    expect(seen.size).toBeGreaterThan(220)
   })
 
   /** Everyone who ever offers to come, at the start or on the way. */

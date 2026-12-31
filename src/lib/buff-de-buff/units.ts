@@ -806,6 +806,211 @@ add('spell', 'shadowstitcher', '影縫い', 'ponytail mask needle kimono night a
   inflict('blind', 2)
 ])
 
+// ---- Ten more for each element ----------------------------------------------------
+// Each one does what nobody of the same element did before. One of every ten waits for whoever came
+// before to have used the element too, so there is something to gain from a party of just one.
+const follows = (element: Element): Condition => ({ is: 'follows', element })
+
+add('spell', 'wisp', '鬼火使い', 'long horned lantern kimono snow red orange 0', [
+  when(follows('fire'), [spell(6, 'fire', { times: 3 })], [spell(8, 'fire')])
+])
+add('spell', 'firebottler', '火炎瓶使い', 'short mask flask coat ink wine orange 1', [
+  inflict('oil', 1),
+  spell(5, 'fire')
+])
+add('spell', 'fieldburner', '焼き畑農家', 'short straw torch tunic brown moss orange 3', [
+  inflict('kindling', 2),
+  spell(5, 'fire')
+])
+add('spell', 'flamearcher', '火矢兵', 'ponytail band bow armor red wine orange 1', [
+  hit(6, { element: 'fire', blade: true, times: 2, sure: true })
+])
+add('spell', 'firefist', '烈火の拳士', 'ponytail band fists kimono orange red yellow 3', [
+  pay(10),
+  hit(4, { element: 'fire', blade: true, times: 4 })
+])
+add('spell', 'bellowsman', 'ふいご師', 'bald band fan apron ink brown orange 3', [
+  { do: 'double', to: 'foe', statuses: ['burn'], most: 6 },
+  spell(8, 'fire')
+])
+cast('spell', 'mirager', '陽炎使い', 'long veil fan dress orange sand rose 3', [
+  spell(8, 'fire'),
+  inflict('haze', 2)
+])
+add('spell', 'bathkeeper', '湯守', 'bob cloth ladle kimono brown red ivory 1', [
+  spell(7, 'fire'),
+  gain('regen', 3)
+])
+add('spell', 'torchdancer', '炎の踊り子', 'twintails veil torch dress red orange yellow 3', [
+  spell(3, 'fire', { times: 2 }),
+  gain('fervor', 2)
+])
+add('spell', 'blaster', '発破師', 'buns band jar tunic chestnut iron orange 1', [
+  spell(5, 'fire'),
+  inflict('bomb', 6)
+])
+
+add('spell', 'igloobuilder', 'かまくら職人', 'buns fur ladle kimono chestnut red snow 1', [
+  when(follows('ice'), [gain('barrier', 12)]),
+  spell(8, 'ice')
+])
+cast('spell', 'icefloater', '流氷使い', 'short tricorn staff coat sky ivory blue 1', [
+  gain('barrier', 5),
+  spell(5, 'ice', { scale: per('barrier', 1) })
+])
+cast('spell', 'icicler', '氷柱使い', 'ponytail crest spear robe snow sky blue 0', [
+  spell(3, 'ice', { times: 3, pierce: true })
+])
+cast('spell', 'chiller', '冷気使い', 'long wizard wand cloak snow teal ivory 0', [
+  spell(8, 'ice'),
+  inflict('chill', 3)
+])
+add('spell', 'wintergeneral', '冬将軍', 'long helmGold greatsword armor snow blue ivory 1', [
+  hit(6, { element: 'ice', blade: true }),
+  inflict('weak', 2)
+])
+cast('spell', 'icekeeper', '氷室守', 'short straw key kimono iron blue ivory 2', [
+  spell(7, 'ice'),
+  gain('stop', 1)
+])
+add('spell', 'beartamer', '白熊使い', 'short ears club coat snow ivory blue 2', [
+  hit(10, { element: 'ice', blade: true }),
+  gain('armor', 2)
+])
+add('spell', 'iceshaver', 'かき氷屋', 'bob band goblet apron coral sky red 1', [
+  spell(2, 'ice', { times: 3 }),
+  heal(6)
+])
+cast('spell', 'rimemaiden', '樹氷の巫女', 'long tiara bell kimono sky ivory teal 0', [
+  spell(5, 'ice'),
+  inflict('shatter', 2)
+])
+add('spell', 'snowhunter', '雪原の射手', 'bob hunting gun cloak snow ivory teal 0', [
+  spell(8, 'ice'),
+  gain('precision', 2)
+])
+
+cast('spell', 'stormherd', '嵐呼び', 'long beard staff cloak purple night yellow 1', [
+  when(follows('bolt'), [spell(5, 'bolt', { times: 4 })], [spell(8, 'bolt')])
+])
+add('spell', 'railgunner', '電磁砲兵', 'short fullhelm gun armor ink royal yellow 2', [
+  spell(22, 'bolt', { pierce: true }),
+  gain('backfire', 2)
+])
+cast('spell', 'staticker', '静電気使い', 'spiky glasses orb dress blond yellow purple 0', [
+  inflict('static', 2),
+  spell(5, 'bolt')
+])
+add('spell', 'telegrapher', '通信士', 'bob cap key coat brown royal yellow 1', [
+  spell(4, 'bolt', { times: 2 }),
+  gain('barrage', 2)
+])
+add('spell', 'accumulator', '蓄電師', 'short goggles jar coat iron orange yellow 2', [
+  { do: 'double', to: 'own', statuses: ['strength', 'spark'], most: 4 },
+  spell(5, 'bolt')
+])
+add('spell', 'swiftfoot', '韋駄天', 'ponytail band none bare yellow blue yellow 3', [
+  spell(7, 'bolt'),
+  { do: 'forward', n: 1 }
+])
+add('spell', 'scolder', '雷親父', 'spiky beard cane kimono iron yellow brown 2', [
+  pay(8),
+  spell(5, 'bolt'),
+  gain('haste', 1)
+])
+add('spell', 'thunderdrummer', '雷太鼓打ち', 'long oni drum kimono snow yellow royal 2', [
+  spell(6, 'bolt'),
+  gain('cadence', 2)
+])
+cast('spell', 'radiographer', 'X線技師', 'bob glasses lantern coat teal ivory night 1', [
+  spell(7, 'bolt'),
+  inflict('expose', 1)
+])
+add('spell', 'boltsamurai', '紫電の侍', 'ponytail topknot katana kimono purple night yellow 0', [
+  hit(4, { element: 'bolt', blade: true, times: 2, scale: per('combo', 2) })
+])
+
+cast('spell', 'pilgrim', '巡礼者', 'long straw staff cloak brown ivory sand 2', [
+  when(follows('holy'), [heal(14)]),
+  spell(8, 'holy')
+])
+cast('spell', 'dazzler', '閃光術師', 'spiky glasses mirror robe blond ivory yellow 1', [
+  spell(24, 'holy'),
+  gain('blind', 2)
+])
+add('spell', 'holygunner', '聖銃士', 'long cowboy gun coat blond night ivory 1', [
+  spell(6, 'holy', { scale: per('foeBuffs', 6) })
+])
+add('spell', 'grailknight', '聖杯騎士', 'ponytail helm goblet armor blond ivory blue 1', [
+  hit(9, { element: 'holy', blade: true }),
+  gain('mending', 2)
+])
+cast('spell', 'thurifer', '香炉持ち', 'bob none lantern robe chestnut ivory red 3', [
+  spell(7, 'holy'),
+  gain('grace', 3)
+])
+cast('spell', 'cherub', '天使見習い', 'buns halo bell tunic blond ivory yellow 0', [
+  spell(6, 'holy'),
+  gain('vigor', 2)
+])
+cast('spell', 'copyist', '写本僧', 'bald beard book robe snow brown ivory 2', [
+  spell(7, 'holy'),
+  extend('own', 1)
+])
+cast('spell', 'missionary', '伝道師', 'short tophat book coat brown night ivory 3', [
+  spell(6, 'holy'),
+  gain('ambition', 2)
+])
+add('spell', 'lightarcher', '光弓兵', 'braid circlet bow dress blond ivory yellow 0', [
+  spell(2, 'holy', { times: 4 })
+])
+add('spell', 'whiteknight', '白馬の騎士', 'long plume lance cloak blond ivory red 0', [
+  when(
+    { is: 'has', on: 'own', any: ['guard', 'ward', 'barrier'] },
+    [hit(6, { element: 'holy', blade: true, times: 3 })],
+    [hit(8, { element: 'holy', blade: true })]
+  )
+])
+
+cast('spell', 'shadowtag', '影踏み', 'twintails bow none dress lilac purple ivory 0', [
+  when(follows('dark'), [spell(22, 'dark')], [spell(8, 'dark')])
+])
+cast('spell', 'grudgekeeper', '丑の刻参り', 'long crown hammer kimono ink ivory wine 0', [
+  spell(8, 'dark', { scale: per('ownDebuffs', 8) })
+])
+cast('spell', 'hexreturner', '呪い返し師', 'ponytail eboshi mirror robe night purple ivory 1', [
+  { do: 'pass' },
+  spell(9, 'dark')
+])
+cast('spell', 'blackcat', '黒猫使い', 'bob ears bell dress night rose yellow 1', [
+  spell(7, 'dark'),
+  inflict('peril', 2)
+])
+cast('spell', 'mothkeeper', '毒蛾使い', 'buns wings fan dress purple lilac lime 0', [
+  spell(6, 'dark'),
+  inflict('venom', 2)
+])
+add('spell', 'crowkeeper', '鴉使い', 'spiky plume crow cloak ink royal night 2', [
+  spell(2, 'dark', { times: 3 }),
+  inflict('bleed', 2)
+])
+add('spell', 'cursedblade', '妖刀使い', 'long straw katana kimono ink wine iron 1', [
+  hit(12, { element: 'dark', blade: true }),
+  inflict('noheal', 3)
+])
+cast('spell', 'nocturnist', '夜想曲弾き', 'long tophat lute coat steel night lilac 1', [
+  spell(6, 'dark'),
+  gain('hunt', 2)
+])
+cast('spell', 'leechkeeper', '蛭使い', 'bald cloth jar robe ink moss wine 1', [
+  spell(6, 'dark'),
+  inflict('leech', 2)
+])
+cast('spell', 'pactmaker', '悪魔の契約者', 'spiky devil book robe wine abyss red 1', [
+  spell(6, 'dark', { times: 3 }),
+  gain('debt', 4)
+])
+
 export const units: readonly Unit[] = list
 
 export const elements = Object.keys(elementStatuses) as Element[]
