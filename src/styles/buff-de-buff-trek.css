@@ -101,6 +101,46 @@
   /* Three of a role would leave the two of each element after them in different rows. */
   .bdb-choice > .bdb-draft__list > [data-first] { grid-column-start: 1 }
 }
+/* Three go together. The whole trio leans as one, and everything on it is set upright again. A large
+   screen has room to show them larger. */
+.bdb-choice > .bdb-trios {
+  --unit: 1rem;
+  --tall: calc(13.2 * var(--unit));
+}
+@media (min-aspect-ratio: 1/1) {
+  .bdb-choice > .bdb-trios { --unit: clamp(1rem, (100cqh - 20rem) / 44, 1.5rem) }
+}
+.bdb-trios > li { --lean-back: skewX(calc(-1 * var(--slant))) }
+.bdb-trio {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: calc(3.6 * var(--unit)) minmax(0, 1fr);
+  transform: skewX(var(--slant));
+  text-align: left;
+}
+.bdb-trio__name {
+  grid-row: span 3;
+  place-self: center;
+  font: calc(2.5 * var(--unit))/1 var(--display);
+  transform: var(--lean-back);
+}
+.bdb-trio__unit { grid-column: 2; display: flex; min-width: 0; gap: calc(0.9 * var(--unit)) }
+.bdb-trio__unit > .bdb-bust { width: calc(4.8 * var(--unit)); overflow: clip }
+.bdb-trio__unit > .bdb-bust::before { transform: none }
+.bdb-trio__unit .bdb-sprite { width: 5.2rem; bottom: -0.8rem; transform: var(--lean-back) }
+@supports (width: round(1px, 1px)) {
+  .bdb-trio__unit .bdb-sprite { width: round(5.2 * var(--unit), 2.6rem) }
+}
+.bdb-trio__unit > span:not(.bdb-bust) {
+  align-self: center;
+  padding: 0.2rem 0 0.4rem;
+  font-size: calc(1.2 * var(--unit));
+  line-height: 1.3;
+  text-wrap: pretty;
+  transform: var(--lean-back);
+}
+.bdb-trio__unit b { display: block; font: calc(1.45 * var(--unit))/1.25 var(--display) }
 /* Still legible, to weigh them against those already chosen. */
 .bdb-choice > .bdb-draft__list :disabled { opacity: 0.6 }
 .bdb-draft__list .bdb-relic { --role: #3b3643; display: grid; place-items: center }
@@ -341,6 +381,7 @@
   .bdb-choice__name { position: absolute; bottom: 5rem; left: var(--gutter); justify-items: start; margin: 0; padding: 0 }
   .bdb-choice__foes > p { position: absolute; bottom: 1.4rem; left: var(--gutter); margin: 0; padding: 0; pointer-events: none }
   .bdb-choice > .bdb-draft__list { --tall: 7.8rem; padding-right: calc(var(--gutter) - 2px) }
+  .bdb-choice > .bdb-trios { --tall: calc(13.2 * var(--unit)); padding-bottom: 0.6rem }
   .bdb-map { --token: 5.4rem; --head: 5.6rem }
   .bdb-map__land {
     width: auto;
@@ -386,7 +427,7 @@
   }
   .bdb-trek__gate > ul:not(.bdb-trek__party) { line-height: 1.5 }
   .bdb-trek__gate > ul:not(.bdb-trek__party) > li { margin-bottom: 0.3em }
-  .bdb-choice > .bdb-draft__list { --tall: 7rem }
+  .bdb-choice > .bdb-draft__list:not(.bdb-trios) { --tall: 7rem }
   .bdb-choice__art { --room-h: 26cqh; height: 27cqh }
   .bdb-choice__art .bdb-sun { height: 25cqh }
   .bdb-choice__name { gap: 0.3rem; margin-top: -1.2rem }

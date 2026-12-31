@@ -55,6 +55,7 @@ import {
   trekMap,
   trekStage,
   trekStep,
+  trios,
   victories,
   wayAhead,
   writeTrek
@@ -67,7 +68,7 @@ import {
   type Rank,
   weaknessOf
 } from '#/lib/buff-de-buff/trek-foes'
-import { devotionOf, getUnit, hit, roles, units } from '#/lib/buff-de-buff/units'
+import { devotionOf, elements, getUnit, hit, roles, units } from '#/lib/buff-de-buff/units'
 
 const win = (trek: Trek) => settle(trek, { won: true, hp: maxHp(trek) - trek.hurt })
 const lose = (trek: Trek) => settle(trek, { won: false, hp: 0 })
@@ -654,6 +655,29 @@ describe('buff-de-buff trek', () => {
       for (const id of ids) seen.add(id)
     }
     expect(seen.size).toBeGreaterThan(175)
+  })
+
+  it('makes up three trios of them, each a pair of one element and a guard', () => {
+    const seen = new Set<string>()
+    for (let seed = 0; seed < 200; seed++) {
+      const trek = newTrek(seed)
+      const offers = trios(trek)
+      expect(trios({ ...trek })).toEqual(offers)
+      const found = offers.map(({ element }) => element)
+      expect(found).toHaveLength(3)
+      expect(found).toEqual(elements.filter((element) => found.includes(element)))
+      for (const { element, party } of offers) {
+        expect(party).toHaveLength(FOUNDERS)
+        const three = party.map(getUnit)
+        expect(three.map(({ role }) => role)).toEqual(['spell', 'spell', 'guard'])
+        expect(three.slice(0, 2).map(devotionOf)).toEqual([element, element])
+        seen.add(element)
+      }
+      const all = offers.flatMap(({ party }) => party)
+      expect(new Set(all).size).toBe(9)
+      expect(aspirants(trek)).toEqual(expect.arrayContaining(all))
+    }
+    expect(seen.size).toBe(elements.length)
   })
 
   /** Everyone who ever offers to come, at the start or on the way. */

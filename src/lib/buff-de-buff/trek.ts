@@ -1,5 +1,6 @@
 import {
   type Battle,
+  type Element,
   type Op,
   type Result,
   type StatusAmounts,
@@ -25,7 +26,7 @@ import { devotionOf, elements, getUnit, type Role, roles, type Unit, units } fro
 // seen from the start. Whoever else waits on the way stays unknown until the party gets there, but
 // for the element it fears. Beating someone brings a relic. The other spots cost nothing but that
 // relic: at some the party rests, at others someone joins.
-// Three of twenty-five set out, and no more than eight act at a time. Wounds stay from one battle to
+// Three set out, as a trio or picked from twenty-five, and no more than eight act at a time. Wounds stay from one battle to
 // the next, and the run ends once no HP is left. An enemy still standing once everyone has acted
 // strikes hard. Then the battle waits for the order of the next round, so that a plan can follow
 // what has become of the last one. There is no last round, but the attacks of the enemy land more
@@ -54,6 +55,8 @@ export const FOUNDERS = 3
  * a pair is what a party of one element starts from. */
 const ASPIRANTS = 3
 const KINDRED = 2
+/** How many trios are ready to set out. Each has one of the guards who ask to. */
+export const TRIOS = ASPIRANTS
 /** How many ask to join at a spot for it: as many of each role. */
 export const RECRUITS = 12
 /** How many relics there are to choose from after a victory. */
@@ -370,6 +373,23 @@ export function aspirants({ seed }: Trek) {
       )
     )
   })
+}
+
+export type Trio = { element: Element; party: string[] }
+
+/** Three at a time, for whoever would rather not compare everyone who asks to set out: a pair of one
+ * element and a guard. Even picked without a thought they get nearly as far as three picked with
+ * care, which cannot be said of any three. */
+export function trios(trek: Trek): Trio[] {
+  const pool = aspirants(trek).map(getUnit)
+  const guards = pool.filter(({ role }) => role === 'guard')
+  const chosen = shuffled(elements, TRIOS, draw(trek.seed, 0, 1))
+  return elements
+    .filter((element) => chosen.includes(element))
+    .map((element, i) => {
+      const pair = pool.filter((unit) => unit.role === 'spell' && devotionOf(unit) === element)
+      return { element, party: [...pair, guards[i]].map(({ id }) => id) }
+    })
 }
 
 /** As many of each role, whatever their element. */
