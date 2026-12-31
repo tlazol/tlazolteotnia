@@ -35,6 +35,7 @@ export type CardEffects = {
   grants: EffectRange[]
   extensions?: ActionEffects['extensions']
   flips?: ActionEffects['flips']
+  last?: ActionEffects['last']
 }
 
 // Enemy buffs get no line. They stay under their holder, and Details and Flow also show their use.
@@ -170,7 +171,7 @@ function involvedStatuses(...groups: StatusAmounts[]) {
 function cardEffects(
   index: number,
   actor: Team,
-  { before, stacks, used, given, extensions, flips }: ActionEffects
+  { before, stacks, used, given, extensions, flips, last }: ActionEffects
 ): Omit<CardEffects, 'sources'> {
   const marks: Mark[] = []
   const usedFoeStatuses: Mark[] = []
@@ -197,7 +198,7 @@ function cardEffects(
   }
   // Keep effects which actually apply visible first on narrow cards.
   marks.sort((a, b) => Number(b.used) - Number(a.used))
-  return { index, marks, usedFoeStatuses, grants, extensions, flips }
+  return { index, marks, usedFoeStatuses, grants, extensions, flips, last }
 }
 
 export function lineupEffects(log: readonly TurnLog[]) {

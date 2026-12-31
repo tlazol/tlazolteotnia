@@ -1,6 +1,7 @@
 import {
   attunements,
   type BattleEvent,
+  elementNames,
   type FlipChange,
   FOE,
   type Op,
@@ -78,14 +79,35 @@ function attuned(ops: Op[], { grants }: CardEffects) {
   })
 }
 
+const attunes = (ops: Op[]) => ops.some((op) => op.do === 'attune')
+const strikesLast = (ops: Op[]) => ops.some((op) => op.do === 'hit' && op.element === 'last')
+
+/** What 前の味方と同じ属性 leaves out. */
+export function followingNote(ops: Op[]) {
+  if (attunes(ops) || strikesLast(ops))
+    return '攻撃しない味方や無属性の攻撃は飛ばして、その前の属性を引き継ぐ'
+}
+
+/** In the lineup a skill that follows the element used last tells which one that is. */
+export function elementDetails(ops: Op[], card?: CardEffects) {
+  if (!card || !followingNote(ops)) return []
+  const { last } = card
+  let text = strikesLast(ops) ? '無属性の物理攻撃' : '属性なし'
+  if (last) {
+    // Silence or an immunity can still keep the status away.
+    const failed = attunes(ops) && !attuned(ops, card).length
+    text = `${elementNames[last]}属性${failed ? '、追加効果なし' : ''}`
+  }
+  return [{ label: 'この順番では', text }]
+}
+
 /** The flow and card labels have no glossary beside the skill. Include the durations here. */
 export function skillText(ops: Op[], card?: CardEffects) {
   const skill = skillSummary(ops)
-  const changes = flipDetails(ops, card).map(({ label, text }) => `${label}　${text}`)
+  const labelled = ({ label, text }: { label: string; text: string }) => `${label}　${text}`
+  const changes = flipDetails(ops, card).map(labelled)
   if (!card) return changes.length ? `${skill}（${changes[0]}）` : skill
   changes.push(...extensionDetails(ops, card).map(({ text }) => text))
-  if (ops.some((op) => op.do === 'attune') && !attuned(ops, card).length)
-    changes.push('この順番では効果なし')
 
   if (!changes.length) {
     for (const range of card.grants) {
@@ -93,6 +115,7 @@ export function skillText(ops: Op[], card?: CardEffects) {
       if (amount) changes.push(`${statuses[range.id].name}は延長で${amount}`)
     }
   }
+  changes.unshift(...elementDetails(ops, card).map(labelled))
   return changes.length ? `${skill}。${changes.join('、')}` : skill
 }
 
