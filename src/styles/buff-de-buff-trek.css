@@ -346,7 +346,8 @@
     min-height: 100%;
     padding: calc(var(--head) + 9rem) var(--gutter) calc(var(--foot) + 4rem);
   }
-  .bdb-map__plot { --upright: 1; min-width: 0; min-height: calc(11 * 10rem) }
+  /* A name lies on the road below it, so a step leaves room for more than the two. */
+  .bdb-map__plot { --upright: 1; min-width: 0; min-height: calc(11 * 14rem) }
   .bdb-map__plot > svg g { transform: matrix(1, 0, 0, -1, 0, 1) }
   .bdb-map__plot :is(button, .bdb-map__party) {
     left: calc(var(--across) * 100%);
