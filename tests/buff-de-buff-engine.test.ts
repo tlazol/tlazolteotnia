@@ -260,8 +260,22 @@ describe('statuses that go off when their turns run out', () => {
       inflict('countdown', 1)
     )
     const { log } = simulate({ ...start({}), hurt: 60 }, [springs, others, wait], true)
-    expect(log[1].after.hp[US]).toBe(40 + 28)
-    expect(log[2].after.statuses).toEqual([{ charge: 2 * 2 }, { stun: 2 }])
+    expect(log[1].after.hp[US]).toBe(40 + 43)
+    expect(log[2].after.statuses).toEqual([{ charge: 2 * 2 }, { stun: 2 * 2 }])
+  })
+
+  it.each([
+    ['yogi', 'mentor', 2],
+    ['bellringer', 'wrestler', 2],
+    ['brewer', 'healer', 1.5]
+  ])('gives more for the wait: %s against %s', (late, now, times) => {
+    const given = (id: string, wait: number) => {
+      const { log } = simulate({ ...start({}), hurt: 60 }, [getUnit(id), ...waits(3)], true)
+      const { hp, statuses } = log[wait].after
+      return [statuses[US].charge ?? 0, statuses[FOE].stun ?? 0, hp[US] - 40]
+    }
+    expect(given(late, 1)).toEqual([0, 0, 0])
+    expect(given(late, 2)).toEqual(given(now, 0).map((n) => times * n))
   })
 
   it('never puts one off, neither by a grant nor by an extension', () => {

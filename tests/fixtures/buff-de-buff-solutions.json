@@ -212,15 +212,15 @@
     "piper"
   ],
   "4-13": [
-    "bellringer",
-    "yogi",
     "scout",
-    "oilman",
+    "yogi",
+    "bellringer",
+    "engraver",
     "sage",
+    "beastmaster",
     "spiritist",
-    "sniper",
-    "comet",
-    "ranger",
+    "pyromancer",
+    "dollmaker",
     "weaver"
   ],
   "4-14": [
@@ -260,15 +260,15 @@
     "offering"
   ],
   "5-1": [
+    "twins",
     "coach",
+    "spellarcher",
+    "dancer",
     "juggler",
     "pyrotechnist",
-    "mentor",
-    "spellarcher",
-    "electrician",
-    "succubus",
-    "firewalker",
-    "yogi",
-    "witch"
+    "mime",
+    "blizzard",
+    "contrarian",
+    "succubus"
   ]
 }

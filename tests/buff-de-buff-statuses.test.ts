@@ -182,8 +182,9 @@ describe('buff-de-buff timers and healing', () => {
     const turns = [[{ do: 'pay', n: 30 } as const], [hit(1)], [hit(2)]]
     const result = fight(own, {}, ...turns)
     expect(result.dealt).toBe(7)
-    expectRemainingHp(result, 82)
-    expect(fight({ countdown: 1 }, {}, [hit(1)], [hit(2)], [hit(4)]).dealt).toBe(5)
+    expectRemainingHp(result, 88)
+    const chained = fight({ countdown: 1 }, {}, [hit(1)], [hit(2)], [hit(4)], [hit(8)])
+    expect(chained.dealt).toBe(1 + 8)
   })
 
   it('grows and erodes barrier, strength and sunder without going negative', () => {

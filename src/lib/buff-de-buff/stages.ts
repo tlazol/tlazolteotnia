@@ -732,7 +732,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '弾幕を跳ね返せ',
     hint: '装甲は弾を1発ずつ防ぐ。「反撃」や「とげ」で弾数を逆手に取り、敵が撃つターンに「厄災」を合わせよう。',
-    pool: 'bodyguard sentinel smith drummer surgeon trapper fencer knight swordsman lancer bailiff thornknight tailor mason hermit bandit illusionist wrestler coroner nun dollmaker fairy shieldbreaker shieldbearer',
+    pool: 'bodyguard sentinel smith drummer surgeon trapper brewer knight swordsman lancer bailiff thornknight tailor mason hermit bandit illusionist wrestler coroner nun dollmaker fairy shieldbreaker shieldbearer',
     pick: 9,
     battle: {
       hp: 45,
@@ -946,7 +946,7 @@ export const stages: Stage[] = [
         foe(
           '彗星クラゲ',
           'comet',
-          2200,
+          2700,
           [
             act('流星群', 3, [hit(8, { times: 3, element: 'ice' }), inflict('frostbite', 1)], true),
             act('凍る尾', 3, [hit(14, { element: 'ice' }), inflict('haze', 2)], true),

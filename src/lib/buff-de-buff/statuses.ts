@@ -29,9 +29,11 @@ export const HIT_CAP = 20
 export const FROG_DAMAGE = 3
 export const MINE_DAMAGE = 30
 export const TRAP_DAMAGE = 24
-export const SPRING_HEAL = 24
-/** Later than a charge given right away, so it has to be more than one. */
+/** The mentor, the wrestler and the healer give the same right away. What comes two turns later has
+ * to be more: twice the charges and the stuns, and half as much healing again. */
 export const FOCUS_CHARGES = 2
+export const CHAIN_STUNS = 2
+export const SPRING_HEAL = 36
 /** The end of the text of a status that neither time nor use lowers. */
 export const LASTING = '。解除されるまで続く'
 
@@ -346,7 +348,8 @@ const table = {
     '時限の鎖',
     'debuff',
     '回数',
-    '残りターン数が0になると気絶し、次の行動ができない'
+    `残りターン数が0になると気絶し、次の${CHAIN_STUNS}回の行動ができない`,
+    CHAIN_STUNS
   ),
   // ---- Over time
   rust: s('さび', 'debuff', 'turn', '継続', '毎ターン、障壁が5減る'),
