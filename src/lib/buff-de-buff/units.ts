@@ -52,7 +52,8 @@ const when = (condition: Condition, then: Op[], otherwise: Op[] = []): Op => ({
 })
 const foeHas = (...any: StatusId[]): Condition => ({ is: 'has', on: 'foe', any })
 
-// Shared links store positions in this list: add people at the end and never reorder it.
+// Shared links store positions in this list, so removing or moving anyone changes what older links open.
+// That is fine: never keep a person or a skill only for the sake of links.
 const list: Unit[] = []
 function add(role: Role, id: string, name: string, look: string, ops: Op[], magic = false) {
   list.push({ id, name, role, ops, magic, look })
@@ -455,7 +456,7 @@ cast('spell', 'batkeeper', '蝙蝠使い', 'twintails fangs whip dress lilac nig
   spell(3, 'dark', { times: 4 })
 ])
 cast('spell', 'salamander', '火竜使い', 'buns dragon orb robe orange red yellow 2', [
-  when(foeHas('burn'), [spell(22, 'fire')], [spell(9, 'fire')])
+  when(foeHas('burn'), [spell(7, 'fire', { times: 3 })], [spell(3, 'fire', { times: 3 })])
 ])
 add('spell', 'skater', '氷上剣士', 'ponytail tiara rapier dress cream royal sky 0', [
   hit(13, { element: 'ice', blade: true }),
@@ -467,10 +468,10 @@ add('spell', 'tempest', '雷剣士', 'spiky circlet twin armor ink yellow blue 1
 ])
 cast('spell', 'sunpriest', '日輪の巫女', 'long halo talisman kimono ink red ivory 1', [
   { do: 'cleanse' },
-  spell(9, 'holy')
+  spell(5, 'holy', { times: 2 })
 ])
 cast('spell', 'oracle', '託宣者', 'short veil book robe lilac night rose 3', [
-  spell(7, 'dark', { scale: per('foeDebuffs', 3) })
+  spell(3, 'dark', { times: 2, scale: per('foeDebuffs', 2) })
 ])
 cast('spell', 'comet', '隕石術師', 'spiky wizard orb cloak orange wine orange 2', [
   spell(6, 'fire', { scale: per('turn', 1) })
@@ -493,7 +494,7 @@ cast('boost', 'chaplain', '従軍司祭', 'short mitre sword robe brown blue ivo
   gain('holyblade', 4)
 ])
 cast('spell', 'shade', '影法師', 'long mask katana kimono lilac night purple 0', [
-  spell(5, 'dark'),
+  spell(2, 'dark', { times: 3 }),
   gain('darkblade', 4)
 ])
 add('spell', 'firekeeper', '火守り', 'braid hood torch cloak brown wine orange 3', [
@@ -739,7 +740,11 @@ add('spell', 'firewalker', '火渡り僧', 'bald band torch robe ink orange ivor
   )
 ])
 add('spell', 'icebreaker', '砕氷兵', 'spiky fur pickaxe coat snow blue ivory 1', [
-  when(foeHas('freeze', 'petrify'), [spell(26, 'ice')], [spell(9, 'ice')])
+  when(
+    foeHas('freeze', 'petrify'),
+    [spell(12, 'ice', { times: 2, pierce: true })],
+    [spell(3, 'ice', { times: 2, pierce: true })]
+  )
 ])
 add('spell', 'icewarden', '氷壁の番人', 'long fur tower armor sky sky steel 0', [
   gain('barrier', 7),
@@ -764,7 +769,7 @@ add('spell', 'boltlancer', '迅雷兵', 'spiky crest lance armor yellow royal ye
   )
 ])
 cast('spell', 'discharger', '放電術師', 'buns goggles staff coat yellow night yellow 1', [
-  spell(5, 'bolt', { scale: per('shock', 7) })
+  spell(4, 'bolt', { times: 2, scale: per('shock', 3) })
 ])
 cast('spell', 'raijin', '雷獣使い', 'spiky horned drum bare yellow purple yellow 4', [
   spell(7, 'bolt'),
@@ -796,7 +801,7 @@ cast('spell', 'soulreaper', '魂狩り', 'long skull scythe robe lilac abyss ros
   when({ is: 'hpAtMost', on: 'foe', percent: 35 }, [spell(32, 'dark')], [spell(8, 'dark')])
 ])
 cast('spell', 'nightmare', '悪夢使い', 'twintails devil pendulum dress night purple wine 0', [
-  spell(8, 'dark'),
+  spell(4, 'dark', { times: 2 }),
   extend('foe', 1)
 ])
 cast('spell', 'offering', '生贄の巫女', 'long none dagger kimono ink ivory wine 0', [
@@ -829,9 +834,9 @@ add('spell', 'blaster', '発破師', 'buns band jar tunic chestnut iron orange 1
   inflict('bomb', 6)
 ])
 
-add('spell', 'igloobuilder', 'かまくら職人', 'buns fur ladle kimono chestnut red snow 1', [
-  when(follows('ice'), [gain('barrier', 12)]),
-  spell(8, 'ice')
+add('spell', 'beartamer', '白熊使い', 'short ears club coat snow ivory blue 2', [
+  when(follows('ice'), [gain('armor', 3)]),
+  hit(10, { element: 'ice', blade: true })
 ])
 cast('spell', 'chiller', '冷気使い', 'long wizard wand cloak snow teal ivory 0', [
   spell(8, 'ice'),
@@ -869,7 +874,7 @@ add('spell', 'scolder', '雷親父', 'spiky beard cane kimono iron yellow brown 
 
 cast('spell', 'pilgrim', '巡礼者', 'long straw staff cloak brown ivory sand 2', [
   when(follows('holy'), [heal(14)]),
-  spell(8, 'holy')
+  spell(4, 'holy', { times: 2 })
 ])
 cast('spell', 'dazzler', '閃光術師', 'spiky glasses mirror robe blond ivory yellow 1', [
   spell(24, 'holy'),
@@ -884,7 +889,7 @@ add('spell', 'whiteknight', '白馬の騎士', 'long plume lance cloak blond ivo
 ])
 
 cast('spell', 'shadowtag', '影踏み', 'twintails bow none dress lilac purple ivory 0', [
-  when(follows('dark'), [spell(22, 'dark')], [spell(8, 'dark')])
+  when(follows('dark'), [spell(11, 'dark', { times: 2 })], [spell(4, 'dark', { times: 2 })])
 ])
 cast('spell', 'hexreturner', '呪い返し師', 'ponytail eboshi mirror robe night purple ivory 1', [
   { do: 'pass' },

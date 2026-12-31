@@ -238,7 +238,7 @@ describe('allies who wait for their own element to come before them', () => {
   it.each([
     ['wisp', 'fire', 'ice', [8], [6, 6, 6]],
     ['stormherd', 'bolt', 'fire', [8], [5, 5, 5, 5]],
-    ['shadowtag', 'dark', 'holy', [8], [22]]
+    ['shadowtag', 'dark', 'holy', [4, 4], [11, 11]]
   ] as const)('%s strikes harder after its own element alone', (id, own, other, plain, primed) => {
     const unit = getUnit(id)
     expect(blows([unit])).toEqual(plain)
@@ -253,11 +253,11 @@ describe('allies who wait for their own element to come before them', () => {
     const wounded = { ...battle, hurt: 50 }
     const outcome = (id: string, element: Element) =>
       simulate(wounded, [shot(element), getUnit(id), skill()], true).log[1].after
-    expect(outcome('igloobuilder', 'ice').statuses[US]).toMatchObject({ barrier: 12 })
-    expect(outcome('igloobuilder', 'fire').statuses[US]).not.toHaveProperty('barrier')
+    expect(outcome('beartamer', 'ice').statuses[US]).toMatchObject({ armor: 3 })
+    expect(outcome('beartamer', 'fire').statuses[US]).not.toHaveProperty('armor')
     expect(outcome('pilgrim', 'holy').hp[US]).toBe(50 + 14)
     expect(outcome('pilgrim', 'dark').hp[US]).toBe(50)
-    expect(blows([shot('ice'), getUnit('igloobuilder')])).toEqual([8])
+    expect(blows([shot('ice'), getUnit('beartamer')])).toEqual([10])
   })
 
   it('has one for each element, who tells the rule and in the lineup what came before', () => {
@@ -288,7 +288,8 @@ describe('what sets the newcomers of one element apart', () => {
     )
 
   it.each([
-    ['icebreaker', { freeze: 1 }, 9, 26],
+    ['salamander', { burn: 1 }, 3 * 3, 7 * 3],
+    ['icebreaker', { freeze: 1 }, 3 * 2, 12 * 2],
     ['chainlighter', { wet: 3 }, 9, 5 * 4 * 2],
     ['coldwind', { wet: 3 }, 9, 6 * 4]
   ] as const)('%s strikes harder at a foe set up by others', (id, start, plain, primed) => {
@@ -307,17 +308,16 @@ describe('what sets the newcomers of one element apart', () => {
     expect(turn.effects[US].given[US]).toEqual(debts)
   })
 
-  it('adds power for each shock left, and sets off one of them', () => {
-    expect(damage('discharger')).toBe(5)
+  it('adds power for each shock left, and sets off one with every blow', () => {
+    expect(damage('discharger')).toBe(4 * 2)
     const shocked = { ...battle, forms: [{ ...foe, start: { shock: 3 } }] }
     const [turn] = simulate(shocked, [getUnit('discharger')], true).log
-    expect(turn.events).toContainEqual(
-      expect.objectContaining({ type: 'hit', element: 'bolt', amount: 5 + 3 * 7 })
-    )
-    expect(turn.after.statuses[FOE].shock).toBe(2)
+    const blow = { type: 'hit', element: 'bolt', amount: 4 + 3 * 3 }
+    expect(turn.events.filter(({ type }) => type === 'hit').slice(0, 2)).toMatchObject([blow, blow])
+    expect(turn.after.statuses[FOE].shock).toBe(1)
     expect(turn.effects[US].used[FOE]).toEqual({ shock: 3 })
     expect(skillText(getUnit('discharger').ops)).toBe(
-      '5ダメージ（雷）、敵の感電1回につき＋7ダメージ'
+      '4ダメージ×2回（雷）、敵の感電1回につき1回あたり＋3ダメージ'
     )
   })
 

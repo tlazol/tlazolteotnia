@@ -408,7 +408,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '千年樹の回復',
     hint: '敵にゾンビをかけると、回復がダメージに変わり、聖属性の攻撃で受けるダメージも2倍になる。',
-    pool: 'warrior necromancer bishop paladin sage priest poisoner wizard torturer librarian requiem',
+    pool: 'warrior necromancer bishop paladin sage priest poisoner wizard torturer librarian requiem sunpriest',
     pick: 5,
     battle: {
       hp: 30,
@@ -464,7 +464,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '属性攻撃の反射',
     hint: '反射はバフなので、盗賊が奪える。奪った反射で敵の「光線」を跳ね返せる。',
-    pool: 'stormcaller elementalist sage spiritist thief changeling windcaller warlock hydromancer mirrorist prismatist crusader stormherd pilgrim',
+    pool: 'stormcaller elementalist sage spiritist thief changeling windcaller warlock hydromancer mirrorist prismatist crusader stormherd pilgrim shadowtag shade',
     pick: 6,
     battle: {
       hp: 40,
@@ -506,7 +506,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '三つ首',
     hint: '味方のバフは次の首に持ち越せる。連続攻撃は首を倒した時点で終わる。',
-    pool: 'swordsman monk priest strategist wizard mentor cryomancer pyromancer sage twins bard warrior bomber runeblade frostknight lavamancer wintergeneral igloobuilder',
+    pool: 'swordsman monk priest strategist wizard mentor cryomancer pyromancer sage twins bard warrior bomber runeblade frostknight lavamancer wintergeneral beartamer salamander',
     pick: 8,
     battle: {
       hp: 45,
@@ -549,7 +549,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '宝箱の中身',
     hint: '宝箱がため込んだバフは「祟り」の燃料になる。中身が増えてからデバフの時間を進めよう。',
-    pool: 'inquisitor thief chronoburner lender hexer mycologist coroner yeti warrior acupuncturist nightwatch plaguedoctor rebel torturer firebottler',
+    pool: 'inquisitor thief chronoburner lender hexer mycologist coroner yeti warrior acupuncturist nightwatch plaguedoctor rebel torturer firebottler nightmare',
     pick: 7,
     battle: {
       hp: 36,
@@ -573,7 +573,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '攻撃で守る',
     hint: '「盾の舞」で発数の多い攻撃をすると、障壁が一気に厚くなる。重戦士の威力は攻撃する瞬間の障壁で決まる。',
-    pool: 'shieldbreaker mason juggler architect brawler bodyguard tailor swordsman warrior knight smith priest twins fencer matador shieldbearer',
+    pool: 'shieldbreaker mason juggler architect brawler bodyguard tailor swordsman warrior knight smith priest twins fencer matador shieldbearer shadowstitcher',
     pick: 8,
     battle: {
       hp: 36,
@@ -837,7 +837,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '煮え立つ猛毒',
     hint: '「煮沸」は魔法なので沈黙で防げる。毒を感染で増やし、厄災と脆弱が重なる間にガス師で使い切ろう。',
-    pool: 'gasman butcher librarian exorcist poisoner ratcatcher desertguide toxicologist oracle beekeeper lender reaver fletcher snaker bogwitch pharmacist chronoburner plaguedoctor torturer coroner wizard alchemist succubus acupuncturist rebel yeti bellringer nightmare hexreturner blackcat',
+    pool: 'gasman butcher librarian exorcist poisoner ratcatcher desertguide toxicologist oracle beekeeper lender reaver fletcher snaker bogwitch pharmacist chronoburner plaguedoctor torturer coroner wizard alchemist succubus acupuncturist rebel yeti bellringer hexreturner blackcat',
     pick: 10,
     battle: {
       hp: 50,

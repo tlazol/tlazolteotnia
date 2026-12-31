@@ -149,7 +149,7 @@ describe('buff-de-buff descriptions', () => {
     expect(skill('gunner')).toBe('6ダメージ×2回（物理・貫通・必中）')
     expect(skill('elementalist')).toBe('各5ダメージ（炎→氷→雷）')
     expect(skill('samurai')).toBe('9ダメージ（物理）、敵のHPが最大なら26ダメージ')
-    expect(skill('salamander')).toBe('9ダメージ（炎）、敵にやけどがあれば22ダメージ')
+    expect(skill('salamander')).toBe('3ダメージ×3回（炎）、敵にやけどがあれば7ダメージ×3回')
     expect(
       enemyActText([hit(8, { element: 'fire' }), hit(8, { element: 'ice', sure: true })])
     ).toBe('8ダメージ（炎）。8ダメージ（氷・必中）')

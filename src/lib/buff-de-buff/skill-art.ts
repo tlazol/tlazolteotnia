@@ -256,7 +256,7 @@ export const allySkills: Record<string, SkillArt> = {
   torchdancer: ['spiral', 'flame', 'fire'],
   blaster: ['gather', 'bomb', 'fire'],
 
-  igloobuilder: ['crown', 'snow', 'ice'],
+  beartamer: ['swing', 'claw', 'ice'],
   chiller: ['sweep', 'snow', 'ice'],
   wintergeneral: ['cleave', 'snow', 'ice'],
   iceshaver: ['fountain', 'snow', 'ice'],
