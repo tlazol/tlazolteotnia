@@ -392,17 +392,21 @@ export function trios(trek: Trek): Trio[] {
     })
 }
 
-/** As many of each role, whatever their element. */
+/** As many of each role. One of those with spells has the element of someone in the party, so that it
+ * can gather around one. Left to chance, that hardly ever came together. */
 export function recruits({ seed, party }: Trek) {
   const random = draw(seed, 1, party.length)
   const strangers = recruitable.filter(({ id }) => !party.includes(id))
-  return roleIds.flatMap((role) =>
-    some(
-      strangers.filter((unit) => unit.role === role),
-      RECRUITS / roleIds.length,
-      random
-    )
-  )
+  // Drawn by ally: the more of them share an element, the more often it is that one.
+  const devoted = party.flatMap((id) => devotionOf(getUnit(id)) ?? [])
+  const element = devoted[Math.floor(random() * devoted.length)]
+  return roleIds.flatMap((role) => {
+    const members = strangers.filter((unit) => unit.role === role)
+    const alike = members.filter((unit) => element && devotionOf(unit) === element)
+    const kin = role === 'spell' && alike.length ? some(alike, 1, random) : []
+    const others = members.filter(({ id }) => !kin.includes(id))
+    return [...kin, ...some(others, RECRUITS / roleIds.length - kin.length, random)]
+  })
 }
 
 /** They act in the order they were chosen until told otherwise. */

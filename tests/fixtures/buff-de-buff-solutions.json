@@ -200,16 +200,16 @@
     "healer"
   ],
   "4-12": [
-    "mentor",
+    "judge",
     "monarch",
     "sage",
-    "chaplain",
-    "smuggler",
-    "monk",
     "thief",
-    "juggler",
-    "lamplighter",
-    "piper"
+    "mentor",
+    "whiteknight",
+    "locksmith",
+    "smuggler",
+    "hero",
+    "shogun"
   ],
   "4-13": [
     "scout",
@@ -236,16 +236,16 @@
     "strategist"
   ],
   "4-15": [
-    "necromancer",
     "yogi",
-    "potter",
     "stargazer",
-    "twins",
+    "contrarian",
+    "astronomer",
+    "echoist",
     "exorcist",
-    "herald",
-    "blackknight",
+    "warlock",
     "soulreaper",
-    "shogun"
+    "engraver",
+    "necromancer"
   ],
   "4-16": [
     "thief",

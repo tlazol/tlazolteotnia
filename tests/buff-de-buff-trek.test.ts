@@ -188,6 +188,32 @@ describe('buff-de-buff trek', () => {
     expect(recruits(runTo(0, 1))).not.toEqual(recruits(runTo(0, 2)))
   })
 
+  it('offers someone who shares the element of an ally', () => {
+    const casters = (party: string[]) =>
+      seeds(200).map((seed) =>
+        recruits({ ...newTrek(seed), party })
+          .map(getUnit)
+          .flatMap((unit) => (unit.role === 'spell' ? [devotionOf(unit)] : []))
+      )
+    // Whoever has the element need not be there for it: a blade or a shield will do.
+    for (const [id, element] of [
+      ['stormcaller', 'bolt'],
+      ['valkyrie', 'holy'],
+      ['phoenix', 'fire']
+    ] as const)
+      for (const two of casters(['warrior', 'priest', id])) expect(two).toContain(element)
+    // Of two elements it is more often the one with more allies, but not every time.
+    const mixed = casters(['pyromancer', 'comet', 'salamander', 'blizzard'])
+    const times = (element: string) => mixed.filter((two) => two.some((e) => e === element)).length
+    expect(times('ice')).toBeGreaterThan(40)
+    expect(times('fire')).toBeGreaterThan(1.5 * times('ice'))
+    for (const two of mixed) expect(two.some((e) => e === 'fire' || e === 'ice')).toBe(true)
+    // With no element to go by, anyone can come. So can the other one of the two.
+    const everyone = new Set([...elements, undefined])
+    expect(new Set(casters(['warrior', 'priest']).flat())).toEqual(everyone)
+    expect(new Set(mixed.flat())).toEqual(everyone)
+  })
+
   it('carries wounds to the next battle', () => {
     const trek = runTo(0)
     const { hp } = trekStage(trek).battle
@@ -654,7 +680,7 @@ describe('buff-de-buff trek', () => {
       expect(others.some(({ ops }) => attacks(ops))).toBe(true)
       for (const id of ids) seen.add(id)
     }
-    expect(seen.size).toBeGreaterThan(175)
+    expect(seen.size).toBeGreaterThan(200)
   })
 
   it('makes up three trios of them, each a pair of one element and a guard', () => {
@@ -753,7 +779,7 @@ describe('buff-de-buff trek', () => {
     // Whoever goes with any element is not there at the start.
     const first = new Set(Array.from({ length: 300 }, (_, seed) => aspirants(newTrek(seed))).flat())
     const later = [...offered].map(getUnit).filter(({ id }) => !first.has(id))
-    expect(later).toHaveLength(15)
+    expect(later).toHaveLength(7)
     expect(later.every((unit) => unit.role === 'spell' && !devotionOf(unit))).toBe(true)
   })
 

@@ -83,14 +83,22 @@ function goesBy(ops: Op[]) {
   }
 }
 
-/** What 前の味方と同じ属性 leaves out. */
+const follows = (ops: Op[]) => ops.some((op) => op.do === 'if' && op.when.is === 'follows')
+
+/** What 前の味方 leaves out. */
 export function followingNote(ops: Op[]) {
-  if (goesBy(ops) === 'last')
-    return '攻撃しない味方や無属性の攻撃は飛ばして、その前の属性を引き継ぐ'
+  const before = '攻撃しない味方や無属性の攻撃は飛ばして、その前の属性'
+  if (goesBy(ops) === 'last') return `${before}を引き継ぐ`
+  if (follows(ops)) return `${before}で決まる`
 }
 
 /** In the lineup a skill that goes by an element of the battle tells which one that is. */
 export function elementDetails(ops: Op[], card?: CardEffects) {
+  const label = 'この順番では'
+  if (card && follows(ops)) {
+    const [last] = card.last ?? []
+    return [{ label, text: `前の味方は${last ? `${elementNames[last]}属性` : '属性なし'}` }]
+  }
   const by = goesBy(ops)
   if (!card || !by) return []
   const attunes = ops.some((op) => op.do === 'attune')
@@ -104,7 +112,7 @@ export function elementDetails(ops: Op[], card?: CardEffects) {
     const failed = attunes && !attuned(ops, card).length
     text = `${names.join('・')}属性${failed ? '、追加効果なし' : ''}`
   }
-  return [{ label: 'この順番では', text }]
+  return [{ label, text }]
 }
 
 /** The flow and card labels have no glossary beside the skill. Include the durations here. */

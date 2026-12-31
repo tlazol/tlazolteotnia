@@ -408,7 +408,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '千年樹の回復',
     hint: '敵にゾンビをかけると、回復がダメージに変わり、聖属性の攻撃で受けるダメージも2倍になる。',
-    pool: 'warrior necromancer bishop paladin sage priest poisoner wizard torturer librarian requiem',
+    pool: 'warrior necromancer bishop paladin sage priest poisoner wizard torturer librarian requiem sunpriest',
     pick: 5,
     battle: {
       hp: 30,
@@ -447,7 +447,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '3匹の蜘蛛',
     hint: '時止めの間は攻撃力アップや狂化の残りターン数が減らない。バフを重ねて、続けて攻撃する。',
-    pool: 'warrior swordsman duelist lancer monk priest beastmaster clockmaker bard wizard knight',
+    pool: 'warrior swordsman duelist lancer monk priest beastmaster clockmaker wizard knight iceshaver',
     pick: 7,
     battle: {
       hp: 40,
@@ -464,7 +464,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '属性攻撃の反射',
     hint: '反射はバフなので、盗賊が奪える。奪った反射で敵の「光線」を跳ね返せる。',
-    pool: 'stormcaller elementalist sage spiritist thief changeling windcaller warlock hydromancer mirrorist bishop prismatist crusader',
+    pool: 'stormcaller elementalist sage spiritist thief changeling windcaller warlock hydromancer mirrorist prismatist crusader stormherd pilgrim shadowtag shade',
     pick: 6,
     battle: {
       hp: 40,
@@ -506,7 +506,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '三つ首',
     hint: '味方のバフは次の首に持ち越せる。連続攻撃は首を倒した時点で終わる。',
-    pool: 'swordsman monk priest strategist wizard mentor cryomancer pyromancer sage twins knight bard warrior bomber runeblade frostknight lavamancer',
+    pool: 'swordsman monk priest strategist wizard mentor cryomancer pyromancer sage twins bard warrior bomber runeblade frostknight lavamancer wintergeneral beartamer salamander',
     pick: 8,
     battle: {
       hp: 45,
@@ -549,7 +549,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '宝箱の中身',
     hint: '宝箱がため込んだバフは「祟り」の燃料になる。中身が増えてからデバフの時間を進めよう。',
-    pool: 'inquisitor thief chronoburner lender hexer mycologist coroner yeti warrior acupuncturist nightwatch plaguedoctor rebel torturer smuggler',
+    pool: 'inquisitor thief chronoburner lender hexer mycologist coroner yeti warrior acupuncturist nightwatch plaguedoctor rebel torturer firebottler nightmare',
     pick: 7,
     battle: {
       hp: 36,
@@ -573,7 +573,7 @@ export const stages: Stage[] = [
     chapter: 2,
     name: '攻撃で守る',
     hint: '「盾の舞」で発数の多い攻撃をすると、障壁が一気に厚くなる。重戦士の威力は攻撃する瞬間の障壁で決まる。',
-    pool: 'shieldbreaker mason juggler architect brawler bodyguard tailor swordsman warrior knight smith priest twins fencer matador shieldbearer',
+    pool: 'shieldbreaker mason juggler architect brawler bodyguard tailor swordsman warrior knight smith priest twins fencer matador shieldbearer shadowstitcher',
     pick: 8,
     battle: {
       hp: 36,
@@ -615,7 +615,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '山の巨人',
     hint: '発動に数ターンかかる技は前半に使う。後半は攻撃役の直前にバフを重ねる。',
-    pool: 'warrior swordsman monk samurai ninja assassin wizard stormcaller hydromancer sage thundersmith priest strategist mentor twins bard dancer drummer poisoner pharmacist bomber reaper knight shieldbearer spellarcher enchanter resonator boltlancer electrician discharger',
+    pool: 'warrior swordsman monk samurai ninja assassin wizard stormcaller hydromancer sage priest strategist mentor twins dancer drummer poisoner bomber reaper knight shieldbearer spellarcher enchanter resonator boltlancer electrician discharger railgunner blaster dazzler',
     pick: 10,
     battle: {
       hp: 50,
@@ -634,7 +634,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: 'バフの解除',
     hint: '「夜風」や「夜のとばり」の直後なら、次にバフを解除されるまで4ターン使える。',
-    pool: 'warrior swordsman monk gunner berserker spellblade wizard sage spiritist flamesmith oilman bishop priest strategist mentor fortuneteller twins dancer beastmaster locksmith plaguedoctor bomber friar exorcist hypnotist contrarian thief purifier engraver',
+    pool: 'warrior swordsman monk gunner berserker spellblade wizard sage spiritist flamesmith oilman bishop priest strategist mentor fortuneteller twins dancer beastmaster locksmith plaguedoctor bomber friar exorcist hypnotist contrarian thief purifier engraver blaster',
     pick: 10,
     battle: {
       hp: 60,
@@ -697,7 +697,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '竜の変身',
     hint: 'どちらの竜も氷に弱い。最初の竜に霜割れと連続攻撃を使うなら、次の竜には凍傷と一撃の大きい氷攻撃を残しておこう。',
-    pool: 'swordsman monk berserker gladiator juggler wizard cryomancer sage priest strategist mentor fortuneteller twins beastmaster dancer spiritist reaper hypnotist contrarian blizzard glazier icecarver snowmaker frostsmith polaris skater glacialist tuner engraver knight',
+    pool: 'swordsman monk berserker gladiator juggler wizard cryomancer sage priest strategist mentor fortuneteller beastmaster dancer spiritist reaper hypnotist contrarian blizzard glazier icecarver snowmaker frostsmith polaris skater glacialist tuner engraver knight rimemaiden',
     pick: 10,
     battle: {
       hp: 70,
@@ -757,7 +757,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '二つの罠',
     hint: '属性の付いた物理攻撃は「地雷」と「魔法の罠」を両方起動する。罠の追加ダメージは金剛で抑えられない。',
-    pool: 'sapper warrior trapper pikeman icecarver polaris spellblade skater coroner gunner warder scribe tempest thunderbird trickshot berserker wizard electrician magnetist weaver courier mime frostsmith valkyrie juggler mandalist chainlighter healer',
+    pool: 'sapper warrior trapper pikeman icecarver polaris spellblade skater coroner gunner warder scribe tempest thunderbird trickshot berserker wizard electrician magnetist weaver courier mime frostsmith valkyrie juggler mandalist chainlighter healer blackcat rimemaiden',
     pick: 10,
     battle: {
       hp: 50,
@@ -782,7 +782,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '嵐の監視塔',
     hint: '「警鐘」で結界が張られても、混乱で矢の雨を敵自身に当てれば、結界が切れるまで待てる。水ぬれと避雷針を重ねて雷を落とす。',
-    pool: 'tempest eel skater gunner tinker harpooner trickshot clown stormcaller mistweaver electrician magnetist thundersmith galvanist thunderbird sage hydromancer archer bannerman piper falconer librarian alchemist rebel warder general raijin boltlancer priest scribe',
+    pool: 'tempest eel skater gunner tinker harpooner trickshot clown stormcaller mistweaver magnetist thundersmith galvanist thunderbird sage hydromancer archer bannerman piper falconer librarian alchemist rebel warder general raijin boltlancer priest scribe staticker',
     pick: 10,
     battle: {
       hp: 55,
@@ -837,7 +837,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '煮え立つ猛毒',
     hint: '「煮沸」は魔法なので沈黙で防げる。毒を感染で増やし、厄災と脆弱が重なる間にガス師で使い切ろう。',
-    pool: 'gasman butcher librarian exorcist poisoner ratcatcher desertguide toxicologist oracle beekeeper lender reaver fletcher snaker bogwitch pharmacist chronoburner distiller plaguedoctor gardener torturer coroner wizard alchemist succubus acupuncturist rebel yeti bellringer nightmare',
+    pool: 'gasman butcher librarian exorcist poisoner ratcatcher desertguide toxicologist oracle beekeeper lender reaver fletcher snaker bogwitch pharmacist chronoburner plaguedoctor torturer coroner wizard alchemist succubus acupuncturist rebel yeti bellringer hexreturner blackcat',
     pick: 10,
     battle: {
       hp: 50,
@@ -862,7 +862,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '目覚める石像',
     hint: '石化中は攻撃のダメージが半減する。目を覚ますまでに味方の力を蓄え、翼で払われる前に連続攻撃を叩き込もう。',
-    pool: 'crusher warrior valkyrie thief general monk coach gunner scout captain marauder axeman bodyguard ranger brawler courier acrobat drummer strategist miner fletcher priest stonecutter fairy locksmith piper bard bannerman swordsman mentor',
+    pool: 'crusher warrior valkyrie thief general monk coach gunner scout captain marauder axeman bodyguard ranger brawler courier acrobat drummer strategist fletcher priest stonecutter fairy locksmith bard bannerman swordsman mentor scolder torchdancer',
     pick: 10,
     battle: {
       hp: 60,
@@ -887,7 +887,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '再生の炎',
     hint: 'ゾンビなら祝福で倍になった回復もダメージになる。食いしばりでHPが1残っても、さらに攻撃を当てれば倒せる。',
-    pool: 'salamander snowmaker valkyrie lightkeeper chaplain sunpriest monk necromancer warder healer skater frostsmith blizzard firebreather seraph lamplighter bishop judge sage spiritist polaris icecarver piper bandmaster echoist ranger herald requiem choirmaster icewarden',
+    pool: 'salamander snowmaker valkyrie lightkeeper chaplain sunpriest monk necromancer warder healer skater frostsmith blizzard firebreather seraph lamplighter judge sage spiritist polaris icecarver piper bandmaster echoist ranger herald requiem choirmaster icewarden chiller',
     pick: 10,
     battle: {
       hp: 64,
@@ -912,7 +912,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '星を盗む者',
     hint: '「星巡り」の直後は敵のバフが増える。まとめて奪ってから、「大志」や海賊のようにバフの種類で威力が上がる技を使おう。',
-    pool: 'hero pirate monarch ranger swordsman juggler thief mirrorist illusionist bard chaplain valkyrie sage monk smuggler judge piper mentor scout warder herald shogun weaver locksmith tinker paladin lamplighter dancer choirmaster brawler',
+    pool: 'hero pirate monarch ranger swordsman juggler thief mirrorist illusionist bard chaplain valkyrie sage smuggler judge piper mentor scout warder herald shogun weaver locksmith tinker paladin lamplighter dancer choirmaster brawler whiteknight',
     pick: 10,
     battle: {
       hp: 62,
@@ -962,7 +962,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '逆さの砂時計',
     hint: '敵に時止めがかかっている間はデバフも長持ちする。2周目に威力の伸びる竜騎士や隕石術師にバフを集めよう。',
-    pool: 'comet dragoon oilman cavalry mentor pyromancer gardener beastmaster clockmaker yogi saint sage priest spiritist surgeon falconknight avenger mime strategist thief librarian stormcaller woodcutter flamesmith twins painter courier detonator firebreather',
+    pool: 'comet dragoon oilman cavalry mentor pyromancer gardener beastmaster clockmaker yogi saint sage priest spiritist surgeon falconknight avenger strategist thief librarian stormcaller woodcutter flamesmith twins painter courier detonator firebreather firebottler wisp',
     pick: 10,
     battle: {
       hp: 68,
@@ -988,7 +988,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '黒い太陽',
     hint: '「日食」は闇の最初の1発を3倍にする。敵の加護を先に使い切らせてから、祓魔師で日食と弱点露出を移そう。',
-    pool: 'oracle shade blackknight batkeeper warlock stormcaller exorcist astronomer shogun herald bogwitch sunpriest stargazer summoner vampire echoist pikeman mentor changeling potter contrarian spiritist twins yogi necromancer captain soulreaper shadowstitcher scribe engraver',
+    pool: 'oracle shade blackknight batkeeper warlock stormcaller exorcist astronomer shogun herald bogwitch sunpriest stargazer summoner vampire echoist pikeman mentor changeling potter contrarian spiritist twins yogi necromancer soulreaper shadowstitcher scribe engraver shadowtag',
     pick: 10,
     battle: {
       hp: 70,

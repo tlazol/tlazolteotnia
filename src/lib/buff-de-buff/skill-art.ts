@@ -249,7 +249,31 @@ export const allySkills: Record<string, SkillArt> = {
   soulreaper: ['arch', 'moon', 'dark'],
   nightmare: ['veil', 'eye', 'dark'],
   offering: ['rise', 'heart', 'dark'],
-  shadowstitcher: ['fan', 'needle', 'dark']
+  shadowstitcher: ['fan', 'needle', 'dark'],
+
+  wisp: ['halo', 'flame', 'fire'],
+  firebottler: ['arch', 'bomb', 'fire'],
+  torchdancer: ['spiral', 'flame', 'fire'],
+  blaster: ['gather', 'bomb', 'fire'],
+
+  beartamer: ['swing', 'claw', 'ice'],
+  chiller: ['sweep', 'snow', 'ice'],
+  wintergeneral: ['cleave', 'snow', 'ice'],
+  iceshaver: ['fountain', 'snow', 'ice'],
+  rimemaiden: ['rise', 'shard', 'ice'],
+
+  stormherd: ['rain', 'cloud', 'bolt'],
+  railgunner: ['rush', 'bolt', 'bolt'],
+  staticker: ['orbit', 'spark', 'bolt'],
+  scolder: ['crash', 'bolt', 'bolt'],
+
+  pilgrim: ['rise', 'star', 'holy'],
+  dazzler: ['bloom', 'spark', 'holy'],
+  whiteknight: ['crest', 'spear', 'holy'],
+
+  shadowtag: ['flanks', 'moon', 'dark'],
+  hexreturner: ['swing', 'paper', 'dark'],
+  blackcat: ['dash', 'claw', 'dark']
 }
 
 export const foeSkills: Record<string, SkillArt> = {
