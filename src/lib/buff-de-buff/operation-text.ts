@@ -59,6 +59,7 @@ function hitText(op: Hit, actor: Team) {
 }
 
 export function conditionText(when: Condition, actor: Team) {
+  if (when.is === 'follows') return `前の味方も${elementNames[when.element]}属性なら`
   const who = voices[actor][when.on]
   if (when.is === 'hpAtMost') return `${who}のHPが${when.percent}%以下なら`
   if (when.is === 'hpFull') return `${who}のHPが最大なら`

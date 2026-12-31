@@ -151,6 +151,7 @@ export class BattleState {
 
   /** Seen by one side. */
   holds(team: Team, when: Condition) {
+    if (when.is === 'follows') return this.elements[team].at(-1) === when.element
     const on = when.on === 'own' ? team : opposite(team)
     switch (when.is) {
       case 'hpAtMost':
