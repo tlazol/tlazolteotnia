@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { skillGlossary, skillText } from '#/lib/buff-de-buff/describe'
+import { followingNote, skillGlossary, skillText, statusText } from '#/lib/buff-de-buff/describe'
 import {
   attunements,
   type Battle,
@@ -130,23 +130,34 @@ describe('allies who follow the element used last', () => {
 
   it('describes the attack, the bonus and the grant in terms of that element', () => {
     const text = (id: string) => skillText(getUnit(id).ops)
-    expect(text('spellarcher')).toBe('2ダメージ×6回（直前の属性攻撃と同じ属性）')
-    expect(text('runeblade')).toBe('10ダメージ（物理・直前の属性攻撃と同じ属性）')
+    expect(text('spellarcher')).toBe('前の味方と同じ属性で2ダメージ×6回')
+    expect(text('runeblade')).toBe('前の味方と同じ属性の物理攻撃で10ダメージ')
     expect(text('prismatist')).toBe(
-      '6ダメージ（直前の属性攻撃と同じ属性）。これまでに使った属性1種類につき＋5ダメージ'
+      '前の味方と同じ属性で6ダメージ。これまでに使った属性1種類につき＋5ダメージ'
     )
-    expect(text('enchanter')).toContain('無属性の物理攻撃に、直前の属性攻撃と同じ属性を追加する')
+    expect(text('enchanter')).toContain('無属性の物理攻撃に、前の味方と同じ属性を追加する')
     // The attack has already named the element.
+    expect(followingNote(getUnit('enchanter').ops)).toContain('飛ばして')
+    expect(followingNote(getUnit('pyromancer').ops)).toBeUndefined()
     expect(text('engraver')).toBe(
-      '4ダメージ（直前の属性攻撃と同じ属性）。敵が次に受けるその属性の攻撃は、1発のダメージが3倍になる'
+      '前の味方と同じ属性で4ダメージ。敵が次に受けるその属性の攻撃は、1発のダメージが3倍になる'
     )
     expect(text('tuner')).toBe(
-      '4ダメージ（直前の属性攻撃と同じ属性）。味方のその属性の攻撃は、1発ごとの威力が5上がる（永続）'
+      '前の味方と同じ属性で4ダメージ。味方のその属性の攻撃は、1発ごとの威力が5上がる（永続）'
     )
   })
 })
 
 describe('resonance and prism', () => {
+  it('tells an ally about the ally before, and an enemy about its own attacks', () => {
+    expect(statusText({ id: 'resonance', team: US })).toBe(
+      '前の味方と同じ属性で攻撃すると、ダメージが2倍'
+    )
+    expect(statusText({ id: 'prism', team: FOE })).toBe(
+      '前の攻撃と違う属性で攻撃すると、ダメージが2倍'
+    )
+  })
+
   const amounts = (status: 'resonance' | 'prism', elements: ('fire' | 'ice' | undefined)[]) =>
     hits(
       elements.map((element) => skill(hit(5, { element }))),

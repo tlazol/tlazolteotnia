@@ -5,6 +5,7 @@ import {
   extensionDetails,
   flipDetails,
   foeSkill,
+  followingNote,
   foeTiming,
   type GlossaryEntry,
   type StatusValue,
@@ -211,6 +212,9 @@ export function UnitDetail({
   const entries = skillGlossary(unit.ops, US, effects)
   const extensions = extensionDetails(unit.ops, effects)
   const inOrder = [...flipDetails(unit.ops, effects), ...elementDetails(unit.ops, effects)]
+  const note = followingNote(unit.ops)
+  // The lineup tells the element itself, so there the statuses come before the rule.
+  const following = note && <p className="bdb-detail__following bdb-note">{note}</p>
   const pairs = unit.ops.some((op) => op.do === 'flip') && <FlipPairs />
   const explained = entries.length === 1 && skill.includes(entries[0].text)
   return (
@@ -247,6 +251,7 @@ export function UnitDetail({
           ))}
         </div>
       )}
+      {!effects && following}
       {extensions.length > 0 && (
         <div className="bdb-detail__extensions bdb-note">
           {extensions.map(({ id, text }) => (
@@ -263,6 +268,7 @@ export function UnitDetail({
       {!effects && pairs}
       {children}
       {!explained && <Glossary entries={entries} />}
+      {effects && following}
       {effects && pairs}
     </section>
   )

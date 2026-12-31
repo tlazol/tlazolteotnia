@@ -13,9 +13,9 @@ import { extendableStacks, type StatusId, statuses } from './statuses.ts'
 type Hit = Extract<Op, { do: 'hit' }>
 type Branch = Extract<Op, { do: 'if' }>
 
-/** The element of an attack that follows the one before it. An attack without an element changes
- * nothing, so 直前の攻撃 alone would name the wrong one. */
-const lastElement = '直前の属性攻撃と同じ属性'
+/** `last` in words that need no rule to read. It passes over allies who used no element, which only
+ * the details tell. Whoever misses that expects less than the skill does. */
+const lastElement = '前の味方と同じ属性'
 const followsLast = (op?: Op) => op?.do === 'hit' && op.element === 'last'
 
 function scaleText(scale: Scale, actor: Team, multiple: boolean) {
@@ -38,14 +38,17 @@ function scaleText(scale: Scale, actor: Team, multiple: boolean) {
 function hitText(op: Hit, actor: Team) {
   const times = op.times ?? 1
   const count = times > 1 ? `×${times}回` : ''
+  const last = op.element === 'last'
   const properties = [
-    !op.element || op.blade ? '物理' : '',
-    op.element === 'last' ? lastElement : op.element ? elementNames[op.element] : '',
+    !last && (!op.element || op.blade) ? '物理' : '',
+    op.element && op.element !== 'last' ? elementNames[op.element] : '',
     op.pierce ? statuses.pierce.name : '',
     op.sure ? statuses.truesight.name : ''
   ].filter(Boolean)
+  const opening = last ? `${lastElement}${op.blade ? 'の物理攻撃' : ''}で` : ''
+  const listed = properties.length ? `（${properties.join('・')}）` : ''
   const scale = op.scale ? `。${scaleText(op.scale, actor, times > 1)}` : ''
-  return `${op.power}ダメージ${count}（${properties.join('・')}）${scale}`
+  return `${opening}${op.power}ダメージ${count}${listed}${scale}`
 }
 
 export function conditionText(when: Condition, actor: Team) {

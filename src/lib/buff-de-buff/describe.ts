@@ -79,16 +79,23 @@ function attuned(ops: Op[], { grants }: CardEffects) {
   })
 }
 
+const attunes = (ops: Op[]) => ops.some((op) => op.do === 'attune')
+const strikesLast = (ops: Op[]) => ops.some((op) => op.do === 'hit' && op.element === 'last')
+
+/** What 前の味方と同じ属性 leaves out. */
+export function followingNote(ops: Op[]) {
+  if (attunes(ops) || strikesLast(ops))
+    return '攻撃しない味方や無属性の攻撃は飛ばして、その前の属性を引き継ぐ'
+}
+
 /** In the lineup a skill that follows the element used last tells which one that is. */
 export function elementDetails(ops: Op[], card?: CardEffects) {
-  const hits = ops.some((op) => op.do === 'hit' && op.element === 'last')
-  const attunes = ops.some((op) => op.do === 'attune')
-  if (!card || !(hits || attunes)) return []
+  if (!card || !followingNote(ops)) return []
   const { last } = card
-  let text = hits ? '無属性の物理攻撃' : '属性なし'
+  let text = strikesLast(ops) ? '無属性の物理攻撃' : '属性なし'
   if (last) {
     // Silence or an immunity can still keep the status away.
-    const failed = attunes && !attuned(ops, card).length
+    const failed = attunes(ops) && !attuned(ops, card).length
     text = `${elementNames[last]}属性${failed ? '、追加効果なし' : ''}`
   }
   return [{ label: 'この順番では', text }]
