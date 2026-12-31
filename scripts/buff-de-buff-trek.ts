@@ -35,11 +35,13 @@ import {
   type Spot,
   settle,
   spotOf,
+  TRIOS,
   type Trek,
   takeRelic,
   trekMap,
   trekStage,
-  trekStep
+  trekStep,
+  trios
 } from '../src/lib/buff-de-buff/trek.ts'
 import {
   BOSS_ROWS,
@@ -51,13 +53,14 @@ import {
 } from '../src/lib/buff-de-buff/trek-foes.ts'
 import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
-// npm run buff-de-buff:trek -- [--elites | --fit | --relics | --first=blanket,cup]
+// npm run buff-de-buff:trek -- [--elites | --fit | --relics | --first=blanket,cup] [--own]
 // Play whole runs of 出撃 with three imaginary players and report how far each gets.
 // --elites has the middle player shun the strongest, weigh them up or go after all of them.
 // --fit prints the HP that beats the middle player as often as planned, to paste into trek-foes.ts.
 // --relics tells what each relic is worth to the middle player in one battle.
 // --first tells how many of their runs succeed with each of these as the first relic. It takes longer,
 // but nothing else shows the worth of what is for the map rather than for a battle.
+// --own has everyone put together their first three themselves instead of taking one of the trios.
 
 /** `looks` is how many orders someone weighs before each round. It is a stand-in for thought:
  * a person looks at fewer, but not at random. `nerve` is what draws them to the strongest, whatever
@@ -184,14 +187,17 @@ function choose(trek: Trek, player: Player, random: () => number) {
   return headFor(trek, lanes[values.indexOf(Math.max(...values))])
 }
 
-/** Out of some parties put together at random. */
+/** One of the trios, or with --own out of some parties put together at random from everyone. */
 function found(trek: Trek, player: Player, random: () => number) {
-  const pool = aspirants(trek)
-  const parties = Array.from({ length: Math.max(1, 5 * player.drafts) }, () =>
-    muster(trek, shuffled(pool, FOUNDERS, random))
-  )
+  const chances = own
+    ? Array.from({ length: Math.max(1, 5 * player.drafts) }, () =>
+        shuffled(aspirants(trek), FOUNDERS, random)
+      )
+    : shuffled(trios(trek), TRIOS, random).map(({ party }) => party)
+  const parties = chances.map((ids) => muster(trek, ids))
   return player.drafts ? favorite(parties, player, random) : parties[0]
 }
+const own = process.argv.includes('--own')
 
 function draft(trek: Trek, player: Player, random: () => number) {
   // The first of equals is taken, and they are listed by role. In that order it would be a blade.
