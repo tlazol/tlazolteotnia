@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { skillGlossary, skillText } from '#/lib/buff-de-buff/describe'
+import { followingNote, skillGlossary, skillText, statusText } from '#/lib/buff-de-buff/describe'
 import {
   attunements,
   type Battle,
@@ -100,12 +100,35 @@ describe('allies who follow the element used last', () => {
     )
   })
 
+  it('tells in the lineup which element it is, passing over attacks without one', () => {
+    const told = (...ids: string[]) => {
+      const order = ids.map(getUnit)
+      const cards = lineupEffects(previewEffects(battle, order))
+      return skillText(order[order.length - 1].ops, cards[position(order.length, US)])
+    }
+    expect(told('pyromancer', 'priest', 'swordsman', 'spellarcher')).toContain(
+      'この順番では　炎属性'
+    )
+    expect(told('spellarcher')).toContain('この順番では　無属性の物理攻撃')
+    expect(told('stormcaller', 'enchanter')).toMatch(/この順番では　雷属性$/)
+    expect(told('enchanter')).toContain('この順番では　属性なし')
+    expect(told('pyromancer', 'swordsman')).not.toContain('この順番では')
+    const extended = ['pyromancer', 'enchanter', 'bard'].map(getUnit)
+    const [, , card] = lineupEffects(previewEffects(battle, extended))
+    expect(skillText(enchanter.ops, card)).toMatch(/この順番では　炎属性、炎付与は延長で4→\d人分$/)
+    expect(skillText(enchanter.ops)).not.toContain('この順番では')
+  })
+
   it('describes the attack, the bonus and the grant in terms of that element', () => {
     const text = (id: string) => skillText(getUnit(id).ops)
-    expect(text('spellarcher')).toBe('2ダメージ×6回（最後に使った属性）')
-    expect(text('runeblade')).toBe('10ダメージ（物理・最後に使った属性）')
+    expect(text('spellarcher')).toBe('前の味方と同じ属性で2ダメージ×6回')
+    expect(text('runeblade')).toBe('前の味方と同じ属性の物理攻撃で10ダメージ')
     expect(text('prismatist')).toBe('6ダメージ（物理）、これまでに使った属性1種類につき＋6ダメージ')
-    expect(text('enchanter')).toContain('無属性の物理攻撃に、最後に使った属性を追加')
+    expect(text('enchanter')).toContain('無属性の物理攻撃に、前の味方と同じ属性を追加')
+    for (const id of ['spellarcher', 'runeblade', 'enchanter'])
+      expect(followingNote(getUnit(id).ops)).toContain('飛ばして')
+    for (const id of ['pyromancer', 'prismatist', 'engraver', 'tuner'])
+      expect(followingNote(getUnit(id).ops)).toBeUndefined()
   })
 })
 
@@ -153,15 +176,31 @@ describe('allies who aim for whatever the enemy is weak to', () => {
     const { ops } = engraver
     expect(skillText(ops)).toBe('敵が次に受ける、弱点の属性の攻撃1発のダメージが3倍になる')
     expect(ownStatuses(ops)).toEqual(attunements('weakness'))
-    const card = (fight: Battle) =>
-      lineupEffects(previewEffects(fight, [engraver]))[position(1, US)]
-    expect(skillGlossary(ops, US, card(weakTo('ice'))).map(({ id }) => id)).toEqual(['frostbite'])
-    expect(skillText(ops, card(weakTo('ice')))).not.toContain('この順番では効果なし')
-    expect(skillText(ops, card(battle))).toContain('この順番では効果なし')
+    const card = (fight: Battle, unit: Skill) =>
+      lineupEffects(previewEffects(fight, [unit]))[position(1, US)]
+    const frozen = card(weakTo('ice'), engraver)
+    expect(skillGlossary(ops, US, frozen).map(({ id }) => id)).toEqual(['frostbite'])
+    const told = (unit: Skill, fight: Battle) => skillText(unit.ops, card(fight, unit))
+    const both = weakTo('fire', 'holy')
+    expect(told(engraver, both)).toMatch(/この順番では　炎・聖属性$/)
+    expect(told(tuner, both)).toMatch(/この順番では　炎属性$/)
+    expect(told(engraver, battle)).toMatch(/この順番では　弱点の属性なし$/)
+    expect(told(tuner, battle)).toMatch(/この順番では　無属性の物理攻撃$/)
+    const immune = { ...battle, forms: [{ ...both.forms[0], start: { immunity: 2 } }] }
+    expect(told(engraver, immune)).toMatch(/この順番では　炎・聖属性、追加効果なし$/)
   })
 })
 
 describe('resonance and prism', () => {
+  it('tells an ally about the ally before, and an enemy about its own attacks', () => {
+    expect(statusText({ id: 'resonance', team: US })).toBe(
+      '前の味方と同じ属性で攻撃すると、ダメージが2倍'
+    )
+    expect(statusText({ id: 'prism', team: FOE })).toBe(
+      '前の攻撃と違う属性で攻撃すると、ダメージが2倍'
+    )
+  })
+
   const amounts = (status: 'resonance' | 'prism', elements: ('fire' | 'ice' | undefined)[]) =>
     hits(
       elements.map((element) => skill(hit(5, { element }))),

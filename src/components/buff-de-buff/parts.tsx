@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import {
   actionName,
+  elementDetails,
   extensionDetails,
   flipDetails,
   foeSkill,
   foeTiming,
+  followingNote,
   type GlossaryEntry,
   type StatusValue,
   skillGlossary,
@@ -211,7 +213,10 @@ export function UnitDetail({
   const skill = skillSummary(unit.ops)
   const entries = skillGlossary(unit.ops, US, effects)
   const extensions = extensionDetails(unit.ops, effects)
-  const flips = flipDetails(unit.ops, effects)
+  const inOrder = [...flipDetails(unit.ops, effects), ...elementDetails(unit.ops, effects)]
+  const note = followingNote(unit.ops)
+  // The lineup tells the element itself, so there the statuses come before the rule.
+  const following = note && <p className="bdb-detail__following bdb-note">{note}</p>
   const pairs = unit.ops.some((op) => op.do === 'flip') && <FlipPairs />
   const explained = entries.length === 1 && skill.includes(entries[0].text)
   return (
@@ -238,9 +243,9 @@ export function UnitDetail({
         {explained && <StatusName id={entries[0].id} amount={entries[0].amount} />}
         {skill}
       </p>
-      {flips.length > 0 && (
-        <div className="bdb-detail__flips">
-          {flips.map(({ label, text }) => (
+      {inOrder.length > 0 && (
+        <div className="bdb-detail__order">
+          {inOrder.map(({ label, text }) => (
             <p key={label}>
               <span className="bdb-note">{label}</span>
               {text}
@@ -248,6 +253,7 @@ export function UnitDetail({
           ))}
         </div>
       )}
+      {!effects && following}
       {extensions.length > 0 && (
         <div className="bdb-detail__extensions bdb-note">
           {extensions.map(({ id, text }) => (
@@ -264,6 +270,7 @@ export function UnitDetail({
       {!effects && pairs}
       {children}
       {!explained && <Glossary entries={entries} />}
+      {effects && following}
       {effects && pairs}
     </section>
   )

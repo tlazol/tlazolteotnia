@@ -13,6 +13,10 @@ import { type StatusId, statuses } from './statuses.ts'
 type Hit = Extract<Op, { do: 'hit' }>
 type Branch = Extract<Op, { do: 'if' }>
 
+/** `last` in words that need no rule to read. It passes over allies who used no element, which only
+ * the details tell. Whoever misses that expects less than the skill does. */
+const lastElement = '前の味方と同じ属性'
+
 function scaleText(scale: Scale, actor: Team, multiple: boolean) {
   const { own, foe } = voices[actor]
   const basis: Record<Scale['by'], string> = {
@@ -35,13 +39,10 @@ function hitAmount({ power, times = 1 }: Hit) {
 }
 
 function hitKind(op: Hit, actor: Team) {
-  const natures = {
-    ...elementNames,
-    last: '最後に使った属性',
-    weak: `${voices[actor].foe}の弱点の属性`
-  }
+  // What follows the ally before says so at the start of the sentence.
+  const natures = { ...elementNames, last: '', weak: `${voices[actor].foe}の弱点の属性` }
   return [
-    !op.element || op.blade ? '物理' : '',
+    !op.element || (op.blade && op.element !== 'last') ? '物理' : '',
     op.element ? natures[op.element] : '',
     op.pierce ? statuses.pierce.name : '',
     op.sure ? statuses.truesight.name : ''
@@ -51,8 +52,10 @@ function hitKind(op: Hit, actor: Team) {
 }
 
 function hitText(op: Hit, actor: Team) {
+  const opening = op.element === 'last' ? `${lastElement}${op.blade ? 'の物理攻撃' : ''}で` : ''
+  const kind = hitKind(op, actor)
   const scale = op.scale ? `、${scaleText(op.scale, actor, (op.times ?? 1) > 1)}` : ''
-  return `${hitAmount(op)}（${hitKind(op, actor)}）${scale}`
+  return `${opening}${hitAmount(op)}${kind && `（${kind}）`}${scale}`
 }
 
 export function conditionText(when: Condition, actor: Team) {
@@ -87,7 +90,7 @@ function branchText(op: Branch, actor: Team): string {
 
 /** The element is known only in the battle, so the skill tells what its status will do. */
 function attuneText({ kind, n }: Extract<Op, { do: 'attune' }>, actor: Team) {
-  if (kind === 'blade') return `次の${n}人が使う無属性の物理攻撃に、最後に使った属性を追加`
+  if (kind === 'blade') return `次の${n}人が使う無属性の物理攻撃に、${lastElement}を追加`
   return `${voices[actor].foe}が次に受ける、弱点の属性の攻撃${n}発のダメージが3倍になる`
 }
 

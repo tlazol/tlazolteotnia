@@ -13,7 +13,7 @@ export const voices = {
 export type StatusValue = { id: StatusId; team: Team; n: number; grants?: number }
 
 // These work differently on each side. The codex covers both, but a known side needs only its own.
-const textBySide: Partial<Record<StatusId, Record<Team, string>>> = {
+const textBySide: Partial<Record<StatusId, Partial<Record<Team, string>>>> = {
   doom: {
     [US]: '残りターン数が0になると、HPをすべて失う。重ねても延長しても残りターン数は変わらない',
     [FOE]: fuseText('残りターン数が0になると、残りHPの半分を失う', '失うHP')
@@ -22,7 +22,10 @@ const textBySide: Partial<Record<StatusId, Record<Team, string>>> = {
     [US]: 'かかったターンから、他のバフ・デバフの残りターン数が減らず、毎ターンの効果も止まる',
     [FOE]:
       'かかったターンから、他のバフ・デバフの残りターン数が減らず、毎ターンの効果と次の行動までのカウントも止まる'
-  }
+  },
+  // An enemy that steals these has no allies to follow.
+  resonance: { [FOE]: '前の攻撃と同じ属性で攻撃すると、ダメージが2倍' },
+  prism: { [FOE]: '前の攻撃と違う属性で攻撃すると、ダメージが2倍' }
 }
 
 /** The amount already appears beside the name or in the skill, so the text only explains it.

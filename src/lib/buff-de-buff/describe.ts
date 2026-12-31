@@ -1,6 +1,7 @@
 import {
   attunements,
   type BattleEvent,
+  elementNames,
   type FlipChange,
   FOE,
   type Op,
@@ -74,14 +75,45 @@ function attuned(ops: Op[], { grants }: CardEffects) {
   })
 }
 
+/** Which element of the battle a skill goes by, if any. */
+function goesBy(ops: Op[]) {
+  for (const op of ops) {
+    if (op.do === 'attune') return op.kind === 'blade' ? 'last' : 'weak'
+    if (op.do === 'hit' && (op.element === 'last' || op.element === 'weak')) return op.element
+  }
+}
+
+/** What 前の味方と同じ属性 leaves out. */
+export function followingNote(ops: Op[]) {
+  if (goesBy(ops) === 'last')
+    return '攻撃しない味方や無属性の攻撃は飛ばして、その前の属性を引き継ぐ'
+}
+
+/** In the lineup a skill that goes by an element of the battle tells which one that is. */
+export function elementDetails(ops: Op[], card?: CardEffects) {
+  const by = goesBy(ops)
+  if (!card || !by) return []
+  const attunes = ops.some((op) => op.do === 'attune')
+  const elements = card[by] ?? []
+  let text = '無属性の物理攻撃'
+  if (attunes) text = by === 'last' ? '属性なし' : '弱点の属性なし'
+  if (elements.length) {
+    // An attack has room for only one.
+    const names = (attunes ? elements : elements.slice(0, 1)).map((id) => elementNames[id])
+    // Silence or an immunity can still keep the status away.
+    const failed = attunes && !attuned(ops, card).length
+    text = `${names.join('・')}属性${failed ? '、追加効果なし' : ''}`
+  }
+  return [{ label: 'この順番では', text }]
+}
+
 /** The flow and card labels have no glossary beside the skill. Include the durations here. */
 export function skillText(ops: Op[], card?: CardEffects) {
   const skill = skillSummary(ops)
-  const changes = flipDetails(ops, card).map(({ label, text }) => `${label}　${text}`)
+  const labelled = ({ label, text }: { label: string; text: string }) => `${label}　${text}`
+  const changes = flipDetails(ops, card).map(labelled)
   if (!card) return changes.length ? `${skill}（${changes[0]}）` : skill
   changes.push(...extensionDetails(ops, card).map(({ text }) => text))
-  if (ops.some((op) => op.do === 'attune') && !attuned(ops, card).length)
-    changes.push('この順番では効果なし')
 
   if (!changes.length) {
     for (const range of card.grants) {
@@ -89,6 +121,7 @@ export function skillText(ops: Op[], card?: CardEffects) {
       if (amount) changes.push(`${statuses[range.id].name}は延長で${amount}`)
     }
   }
+  changes.unshift(...elementDetails(ops, card).map(labelled))
   return changes.length ? `${skill}。${changes.join('、')}` : skill
 }
 

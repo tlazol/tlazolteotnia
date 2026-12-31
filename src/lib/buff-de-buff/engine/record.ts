@@ -6,6 +6,7 @@ import {
   FOE,
   type Held,
   type Outcome,
+  opposite,
   type ResolvedHit,
   type Team,
   type TurnLog,
@@ -42,7 +43,9 @@ export class TurnRecord {
       before: held.statuses,
       ...(held.stacks && { stacks: held.stacks }),
       given: [{}, {}],
-      used: [{}, {}]
+      used: [{}, {}],
+      last: this.state.elements[team].slice(-1),
+      weak: this.state.weakTo(opposite(team))
     }
     return this.action
   }

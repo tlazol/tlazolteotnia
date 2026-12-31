@@ -197,6 +197,10 @@ export type ActionEffects = {
   stacks?: Held['stacks']
   given: [StatusAmounts, StatusAmounts]
   used: [StatusAmounts, StatusAmounts]
+  /** What can decide an element, before the action: the one this side used last, and what the other
+   * side is weak to. */
+  last?: Element[]
+  weak?: Element[]
   /** Turns left immediately before and after an extension, before the end-of-turn tick. */
   extensions?: { team: Team; id: StatusId; from: number; to: number }[]
   /** One entry per cast, including a second cast that reverses the first. */
