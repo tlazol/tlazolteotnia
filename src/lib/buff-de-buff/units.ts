@@ -12,6 +12,8 @@ import { type StatusId, statusKindNames } from './statuses.ts'
 
 // Each ally has exactly one skill, and it never changes between stages,
 // so whatever a player learns about someone stays true all the way to the last boss.
+// Everyone with the role of `spell` attacks. Whoever only helps others to strike with an element has
+// the role of what they bring: `boost` or `trick`.
 
 export const roles = {
   blade: { name: '武器', color: '#ff7a59' },
@@ -144,16 +146,16 @@ cast('spell', 'cryomancer', '氷術士', 'long tiara staff dress sky blue sky 0'
 cast('spell', 'stormcaller', '雷術士', 'spiky none staff robe yellow royal yellow 2', [
   spell(16, 'bolt')
 ])
-cast('spell', 'hydromancer', '水術士', 'long veil orb dress sky blue mint 1', [
+cast('trick', 'hydromancer', '水術士', 'long veil orb dress sky blue mint 1', [
   heal(6),
   inflict('wet', 4)
 ])
-add('spell', 'oilman', '油売り', 'short cloth jar apron ink tan brown 3', [inflict('oil', 1)])
+add('trick', 'oilman', '油売り', 'short cloth jar apron ink tan brown 3', [inflict('oil', 1)])
 cast('spell', 'windcaller', '風使い', 'twintails feather fan cloak mint green ivory 0', [
   { do: 'dispel' },
   hit(4, { times: 2 })
 ])
-cast('spell', 'sage', '賢者', 'long beard book robe snow teal cream 1', [gain('arcana', 3)])
+cast('boost', 'sage', '賢者', 'long beard book robe snow teal cream 1', [gain('arcana', 3)])
 cast('spell', 'paladin', '聖騎士', 'long helm sword armor blond ivory yellow 0', [
   hit(8, { element: 'holy', blade: true }),
   heal(8)
@@ -166,13 +168,13 @@ cast('spell', 'warlock', '闇術士', 'long hood orb robe lilac abyss purple 0',
   pay(8),
   spell(24, 'dark')
 ])
-cast('spell', 'necromancer', '死霊術師', 'long skull staff robe snow moss lime 0', [
+cast('trick', 'necromancer', '死霊術師', 'long skull staff robe snow moss lime 0', [
   inflict('undead', 4)
 ])
 cast('spell', 'summoner', '召喚士', 'long antlers book dress mint teal yellow 1', [
   spell(6, 'dark', { scale: per('left', 1) })
 ])
-cast('spell', 'spiritist', '精霊使い', 'twintails flower orb dress pink green ivory 0', [
+cast('trick', 'spiritist', '精霊使い', 'twintails flower orb dress pink green ivory 0', [
   inflict('expose', 3)
 ])
 cast('spell', 'elementalist', '元素術師', 'buns halo orb robe lilac red sky 1', [
@@ -180,15 +182,15 @@ cast('spell', 'elementalist', '元素術師', 'buns halo orb robe lilac red sky 
   spell(5, 'ice'),
   spell(5, 'bolt')
 ])
-add('spell', 'flamesmith', '炎の鍛冶師', 'short goggles hammer apron coral brown orange 2', [
+add('boost', 'flamesmith', '炎の鍛冶師', 'short goggles hammer apron coral brown orange 2', [
   gain('fireblade', 4),
   gain('strength', 1)
 ])
-add('spell', 'frostsmith', '氷の鍛冶師', 'bob goggles hammer apron sky indigo sky 0', [
+add('boost', 'frostsmith', '氷の鍛冶師', 'bob goggles hammer apron sky indigo sky 0', [
   gain('iceblade', 4),
   gain('strength', 1)
 ])
-add('spell', 'thundersmith', '雷の鍛冶師', 'spiky goggles hammer apron yellow purple yellow 1', [
+add('boost', 'thundersmith', '雷の鍛冶師', 'spiky goggles hammer apron yellow purple yellow 1', [
   gain('boltblade', 4),
   gain('strength', 1)
 ])
@@ -485,7 +487,7 @@ cast('spell', 'eel', '電気鰻使い', 'short net snake tunic ink teal yellow 3
 ])
 
 // ---- Enchantments ---------------------------------------------------------------
-cast('spell', 'chaplain', '従軍司祭', 'short mitre sword robe brown blue ivory 2', [
+cast('boost', 'chaplain', '従軍司祭', 'short mitre sword robe brown blue ivory 2', [
   heal(6),
   gain('holyblade', 4)
 ])
@@ -703,14 +705,14 @@ add('spell', 'spellarcher', '魔弓士', 'braid hood bow coat snow royal lilac 1
 add('spell', 'runeblade', '魔装剣士', 'long circlet katana armor iron purple night 1', [
   spell(10, 'last', { blade: true })
 ])
-cast('spell', 'resonator', '共鳴術師', 'bob ears pendulum robe teal mint ivory 1', [
+cast('boost', 'resonator', '共鳴術師', 'bob ears pendulum robe teal mint ivory 1', [
   gain('resonance', 4)
 ])
-add('spell', 'painter', '絵師', 'spiky beret wand apron chestnut rose sky 1', [gain('prism', 4)])
-add('spell', 'engraver', '刻印師', 'ponytail glasses needle apron ink royal tan 2', [
+add('boost', 'painter', '絵師', 'spiky beret wand apron chestnut rose sky 1', [gain('prism', 4)])
+add('trick', 'engraver', '刻印師', 'ponytail glasses needle apron ink royal tan 2', [
   attune('weakness', 1)
 ])
-cast('spell', 'enchanter', '付与術師', 'long pin book dress blond royal yellow 0', [
+cast('boost', 'enchanter', '付与術師', 'long pin book dress blond royal yellow 0', [
   attune('blade', 4),
   gain('strength', 1)
 ])
@@ -810,15 +812,11 @@ export const elements = Object.keys(elementStatuses) as Element[]
 function elementsIn(ops: Op[]): Element[] {
   return ops.flatMap((op) => {
     if (op.do === 'if') return elementsIn([...op.then, ...op.else])
-    if (op.do === 'hit') return elements.filter((element) => element === op.element)
-    if (op.do !== 'give') return []
-    return elements.filter((element) =>
-      Object.values(elementStatuses[element]).some((id) => id === op.status)
-    )
+    return op.do === 'hit' ? elements.filter((element) => element === op.element) : []
   })
 }
 
-/** The one element an ally is devoted to. Whoever goes with any has none. */
+/** The one element an ally attacks with. Whoever goes with any has none. */
 export function devotionOf({ ops }: Unit): Element | undefined {
   const [first, ...others] = new Set(elementsIn(ops))
   return others.length ? undefined : first

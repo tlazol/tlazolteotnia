@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { skillText } from '#/lib/buff-de-buff/describe'
 import { enemyArts, enemyUrl } from '#/lib/buff-de-buff/enemy-art'
 import {
+  attacks,
   type Battle,
   FOE,
   finalStrike,
@@ -147,28 +148,32 @@ describe('buff-de-buff cast', () => {
   })
 
   it('gives every element enough ways to attack to fill a party on its own', () => {
-    const attacks = (ops: Op[], element: string): boolean =>
+    const attacksWith = (ops: Op[], element: string): boolean =>
       ops.some((op) => {
-        if (op.do === 'if') return attacks([...op.then, ...op.else], element)
+        if (op.do === 'if') return attacksWith([...op.then, ...op.else], element)
         // Following an element, or the weakness of the enemy, will do for any of them.
         return op.do === 'hit' && [element, 'last', 'weak'].some((own) => own === op.element)
       })
     for (const element of ['fire', 'ice', 'bolt', 'holy', 'dark']) {
-      const casters = units.filter((unit) => attacks(unit.ops, element))
+      const casters = units.filter((unit) => attacksWith(unit.ops, element))
       expect(casters.length).toBeGreaterThanOrEqual(15)
     }
+  })
+
+  it('counts among the casters only those who attack', () => {
+    expect(ofRole('spell').filter(({ ops }) => !attacks(ops))).toEqual([])
   })
 
   it('lists casters by element, and those who suit any element last', () => {
     const ids = ofRole('spell').map((unit) => unit.id)
     const at = (id: string) => ids.indexOf(id)
     const blocks = [
-      ['pyromancer', 'oilman', 'flamesmith', 'firewalker'],
-      ['cryomancer', 'frostsmith', 'frostknight'],
+      ['pyromancer', 'firekeeper', 'firewalker'],
+      ['cryomancer', 'icecarver', 'frostknight'],
       ['stormcaller', 'boltlancer'],
-      ['paladin', 'chaplain', 'choirmaster'],
+      ['paladin', 'lightkeeper', 'choirmaster'],
       ['warlock', 'stargazer', 'shadowstitcher'],
-      ['hydromancer', 'sage', 'elementalist', 'mandalist', 'tuner']
+      ['windcaller', 'elementalist', 'mandalist', 'tuner']
     ].map((block) => block.map(at))
     expect(blocks.flat()).not.toContain(-1)
     for (const [i, block] of blocks.slice(1).entries())

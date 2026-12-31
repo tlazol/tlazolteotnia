@@ -729,7 +729,7 @@ describe('buff-de-buff trek', () => {
     // Whoever goes with any element is not there at the start.
     const first = new Set(Array.from({ length: 300 }, (_, seed) => aspirants(newTrek(seed))).flat())
     const later = [...offered].map(getUnit).filter(({ id }) => !first.has(id))
-    expect(later).toHaveLength(15)
+    expect(later).toHaveLength(7)
     expect(later.every((unit) => unit.role === 'spell' && !devotionOf(unit))).toBe(true)
   })
 
