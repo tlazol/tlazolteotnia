@@ -22,22 +22,18 @@ function durationChange(team: Team, id: StatusId, { from, to }: { from: number; 
   return `${from}→${to}${durationUnit(team, id)}`
 }
 
-/** The source shows the total duration, while the extender shows what was left.
- * Stacks lose points as they deal damage, so only show the increase at the source. */
-function extendedAmount({ team, id, extraStacks, duration }: CardEffects['grants'][number]) {
-  if (extraStacks) return `+${extraStacks}${id === 'bleed' ? '発分' : 'ターン分'}`
+/** The source shows the total duration, while the extender shows what was left. */
+function extendedAmount({ team, id, duration }: CardEffects['grants'][number]) {
   if (duration) return durationChange(team, id, duration)
 }
 
-/** Remaining time or count at the moment this skill extends each effect. */
+/** Remaining time at the moment this skill extends each effect. */
 export function extensionDetails(ops: Op[], card?: CardEffects): { id?: StatusId; text: string }[] {
   if (!card) return []
   if (card.extensions?.length) {
     return card.extensions.map((change) => {
-      const { id, team, from, to } = change
-      const amount =
-        statuses[id].decay === 'stack' ? `${from}→${to}` : `残り${durationChange(team, id, change)}`
-      return { id, text: `${statuses[id].name} ${amount}` }
+      const { id, team } = change
+      return { id, text: `${statuses[id].name} 残り${durationChange(team, id, change)}` }
     })
   }
   return ops.some((op) => op.do === 'extend') ? [{ text: 'この順番では延長なし' }] : []
@@ -69,7 +65,7 @@ export function flipDetails(ops: Op[], card?: CardEffects) {
   return [{ label: '例', text: flipExample.map((id) => statuses[id].name).join('⇄') }]
 }
 
-/** What a skill gave because of the element used last. */
+/** What a skill gave because of an element the battle decided. */
 function attuned(ops: Op[], { grants }: CardEffects) {
   return ops.flatMap((op) => {
     if (op.do !== 'attune') return []

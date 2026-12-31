@@ -234,10 +234,10 @@ const examples: Record<string, string> = {
   '4-4': 'glazier dancer blizzard snowmaker mentor hypnotist sage skater',
   '4-6': 'warder trapper magnetist mime sapper wizard coroner tempest thunderbird',
   '4-8': 'potter outlaw priest gravekeeper gladiator trickshot brawler',
-  '4-9': 'desertguide ratcatcher exorcist torturer librarian wizard coroner gasman',
-  '4-13': 'oilman bellringer yogi scout spiritist herald beastmaster firekeeper comet sniper',
+  '4-9': 'desertguide poisoner exorcist ratcatcher librarian wizard torturer coroner gasman',
+  '4-13': 'oilman scout bellringer mentor sage herald spiritist comet',
   '4-14': 'gardener cavalry yogi spiritist sage beastmaster oilman comet pyromancer',
-  '4-15': 'astronomer yogi potter stargazer herald exorcist blackknight',
+  '4-15': 'bogwitch yogi astronomer stargazer potter exorcist blackknight warlock',
   '5-1': 'avenger strategist drummer juggler thief yogi judge bishop monk librarian'
 }
 

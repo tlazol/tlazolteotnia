@@ -1,4 +1,4 @@
-import { extendableStacks, statusIndex as I, opposites, statuses, statusIds } from '../statuses.ts'
+import { statusIndex as I, opposites, statuses, statusIds } from '../statuses.ts'
 import { attack } from './attack.ts'
 import { elementStatuses, type FlipChange, FOE, type Op, opposite, type Team } from './model.ts'
 import type { BattleState } from './state.ts'
@@ -7,11 +7,14 @@ import { advanceStatuses } from './time.ts'
 
 const flips = opposites.map(([a, b]) => [I[a], I[b]] as const)
 
-function extend(state: BattleState, side: Team, i: number, turns: number) {
-  const from = state.status[side].get(i)
-  if (!from) return
-  const to = state.adjust(side, i, turns)
-  state.record?.extend(side, i, from, to)
+function attune(state: BattleState, team: Team, { kind, n }: Extract<Op, { do: 'attune' }>) {
+  const blade = kind === 'blade'
+  const side = blade ? team : opposite(team)
+  const elements = blade ? state.elements[team].slice(-1) : state.weakTo(side)
+  for (const element of elements) state.give(side, I[elementStatuses[element][kind]], n)
+  if (elements.length) return
+  const text = blade ? 'まだ属性を使っていない' : '弱点の属性がない'
+  state.record?.say({ type: 'note', team: side, text })
 }
 
 // Remove each effect before granting it. Resistance and curse apply on the receiving side.
@@ -60,17 +63,9 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
       case 'give':
         state.give(op.to === 'own' ? team : other, I[op.status], op.n)
         break
-      case 'attune': {
-        const element = state.elements[team].at(-1)
-        if (element)
-          state.give(
-            op.kind === 'weakness' ? other : team,
-            I[elementStatuses[element][op.kind]],
-            op.n
-          )
-        else state.record?.say({ type: 'note', team, text: 'まだ属性を使っていない' })
+      case 'attune':
+        attune(state, team, op)
         break
-      }
       case 'heal':
         state.heal(team, op.n)
         break
@@ -101,12 +96,12 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
         break
       case 'extend': {
         const side = op.to === 'own' ? team : other
-        const extendDebuffs = op.to === 'foe'
         for (const i of state.status[side].runningTimers) {
-          if (isDebuff[i] === extendDebuffs && !isFuse[i]) extend(state, side, i, op.n)
-        }
-        if (extendDebuffs) {
-          for (const id of extendableStacks) extend(state, side, I[id], op.n)
+          const from = state.status[side].get(i)
+          // A timer cleared in this turn stays on the list until the turn ends.
+          if (!from || isFuse[i] || isDebuff[i] !== (op.to === 'foe')) continue
+          const to = state.adjust(side, i, op.n)
+          state.record?.extend(side, i, from, to)
         }
         break
       }

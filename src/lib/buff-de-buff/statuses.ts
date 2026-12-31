@@ -30,6 +30,8 @@ export const FROG_DAMAGE = 3
 export const MINE_DAMAGE = 30
 export const TRAP_DAMAGE = 24
 export const SPRING_HEAL = 24
+/** Later than a charge given right away, so it has to be more than one. */
+export const FOCUS_CHARGES = 2
 /** The end of the text of a status that neither time nor use lowers. */
 export const LASTING = '。解除されるまで続く'
 
@@ -287,7 +289,13 @@ const table = {
     '守り',
     'かかったターンから毎ターン、ダメージを受ける前に毒と猛毒を解除'
   ),
-  focus: fuse('集中', 'buff', '回数', '残りターン数が0になると「ためる」を1回分得る'),
+  focus: fuse(
+    '集中',
+    'buff',
+    '回数',
+    `残りターン数が0になると「ためる」を${FOCUS_CHARGES}回分得る`,
+    FOCUS_CHARGES
+  ),
   spring: fuse('命の泉', 'buff', '回復量', `残りターン数が0になるとHPを${SPRING_HEAL}回復`),
   // ---- Weak points and traps
   frostbite: s('凍傷', 'debuff', 'use', '属性', '次に受ける氷攻撃1発のダメージが3倍になる'),
@@ -390,8 +398,8 @@ function permanent(name: string, kind: StatusKind, family: StatusFamily, text: s
   return { ...s(name, kind, 'stack', family, `${text}${LASTING}`), permanent: true }
 }
 
-export function fuseText(text: string, grows: NonNullable<StatusSpec['fuse']>) {
-  const more = grows === '回数' ? '1回分増える' : `${grows}が1.2倍になる`
+export function fuseText(text: string, grows: NonNullable<StatusSpec['fuse']>, uses = 1) {
+  const more = grows === '回数' ? `${uses}回分増える` : `${grows}が1.2倍になる`
   return `${text}。重ねると残りターン数はそのままで、${more}。延長はできない`
 }
 
@@ -399,9 +407,10 @@ function fuse(
   name: string,
   kind: StatusKind,
   grows: NonNullable<StatusSpec['fuse']>,
-  text: string
+  text: string,
+  uses?: number
 ): StatusSpec {
-  return { ...s(name, kind, 'turn', '仕掛け', fuseText(text, grows)), fuse: grows }
+  return { ...s(name, kind, 'turn', '仕掛け', fuseText(text, grows, uses)), fuse: grows }
 }
 
 export type StatusId = keyof typeof table
@@ -413,12 +422,9 @@ export const statusIndex = Object.fromEntries(statusIds.map((id, i) => [id, i]))
   number
 >
 
-// Each point buys another trigger: a turn for poison, a hit for bleeding.
-export const extendableStacks: readonly StatusId[] = ['poison', 'bleed']
+/** Only what lasts for some turns can last longer. */
 export const extendableDebuffs = statusIds.filter(
-  (id) =>
-    statuses[id].kind === 'debuff' &&
-    ((statuses[id].decay === 'turn' && !statuses[id].fuse) || extendableStacks.includes(id))
+  (id) => statuses[id].kind === 'debuff' && statuses[id].decay === 'turn' && !statuses[id].fuse
 )
 
 /** What each status turns into when it is flipped inside out. */

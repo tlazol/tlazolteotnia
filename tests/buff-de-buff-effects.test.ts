@@ -28,7 +28,7 @@ import {
 import { stages } from '#/lib/buff-de-buff/stages'
 import { statuses, statusIds } from '#/lib/buff-de-buff/statuses'
 import { battleTimeline, lineupCards, phoneLineup } from '#/lib/buff-de-buff/timeline'
-import { gain, getUnit, hit, inflict, units } from '#/lib/buff-de-buff/units'
+import { gain, getUnit, heal, hit, inflict, units } from '#/lib/buff-de-buff/units'
 import solutions from './fixtures/buff-de-buff-solutions.json'
 
 const target = { name: '的', art: 'slime', hp: 1000, acts: [] }
@@ -215,8 +215,8 @@ describe('effects on order cards', () => {
 
   it.each([
     { at: 1, given: {} },
-    { at: 5, given: { burn: 3, plague: 5, poison: 4, bleed: 4 } },
-    { at: 6, given: { plague: 4, poison: 3, bleed: 4 } }
+    { at: 5, given: { burn: 3, plague: 5 } },
+    { at: 6, given: { plague: 4 } }
   ])('extends only active debuffs with the torturer in slot $at of 2-6', ({ at, given }) => {
     const stage = stages.find(({ id }) => id === '2-6')
     if (!stage) throw new Error('Missing stage 2-6')
@@ -332,7 +332,6 @@ describe('effects on order cards', () => {
       expect(card(at).grants).toContainEqual({
         team: FOE,
         id: 'poison',
-        extraStacks: 2,
         through: position(7, 'final'),
         targets: [ninja]
       })
@@ -340,38 +339,15 @@ describe('effects on order cards', () => {
       expect(strip).toContain('data-link="mid"')
       expect(strip).not.toContain('bdb-status-icon')
     }
-    expect(card(7, 'final').marks).toContainEqual({ team: FOE, id: 'poison', n: 3, used: false })
+    expect(card(7, 'final').marks).toContainEqual({ team: FOE, id: 'poison', n: 1, used: false })
     expect(card(3).grants.find(({ id }) => id === 'frog')?.through).toBe(position(3, FOE))
     expect(card(7).marks).toEqual([])
     expect(card(7).usedFoeStatuses).toEqual([
-      { team: FOE, id: 'poison', n: 4, used: true },
+      { team: FOE, id: 'poison', n: 2, used: true },
       { team: FOE, id: 'burn', n: 4, used: true },
-      { team: FOE, id: 'bleed', n: 3, used: true },
+      { team: FOE, id: 'bleed', n: 1, used: true },
       { team: FOE, id: 'plague', n: 2, used: true }
     ])
-  })
-
-  it('extends bleeding only if the torturer acts before the ninja uses it up in 2-6', () => {
-    const stage = stages.find(({ id }) => id === '2-6')
-    if (!stage) throw new Error('Missing stage 2-6')
-    for (const early of [false, true]) {
-      const pair = early ? ['torturer', 'ninja'] : ['ninja', 'torturer']
-      const card = line(
-        ['plaguedoctor', 'beekeeper', 'pyromancer', ...pair, 'twins', 'witch'],
-        stage.battle
-      )
-      const beekeeper = card(2)
-      const detail = renderToStaticMarkup(
-        createElement(UnitDetail, { unit: getUnit('beekeeper'), effects: beekeeper })
-      )
-      expect(detail).toContain('+2ターン分')
-      expect(detail.includes('+2発分')).toBe(early)
-      expect(beekeeper.grants.find(({ id }) => id === 'bleed')?.through).toBe(
-        early ? position(7, 'final') : position(4, US)
-      )
-      // A new dose from the witch cannot inherit the earlier extension.
-      expect(card(7).grants.find(({ id }) => id === 'poison')?.extraStacks).toBeUndefined()
-    }
   })
 
   it('ends poison on the ally who consumes it even if the enemy never acts', () => {
@@ -476,7 +452,12 @@ describe('effects on order cards', () => {
   })
 
   it('finds the statuses a skill gives in either branch of a condition', () => {
-    expect(ownStatuses(getUnit('surgeon').ops)).toEqual(['barrier'])
+    const then = [heal(6), gain('barrier', 10)]
+    const when = { is: 'hpFull', on: 'own' } as const
+    expect(ownStatuses([{ do: 'if', when, then, else: [gain('guard', 3)] }])).toEqual([
+      'barrier',
+      'guard'
+    ])
     expect(ownStatuses(getUnit('tailor').ops)).toEqual(['barrier', 'armor'])
   })
 
@@ -562,10 +543,9 @@ describe('the whole battle in one list', () => {
       'twins',
       'ninja'
     ])
-    expect(earlier[0]).toContain('毒は延長で+2ターン分、出血は延長で+2発分')
-    expect(earlier[2]).toContain('毒 4→6、出血 3→5')
-    expect(earlier[2]).not.toContain('カエル')
-    expect(rows(stage.battle, ['torturer', 'beekeeper'])[0]).toContain('延長なし')
+    // Poison, bleeding and a frog's turn are all there, but none of them has turns to add to.
+    expect(earlier[0]).not.toContain('延長')
+    expect(earlier[2]).toContain('この順番では延長なし')
     expect(earlier[4]).not.toContain('→')
   })
 

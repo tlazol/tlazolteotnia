@@ -71,7 +71,8 @@ function prepare(state: BattleState, team: Team, op: Hit) {
     state.record?.say({ type: 'note', team, by: 'confuse', text: '混乱で自分を攻撃' })
   }
   const last = state.elements[team].at(-1)
-  const own = op.element === 'last' ? last : op.element
+  const own =
+    op.element === 'last' ? last : op.element === 'weak' ? state.weakTo(target)[0] : op.element
   const physical = !own || !!op.blade
   const element = own ?? bladeElement(state, team)
   const charge = state.spend(team, I.charge) > 0

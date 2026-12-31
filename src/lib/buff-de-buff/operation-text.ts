@@ -8,7 +8,7 @@ import {
   US
 } from './engine/model.ts'
 import { type Grant, grantText, pairedGrants, voices } from './status-text.ts'
-import { extendableStacks, type StatusId, statuses } from './statuses.ts'
+import { type StatusId, statuses } from './statuses.ts'
 
 type Hit = Extract<Op, { do: 'hit' }>
 type Branch = Extract<Op, { do: 'if' }>
@@ -34,10 +34,15 @@ function hitAmount({ power, times = 1 }: Hit) {
   return `${power}ダメージ${times > 1 ? `×${times}回` : ''}`
 }
 
-function hitKind(op: Hit) {
+function hitKind(op: Hit, actor: Team) {
+  const natures = {
+    ...elementNames,
+    last: '最後に使った属性',
+    weak: `${voices[actor].foe}の弱点の属性`
+  }
   return [
     !op.element || op.blade ? '物理' : '',
-    op.element === 'last' ? '最後に使った属性' : op.element ? elementNames[op.element] : '',
+    op.element ? natures[op.element] : '',
     op.pierce ? statuses.pierce.name : '',
     op.sure ? statuses.truesight.name : ''
   ]
@@ -47,7 +52,7 @@ function hitKind(op: Hit) {
 
 function hitText(op: Hit, actor: Team) {
   const scale = op.scale ? `、${scaleText(op.scale, actor, (op.times ?? 1) > 1)}` : ''
-  return `${hitAmount(op)}（${hitKind(op)}）${scale}`
+  return `${hitAmount(op)}（${hitKind(op, actor)}）${scale}`
 }
 
 export function conditionText(when: Condition, actor: Team) {
@@ -62,37 +67,28 @@ function simpleHit(op: Op): op is Hit {
   return op.do === 'hit' && !op.times && !op.blade && !op.sure && !op.pierce && !op.scale
 }
 
+/** Where both branches do the same, only the amount depends on the condition. */
+function greaterAmount(yes: Op, no: Op, actor: Team) {
+  if (yes.do === 'heal' && no.do === 'heal') return `${yes.n}回復`
+  if (yes.do !== 'hit' || no.do !== 'hit' || yes.scale || no.scale) return
+  if (hitKind(yes, actor) === hitKind(no, actor)) return hitAmount(yes)
+}
+
 function branchText(op: Branch, actor: Team): string {
   const when = conditionText(op.when, actor)
-  const [yes] = op.then
-  const [no] = op.else
-  if (
-    op.then.length === 1 &&
-    op.else.length === 1 &&
-    yes.do === 'hit' &&
-    no.do === 'hit' &&
-    !yes.scale &&
-    !no.scale &&
-    hitKind(yes) === hitKind(no)
-  ) {
-    return `${hitText(no, actor)}、${when}${hitAmount(yes)}`
+  if (op.then.length === 1 && op.else.length === 1) {
+    const greater = greaterAmount(op.then[0], op.else[0], actor)
+    if (greater) return `${opText(op.else[0], actor)}、${when}${greater}`
   }
   return `${when}、${opsText(op.then, actor, '、')}${
     op.else.length ? `。それ以外は${opsText(op.else, actor, '、')}` : ''
   }`
 }
 
-/** The element is known only in the lineup, so the skill tells what its status will do. */
+/** The element is known only in the battle, so the skill tells what its status will do. */
 function attuneText({ kind, n }: Extract<Op, { do: 'attune' }>, actor: Team) {
-  const { own, foe } = voices[actor]
-  switch (kind) {
-    case 'blade':
-      return `次の${n}人が使う無属性の物理攻撃に、最後に使った属性を追加`
-    case 'power':
-      return `${own}が最後に使った属性の攻撃は、1発ごとの威力が${n}上がる（永続）`
-    case 'weakness':
-      return `${foe}が次に受ける、最後に使った属性の攻撃${n}発のダメージが3倍になる`
-  }
+  if (kind === 'blade') return `次の${n}人が使う無属性の物理攻撃に、最後に使った属性を追加`
+  return `${voices[actor].foe}が次に受ける、弱点の属性の攻撃${n}発のダメージが3倍になる`
 }
 
 function opText(op: Op, actor: Team): string {
@@ -120,11 +116,8 @@ function opText(op: Op, actor: Team): string {
       return `${voice.foe}のバフをデバフに、デバフをバフに変える`
     case 'swap':
       return `${voice.foe}と${voice.own}のバフ・デバフをすべて入れ替える`
-    case 'extend': {
-      if (op.to === 'own') return `${voice.own}のバフを${op.n}ターン延長`
-      const names = extendableStacks.map((id) => statuses[id].name).join('と')
-      return `${voice.foe}のデバフを${op.n}ターン延長。すでにかかっている${names}の数も${op.n}ずつ増やす`
-    }
+    case 'extend':
+      return `${voice[op.to]}の${op.to === 'own' ? 'バフ' : 'デバフ'}を${op.n}ターン延長`
     case 'double':
       return `${voice[op.to]}の${op.statuses.map((id) => statuses[id].name).join('、')}を2倍にする（増加量は${op.statuses.length > 1 ? 'それぞれ' : ''}最大${op.most}）`
     case 'burst':
@@ -145,7 +138,8 @@ function opText(op: Op, actor: Team): string {
 function elementalSequence(ops: readonly Op[], power: number) {
   const elements = []
   for (const op of ops) {
-    if (!simpleHit(op) || !op.element || op.element === 'last' || op.power !== power) return
+    if (!simpleHit(op) || op.power !== power) return
+    if (!op.element || op.element === 'last' || op.element === 'weak') return
     elements.push(elementNames[op.element])
   }
   return `各${power}ダメージ（${elements.join('→')}）`
@@ -194,9 +188,6 @@ export function skillReferences(ops: readonly Op[]) {
         case 'double':
           for (const id of op.statuses) mention(id)
           break
-        case 'extend':
-          if (op.to === 'foe') for (const id of extendableStacks) mention(id)
-          break
         case 'hit':
           if (op.pierce) mention('pierce')
           if (op.sure) mention('truesight')
@@ -207,6 +198,7 @@ export function skillReferences(ops: readonly Op[]) {
           visit(op.then, true)
           visit(op.else, true)
           break
+        case 'extend':
         case 'attune':
         case 'heal':
         case 'pay':

@@ -15,7 +15,8 @@ export const elementStatuses = {
   holy: { blade: 'holyblade', power: 'radiance', weakness: 'judgment' },
   dark: { blade: 'darkblade', power: 'abyss', weakness: 'eclipse' }
 } as const satisfies Record<Element, Record<string, StatusId>>
-export type Attunement = keyof (typeof elementStatuses)[Element]
+/** Which of them a skill can give without naming the element. */
+export type Attunement = 'blade' | 'weakness'
 /** Everything an attunement may turn out to give. */
 export const attunements = (kind: Attunement): StatusId[] =>
   Object.values(elementStatuses).map((own) => own[kind])
@@ -44,8 +45,9 @@ export type Op =
       do: 'hit'
       power: number
       times?: number
-      /** `last` is the element its side used last. Before there is any, the attack is physical. */
-      element?: Element | 'last'
+      /** `last` is the element its side used last, and `weak` one that its target is weak to.
+       * While there is none, the attack is physical. */
+      element?: Element | 'last' | 'weak'
       /** An elemental attack that also counts as physical. */
       blade?: boolean
       pierce?: boolean
@@ -53,7 +55,8 @@ export type Op =
       scale?: Scale
     }
   | { do: 'give'; to: Target; status: StatusId; n: number }
-  /** Give the status of this kind that belongs to the element used last. */
+  /** Give the status of this kind for an element the battle decides: `blade` follows the one used
+   * last, and `weakness` whatever the enemy is weak to. */
   | { do: 'attune'; kind: Attunement; n: number }
   | { do: 'heal'; n: number }
   | { do: 'pay'; n: number }
@@ -194,7 +197,7 @@ export type ActionEffects = {
   stacks?: Held['stacks']
   given: [StatusAmounts, StatusAmounts]
   used: [StatusAmounts, StatusAmounts]
-  /** Timer or stack values immediately before and after an extension, before the end-of-turn tick. */
+  /** Turns left immediately before and after an extension, before the end-of-turn tick. */
   extensions?: { team: Team; id: StatusId; from: number; to: number }[]
   /** One entry per cast, including a second cast that reverses the first. */
   flips?: { team: Team; changes: FlipChange[] }[]

@@ -130,49 +130,30 @@ describe('buff-de-buff battle log boundaries', () => {
     const [turn] = simulate(battle, [skill({ do: 'forward', n: 1 })], true).log
     expect(turn.effects[US].used[FOE]).toEqual(start)
     expect(turn.effects[US].given[FOE]).toEqual({})
-    expect(turn.after.statuses[FOE]).toEqual({ poison: 1, charge: 1 })
+    expect(turn.after.statuses[FOE]).toEqual({ poison: 1, charge: 2 })
     expect(turn.after.hp[FOE]).toBe(15)
   })
 
-  it('extends poison before it ticks and bleeding for two more hits', () => {
-    const start = { poison: 1, bleed: 1 }
-    const battle = { hp: 100, rounds: 1, forms: [{ ...foe, start }] }
-    const order = [getUnit('torturer'), skill(hit(1, { times: 3 }))]
-    const [extend, attack] = simulate(battle, order, true).log
-    expect(extend.effects[US].given[FOE]).toEqual({ poison: 3, bleed: 3 })
-    expect(extend.after.statuses[FOE]).toEqual({ poison: 2, bleed: 3 })
-    expect(extend.after.hp[FOE]).toBe(97)
-    expect(attack.events.filter((event) => event.type === 'hurt')).toMatchObject([
-      { by: 'bleed', amount: 3 },
-      { by: 'bleed', amount: 2 },
-      { by: 'bleed', amount: 1 },
-      { by: 'poison', amount: 2 }
-    ])
-    expect(attack.after.statuses[FOE]).toEqual({ poison: 1 })
-    expect(simulate(battle, order).dealt).toBe(14)
+  it('extends only what lasts for some turns, and only of the kind it names', () => {
+    const start = { poison: 2, venom: 1, bleed: 2, sunder: 1, wet: 1, guard: 2 }
+    const forms = [{ ...foe, start: { ...start, frog: 1 } }]
+    const battle = { hp: 100, rounds: 1, start: { ...start, might: 1 }, forms }
+    const given = (id: string) => simulate(battle, [getUnit(id)], true).log[0].effects[US].given
+    expect(given('torturer')).toEqual([{}, { wet: 3 }])
+    expect(given('bard')).toEqual([{ guard: 4, might: 3 }, {}])
+    // The solver keeps no record, but time passes there just the same.
+    const order = [getUnit('torturer'), skill(), skill(hit(5, { element: 'bolt' }))]
+    expect(simulate(battle, order).dealt).toBe(simulate(battle, order, true).dealt)
   })
 
-  it('never creates or revives poison and bleeding or extends unrelated stacks and charges', () => {
-    const start = { venom: 1, sunder: 1, frog: 1 }
-    const battle = { hp: 100, rounds: 1, forms: [{ ...foe, start }] }
-    const torturer = getUnit('torturer')
-    const order = [
-      torturer,
-      skill(inflict('poison', 1), inflict('bleed', 1)),
-      skill(hit(1)),
-      torturer
-    ]
-    const [before, , spent, after] = simulate(battle, order, true).log
-    expect(before.effects[US].given[FOE]).toEqual({})
-    expect(spent.after.statuses[FOE]).toEqual({ ...start, venom: 4 })
-    expect(after.effects[US].given[FOE]).toEqual({})
-  })
-
-  it('leaves poison and bleeding on both sides alone when extending party buffs', () => {
-    const start = { poison: 2, bleed: 2 }
-    const battle = { hp: 100, rounds: 1, start: { ...start, might: 1 }, forms: [{ ...foe, start }] }
-    const [turn] = simulate(battle, [getUnit('bard')], true).log
-    expect(turn.effects[US].given).toEqual([{ might: 3 }, {}])
+  it('never revives what was turned into something else in the same turn', () => {
+    const battle = { hp: 100, rounds: 1, forms: [{ ...foe, start: { vulnerable: 3, wet: 1 } }] }
+    const [turn] = simulate(
+      battle,
+      [skill({ do: 'flip' }, { do: 'extend', to: 'foe', n: 2 })],
+      true
+    ).log
+    expect(turn.after.statuses[FOE]).toEqual({ guard: 2, wet: 2 })
   })
 })
 
@@ -280,7 +261,7 @@ describe('statuses that go off when their turns run out', () => {
     )
     const { log } = simulate({ ...start({}), hurt: 60 }, [springs, others, wait], true)
     expect(log[1].after.hp[US]).toBe(40 + 28)
-    expect(log[2].after.statuses).toEqual([{ charge: 2 }, { stun: 2 }])
+    expect(log[2].after.statuses).toEqual([{ charge: 2 * 2 }, { stun: 2 }])
   })
 
   it('never puts one off, neither by a grant nor by an extension', () => {

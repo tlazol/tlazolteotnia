@@ -85,7 +85,8 @@ describe('buff-de-buff descriptions', () => {
 
   it('says which statuses are permanent, and never for one that runs down', () => {
     expect(skill('strategist')).toBe('味方の力を3増やす（永続）')
-    expect(skill('drummer')).toBe('味方の力を2倍にする（増加量は最大4）。味方の力を1増やす（永続）')
+    // A strength that is already there was told to be permanent by whoever gave it.
+    expect(skill('drummer')).toBe('味方の力を2倍にする（増加量は最大6）')
     expect(skill('shieldbearer')).toBe('味方の障壁を14増やす')
     expect(skillText([gain('thorns', 3), gain('counter', 3)])).toBe(
       '味方のとげと反撃を3ずつ増やす（永続）'
@@ -197,9 +198,7 @@ describe('buff-de-buff descriptions', () => {
     expect(skill('clockmaker')).toBe('味方に「時止め」をかける（このターンと次の3ターン）')
     expect(skill('beastmaster')).toBe('味方に「狂化」をかける（このターンと次の3ターン）')
     expect(skill('bard')).toBe('味方のバフを2ターン延長')
-    expect(skill('torturer')).toBe(
-      '敵のデバフを2ターン延長。すでにかかっている毒と出血の数も2ずつ増やす'
-    )
+    expect(skill('torturer')).toBe('敵のデバフを2ターン延長')
   })
 
   it('counts the next allies for attack boosts and the next attack for charge', () => {
@@ -270,13 +269,14 @@ describe('buff-de-buff descriptions', () => {
     expect(skillText(twice)).toBe('9ダメージ（物理）。4ダメージ（物理）、コンボ1につき＋3ダメージ')
     expect(skill('dragoon')).toBe('5ダメージ（物理）、現在のターン数1につき＋2ダメージ')
     expect(skill('firewalker')).toBe('9ダメージ（炎）、味方のHPが50%以下なら7ダメージ×4回')
+    expect(skill('coldwind')).toBe('9ダメージ（氷）、敵に水ぬれがあれば6ダメージ×4回')
+    expect(skill('surgeon')).toBe('味方のHPを10回復、味方のHPが50%以下なら30回復')
     // Everything up to 「。」 depends on the condition.
-    expect(skill('surgeon')).toBe(
-      '味方のHPが50%以下なら、味方のHPを15回復、味方のデバフをすべて解除。それ以外は味方の障壁を10増やす'
-    )
-    expect(skill('coldwind')).toBe(
-      '敵に水ぬれがあれば、6ダメージ×2回（氷）、敵に凍結2を付与。それ以外は9ダメージ（氷）'
-    )
+    const wet: Condition = { is: 'has', on: 'foe', any: ['wet'] }
+    const strike = hit(6, { element: 'ice', times: 2 })
+    expect(
+      skillText([branch(wet, [strike, inflict('freeze', 2)], [hit(9, { element: 'ice' })])])
+    ).toBe('敵に水ぬれがあれば、6ダメージ×2回（氷）、敵に凍結2を付与。それ以外は9ダメージ（氷）')
   })
 
   it('tells how long a fuse takes to go off, not how long it lasts', () => {
@@ -287,8 +287,8 @@ describe('buff-de-buff descriptions', () => {
     expect(skillText([inflict('doom', 3), inflict('weak', 3)])).toBe(
       '3ターン後に発動する「死の宣告」を敵にかける。敵に3ターンの「脱力」をかける'
     )
-    expect(skill('offering')).toBe(
-      '20ダメージ（闇）。味方に「脆弱」と「弱点露出」を順にかける（各2ターン）'
+    expect(skillText([gain('vulnerable', 2), gain('expose', 2)])).toBe(
+      '味方に「脆弱」と「弱点露出」を順にかける（各2ターン）'
     )
   })
 

@@ -685,7 +685,7 @@ describe('buff-de-buff trek', () => {
     /** However much a defence takes off, it leaves more of a blow than a frog has. */
     const landed = (skill: Skill) => blows(skill).filter((amount) => amount >= 10).length
     const foiling = units.filter((unit) => landed(unit) < landed(idle)).map(({ id }) => id)
-    expect(foiling).toHaveLength(25)
+    expect(foiling).toHaveLength(24)
     // One more leaves a quarter of what comes by weapon, and one takes off more in every round.
     expect(blows(getUnit('fairy'))).toContain(12)
     expect(Math.max(...blows(getUnit('bailiff'), 7))).toBeLessThanOrEqual(1)
@@ -715,8 +715,8 @@ describe('buff-de-buff trek', () => {
   })
 
   it('lets everyone else come sooner or later', () => {
-    // 27 who foil blows, three who would wait in vain and one who grows with every bit of HP lost.
-    expect(offered.size).toBe(units.length - 31)
+    // 26 who foil blows, three who would wait in vain and one who grows with every bit of HP lost.
+    expect(offered.size).toBe(units.length - 30)
     for (let seed = 0; seed < 300; seed++)
       for (const id of recruits(runToStep('recruit', 0, seed, 'scout')))
         expect(offered).toContain(id)

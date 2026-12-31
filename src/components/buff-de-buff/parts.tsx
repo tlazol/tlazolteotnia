@@ -173,7 +173,9 @@ function ExtendableDebuffs({ effects }: { effects?: CardEffects }) {
           </div>
         ))}
       </dl>
-      <p>爆弾や死の宣告などの仕掛けは延長できず、発動も遅れない。</p>
+      <p>
+        毒や出血のように残りターン数のないデバフは延長できない。爆弾や死の宣告などの仕掛けも延長できず、発動も遅れない。
+      </p>
     </SkillList>
   )
 }

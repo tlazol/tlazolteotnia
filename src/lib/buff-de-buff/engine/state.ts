@@ -129,6 +129,12 @@ export class BattleState {
     return team === US ? this.battle.hp : this.enemy.hp
   }
 
+  /** The elements a side is weak to, which only an enemy can be. */
+  weakTo(team: Team) {
+    const natures = (team === FOE && this.enemy.weak) || []
+    return natures.filter((nature) => nature !== 'physical')
+  }
+
   /** Record use only when a status actually contributes, not when it is inspected or moved. */
   use(team: Team, i: number) {
     const n = this.status[team].get(i)

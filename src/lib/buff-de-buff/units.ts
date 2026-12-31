@@ -32,12 +32,12 @@ export const hit = (power: number, options: HitOptions = {}): Op => ({
   power,
   ...options
 })
-const spell = (power: number, element: Element | 'last', options: HitOptions = {}) =>
+const spell = (power: number, element: Element | 'last' | 'weak', options: HitOptions = {}) =>
   hit(power, { element, ...options })
 const per = (by: Scale['by'], add: number): Scale => ({ by, add })
 export const gain = (status: StatusId, n: number): Op => ({ do: 'give', to: 'own', status, n })
 export const inflict = (status: StatusId, n: number): Op => ({ do: 'give', to: 'foe', status, n })
-/** The status depends on the element used last, so one ally suits a party of any element. */
+/** The battle decides the element, so one ally suits a party of any. */
 const attune = (kind: Attunement, n: number): Op => ({ do: 'attune', kind, n })
 export const heal = (n: number): Op => ({ do: 'heal', n })
 const pay = (n: number): Op => ({ do: 'pay', n })
@@ -248,8 +248,7 @@ cast('boost', 'fortuneteller', '占い師', 'long veil orb robe indigo purple ye
 ])
 add('boost', 'twins', '双子', 'twintails bow twin dress pink rose sky 0', [gain('multi', 1)])
 add('boost', 'drummer', '鼓手', 'buns band drum tunic ink red ivory 2', [
-  { do: 'double', to: 'own', statuses: ['strength'], most: 4 },
-  gain('strength', 1)
+  { do: 'double', to: 'own', statuses: ['strength'], most: 6 }
 ])
 add('boost', 'beastmaster', '猛獣使い', 'spiky fur whip bare orange tan yellow 3', [
   gain('berserk', 3)
@@ -624,8 +623,8 @@ add('trick', 'bandit', '野盗', 'short bandana whip cloak brown orange night 3'
   inflict('disarm', 1)
 ])
 cast('trick', 'scribe', '書記官', 'short beret book robe chestnut blue sand 1', [
-  inflict('seal', 1),
-  inflict('expose', 1)
+  hit(8),
+  inflict('seal', 1)
 ])
 add('trick', 'alchemist', '錬金術師', 'long glasses flask coat blond wine lime 1', [
   inflict('rust', 4),
@@ -674,11 +673,7 @@ add('venom', 'distiller', '蒸留師', 'short goggles flask apron blond tan lime
   { do: 'forward', n: 1 }
 ])
 add('guard', 'surgeon', '外科医', 'buns mask needle coat brown ivory teal 2', [
-  when(
-    { is: 'hpAtMost', on: 'own', percent: 50 },
-    [heal(15), { do: 'cleanse' }],
-    [gain('barrier', 10)]
-  )
+  when({ is: 'hpAtMost', on: 'own', percent: 50 }, [heal(30)], [heal(10)])
 ])
 add('boost', 'courier', '飛脚', 'short band talisman tunic ink blue ivory 2', [
   { do: 'delay', n: 1 },
@@ -700,7 +695,7 @@ cast('spell', 'mandalist', '曼荼羅師', 'bald none talisman kimono ink orange
   spell(3, 'dark')
 ])
 cast('spell', 'prismatist', '虹術士', 'twintails halo wand robe pink ivory sky 0', [
-  spell(6, 'last', { scale: per('elements', 5) })
+  hit(6, { scale: per('elements', 6) })
 ])
 add('spell', 'spellarcher', '魔弓士', 'braid hood bow coat snow royal lilac 1', [
   spell(2, 'last', { times: 6 })
@@ -713,17 +708,13 @@ cast('spell', 'resonator', '共鳴術師', 'bob ears pendulum robe teal mint ivo
 ])
 add('spell', 'painter', '絵師', 'spiky beret wand apron chestnut rose sky 1', [gain('prism', 4)])
 add('spell', 'engraver', '刻印師', 'ponytail glasses needle apron ink royal tan 2', [
-  spell(4, 'last'),
   attune('weakness', 1)
 ])
 cast('spell', 'enchanter', '付与術師', 'long pin book dress blond royal yellow 0', [
   attune('blade', 4),
   gain('strength', 1)
 ])
-cast('spell', 'tuner', '調律師', 'short glasses lute coat snow teal sand 1', [
-  spell(4, 'last'),
-  attune('power', 5)
-])
+cast('spell', 'tuner', '調律師', 'short glasses lute coat snow teal sand 1', [spell(12, 'weak')])
 
 // ---- More ways to strike with one element ---------------------------------------
 add('spell', 'pyrotechnist', '花火師', 'short band bomb kimono ink night orange 2', [
@@ -747,11 +738,11 @@ add('spell', 'icebreaker', '砕氷兵', 'spiky fur pickaxe coat snow blue ivory 
   when(foeHas('freeze', 'petrify'), [spell(26, 'ice')], [spell(9, 'ice')])
 ])
 add('spell', 'icewarden', '氷壁の番人', 'long fur tower armor sky sky steel 0', [
-  gain('barrier', 7),
-  spell(4, 'ice', { scale: per('barrier', 1) })
+  spell(10, 'ice'),
+  gain('barrier', 7)
 ])
 cast('spell', 'coldwind', '木枯らし使い', 'bob hood fan cloak sky ivory blue 0', [
-  when(foeHas('wet'), [spell(6, 'ice', { times: 2 }), inflict('freeze', 2)], [spell(9, 'ice')])
+  when(foeHas('wet'), [spell(6, 'ice', { times: 4 })], [spell(9, 'ice')])
 ])
 cast('spell', 'glacialist', '氷河術師', 'long beard staff robe snow blue sky 1', [
   spell(24, 'ice'),
@@ -801,13 +792,12 @@ cast('spell', 'soulreaper', '魂狩り', 'long skull scythe robe lilac abyss ros
   when({ is: 'hpAtMost', on: 'foe', percent: 35 }, [spell(32, 'dark')], [spell(8, 'dark')])
 ])
 cast('spell', 'nightmare', '悪夢使い', 'twintails devil pendulum dress night purple wine 0', [
-  spell(5, 'dark'),
+  spell(8, 'dark'),
   extend('foe', 1)
 ])
 cast('spell', 'offering', '生贄の巫女', 'long none dagger kimono ink ivory wine 0', [
-  spell(20, 'dark'),
-  gain('vulnerable', 2),
-  gain('expose', 2)
+  spell(24, 'dark'),
+  gain('vulnerable', 2)
 ])
 add('spell', 'shadowstitcher', '影縫い', 'ponytail mask needle kimono night abyss purple 1', [
   hit(4, { element: 'dark', blade: true, times: 2 }),
