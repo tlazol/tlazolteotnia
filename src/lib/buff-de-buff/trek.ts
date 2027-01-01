@@ -97,11 +97,24 @@ type Kind = Spot['kind']
 
 /** What waits in the rows of each act, by the first letters of its kinds: the first rows, then some
  * in any order, and the one before the boss, where there is a rest. Someone can be fought in every
- * row. Five are too few for long, so the first can join in the second row. */
+ * row. Those who set out are too few for long, so the first can join in the second row. All rows are
+ * five wide: with fewer, the ways meet again so soon that it hardly matters which of them is taken. */
 const plans = [
-  { first: ['fff', 'ffs'], mixed: ['efs', 'fs', 'fs', 'frs', 'fr', 'ff'], last: 'ffr' },
-  { first: ['ffs'], mixed: ['efs', 'fs', 'frs', 'frs', 'fr', 'ef', 'ff'], last: 'ffr' },
-  { first: ['fff'], mixed: ['efs', 'frs', 'frs', 'fs', 'fr', 'ef', 'ff'], last: 'ffr' }
+  {
+    first: ['fffff', 'fffss'],
+    mixed: ['efffs', 'fffss', 'ffrss', 'fffrs', 'effrr', 'ffffr'],
+    last: 'fffrr'
+  },
+  {
+    first: ['fffrs'],
+    mixed: ['efffs', 'efffr', 'effss', 'ffrss', 'fffrs', 'ffrrs', 'ffffs'],
+    last: 'fffrr'
+  },
+  {
+    first: ['fffrs'],
+    mixed: ['efffs', 'efffr', 'effss', 'fffrs', 'ffrrs', 'ffffr', 'ffffs'],
+    last: 'fffrr'
+  }
 ]
 type Plan = (typeof plans)[number]
 const kinds: Record<string, Exclude<Kind, 'boss'>> = {
@@ -110,7 +123,7 @@ const kinds: Record<string, Exclude<Kind, 'boss'>> = {
   r: 'rest',
   s: 'scout'
 }
-/** The first row of an act with someone much stronger. By then others have had the time to join. */
+/** The first row with someone much stronger. By then others have had the time to join. */
 const ELITES_FROM = 3
 
 /** How often a way forks, and how often two of them meet. The others run side by side. */
@@ -118,13 +131,19 @@ const FORKS = 0.42
 const MEETS = 0.32
 /** For how many rows in a row someone can be left without a choice. */
 const STRAIGHT = 2
+/** How many ways can lead on from one spot. With more, whoever stands there could go nearly anywhere,
+ * and it would not matter how they came. */
+const FORK = 3
 
 /** The rows of an act, never with two of the strongest right after each other. */
-function drawRows({ first, mixed, last }: Plan, random: () => number) {
+function drawRows({ first, mixed, last }: Plan, act: number, random: () => number) {
   for (;;) {
     const rows = [...first, ...shuffled(mixed, mixed.length, random), last]
     const elites = rows.flatMap((letters, leg) => (letters.includes('e') ? leg : []))
-    if (elites[0] >= ELITES_FROM && elites.every((leg, i) => !i || leg > elites[i - 1] + 1))
+    if (
+      (act || elites[0] >= ELITES_FROM) &&
+      elites.every((leg, i) => !i || leg > elites[i - 1] + 1)
+    )
       return rows.map((letters) =>
         shuffled([...letters], letters.length, random).map((letter) => kinds[letter])
       )
@@ -155,59 +174,104 @@ function hasDetour(rows: Kind[][], ways: number[][][]) {
   return lanes.length > 0
 }
 
-/** All ways of an act up to the row before the boss. Somewhere on them is a fork of three, and nobody
- * goes straight on for long. */
-function drawAct(rows: Kind[][], random: () => number) {
-  for (;;) {
-    const ways = rows.slice(1).map((next, leg) => drawWays(rows[leg].length, next.length, random))
-    let straight = rows[0].map(() => 0)
-    let longest = 0
-    for (const row of ways) {
-      const after: number[] = []
-      row.forEach((exits, lane) => {
-        const run = exits.length > 1 ? 0 : straight[lane] + 1
-        longest = Math.max(longest, run)
-        for (const to of exits) after[to] = Math.max(after[to] ?? 0, run)
-      })
-      straight = after
+/** How often the ways from one row are drawn before the whole act is drawn again. */
+const TRIES = 40
+
+/** All ways of an act up to the row before the boss. Nobody goes straight on for long. Nothing if too
+ * many would have to fork at once. */
+function tryAct(rows: Kind[][], random: () => number) {
+  const ways: number[][][] = []
+  /** For how many rows whoever stands at each spot may have had no choice. */
+  let straight = rows[0].map(() => 0)
+  for (const [leg, { length }] of rows.slice(1).entries()) {
+    const fits = (exits: number[], lane: number) =>
+      exits.length <= FORK && (exits.length > 1 || straight[lane] < STRAIGHT)
+    let row: number[][] | undefined
+    for (let tries = 0; tries < TRIES && !row; tries++) {
+      const drawn = drawWays(rows[leg].length, length, random)
+      if (drawn.every(fits)) row = drawn
     }
-    const forked = ways.flat().some(({ length }) => length > 2)
-    if (longest <= STRAIGHT && forked && hasDetour(rows, ways)) return ways
+    if (!row) return
+    const after: number[] = Array(length).fill(0)
+    row.forEach((exits, lane) => {
+      const run = exits.length > 1 ? 0 : straight[lane] + 1
+      for (const to of exits) after[to] = Math.max(after[to], run)
+    })
+    straight = after
+    ways.push(row)
   }
+  return ways
 }
 
-/** Those who wait in a row, each with another weakness: that is all there is to choose by. */
-function drawFoes(row: number, many: number, met: Set<string>, random: () => number) {
-  const here = packs.filter(({ from, to }) => from <= row && row <= to)
-  const fresh = here.flatMap(({ foes }) => Object.keys(foes)).filter((id) => !met.has(id))
-  const foes = new Map<string, string>()
-  for (const id of shuffled(fresh, fresh.length, random))
-    if (foes.size < many && !foes.has(weaknessOf(id))) foes.set(weaknessOf(id), id)
-  return [...foes.values()]
+/** Somewhere on the way is a fork of three, and nobody has to meet the strongest. */
+function drawAct(rows: Kind[][], random: () => number) {
+  for (;;) {
+    const ways = tryAct(rows, random)
+    if (ways?.flat().some(({ length }) => length === FORK) && hasDetour(rows, ways)) return ways
+  }
 }
 
 /** Where someone has to be beaten. */
 const isRank = (kind: Kind): kind is Rank => kind !== 'rest' && kind !== 'scout'
 
+/** Those who wait in a row. None of three neighbours shares a weakness, as that is all there is to
+ * choose by where the way forks, and none of them can have been met on the way there. Those who
+ * already wait where that way does not lead come first: there are too few to fill a map with. Nothing
+ * if the enemies ran out. */
+function drawFoes(
+  row: number,
+  spots: Kind[],
+  met: Set<string>[],
+  known: Set<string>,
+  random: () => number
+) {
+  const here = packs
+    .filter(({ from, to }) => from <= row && row <= to)
+    .flatMap(({ foes }) => Object.keys(foes))
+  const all = shuffled(here, here.length, random)
+  const order = [...all.filter((id) => known.has(id)), ...all.filter((id) => !known.has(id))]
+  const foes: (string | undefined)[] = []
+  for (const [lane, kind] of spots.entries()) {
+    if (!isRank(kind)) continue
+    const near = foes.slice(Math.max(0, lane - FORK + 1)).map((id) => id && weaknessOf(id))
+    const fits = (id: string) =>
+      !met[lane].has(id) && !foes.includes(id) && !near.includes(weaknessOf(id))
+    const foe = order.find(fits)
+    if (!foe) return
+    foes[lane] = foe
+  }
+  return foes
+}
+
 /** Nothing if the enemies ran out. */
 function tryMap(random: () => number): Spot[][] | undefined {
   const ends = shuffled(Object.keys(bosses), ACTS, random)
-  const met = new Set(ends)
+  const known = new Set<string>()
   const map: Spot[][] = []
+  /** Whoever can have been met on the way to each spot of the next row. */
+  let met = [new Set(ends)]
   for (const [act, plan] of plans.entries()) {
-    const rows = drawRows(plan, random)
+    const rows = drawRows(plan, act, random)
     const ways = drawAct(rows, random)
+    // Everyone comes here from the boss before, and every way led there.
+    met = rows[0].map(() => met[0])
     for (const [leg, row] of rows.entries()) {
-      const many = row.filter(isRank).length
-      const foes = drawFoes(map.length, many, met, random)
-      if (foes.length < many) return
-      for (const foe of foes) met.add(foe)
-      map.push(
-        row.map((kind, lane): Spot => {
-          const exits = ways[leg]?.[lane] ?? [0]
-          return isRank(kind) ? { kind, foe: foes.pop() ?? '', exits } : { kind, exits }
-        })
-      )
+      const foes = drawFoes(map.length, row, met, known, random)
+      if (!foes) return
+      const spots = row.map((kind, lane): Spot => {
+        const exits = ways[leg]?.[lane] ?? [0]
+        const foe = foes[lane]
+        if (foe) known.add(foe)
+        return isRank(kind) ? { kind, foe: foe ?? '', exits } : { kind, exits }
+      })
+      map.push(spots)
+      const before = met
+      met = (rows[leg + 1] ?? ['boss']).map((_, to) => {
+        const from = spots.flatMap(({ foe, exits }, lane) =>
+          exits.includes(to) ? [...before[lane], ...(foe ? [foe] : [])] : []
+        )
+        return new Set(from)
+      })
     }
     const [next] = plans[act + 1]?.first ?? ['']
     map.push([{ kind: 'boss', foe: ends[act], exits: [...next].map((_, lane) => lane) }])
@@ -215,8 +279,7 @@ function tryMap(random: () => number): Spot[][] | undefined {
   return map
 }
 
-/** Four maps in ten have to be drawn again. With more fights in the plans it would be nearly all of
- * them. */
+/** One map in eight has to be drawn again. */
 function drawMap(seed: number) {
   const luck = draw(seed, 4, 0)
   for (;;) {
@@ -226,8 +289,8 @@ function drawMap(seed: number) {
 }
 
 let latest: { seed: number; map: Spot[][] } | undefined
-/** The whole way: two or three spots in every row, and one boss at the end of each act. No enemy
- * turns up twice. */
+/** The whole way: five spots in every row, and one boss at the end of each act. Nobody meets
+ * the same enemy twice, though it may wait on two ways that do not meet. */
 export function trekMap(seed: number) {
   if (latest?.seed !== seed) latest = { seed, map: drawMap(seed) }
   return latest.map

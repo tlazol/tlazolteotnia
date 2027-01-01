@@ -139,7 +139,7 @@
 /* One act is one piece of land, larger than most screens. It leads to the right, or climbs when held
    upright. The spots, the roads and the painted land all share its plot. */
 .bdb-map {
-  --token: clamp(4.6rem, min(9.4cqh, 5.4cqw), 7.6rem);
+  --token: clamp(4.4rem, min(7.4cqh, 4.8cqw), 6.4rem);
   --head: 5.6rem;
   --foot: 1rem;
   grid-area: list;
@@ -337,7 +337,7 @@
   }
   /* Of those who may be the last, the more fit the better. */
   .bdb-choice > .bdb-draft__list[data-pairs] { --tall: 7.8rem }
-  .bdb-map { --token: 5.4rem; --head: 5.6rem }
+  .bdb-map { --token: 4.4rem; --head: 5.6rem }
   .bdb-map__land {
     width: auto;
     height: auto;
@@ -345,13 +345,13 @@
     padding: calc(var(--head) + 9rem) var(--gutter) calc(var(--foot) + 4rem);
   }
   /* A name lies on the road below it, so a step leaves room for more than the two. */
-  .bdb-map__plot { --upright: 1; min-width: 0; min-height: calc(11 * 14rem) }
+  .bdb-map__plot { --upright: 1; min-width: 0; min-height: calc(11 * 12.4rem) }
   .bdb-map__plot > svg g { transform: matrix(1, 0, 0, -1, 0, 1) }
   .bdb-map__plot :is(button, .bdb-map__party) {
     left: calc(var(--across) * 100%);
     top: calc((1 - var(--along)) * 100%);
   }
-  .bdb-map__name { top: calc(100% + 0.3rem); font-size: 1.3rem }
+  .bdb-map__name { top: calc(100% + 0.3rem); font-size: 1.2rem }
   .bdb-route > .bdb-map { --foot: calc(var(--below) + var(--go-h) + 11rem) }
   .bdb-route::after { height: calc(var(--below) + var(--go-h) + 8rem) }
   .bdb-route:has(> .bdb-route__spot)::after { height: calc(var(--below) + var(--go-h) + 15rem) }
@@ -372,6 +372,15 @@
   .bdb-choice > .bdb-trek__party .bdb-sprite { width: 4.4rem }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  /* Five of them lie above each other here, so what someone is weak to covers the edge of the spot. */
+  .bdb-map { --token: 3.4rem; --head: 3.2rem }
+  .bdb-route > .bdb-map { --foot: calc(var(--below) + var(--go-h)) }
+  .bdb-route::before { height: 6rem; background: linear-gradient(#08070bf2 2rem, transparent) }
+  /* Too small for a finger, were it not for the room around it. */
+  .bdb-map button::after { content: ""; position: absolute; inset: -0.7rem }
+  .bdb-map__name { top: calc(100% + 0.2rem); font-size: 1.1rem; line-height: 1.1 }
+  .bdb-map button:not([data-state="taken"]) > .bdb-map__name:has(> .bdb-natures) { top: calc(100% - 0.5rem) }
+  .bdb-map .bdb-natures { font-size: 1rem }
   /* Here they scroll beside the button. */
   .bdb-trek__gate {
     inset: 14cqh auto 0 0;
