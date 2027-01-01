@@ -123,7 +123,8 @@
 .bdb-trio__name {
   grid-row: span 3;
   place-self: center;
-  font: calc(2.5 * var(--unit))/1 var(--display);
+  writing-mode: vertical-rl;
+  font: calc(2.2 * var(--unit))/1.1 var(--display);
   transform: var(--lean-back);
 }
 .bdb-trio__unit { grid-column: 2; display: flex; min-width: 0; gap: calc(0.9 * var(--unit)) }
@@ -429,10 +430,11 @@
   .bdb-trek__gate > ul:not(.bdb-trek__party) { line-height: 1.5 }
   .bdb-trek__gate > ul:not(.bdb-trek__party) > li { margin-bottom: 0.3em }
   .bdb-choice > .bdb-draft__list:not(.bdb-trios) { --tall: 7rem }
-  .bdb-choice__art { --room-h: 26cqh; height: 27cqh }
-  .bdb-choice__art .bdb-sun { height: 25cqh }
+  .bdb-choice__art { --room-h: 24cqh; height: 25cqh }
+  .bdb-choice__art .bdb-sun { height: 23cqh }
   .bdb-choice__name { gap: 0.3rem; margin-top: -1.2rem }
-  .bdb-choice__foes > p { margin-top: 0.6rem }
+  /* Three fights ahead take two lines. There is room up to the list. */
+  .bdb-choice__foes > p { flex-wrap: wrap; row-gap: 0.4rem; margin: 0.6rem 0 0 calc(-4cqw - 1.6rem) }
   .bdb-route__spot > span { gap: 0.3rem }
 }
 @media (min-aspect-ratio: 1/1) and (min-width: 1200px) {

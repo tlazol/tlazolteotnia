@@ -70,7 +70,7 @@ import {
   type Rank,
   weaknessOf
 } from '#/lib/buff-de-buff/trek-foes'
-import { getUnit, hit, natureOf, roles, units } from '#/lib/buff-de-buff/units'
+import { getUnit, hit, roles, units } from '#/lib/buff-de-buff/units'
 
 const win = (trek: Trek) => settle(trek, { won: true, hp: maxHp(trek) - trek.hurt })
 const lose = (trek: Trek) => settle(trek, { won: false, hp: 0 })

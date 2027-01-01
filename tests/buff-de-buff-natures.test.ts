@@ -359,8 +359,12 @@ describe('what an attack looks like', () => {
     const fight = { ...battle, rounds: 2, forms: [{ ...foe, start, weak: ['magic' as const] }] }
     const outcome = (element?: Parameters<typeof magic>[1]) => {
       const order = [skill(magic(5, element, { times: 2 })), skill(inflict('poison', 2))]
-      const { log, ...result } = simulate(fight, order)
-      return result
+      return simulate(fight, order, true).log.map(({ events, after }) => ({
+        after,
+        events: events.map((event) =>
+          event.type === 'hit' ? { ...event, element: undefined } : event
+        )
+      }))
     }
     for (const element of ['fire', 'ice', 'bolt', 'holy', 'dark'] as const)
       expect(outcome(element)).toEqual(outcome())

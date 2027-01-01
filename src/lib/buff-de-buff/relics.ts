@@ -196,12 +196,12 @@ export const relics: Relic[] = [
   },
   { id: 'staff', name: '巡礼路の杖', boons: own('barrier', 20, FIRST, later) },
   { id: 'liquor', name: 'とっておきの火酒', boons: own('charge', 3, 1, later) },
-  { id: 'tail', name: '彗星の尾', needs: 'magic', boons: own('mana', 8, 5) },
+  { id: 'tail', name: '彗星の尾', needs: 'magic', boons: own('mana', 8, 2) },
 
   // ---- For when things stand in a certain way
   { id: 'plaster', name: '傷だらけの胸当て', boons: own('barrier', 20, FIRST, half('own')) },
   { id: 'fetter', name: '脱獄囚の足枷', boons: own('haste', 1, 2, half('own')) },
-  { id: 'sheath', name: '処刑人の鞘', needs: 'mind', boons: own('will', 16, 3, half('foe')) },
+  { id: 'sheath', name: '処刑人の鞘', needs: 'mind', boons: own('will', 28, 3, half('foe')) },
   {
     id: 'report',
     name: '検死官の覚え書き',

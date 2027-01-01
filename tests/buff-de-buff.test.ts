@@ -91,10 +91,10 @@ describe('buff-de-buff rules', () => {
 
   it('reflects magic, but neither blades nor the mind', () => {
     const mirror = dummy(100, { start: { reflect: 1 } })
-    const after = (order: Skill) => previewEffects(mirror, [order])[0].after.hp
-    expect(after(spell(magic(10, 'bolt')))).toEqual([90, 100])
-    expect(after(skill(hit(10)))).toEqual([100, 90])
-    expect(after(skill(mind(10, 'dark')))).toEqual([100, 90])
+    const hpAfter = (order: Skill) => previewEffects(mirror, [order])[0].after.hp
+    expect(hpAfter(spell(magic(10, 'bolt')))).toEqual([90, 100])
+    expect(hpAfter(skill(hit(10)))).toEqual([100, 90])
+    expect(hpAfter(skill(mind(10, 'dark')))).toEqual([100, 90])
   })
 
   it('turns healing into damage for the undead', () => {

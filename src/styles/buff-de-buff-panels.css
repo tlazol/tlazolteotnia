@@ -812,7 +812,7 @@
     gap: 0;
     padding: 0;
   }
-  .bdb-draft > .bdb-tabs button { padding: 0 1rem }
+  .bdb-draft > .bdb-tabs button { padding: 0 0.8rem }
   .bdb-draft__foot { height: 6.4rem }
   .bdb-draft__foot .bdb-button { margin-block: 0.7rem }
   .bdb-draft__foot li:empty::before, .bdb-draft__foot li button { height: 4.6rem }
@@ -873,8 +873,9 @@
   .bdb-band .bdb-detail__art > .bdb-sprite { width: clamp(16.9rem, 44cqw, 39rem); left: auto; right: -1rem; translate: none }
   .bdb-detail__skill { font-size: clamp(1.4rem, 1.9cqh, 1.9rem) }
 
-  .bdb-tabs { justify-content: space-between; gap: 0 }
-  .bdb-tabs button { padding: 0 0.9rem; font-size: clamp(1.4rem, 4cqw, 2.2rem) }
+  /* All eight roles fit on the narrowest phones, where the last one would else be cut off. */
+  .bdb-tabs { gap: 0 }
+  .bdb-tabs button { flex: auto; padding: 0 0.6rem; font-size: clamp(1.4rem, 3.9cqw, 2.2rem) }
   .bdb-draft__list { grid-template-columns: minmax(0, 1fr); padding-inline: calc(var(--gutter) - 0.3rem) }
   .bdb-draft__foot { height: clamp(7.6rem, 10cqh, 10.8rem) }
   .bdb-draft__foot ol { display: none }
