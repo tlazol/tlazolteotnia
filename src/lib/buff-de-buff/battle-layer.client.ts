@@ -1,8 +1,10 @@
 import { type OrthographicCamera, Vector3 } from 'three'
 import { type Painting, PIXELS } from './battle-art.ts'
+import { type Nature, natureNames } from './engine.ts'
 import type { StageSize } from './scene-stage.client.ts'
 import { drawStatus } from './status-art.ts'
 import { type StatusId, statuses } from './statuses.ts'
+import { roles } from './units.ts'
 
 type Tween = (span: number, run: (t: number) => void) => Promise<void>
 
@@ -74,7 +76,15 @@ export function createBattleLayer(
   }
 
   /** `force` is how hard a blow landed, 0 to 1. Its number grows accordingly. */
-  function pop(at: Vector3, foe: boolean, text: string, kind: string, icon?: StatusId, force = 0) {
+  function pop(
+    at: Vector3,
+    foe: boolean,
+    text: string,
+    kind: string,
+    icon?: StatusId,
+    force = 0,
+    natures: readonly Nature[] = []
+  ) {
     const label = document.createElement('span')
     label.className = `bdb-pop ${kind}`
     if (icon) {
@@ -94,6 +104,15 @@ export function createBattleLayer(
         label.appendChild(node)
         digits.push(node)
       }
+      // Fire and ice look different but are both magic, so the number says what it was.
+      const tags = document.createElement('small')
+      for (const nature of natures) {
+        const tag = document.createElement('i')
+        tag.textContent = natureNames[nature]
+        tag.style.setProperty('--role', roles[nature].color)
+        tags.appendChild(tag)
+      }
+      if (natures.length) label.appendChild(tags)
     } else label.append(text)
     overlay.appendChild(label)
     const { x, y } = at.clone().project(camera)

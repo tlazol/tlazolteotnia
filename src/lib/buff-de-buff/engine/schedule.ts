@@ -4,7 +4,7 @@ import type { Battle, EnemyAct, EnemyForm, Op, Snapshot } from './model.ts'
  * softens one works on it too. It takes the place of a move, whose clock waits for the turn. */
 export function tollAfter({ toll, rounds }: Battle, round: number): EnemyAct | undefined {
   if (!toll || round >= rounds) return
-  return { name: '重い一撃', wait: 0, magic: false, ops: [{ do: 'hit', power: toll }] }
+  return { name: '重い一撃', wait: 0, spell: false, ops: [{ do: 'hit', power: toll }] }
 }
 
 const addShots = (ops: Op[], n: number): Op[] =>

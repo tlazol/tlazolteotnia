@@ -1,4 +1,5 @@
 import type { AttackSound } from './attack-style.ts'
+import { lookOf } from './battle-art.ts'
 import type { BattleEvent } from './engine.ts'
 import slashUrl from './sounds/slash.ogg?url&no-inline'
 import strikeUrl from './sounds/strike.mp3?url&no-inline'
@@ -142,11 +143,12 @@ export function playEvent(event: BattleEvent, speed = 1, chain = 0, attack?: Att
       if (heavy) sound('noise', 900, 60, 0.55, 0.13)
       if (chain) notes([587 * 2 ** (Math.min(chain, 16) / 6)], 0, 0.16, 0.05)
       const pitch = (heavy ? 0.85 : 1) * 1.02 ** Math.min(chain, 16)
-      if (event.physical && !(attack && play(attack, pitch, heavy ? 1.4 : 1))) {
+      const physical = event.natures.includes('physical')
+      if (physical && !(attack && play(attack, pitch, heavy ? 1.4 : 1))) {
         sound('noise', 4500, 700, 0.13, 0.11)
         sound('square', heavy ? 145 : 310, 60, heavy ? 0.25 : 0.11, 0.038)
       }
-      switch (event.element) {
+      switch (lookOf(event)) {
         case 'fire':
           sound('noise', 1700, 120, 0.42, 0.16)
           return sound('sawtooth', 190, 48, 0.28, 0.043)
@@ -163,6 +165,14 @@ export function playEvent(event: BattleEvent, speed = 1, chain = 0, attack?: Att
         case 'dark':
           sound('sawtooth', 210, 40, 0.37, 0.043)
           return sound('triangle', 420, 65, 0.3, 0.055, 0.045)
+        case 'magic':
+          sound('noise', 1200, 6400, 0.24, 0.05)
+          return notes([659, 988, 1319, 1760], 0.03, 0.24, 0.04)
+        case 'mind':
+          // Two tones a hair apart beat against each other.
+          sound('sine', 698, 466, 0.44, 0.05)
+          sound('sine', 716, 474, 0.44, 0.05)
+          return sound('triangle', 233, 175, 0.34, 0.045, 0.05)
       }
       return
     }

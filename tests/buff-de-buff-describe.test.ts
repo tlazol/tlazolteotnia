@@ -25,7 +25,7 @@ import {
 import { lineupEffects, position } from '#/lib/buff-de-buff/lineup-effects'
 import { stages } from '#/lib/buff-de-buff/stages'
 import { opposites, statuses } from '#/lib/buff-de-buff/statuses'
-import { gain, getUnit, heal, hit, inflict } from '#/lib/buff-de-buff/units'
+import { gain, getUnit, heal, hit, inflict, magic, mind, units } from '#/lib/buff-de-buff/units'
 
 describe('buff-de-buff descriptions', () => {
   const skill = (id: string) => skillText(getUnit(id).ops)
@@ -66,7 +66,7 @@ describe('buff-de-buff descriptions', () => {
     const glossary = (id: string) => skillGlossary(getUnit(id).ops, US).map((entry) => entry.text)
     const poison = '毎ターン、毒の数のダメージを受け、毒の数が1減る'
     const venom = '毎ターン、猛毒の数のダメージを受け、猛毒の数が1増える'
-    const bleed = '物理・属性攻撃を1発受けるたびに、出血の数のダメージも受け、出血の数が1減る'
+    const bleed = '攻撃を1発受けるたびに、出血の数のダメージも受け、出血の数が1減る'
     expect(glossary('beekeeper')).toEqual([poison, bleed])
     expect(glossary('snaker')).toEqual([venom])
     expect(glossary('pharmacist')).toEqual([poison, venom, bleed])
@@ -144,29 +144,39 @@ describe('buff-de-buff descriptions', () => {
     expect(skill('monk')).toBe('3ダメージ×5回（物理）')
     expect(enemyActText([hit(20)])).toBe('20ダメージ（物理）')
     expect(enemyActText([hit(20, { times: 1 })])).toBe('20ダメージ（物理）')
-    expect(skill('stormcaller')).toBe('16ダメージ（雷）')
-    expect(skill('spellblade')).toBe('6ダメージ×2回（物理・炎・必中）')
+    expect(skill('stormcaller')).toBe('16ダメージ（魔法）')
+    expect(skill('warlock')).toBe('味方のHPを8消費（最低1は残る）。24ダメージ（精神）')
+    expect(skill('spellblade')).toBe('6ダメージ×2回（物理・魔法・必中）')
     expect(skill('gunner')).toBe('6ダメージ×2回（物理・貫通・必中）')
-    expect(skill('elementalist')).toBe('各5ダメージ（炎→氷→雷）')
+    expect(skill('mandalist')).toBe('各5ダメージ（物理→魔法→精神）')
     expect(skill('samurai')).toBe('9ダメージ（物理）、敵のHPが最大なら26ダメージ')
-    expect(skill('salamander')).toBe('3ダメージ×3回（炎）、敵にやけどがあれば7ダメージ×3回')
-    expect(
-      enemyActText([hit(8, { element: 'fire' }), hit(8, { element: 'ice', sure: true })])
-    ).toBe('8ダメージ（炎）。8ダメージ（氷・必中）')
+    expect(skill('salamander')).toBe('3ダメージ×3回（魔法）、敵にやけどがあれば7ダメージ×3回')
+    expect(enemyActText([magic(8, 'fire'), mind(8, 'dark', { sure: true })])).toBe(
+      '8ダメージ（魔法）。8ダメージ（精神・必中）'
+    )
   })
 
-  it('labels magic separately from the damage type', () => {
-    expect(actionName(getUnit('windcaller'))).toBe('風使い（魔法）')
-    expect(skill('windcaller')).toBe('敵のバフをすべて解除。4ダメージ×2回（物理）')
-    expect(actionName(getUnit('spellblade'))).toBe('魔法剣士')
-    expect(actionName({ name: '雷の角', magic: true })).toBe('雷の角（魔法）')
+  it('never tells fire from ice or light from darkness, which no rule asks for', () => {
+    const acts = stages.flatMap(({ battle }) => battle.forms.flatMap((form) => form.acts))
+    const texts = [...units, ...acts].flatMap(({ ops }) => [skillText(ops), enemyActText(ops)])
+    expect(texts.filter((text) => /属性|[炎氷雷聖闇]）/.test(text))).toEqual([])
+    const told = Object.values(statuses).map(({ text }) => text)
+    expect(told.filter((text) => /属性|[炎氷雷聖闇]攻撃/.test(text))).toEqual([])
+  })
+
+  it('marks a spell beside its name, apart from the nature of the attack', () => {
+    expect(actionName(getUnit('windcaller'))).toBe('風使い（呪文）')
+    expect(skill('windcaller')).toBe('敵のバフをすべて解除。4ダメージ×2回（魔法）')
+    expect(actionName(getUnit('sage'))).toBe('賢者（呪文）')
+    expect(actionName(getUnit('warlock'))).toBe('闇術士')
+    expect(actionName({ name: '雷の角', spell: true })).toBe('雷の角（呪文）')
   })
 
   it('names buffs and debuffs consistently in skills and the battle record', () => {
     expect(skill('ninja')).toBe('3ダメージ×2回（物理）、敵のデバフ1種類につき1回あたり＋2ダメージ')
     expect(skill('pirate')).toBe('6ダメージ（物理）、味方のバフ1種類につき＋4ダメージ')
     expect(skill('saint')).toBe('味方のデバフをすべて解除。味方のHPを10回復')
-    const act = { name: '夜風', wait: 1, magic: true, ops: [{ do: 'dispel' } as const] }
+    const act = { name: '夜風', wait: 1, spell: true, ops: [{ do: 'dispel' } as const] }
     expect(enemyActText(act.ops)).toBe('相手のバフをすべて解除')
     const { log } = simulate(
       { hp: 10, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 10, acts: [act] }] },
@@ -254,11 +264,11 @@ describe('buff-de-buff descriptions', () => {
   it('keeps modifiers that apply to only one conditional attack', () => {
     const conditional = branch(
       { is: 'hpFull', on: 'foe' },
-      [hit(9, { element: 'fire', pierce: true })],
-      [hit(5, { element: 'fire' })]
+      [magic(9, 'fire', { pierce: true })],
+      [magic(5, 'fire')]
     )
     expect(enemyActText([conditional])).toBe(
-      '相手のHPが最大なら、9ダメージ（炎・貫通）。それ以外は5ダメージ（炎）'
+      '相手のHPが最大なら、9ダメージ（魔法・貫通）。それ以外は5ダメージ（魔法）'
     )
     expect(mentioned([conditional])).toEqual(['pierce'])
   })
@@ -268,15 +278,15 @@ describe('buff-de-buff descriptions', () => {
     const twice = [hit(9), hit(4, { scale: { by: 'combo', add: 3 } })]
     expect(skillText(twice)).toBe('9ダメージ（物理）。4ダメージ（物理）、コンボ1につき＋3ダメージ')
     expect(skill('dragoon')).toBe('5ダメージ（物理）、現在のターン数1につき＋2ダメージ')
-    expect(skill('firewalker')).toBe('5ダメージ×2回（炎）、味方のHPが50%以下なら7ダメージ×4回')
-    expect(skill('coldwind')).toBe('9ダメージ（氷）、敵に水ぬれがあれば6ダメージ×4回')
+    expect(skill('firewalker')).toBe('5ダメージ×2回（精神）、味方のHPが50%以下なら7ダメージ×4回')
+    expect(skill('chainlighter')).toBe('9ダメージ（魔法）、敵に水ぬれがあれば5ダメージ×4回')
     expect(skill('surgeon')).toBe('味方のHPを10回復、味方のHPが50%以下なら30回復')
     // Everything up to 「。」 depends on the condition.
     const wet: Condition = { is: 'has', on: 'foe', any: ['wet'] }
-    const strike = hit(6, { element: 'ice', times: 2 })
-    expect(
-      skillText([branch(wet, [strike, inflict('freeze', 2)], [hit(9, { element: 'ice' })])])
-    ).toBe('敵に水ぬれがあれば、6ダメージ×2回（氷）、敵に凍結2を付与。それ以外は9ダメージ（氷）')
+    const strike = magic(6, 'ice', { times: 2 })
+    expect(skillText([branch(wet, [strike, inflict('freeze', 2)], [magic(9, 'ice')])])).toBe(
+      '敵に水ぬれがあれば、6ダメージ×2回（魔法）、敵に凍結2を付与。それ以外は9ダメージ（魔法）'
+    )
   })
 
   it('tells how long a fuse takes to go off, not how long it lasts', () => {
@@ -287,15 +297,15 @@ describe('buff-de-buff descriptions', () => {
     expect(skillText([inflict('doom', 3), inflict('weak', 3)])).toBe(
       '3ターン後に発動する「死の宣告」を敵にかける。敵に3ターンの「脱力」をかける'
     )
-    expect(skillText([gain('vulnerable', 2), gain('expose', 2)])).toBe(
-      '味方に「脆弱」と「弱点露出」を順にかける（各2ターン）'
+    expect(skillText([gain('vulnerable', 2), gain('fracture', 2)])).toBe(
+      '味方に「脆弱」と「破砕」を順にかける（各2ターン）'
     )
   })
 
   it('groups identical hits, whether or not the last one had that much HP left to take', () => {
     const { log } = simulate(
       { hp: 10, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 11, acts: [] }] },
-      [{ magic: false, ops: [hit(3, { times: 5 })] }],
+      [{ spell: false, ops: [hit(3, { times: 5 })] }],
       true
     )
     expect(turnLines(log[0].events, [])).toEqual([{ text: '敵に3ダメージ', count: 4 }])
@@ -304,7 +314,7 @@ describe('buff-de-buff descriptions', () => {
   it('omits redundant power but preserves modifiers, also when the damage exceeds the remaining HP', () => {
     const { log } = simulate(
       { hp: 10, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 18, acts: [] }] },
-      [{ magic: false, ops: [hit(5), gain('charge', 1), hit(4), hit(5)] }],
+      [{ spell: false, ops: [hit(5), gain('charge', 1), hit(4), hit(5)] }],
       true
     )
     const hits = log[0].events
@@ -314,10 +324,10 @@ describe('buff-de-buff descriptions', () => {
   })
 
   it("names the target in the battle record when a modifier could be either side's", () => {
-    const act = { name: '体当たり', wait: 1, magic: false, ops: [hit(5)] }
+    const act = { name: '体当たり', wait: 1, spell: false, ops: [hit(5)] }
     const { log } = simulate(
       { hp: 50, rounds: 1, forms: [{ name: '的', art: 'slime', hp: 50, acts: [act] }] },
-      [{ magic: false, ops: [gain('berserk', 3)] }],
+      [{ spell: false, ops: [gain('berserk', 3)] }],
       true
     )
     expect(turnLines(log[0].events, []).map(({ text }) => text)).toContain(

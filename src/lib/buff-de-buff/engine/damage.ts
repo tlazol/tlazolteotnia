@@ -1,14 +1,7 @@
 import { HIT_CAP, statusIndex as I, statuses, statusIds } from '../statuses.ts'
 import type { Attack } from './attack.ts'
-import {
-  FOE,
-  type Nature,
-  natureNames,
-  opposite,
-  type ResolvedHit,
-  sideNames,
-  type Team
-} from './model.ts'
+import { FOE, natureNames, opposite, type ResolvedHit, sideNames, type Team } from './model.ts'
+import { naturesIn } from './natures.ts'
 import type { BattleState } from './state.ts'
 import { BUFFS, DEBUFFS } from './status-set.ts'
 
@@ -16,21 +9,19 @@ import { BUFFS, DEBUFFS } from './status-set.ts'
  * The original target spends weaknesses even when it reflects the shot.
  * Only the actual victim can absorb damage with armour and a barrier. */
 export function shotDamage(state: BattleState, attack: Attack): ResolvedHit {
-  const { target, physical, element, pierce } = attack
+  const { target, magic, pierce } = attack
   const damage = new Damage(state, attack.power)
   damage.addBonuses(attack)
   damage.attackerMultipliers(attack)
   damage.targetMultipliers(attack)
   damage.limit(target)
 
-  const reflected = !!element && state.spend(target, I.reflect) > 0
+  const reflected = magic && state.spend(target, I.reflect) > 0
   const victim = reflected ? opposite(target) : target
   if (reflected) damage.terms?.push(statuses.reflect.name)
   const guarded = damage.absorb(victim, pierce)
   return {
     victim,
-    physical,
-    element,
     amount: damage.amount,
     terms: damage.terms,
     guarded,
@@ -61,11 +52,12 @@ class Damage {
     if (stacks) this.add(index, stacks * factor)
   }
 
-  addBonuses({ team, target, times, affinity }: Attack) {
+  addBonuses({ team, target, times, magic, mind }: Attack) {
     const { state } = this
     this.addStacks(team, I.strength)
     this.addStacks(target, I.sunder)
-    if (affinity) this.addStacks(team, affinity.power)
+    if (magic) this.addStacks(team, I.mana)
+    if (mind) this.addStacks(team, I.will)
     if (state.hp[target] === state.maxHp(target) && state.use(team, I.opening))
       this.add(I.opening, 12)
     if (times === 1 && state.use(team, I.precision)) this.add(I.precision, 10)
@@ -87,10 +79,11 @@ class Damage {
     if (this.state.use(side, index)) this.multiply(factor, statuses[statusIds[index]].name)
   }
 
-  attackerMultipliers({ team, target, physical, element, charge, crit, sequel }: Attack) {
+  attackerMultipliers({ team, target, physical, magic, mind, charge, crit, sequel }: Attack) {
     const { state } = this
     if (physical) this.apply(team, I.might, 2)
-    if (element) this.apply(team, I.arcana, 2)
+    if (magic) this.apply(team, I.arcana, 2)
+    if (mind) this.apply(team, I.psyche, 2)
     if (sequel) this.apply(team, sequel, 2)
     if (charge) this.multiply(3, statuses.charge.name)
     if (crit) this.multiply(2, statuses.crit.name)
@@ -99,44 +92,44 @@ class Damage {
     if (state.hp[target] * 2 <= state.maxHp(target)) this.apply(team, I.hunt, 2)
     if (state.hp[team] * 2 <= state.maxHp(team)) this.apply(team, I.desperation, 2)
     this.apply(team, I.weak, 0.5)
-    if (element) this.apply(team, I.haze, 0.5)
+    if (magic) this.apply(team, I.haze, 0.5)
     if (physical) {
       this.apply(team, I.burn, 0.5)
       this.apply(team, I.mini, 0.25)
     }
   }
 
-  private checkNature(nature: Nature) {
-    const { weak, resist } = this.state.enemy
-    if (weak?.includes(nature)) this.multiply(2, `${natureNames[nature]}弱点`)
-    if (nature === 'physical' && resist?.includes(nature))
-      this.multiply(0.5, `${natureNames[nature]}耐性`)
+  /** Once at most, however many natures of an attack are among them. */
+  private checkNature(shared: number, factor: number, label: string) {
+    if (!shared) return
+    const names = this.terms ? naturesIn(shared).map((nature) => natureNames[nature]) : []
+    this.multiply(factor, `${names.join('・')}${label}`)
   }
 
-  targetMultipliers({ team, target, physical, element, pierce, affinity }: Attack) {
+  targetMultipliers({ team, target, kind, physical, magic, mind, pierce }: Attack) {
     const { state } = this
     this.apply(target, I.vulnerable, 2)
     if (target !== team && state.use(target, I.berserk))
       this.multiply(2, `${sideNames[target]}の${statuses.berserk.name}`)
-    if (element) this.apply(target, I.expose, 2)
-    if (element === 'bolt') this.apply(target, I.wet, 2)
-    if (element === 'fire') this.apply(target, I.wet, 0.5)
-    if (affinity && state.spend(target, affinity.weakness))
-      this.multiply(3, statuses[statusIds[affinity.weakness]].name)
-    if (physical && state.spend(target, I.brittle)) this.multiply(2, statuses.brittle.name)
-    if (element === 'holy') this.apply(target, I.undead, 2)
+    if (magic) this.apply(target, I.wet, 2)
+    if (mind) this.apply(target, I.shaken, 2)
+    if (mind) this.apply(target, I.undead, 2)
+    if (physical && state.spend(target, I.brittle)) this.multiply(3, statuses.brittle.name)
+    if (magic && state.spend(target, I.conductor)) this.multiply(3, statuses.conductor.name)
+    if (mind && state.spend(target, I.guilt)) this.multiply(3, statuses.guilt.name)
     if (physical && state.use(target, I.mini))
       this.multiply(2, `${sideNames[target]}の${statuses.mini.name}`)
     if (physical && state.spend(target, I.freeze)) this.multiply(2, statuses.freeze.name)
     if (state.spend(target, I.sleep, 'all')) this.multiply(2, statuses.sleep.name)
     this.apply(target, I.petrify, 0.5)
     if (target === FOE) {
-      if (element) this.checkNature(element)
-      if (physical) this.checkNature('physical')
+      this.checkNature(kind & state.weak, 2, '弱点')
+      this.checkNature(kind & state.resist, 0.5, '耐性')
     }
     if (!pierce) {
       if (physical) this.apply(target, I.guard, 0.5)
-      if (element) this.apply(target, I.ward, 0.5)
+      if (magic) this.apply(target, I.ward, 0.5)
+      if (mind) this.apply(target, I.composure, 0.5)
     }
   }
 

@@ -49,7 +49,7 @@ describe('lineup edits', () => {
 })
 
 describe('lineup cards', () => {
-  const act = { name: '棒', wait: 2, magic: false, ops: [hit(8)] }
+  const act = { name: '棒', wait: 2, spell: false, ops: [hit(8)] }
   const foe = { name: '的', art: 'slime', hp: 100, acts: [act] }
   const battle = { hp: 100, rounds: 1, forms: [foe] }
   const { rounds, final } = battleTimeline(battle, ['wizard', 'warrior'])

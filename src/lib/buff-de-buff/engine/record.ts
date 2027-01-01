@@ -1,4 +1,5 @@
 import { statusIndex as I, statusCount, statuses, statusIds } from '../statuses.ts'
+import type { Attack } from './attack.ts'
 import {
   type ActionEffects,
   type BattleEvent,
@@ -12,6 +13,7 @@ import {
   type TurnLog,
   US
 } from './model.ts'
+import { naturesIn } from './natures.ts'
 import type { BattleState } from './state.ts'
 
 /** Each action owns its uses and grants. Events continue after both actions have ended. */
@@ -44,8 +46,8 @@ export class TurnRecord {
       ...(held.stacks && { stacks: held.stacks }),
       given: [{}, {}],
       used: [{}, {}],
-      last: this.state.elements[team].slice(-1),
-      weak: this.state.weakTo(opposite(team))
+      last: naturesIn(this.state.lastNatures[team]),
+      weak: naturesIn(this.state.weakTo(opposite(team)))
     }
     return this.action
   }
@@ -94,14 +96,14 @@ export class TurnRecord {
     if (this.action) this.action.given[FOE] = {}
   }
 
-  hit(shot: ResolvedHit) {
+  hit(shot: ResolvedHit, { kind, element }: Pick<Attack, 'kind' | 'element'>) {
     this.say({
       type: 'hit',
       team: shot.victim,
       amount: shot.amount,
       hp: this.state.hp[shot.victim],
-      element: shot.element,
-      physical: shot.physical,
+      natures: naturesIn(kind),
+      ...(element && { element }),
       terms: shot.terms ?? [],
       by: shot.guarded ? 'barrier' : undefined,
       result: shot.reflected ? 'reflected' : 'hit'

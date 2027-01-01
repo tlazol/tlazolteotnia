@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react'
 import {
   actionName,
-  elementDetails,
   extensionDetails,
   flipDetails,
   foeSkill,
   foeTiming,
   followingNote,
   type GlossaryEntry,
+  natureDetails,
   type StatusValue,
   skillGlossary,
   skillSummary,
@@ -129,7 +129,7 @@ function RoleTag({ unit }: { unit: Unit }) {
   return (
     <span className="bdb-role">
       {roles[unit.role].name}
-      {unit.magic && '　魔法（沈黙で無効）'}
+      {unit.spell && '　呪文（沈黙で無効）'}
     </span>
   )
 }
@@ -213,9 +213,9 @@ export function UnitDetail({
   const skill = skillSummary(unit.ops)
   const entries = skillGlossary(unit.ops, US, effects)
   const extensions = extensionDetails(unit.ops, effects)
-  const inOrder = [...flipDetails(unit.ops, effects), ...elementDetails(unit.ops, effects)]
+  const inOrder = [...flipDetails(unit.ops, effects), ...natureDetails(unit.ops, effects)]
   const note = followingNote(unit.ops)
-  // The lineup tells the element itself, so there the statuses come before the rule.
+  // The lineup tells the nature itself, so there the statuses come before the rule.
   const following = note && <p className="bdb-detail__following bdb-note">{note}</p>
   const pairs = unit.ops.some((op) => op.do === 'flip') && <FlipPairs />
   const explained = entries.length === 1 && skill.includes(entries[0].text)

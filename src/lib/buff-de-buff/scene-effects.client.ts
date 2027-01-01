@@ -1,9 +1,9 @@
 import { Vector3, type WebGLRenderer } from 'three'
-import { type Ink, PIXELS, statusInk, trail } from './battle-art.ts'
+import { type Ink, type Look, PIXELS, statusInk, trail } from './battle-art.ts'
 import { createBattleLayer } from './battle-layer.client.ts'
 import { cleave, glory, halo, nova, rush, storm } from './burst-art.ts'
 import { createBurstLayer } from './burst-layer.client.ts'
-import { type Element, FOE, type Team, US } from './engine.ts'
+import { FOE, type Nature, type Team, US } from './engine.ts'
 import { createGround } from './ground.client.ts'
 import { BIG, createShaker, HUGE } from './juice.ts'
 import { createLens } from './lens.client.ts'
@@ -19,7 +19,7 @@ import { createTally } from './tally.client.ts'
 export type Blow = {
   chain: number
   reserveFlash: boolean
-  element?: Element
+  look?: Look
   slash?: boolean
   reverse?: boolean
 }
@@ -55,8 +55,15 @@ export function createSceneEffects(
   let blast: ReturnType<typeof shatter> | null = null
   const spot = new Vector3()
 
-  function pop(actor: Actor, text: string, kind: string, icon?: StatusId, force = 0) {
-    layer.pop(middle(actor), actor === stage.foe, text, kind, icon, force)
+  function pop(
+    actor: Actor,
+    text: string,
+    kind: string,
+    icon?: StatusId,
+    force = 0,
+    natures?: readonly Nature[]
+  ) {
+    layer.pop(middle(actor), actor === stage.foe, text, kind, icon, force, natures)
   }
 
   function flash(actor: Actor, ink: Ink, strength: number, recoil = 0) {
@@ -92,7 +99,7 @@ export function createSceneEffects(
     target: Actor,
     ink: Ink,
     force: number,
-    { chain, reserveFlash, element, slash, reverse = false }: Blow
+    { chain, reserveFlash, look, slash, reverse = false }: Blow
   ) {
     if (calm) return false
     const at = middle(target)
@@ -102,9 +109,9 @@ export function createSceneEffects(
     shaker.hit(force, lean, -0.5)
     clock.freeze(force, chain)
     dusk = Math.max(dusk, Math.min(1, force * 1.5))
-    lensHit(at, force, element === 'dark')
+    lensHit(at, force, look === 'dark' || look === 'mind')
     ground.strike(target.group.position, force)
-    burst.splash(point, ink, force, element, lean)
+    burst.splash(point, ink, force, look, lean)
     jolt(ours ? US : FOE, force)
     if (chain) burst.feed(point, ink, Math.min(0.85, 0.22 + chain * 0.07 + force * 0.4))
     // Nothing may use up the light just before the winning blow.
@@ -115,8 +122,8 @@ export function createSceneEffects(
     if (force < BIG) return true
     burst.paint(point, 0.5, (c, t, reach) => nova(c, t, ink, reach * (0.16 + 0.42 * force)))
     burst.paint(point, 0.42, (c, t, reach) => rush(c, t, ink, reach))
-    if (element === 'bolt') burst.paint(point, 0.5, (c, t, reach) => storm(c, t, ink, reach))
-    if (element === 'holy')
+    if (look === 'bolt') burst.paint(point, 0.5, (c, t, reach) => storm(c, t, ink, reach))
+    if (look === 'holy' || look === 'magic')
       burst.paint(point, 0.7, (c, t, reach) => glory(c, t, [ink[1], ink[2]], reach))
     const angle = reverse ? 0.62 : -0.62
     if (slash) burst.paint(point, 0.46, (c, t, reach) => cleave(c, t, ink, reach, angle))

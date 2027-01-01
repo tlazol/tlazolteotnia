@@ -1,20 +1,17 @@
 import { statusIndex as I, opposites, statuses, statusIds } from '../statuses.ts'
 import { attack } from './attack.ts'
-import { elementStatuses, type FlipChange, FOE, type Op, opposite, type Team } from './model.ts'
+import { type FlipChange, FOE, type Op, opposite, type Team, weakSpots } from './model.ts'
+import { naturesIn } from './natures.ts'
 import type { BattleState } from './state.ts'
 import { BUFFS, DEBUFFS, isDebuff, isFuse } from './status-set.ts'
 import { advanceStatuses } from './time.ts'
 
 const flips = opposites.map(([a, b]) => [I[a], I[b]] as const)
 
-function attune(state: BattleState, team: Team, { kind, n }: Extract<Op, { do: 'attune' }>) {
-  const blade = kind === 'blade'
-  const side = blade ? team : opposite(team)
-  const elements = blade ? state.elements[team].slice(-1) : state.weakTo(side)
-  for (const element of elements) state.give(side, I[elementStatuses[element][kind]], n)
-  if (elements.length) return
-  const text = blade ? 'まだ属性を使っていない' : '弱点の属性がない'
-  state.record?.say({ type: 'note', team: side, text })
+function attune(state: BattleState, target: Team, n: number) {
+  const natures = naturesIn(state.weakTo(target))
+  for (const nature of natures) state.give(target, I[weakSpots[nature]], n)
+  if (!natures.length) state.record?.say({ type: 'note', team: target, text: '弱点がない' })
 }
 
 // Remove each effect before granting it. Resistance and curse apply on the receiving side.
@@ -64,7 +61,7 @@ export function run(state: BattleState, team: Team, ops: readonly Op[]) {
         state.give(op.to === 'own' ? team : other, I[op.status], op.n)
         break
       case 'attune':
-        attune(state, team, op)
+        attune(state, other, op.n)
         break
       case 'heal':
         state.heal(team, op.n)

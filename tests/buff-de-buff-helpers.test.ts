@@ -11,7 +11,7 @@ import { gain, hit, inflict, units } from '#/lib/buff-de-buff/units'
 import solutions from './fixtures/buff-de-buff-solutions.json'
 
 function fight(order: string[], ops: Op[] = [hit(8)], { wait = 2, rounds = 1 } = {}) {
-  const act = { name: '棒', wait, magic: false, ops }
+  const act = { name: '棒', wait, spell: false, ops }
   const timeline = battleTimeline(
     { hp: 500, rounds, forms: [{ name: '的', art: 'slime', hp: 5000, acts: [act] }] },
     order

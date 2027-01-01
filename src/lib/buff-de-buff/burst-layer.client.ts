@@ -1,5 +1,4 @@
-import type { Ink } from './battle-art.ts'
-import type { Element } from './engine.ts'
+import type { Ink, Look } from './battle-art.ts'
 
 type Pen = CanvasRenderingContext2D
 type Tween = (span: number, run: (t: number) => void) => Promise<void>
@@ -75,8 +74,8 @@ export function createBurstLayer(holder: HTMLElement, tween: Tween, calm: boolea
     })
   }
 
-  /** Sparks in every direction, then whatever the element leaves behind. */
-  function splash(at: Point, ink: Ink, force: number, element?: Element, lean = 0) {
+  /** Sparks in every direction, then whatever this kind of attack leaves behind. */
+  function splash(at: Point, ink: Ink, force: number, look?: Look, lean = 0) {
     if (blank()) return
     const x = at.x / pixel
     const y = at.y / pixel
@@ -100,15 +99,15 @@ export function createBurstLayer(holder: HTMLElement, tween: Tween, calm: boolea
       })
     }
     const extra = 10 + force * 34
-    if (element === 'fire') rise(at, ink, extra, reach * 0.1 * (0.5 + force), 0.5)
-    if (element === 'dark') gather(at, ink, extra)
-    if (element === 'holy') rise(at, ink, extra, reach * 0.12, 0.3)
-    if (element === 'ice' || element === 'bolt')
+    if (look === 'fire') rise(at, ink, extra, reach * 0.1 * (0.5 + force), 0.5)
+    if (look === 'dark' || look === 'mind') gather(at, ink, extra)
+    if (look === 'holy' || look === 'magic') rise(at, ink, extra, reach * 0.12, 0.3)
+    if (look === 'ice' || look === 'bolt')
       for (let i = 0; i < extra; i++) {
         const angle = some(-Math.PI, 0)
         const speed = reach * (0.2 + force * 0.7) * some(0.3, 1)
         add({
-          shape: element === 'ice' ? 'shard' : 'streak',
+          shape: look === 'ice' ? 'shard' : 'streak',
           color: i % 3 ? ink[2] : '#ffffff',
           x,
           y,
@@ -117,7 +116,7 @@ export function createBurstLayer(holder: HTMLElement, tween: Tween, calm: boolea
           fall: reach * 1.3,
           drag: 1,
           spin: some(-9, 9),
-          size: element === 'ice' ? some(2, 4 + force * 5) : 1,
+          size: look === 'ice' ? some(2, 4 + force * 5) : 1,
           age: 0,
           life: some(0.5, 1)
         })

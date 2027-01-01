@@ -42,18 +42,31 @@ const designs: Record<StatusId, string> = {
 yR..........
 Yy..........`,
   arcana: `
-.......pp...
-.......pw...
-..c...pwwp..
-.cwc.pwwwwp.
-..cppwwwwppp
-....VpwpppV.
-.....VpppV..
-....yy.pp..v
-...vY..VV...
-..vY......c.
-.vY.........
+.......bb...
+.......bw...
+..c...bwwb..
+.cwc.bwwwwb.
+..cbbwwwwbbb
+....BbwbbbB.
+.....BbbbB..
+....yy.bb..c
+...cY..BB...
+..cY......c.
+.cY.........
 YY..........`,
+  psyche: `
+...pppkppp..
+..pwwpkpppp.
+.pwpkppkkppP
+.ppkppppkppP
+ppppkkppppkP
+pkkpppkppkpP
+pppkppkkpppP
+ppkppkppkpPP
+.PppkpppPPP.
+..PPPkPPP...
+......PPp...
+.......PP...`,
   strength: `
 ..wwww......
 ..yyyyy.....
@@ -67,6 +80,58 @@ yyyyyyoooooO
 oyyyyyooooOO
 .ooooooooOO.
 ...OOOOOO...`,
+  mana: `
+.....ww....w
+....wwbb..w.
+...wwcbbb...
+..wwccbbbB..
+..wcccbbBB..
+..wcccbbBB..
+..wcccbbBB..
+..cccbbbBB..
+..CccbbbBB..
+...CcbbBB...
+.w..CbBB....
+w....BB.....`,
+  will: `
+.....pp.....
+.....vpp....
+..p..pvpv...
+.vp.ppvvp.v.
+.pp.pp.vp.vv
+.pp.p...p.pv
+.vvp.wwp.vvV
+.vv.pwwp.vvV
+..v.pppp.vv.
+..Vv.pp.vvV.
+...VvvvvvV..
+.....VVV....`,
+  magicblade: `
+..b......www
+..b.....wwbb
+.bwb...wwbbB
+bwwwb.wwbbB.
+.bwb.wwbbB..
+..b.wwbbB...
+.vv.wbbB..c.
+.vvvbbB..cwc
+..VvvB....c.
+.bB.Vv......
+sB...V......
+w...........`,
+  mindblade: `
+..v.....V.v.
+..vv.....v..
+..wvv....V..
+..wvvv...V..
+..wVvvv.....
+...wVvvv....
+....wVVvv..p
+.....wVVv.pp
+......wVVpp.
+.......ppp..
+......pp.pv.
+.....p....VV`,
   charge: `
 .....yy.....
 .oo..yy..oo.
@@ -197,45 +262,6 @@ sw....ss....
 sw...ss.....
 Ssssss......
 .SSSS.......`,
-  fireblade: `
-...o.....yyy
-..or..o.ywoo
-.oor..oywoOr
-.yoR.oywoOr.
-oyo.oywoOr..
-o....woOr...
-rww.yoOr..o.
-.swwOOr..ro.
-..swwr..ryy.
-.vV.sw..ro..
-sV...s..r...
-w...........`,
-  iceblade: `
-..c......www
-c.c.c...wwcc
-.wcw...wwccC
-ccwcc.wwccC.
-.wcw.wwccC..
-c.c.wwccC...
-.vv.wccC..c.
-.vvvccC..cwc
-..VvvC..ccwc
-.bB.Vv...cwc
-sB...V....c.
-w...........`,
-  boltblade: `
-....yy....yy
-...yy....wyy
-..yy....wyYy
-.yyyy..wyYy.
-....y.wyYy..
-...y.wyYy...
-.cc.wyYy..y.
-.cccyYy..y..
-..Cccy..yyyy
-.vV.Cc...yy.
-cV...C..yy..
-w......y....`,
   guard: `
 ....wwww....
 ..wwwwwwss..
@@ -262,6 +288,19 @@ Vvv..vv..vvV
 vvVV....VVvv
 .vvvvvvvvvv.
 ...VVVVVV...`,
+  composure: `
+.....pp.....
+....pwwp....
+.p..pwwp..p.
+.ppppwwpppp.
+.pwwppppwwp.
+.pwwwppwwwp.
+..pwwPPwwp..
+..PpwPPwpP..
+...PPPPPP...
+cc...PP...cc
+.CcccccccccC
+...CCCCCC...`,
   barrier: `
 yyy..yy..yyy
 ooo..oo..ooo
@@ -483,19 +522,6 @@ srr..rrroorS
 .yY..rr..yy.
 yY......o...
 Y.......r...`,
-  expose: `
-....pppp....
-..pppppppp..
-.pp......pP.
-.p..yyyy..P.
-pp.yyyyyy.PP
-pp.yywwyy.PP
-pp.yywwyy.PP
-pp.yyyyyy.PP
-.p..yyyy..P.
-.pp......PP.
-..pPPPPPPP..
-....PPPP....`,
   wet: `
 .....cc.....
 .....cc.....
@@ -509,18 +535,18 @@ pp.yyyyyy.PP
 ..cwcccCCB..
 ..CccCCBBB..
 ....BBBB....`,
-  oil: `
-...yyy......
-..yy.yy..yyY
-..y...y..oyY
-.wwwwwwwoyy.
-.yyyyyyyoyY.
-.yyyykyyoo..
-.yyykkkyo..y
-.yyykkkyo..y
-.yyyyyyyo.yy
-.oooooooo.yy
-.OOOOOOOO...
+  shaken: `
+............
+c..vv..vv..c
+.cvwwvvvvvc.
+..vwvvwvvV..
+c.vvvwwvvV.c
+.cvvvvwwvVc.
+c.vvvwwvvV.c
+...vvvwvV...
+....vwvV....
+.....vV.....
+............
 ............`,
   mini: `
 p..p....p..p
@@ -951,97 +977,6 @@ wwwwsSSwwygg
 .wssSSSSSw..
 wwwwwwwwwww.
 ............`,
-  holyblade: `
-.....ww.....
-....wyyw....
-.y..wyyw..y.
-....wyyw....
-....wyyw....
-..y.wyyw.y..
-....wyYw....
-.y..wyYw..y.
-.yyyswwsyyy.
-.YYYYccYYYY.
-.....sS.....
-.....yy.....`,
-  darkblade: `
-..v.....V.v.
-..vv.....v..
-..wvv....V..
-..wvvv...V..
-..wVvvv.....
-...wVvvv....
-....wVVvv..p
-.....wVVv.pp
-......wVVpp.
-.......ppp..
-......pp.pv.
-.....p....VV`,
-  ember: `
-.....yy.....
-.....oyy....
-..y..yoyo...
-.oy.yyooy.o.
-.yy.yy.oy.oo
-.yy.y...y.yo
-.ooy.wwy.ooO
-.oo.ywwy.ooO
-..o.yyyy.oo.
-..Oo.yy.ooO.
-...OoooooO..
-.....OOO....`,
-  sleet: `
-....ccccc...
-..ccwwwwc...
-.cwwwwwwwc..
-cwwwwwwwwwc.
-cwwssssssssc
-.CCCCCCCCCC.
-...w...w....
-..cc..cc..w.
-..CC..CC.cc.
-.w...w...CC.
-cc..cc......
-CC..CC......`,
-  spark: `
-...yy..yy...
-...ww..ww...
-...ss..ss...
-..yyyyyyyy..
-.yyykkkyyyY.
-.yykkykyyyY.
-.ykyyykkkyY.
-.yyyykkyyyY.
-.yyykkyyyYY.
-.YYYkyyyyyY.
-..yyyyyyyy..
-...YYYYYY...`,
-  radiance: `
-.....yy.....
-.y...ww...y.
-..y.ywwy.y..
-...y.ww.y...
-..y.wwww.y..
-ywwwwwwwwwwy
-ywwwwwwwwwwy
-..y.wwww.y..
-...y.ww.y...
-..y.ywwy.y..
-.y...ww...y.
-.....yy.....`,
-  abyss: `
-...vvvvvv...
-..vpwwppvv..
-.vvvVVVVppv.
-.vV.....Vpv.
-vV...pp..Vpv
-vV..v..p.Vpv
-vV..v..p.Vpv
-vV..vvv..Vpv
-.vV.....Vpv.
-.vvVVVVVvvV.
-..vvvvvvvV..
-....VVVV....`,
   shred: `
 ....ww...ww.
 ...wcc..wcc.
@@ -1237,45 +1172,6 @@ swwwwwwwwwws
 ..sccccccs..
 ...SSssSS...
 .....ss.....`,
-  frostbite: `
-....c..c....
-.c..wccw..c.
-..c..ww..c..
-..cc.ww.cc..
-.wwwcwccwww.
-..cccccccc..
-..wwwwwwww..
-...cwwwwc...
-...c.ww.c...
-...C.ww.C...
-.....cc.....
-.....CC.....`,
-  eclipse: `
-.....oo.....
-..oyyyyyyo..
-.oyyyykkyyo.
-.yykkkkkkky.
-oyykkkkkkkyo
-oykkkkkkkkyO
-oykkkkkkkkyO
-oykkkkkkkkyO
-.ykkkkkkkky.
-.OykkkkkkyO.
-..OyyyyyyO..
-....OOOO....`,
-  judgment: `
-.....yy.....
-....yyyy....
-....ywwy....
-yyyyywwyyyyy
-ywwwwwwwwwwy
-yyyyywwyyyyy
-....ywwy....
-....ywwy....
-..o.ywwy.o..
-...oywwyo...
-....yyyy....
-.....YY.....`,
   conductor: `
 ..y...ss....
 .y...wwyy...
@@ -1289,6 +1185,19 @@ yyyyywwyyyyy
 ....ssSSss..
 ...ss.SS.ss.
 ..ss..SS..ss`,
+  guilt: `
+.....wy.....
+....wwyy....
+.yyyywyyyyy.
+.y...yY...y.
+y.y..yY..y.y
+y.y..yY..y.y
+wyyy.yY.yyyY
+.yY..yY..yY.
+.....yY.....
+.....yY.....
+....yyYY....
+..yyyyYYYY..`,
   brittle: `
 .....ss.....
 ..wwws.sww..
@@ -1446,18 +1355,18 @@ ss..YY..rrr.
 s........rrr
 ..........rr`,
   seal: `
-rr...vv.....
-rrr..vv.....
-.rrrvwwv....
-..rrrwwv....
-.vvrrrwwvv..
-vvv.rrr.vvv.
-.vv..rrrvv..
-..v..vrrr...
-..v..vvrrr..
-.....vv.rrr.
-.....vv..rrr
-..........rr`,
+.....pp...kr
+.....vpp.krR
+..p..pvpkrRk
+.vp.ppvkrRk.
+.pp.ppkrRkvv
+.pp.pkrRk.pv
+.vvpkrRk.vvV
+.vvkrRkp.vvV
+..krRkpp.vv.
+.krRkpp.vvV.
+krRkvvvvvV..
+rRk..VVV....`,
   curse: `
 ...pvvvvp...
 ..vp....pv..

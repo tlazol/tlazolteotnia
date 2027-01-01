@@ -16,8 +16,6 @@ import { advanceStatuses } from './engine/time.ts'
 export { attacks } from './engine/actions.ts'
 export {
   type ActionEffects,
-  type Attunement,
-  attunements,
   type Battle,
   type BattleEvent,
   type Boon,
@@ -25,13 +23,12 @@ export {
   type Element,
   type EnemyAct,
   type EnemyForm,
-  elementNames,
-  elementStatuses,
   type FlipChange,
   FOE,
   finalStrike,
   type Nature,
   natureNames,
+  natures,
   type Op,
   type Past,
   type Place,
@@ -44,7 +41,8 @@ export {
   type Target,
   type Team,
   type TurnLog,
-  US
+  US,
+  weakSpots
 } from './engine/model.ts'
 export { GROWS_EVERY, shotsAdded } from './engine/schedule.ts'
 

@@ -41,7 +41,7 @@ describe('how a player can improve the starting party', () => {
           {
             ...s.battle.forms[0],
             hp: 24,
-            acts: [{ name: '棒', wait: 2, magic: false, ops: [{ do: 'hit' as const, power: 5 }] }]
+            acts: [{ name: '棒', wait: 2, spell: false, ops: [{ do: 'hit' as const, power: 5 }] }]
           }
         ]
       }

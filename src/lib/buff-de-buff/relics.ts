@@ -1,8 +1,7 @@
 import {
   type Boon,
-  type Element,
-  elementStatuses,
   FOE,
+  type Nature,
   type Op,
   type Place,
   type StatusAmounts,
@@ -20,7 +19,7 @@ import { getUnit, type Role, roles } from './units.ts'
 // something else to make the most of them: a kind of ally, a way on the map, a long or a short battle.
 
 /** Someone a relic is of no use without, or something only allies and other relics can bring about. */
-type Need = Element | 'physical' | 'magic' | 'single' | 'multi' | 'heal' | { any: StatusId[] }
+type Need = Nature | 'single' | 'multi' | 'heal' | { any: StatusId[] }
 /** What a relic can count over a run. */
 export type Tally = 'rest' | 'boss' | 'victory' | 'ally' | 'role' | 'vacancy'
 export type Relic = {
@@ -75,11 +74,8 @@ export const relics: Relic[] = [
   { id: 'nail', name: '空の棺の釘', start: { counter: 12 } },
   { id: 'thorn', name: '千年樹のとげ', start: { thorns: 15 } },
   { id: 'cup', name: '王の銀杯', hp: 50 },
-  { id: 'fire', name: '賢者の燭台', needs: 'fire', start: { ember: 10 } },
-  { id: 'ice', name: '彗星の尾', needs: 'ice', start: { sleet: 10 } },
-  { id: 'bolt', name: '星灯る鹿角', needs: 'bolt', start: { spark: 10 } },
-  { id: 'holy', name: '騎士団の旗', needs: 'holy', start: { radiance: 10 } },
-  { id: 'dark', name: '処刑人の鞘', needs: 'dark', start: { abyss: 10 } },
+  { id: 'sage', name: '賢者の燭台', needs: 'magic', start: { mana: 8 } },
+  { id: 'order', name: '騎士団の旗', needs: 'mind', start: { will: 10 } },
 
   // ---- For one place in the line. Those that multiply a blow stand apart: all of them on the same
   // one would leave nothing to think about but who is to strike it.
@@ -94,9 +90,11 @@ export const relics: Relic[] = [
   { id: 'cloak', name: '殿の外套', boons: own('guard', 1, LAST) },
 
   // ---- For a few in a row
-  { id: 'plume', name: '騎士の羽根飾り', needs: 'physical', boons: own('might', 2) },
+  { id: 'plume', name: '騎士の羽根飾り', needs: 'physical', boons: own('might', 4) },
   { id: 'notes', name: '学者の手記', needs: 'magic', boons: own('arcana', 2) },
-  { id: 'glass', name: '王妃の手鏡', needs: 'magic', boons: foe('expose', 2, 3) },
+  { id: 'crape', name: '弔いの黒布', needs: 'mind', boons: own('psyche', 2) },
+  { id: 'skate', name: '湖底の氷片', needs: 'magic', boons: foe('wet', 3, 2) },
+  { id: 'glass', name: '王妃の手鏡', needs: 'mind', boons: foe('shaken', 2, 3) },
   { id: 'glove', name: '拳闘士の革手袋', boons: own('cadence', 5) },
   { id: 'lens', name: '見張りの遠眼鏡', needs: 'single', boons: own('precision', 4) },
   { id: 'quiver', name: '空の矢筒', needs: 'multi', boons: own('barrage', 5) },
@@ -109,8 +107,8 @@ export const relics: Relic[] = [
   { id: 'horn', name: '森番の角笛', boons: own('hunt', 4, 4) },
   { id: 'bread', name: '籠城七年目の乾パン', boons: own('desperation', 8) },
   { id: 'drum', name: '禁じられた祭り太鼓', boons: own('momentum', 3) },
-  { id: 'conch', name: 'こだまの巻き貝', needs: 'magic', boons: own('resonance', 4, 2) },
-  { id: 'pane', name: '聖堂の色硝子', needs: 'magic', boons: own('prism', 4, 2) },
+  { id: 'conch', name: 'こだまの巻き貝', boons: own('resonance', 2, 2) },
+  { id: 'pane', name: '聖堂の色硝子', boons: own('prism', 4, 2) },
   { id: 'crown', name: '継がれなかった冠', boons: own('ambition', 3, 3) },
   {
     id: 'chisel',
@@ -122,41 +120,20 @@ export const relics: Relic[] = [
   { id: 'sand', name: '止まった砂時計', boons: own('stop', 3, 2) },
   { id: 'herbs', name: '施療院の薬草', needs: 'heal', boons: own('grace', 2, 3) },
 
-  // ---- An element for the weapons, to go where it is feared
-  {
-    id: 'tongs',
-    name: '鍛冶師の火ばさみ',
-    needs: 'physical',
-    start: { ember: 5 },
-    boons: own('fireblade', 8)
-  },
-  {
-    id: 'skate',
-    name: '湖底の氷片',
-    needs: 'physical',
-    start: { sleet: 5 },
-    boons: own('iceblade', 8)
-  },
+  // ---- Another nature for the weapons, to go where it hurts
   {
     id: 'plate',
     name: '落雷に焼けた鉄片',
     needs: 'physical',
-    start: { spark: 5 },
-    boons: own('boltblade', 8)
+    start: { mana: 5 },
+    boons: own('magicblade', 8)
   },
   {
     id: 'balm',
     name: '聖堂の香油',
     needs: 'physical',
-    start: { radiance: 5 },
-    boons: own('holyblade', 8)
-  },
-  {
-    id: 'crape',
-    name: '弔いの黒布',
-    needs: 'physical',
-    start: { abyss: 5 },
-    boons: own('darkblade', 8)
+    start: { will: 5 },
+    boons: own('mindblade', 8)
   },
 
   // ---- Against the enemy
@@ -164,15 +141,12 @@ export const relics: Relic[] = [
   { id: 'wedge', name: '墓守のくさび', boons: foe('sunder', 2) },
   { id: 'fang', name: '毒蛇の牙', boons: foe('poison', 6) },
   { id: 'collar', name: '猟犬の首輪', boons: foe('bleed', 8) },
-  { id: 'oil', name: '獄吏の油差し', needs: 'fire', boons: foe('oil', 1) },
-  { id: 'tear', name: '凍った涙', needs: 'ice', boons: foe('frostbite', 1) },
-  { id: 'vane', name: '塔の風見', needs: 'bolt', boons: foe('conductor', 1) },
-  { id: 'scales', name: '司祭の天秤', needs: 'holy', boons: foe('judgment', 1) },
-  { id: 'coin', name: '黒く焦げた金貨', needs: 'dark', boons: foe('eclipse', 1) },
-  { id: 'straw', name: '乾いた藁束', needs: 'fire', boons: foe('kindling', 8) },
-  { id: 'icicle', name: '軒先のつらら', needs: 'ice', boons: foe('shatter', 8) },
-  { id: 'amber', name: '琥珀の首飾り', needs: 'bolt', boons: foe('static', 8) },
-  { id: 'gauze', name: '蘇りの包帯', needs: 'holy', boons: foe('undead', 4, 2) },
+  { id: 'vane', name: '塔の風見', needs: 'magic', boons: foe('conductor', 1) },
+  { id: 'scales', name: '司祭の天秤', needs: 'mind', boons: foe('guilt', 1) },
+  { id: 'straw', name: '乾いた藁束', needs: 'magic', boons: foe('kindling', 4) },
+  { id: 'icicle', name: '軒先のつらら', needs: 'physical', boons: foe('shatter', 5) },
+  { id: 'amber', name: '琥珀の首飾り', needs: 'magic', boons: foe('static', 8) },
+  { id: 'gauze', name: '蘇りの包帯', needs: 'mind', boons: foe('undead', 3, 2) },
   { id: 'lullaby', name: '子守歌の楽譜', boons: foe('weak', 2, 3) },
   { id: 'pick', name: '坑夫のつるはし', needs: 'physical', boons: foe('brittle', 3, 2) },
   { id: 'stake', name: '火刑台の薪', boons: foe('burn', 2) },
@@ -199,8 +173,9 @@ export const relics: Relic[] = [
   { id: 'seed', name: '宿り木の種', boons: foe('leech', 2, 4) },
 
   // ---- For whoever has a role. The more of them, the better.
-  { id: 'baton', name: '剣術指南の木剣', boons: own('strength', 3, by('blade')) },
-  { id: 'pen', name: '写本師の羽ペン', boons: foe('mark', 1, by('spell')) },
+  { id: 'baton', name: '剣術指南の木剣', boons: own('strength', 3, by('physical')) },
+  { id: 'pen', name: '写本師の羽ペン', boons: foe('mark', 1, by('magic')) },
+  { id: 'tear', name: '凍った涙', boons: own('will', 4, by('mind')) },
   { id: 'pestle', name: '薬売りの乳棒', boons: foe('poison', 5, by('venom')) },
   { id: 'wand', name: '楽長の指揮棒', boons: own('haste', 1, by('boost')) },
   { id: 'strap', name: '盾職人の革ひも', boons: own('barrier', 6, by('guard')) },
@@ -221,10 +196,12 @@ export const relics: Relic[] = [
   },
   { id: 'staff', name: '巡礼路の杖', boons: own('barrier', 20, FIRST, later) },
   { id: 'liquor', name: 'とっておきの火酒', boons: own('charge', 3, 1, later) },
+  { id: 'tail', name: '彗星の尾', needs: 'magic', boons: own('mana', 8, 2) },
 
   // ---- For when things stand in a certain way
   { id: 'plaster', name: '傷だらけの胸当て', boons: own('barrier', 20, FIRST, half('own')) },
   { id: 'fetter', name: '脱獄囚の足枷', boons: own('haste', 1, 2, half('own')) },
+  { id: 'sheath', name: '処刑人の鞘', boons: own('charge', 1, 'even', half('foe')) },
   {
     id: 'report',
     name: '検死官の覚え書き',
@@ -260,7 +237,7 @@ export const relics: Relic[] = [
   { id: 'notch', name: '討伐の刻み棒', per: { of: 'victory', each: 2 }, start: { strength: 1 } },
   {
     id: 'weave',
-    name: '六色の組みひも',
+    name: '七色の組みひも',
     per: { of: 'role' },
     boons: own('barrier', 4, FIRST, once)
   },
@@ -268,7 +245,7 @@ export const relics: Relic[] = [
 
   // ---- At a price
   { id: 'contract', name: '血で書いた契約書', hp: -25, start: { strength: 10 } },
-  { id: 'veil', name: '女王の黒いヴェール', needs: 'dark', hp: -20, start: { abyss: 30 } },
+  { id: 'veil', name: '女王の黒いヴェール', needs: 'mind', hp: -20, start: { will: 25 } },
   { id: 'candle', name: '眠らずの蝋燭', hp: 100, camp: -0.3 },
   {
     id: 'gauntlet',
@@ -288,21 +265,26 @@ export const relics: Relic[] = [
     id: 'regalia',
     name: '建国王の宝剣',
     rare: true,
-    boons: [...own('might', 4), ...own('arcana', 4)]
+    boons: [...own('might', 4), ...own('arcana', 4), ...own('psyche', 4)]
   },
-  { id: 'cauldron', name: '魔女の大釜', rare: true, boons: foe('vulnerable', 4, 2) },
+  { id: 'cauldron', name: '魔女の大釜', rare: true, boons: foe('vulnerable', 4, 1) },
   { id: 'knell', name: '弔いの大鐘', rare: true, boons: own('echo', 8) },
-  { id: 'medal', name: '百戦の勲章', rare: true, boons: own('ambition', 8) },
-  { id: 'hammer', name: '落城の大槌', rare: true, boons: foe('sunder', 9) },
+  {
+    id: 'medal',
+    name: '百戦の勲章',
+    rare: true,
+    boons: [...own('ambition', 8), ...own('strength', 1)]
+  },
+  { id: 'hammer', name: '落城の大槌', rare: true, boons: foe('sunder', 12) },
   { id: 'wolf', name: '狼王の牙', rare: true, boons: foe('bleed', 25) },
-  { id: 'serpent', name: '大蛇の毒袋', rare: true, boons: foe('poison', 25) },
-  { id: 'briar', name: '茨の兜', rare: true, start: { counter: 40 } },
+  { id: 'serpent', name: '大蛇の毒袋', rare: true, boons: foe('poison', 30) },
+  { id: 'briar', name: '茨の兜', rare: true, start: { counter: 80 } },
   { id: 'aegis', name: '女神像の盾', rare: true, boons: own('barrier', 20) },
   {
     id: 'emblem',
     name: '近衛隊長の紋章',
     rare: true,
-    boons: [...own('guard', 3, -3), ...own('ward', 3, -3)]
+    boons: [...own('guard', 3, -3), ...own('ward', 3, -3), ...own('composure', 3, -3)]
   },
   { id: 'mail', name: '不死身の将軍の鎧', rare: true, hp: 70, boons: own('endure', 1) },
   { id: 'heart', name: '巨人の心臓', rare: true, hp: 100 }
@@ -402,31 +384,29 @@ const branches = (op: Op) => (op.do === 'if' ? [...op.then, ...op.else] : undefi
 const some = (ops: Op[], test: (op: Op) => boolean): boolean =>
   ops.some((op) => test(op) || some(branches(op) ?? [], test))
 
-/** An attack that the weapons of the party can turn into one of an element. */
-const plain = (op: Op) => op.do === 'hit' && !op.element
-const tests: Record<Exclude<Need, Element | object>, (op: Op) => boolean> = {
-  physical: (op) => op.do === 'hit' && (!op.element || !!op.blade),
-  magic: (op) => op.do === 'hit' && !!op.element,
+const tests: Record<Exclude<Need, object>, (op: Op) => boolean> = {
+  physical: (op) => op.do === 'hit' && (!!op.blade || (op.nature ?? 'physical') === 'physical'),
+  magic: (op) => op.do === 'hit' && op.nature === 'magic',
+  mind: (op) => op.do === 'hit' && op.nature === 'mind',
   single: (op) => op.do === 'hit' && (op.times ?? 1) === 1,
   multi: (op) => op.do === 'hit' && (op.times ?? 1) > 1,
   heal: (op) => op.do === 'heal'
 }
 
+/** What makes the weapons strike with more than steel. */
+const blades: Partial<Record<Need & string, StatusId>> = { magic: 'magicblade', mind: 'mindblade' }
+
 /** Whether the party, with what it carries already, has what a relic asks for. */
 function meets(need: Need, skills: Op[][], carried: Relic[]) {
-  const gives = (id: StatusId) =>
-    skills.some((ops) => some(ops, (op) => op.do === 'give' && op.status === id)) ||
-    carried.some(({ boons = [] }) => boons.some(({ status }) => status === id))
   const has = (test: (op: Op) => boolean) => skills.some((ops) => some(ops, test))
-  if (typeof need === 'object') return need.any.some(gives)
-  if (!(need in elementStatuses)) return has(tests[need as keyof typeof tests])
-  const element = need as Element
-  return (
-    has((op) => op.do === 'hit' && op.element === element) ||
-    // An ally who lends the element needs nobody else yet, but a relic does.
-    has((op) => op.do === 'give' && op.status === elementStatuses[element].blade) ||
-    (has(plain) && gives(elementStatuses[element].blade))
-  )
+  const lends = (id: StatusId) => has((op) => op.do === 'give' && op.status === id)
+  const brings = (id: StatusId) =>
+    carried.some(({ boons = [] }) => boons.some(({ status }) => status === id))
+  if (typeof need === 'object') return need.any.some((id) => lends(id) || brings(id))
+  if (has(tests[need])) return true
+  const blade = blades[need]
+  // An ally who lends it needs nobody else yet, but a relic does.
+  return !!blade && (lends(blade) || (brings(blade) && has(tests.physical)))
 }
 
 const stands = (at: Place, party: string[]) => {

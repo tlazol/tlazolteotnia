@@ -128,7 +128,7 @@ describe('buff-de-buff scene contact', () => {
     team: FOE,
     amount: 10,
     hp: 90,
-    physical: false,
+    natures: ['magic'],
     element: 'bolt',
     result: 'hit',
     terms: [],
@@ -215,7 +215,7 @@ describe('buff-de-buff scene charges', () => {
     team: FOE,
     amount: 60,
     hp: 40,
-    physical: true,
+    natures: ['physical'],
     result: 'hit',
     terms: [],
     statuses
@@ -262,7 +262,7 @@ describe('buff-de-buff scene charges', () => {
   })
 
   it.each<[string, BattleEvent | undefined, boolean]>([
-    ['a spell', { ...blow, physical: false, element: 'fire' }, false],
+    ['a spell', { ...blow, natures: ['magic'], element: 'fire' }, false],
     ['a reflected blow', { ...blow, team: US, result: 'reflected' }, false],
     ['no blow', undefined, false],
     ['a blow without motion', blow, true]

@@ -2,6 +2,8 @@ import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import {
   type Battle,
+  type Nature,
+  natures,
   type Past,
   type Result,
   type Skill,
@@ -51,21 +53,26 @@ import {
   packs,
   type Rank
 } from '../src/lib/buff-de-buff/trek-foes.ts'
+import { roles } from '../src/lib/buff-de-buff/units.ts'
 import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
-// npm run buff-de-buff:trek -- [--elites | --fit | --relics | --first=blanket,cup] [--own]
+// npm run buff-de-buff:trek --
+//   [--elites | --natures | --fit | --relics | --first=blanket,cup] [--own] [--times=4]
 // Play whole runs of 出撃 with three imaginary players and report how far each gets.
 // --elites has the middle player shun the strongest, weigh them up or go after all of them.
+// --natures has the middle player set out with the trio of each nature, to see them all get as far.
 // --fit prints the HP that beats the middle player as often as planned, to paste into trek-foes.ts.
 // --relics tells what each relic is worth to the middle player in one battle.
 // --first tells how many of their runs succeed with each of these as the first relic. It takes longer,
 // but nothing else shows the worth of what is for the map rather than for a battle.
 // --own has everyone put together their first three themselves instead of taking one of the trios.
+// --times=4 plays four times as many runs: twice as sure, and four times as long.
 
 /** `looks` is how many orders someone weighs before each round. It is a stand-in for thought:
  * a person looks at fewer, but not at random. `nerve` is what draws them to the strongest, whatever
- * shape they are in. Without it they weigh them up. */
-type Player = { name: string; looks: number; drafts: number; nerve?: number }
+ * shape they are in. Without it they weigh them up. `nature` is that of the trio they set out with,
+ * if they do not choose. */
+type Player = { name: string; looks: number; drafts: number; nerve?: number; nature?: Nature }
 const players: Player[] = [
   { name: 'せっかち', looks: 3, drafts: 0 },
   { name: 'ふつう', looks: 15, drafts: 4 },
@@ -77,6 +84,9 @@ const daring: Player[] = [
   { ...middle, name: '様子を見る' },
   { ...middle, name: '強敵に挑む', nerve: 1 }
 ]
+const settled = natures.map(
+  (nature): Player => ({ ...middle, name: `${roles[nature].name}の組`, nature })
+)
 
 /** The mode has no limit, but whoever takes this many rounds has lost. */
 const HORIZON = 30
@@ -155,7 +165,7 @@ function appeal(spot: Spot, trek: Trek, nerve: number) {
   return ready + suited - (lost > 0.5 ? 0.2 : 0)
 }
 const borrowedWeakness = ({ foe }: Spot) =>
-  borrowedFoe(foe ?? '', 0, 'fight', 1).forms[0].weak as ['fire']
+  borrowedFoe(foe ?? '', 0, 'fight', 1).forms[0].weak as [Nature]
 
 /** They look down the way as far as the map shows it, less and less closely. */
 function outlook(trek: Trek, row: number, lane: number, nerve: number, left = 3): number {
@@ -189,6 +199,8 @@ function choose(trek: Trek, player: Player, random: () => number) {
 
 /** One of the trios, or with --own out of some parties put together at random from everyone. */
 function found(trek: Trek, player: Player, random: () => number) {
+  const trio = trios(trek).find(({ nature }) => nature === player.nature)
+  if (trio) return muster(trek, trio.party)
   const chances = own
     ? Array.from({ length: Math.max(1, 5 * player.drafts) }, () =>
         shuffled(aspirants(trek), FOUNDERS, random)
@@ -365,11 +377,18 @@ function values(seed: number, player: Player) {
   return found
 }
 
-const mode = ['--elites', '--fit', '--relics'].find((flag) => process.argv.includes(flag))
-const firsts = process.argv
-  .find((flag) => flag.startsWith('--first='))
-  ?.split(/[=,]/)
-  .slice(1)
+const mode = ['--elites', '--natures', '--fit', '--relics'].find((flag) =>
+  process.argv.includes(flag)
+)
+const given = (flag: string) =>
+  process.argv
+    .find((arg) => arg.startsWith(`${flag}=`))
+    ?.split(/[=,]/)
+    .slice(1)
+const firsts = given('--first')
+const times = Number(given('--times')?.[0] ?? 1)
+/** Who plays the runs. */
+const cast = mode === '--elites' ? daring : mode === '--natures' ? settled : players
 
 /** The same work on several threads, each with seeds of its own. */
 async function inParallel<T>(): Promise<T[]> {
@@ -394,9 +413,9 @@ const percent = (value: number) => (100 * value).toFixed(0)
 const byAct = (tell: (act: number) => string) =>
   Array.from({ length: ACTS }, (_, act) => tell(act)).join(' ')
 
-async function reportRuns(players: Player[]) {
+async function reportRuns() {
   const parts = await inParallel<ReturnType<typeof play>[][]>()
-  for (const [i, { name }] of players.entries()) {
+  for (const [i, { name }] of cast.entries()) {
     const runs = parts.flatMap((part) => part[i])
     const cleared = runs.filter(({ row }) => row === ROWS)
     const inAct = (act: number) =>
@@ -480,10 +499,11 @@ if (isMainThread) {
   if (firsts) await reportFirsts(firsts)
   else if (mode === '--fit') await reportFit()
   else if (mode === '--relics') await reportRelics()
-  else await reportRuns(mode ? daring : players)
+  else await reportRuns()
 } else {
   const { lane } = workerData as { lane: number }
-  const seeds = (count: number) => Array.from({ length: count }, (_, i) => (lane + 1) * 10_000 + i)
+  const seeds = (count: number) =>
+    Array.from({ length: count * times }, (_, i) => (lane + 1) * 10_000 + i)
   parentPort?.postMessage(
     firsts
       ? firsts.map((id) => seeds(100).map((seed) => play(seed, middle, id).row))
@@ -491,6 +511,6 @@ if (isMainThread) {
         ? seeds(45).map((seed) => limits(seed, middle))
         : mode === '--relics'
           ? seeds(40).map((seed) => values(seed, middle))
-          : (mode ? daring : players).map((player) => seeds(50).map((seed) => play(seed, player)))
+          : cast.map((player) => seeds(50).map((seed) => play(seed, player)))
   )
 }

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { eventText } from '#/lib/buff-de-buff/describe'
 import {
   FOE,
+  type Nature,
+  natures,
   type Op,
   type Result,
   type StatusAmounts,
@@ -9,10 +11,10 @@ import {
   US
 } from '#/lib/buff-de-buff/engine'
 import { statuses, statusIds } from '#/lib/buff-de-buff/statuses'
-import { gain, heal, hit, inflict } from '#/lib/buff-de-buff/units'
+import { gain, heal, hit, inflict, magic, mind } from '#/lib/buff-de-buff/units'
 
 const foe = { hp: 1000, name: '的', art: 'slime', acts: [] }
-const skill = (ops: Op[]) => ({ magic: false, ops })
+const skill = (ops: Op[]) => ({ spell: false, ops })
 function fight(own: StatusAmounts, target: StatusAmounts, ...turns: Op[][]) {
   const battle = { hp: 100, rounds: 1, start: own, forms: [{ ...foe, start: target }] }
   return simulate(battle, turns.map(skill), true)
@@ -40,7 +42,7 @@ describe('buff-de-buff attack bonuses', () => {
   it('decides single or multiple hits after doubling and adding the extra shot', () => {
     const own = { precision: 2, barrage: 2, echo: 1, multi: 1 }
     const result = fight(own, { mark: 1, brittle: 1 }, [hit(3)], [hit(3)])
-    expect(result.dealt).toBe((3 + 2 + 10) * 2 + 5 * 2 + 13)
+    expect(result.dealt).toBe((3 + 2 + 10) * 3 + 5 * 2 + 13)
     expect(result.log[0].effects[US].used[US]).toEqual({ barrage: 2, multi: 1, echo: 1 })
   })
 
@@ -51,16 +53,52 @@ describe('buff-de-buff attack bonuses', () => {
   })
 
   it.each([
-    ['fireblade', 'ember', 'oil'],
-    ['iceblade', 'sleet', 'frostbite'],
-    ['boltblade', 'spark', 'conductor'],
-    ['holyblade', 'radiance', 'judgment'],
-    ['darkblade', 'abyss', 'eclipse']
+    ['magicblade', 'mana', 'conductor'],
+    ['mindblade', 'will', 'guilt']
   ] as const)('adds %s power to every hit but spends a weak point once', (blade, power, weak) => {
-    const own = { [blade]: 1, [power]: 4, haze: 1 }
+    const own = { [blade]: 1, [power]: 4 }
     const result = fight(own, { [weak]: 1 }, [hit(6, { times: 2 })])
-    expect(result.dealt).toBe(15 + 5)
+    expect(result.dealt).toBe((6 + 4) * 3 + (6 + 4))
     expect(result.log[0].after.statuses[FOE]).toEqual({})
+  })
+
+  // On our side, on the enemy, and what it makes of 8 damage.
+  const about: Record<Nature, [StatusAmounts, StatusAmounts, number][]> = {
+    physical: [
+      [{ might: 1 }, {}, 16],
+      [{}, { brittle: 1 }, 24],
+      [{}, { guard: 1 }, 4]
+    ],
+    magic: [
+      [{ arcana: 1 }, {}, 16],
+      [{ mana: 3 }, {}, 11],
+      [{}, { wet: 1 }, 16],
+      [{}, { conductor: 1 }, 24],
+      [{}, { ward: 1 }, 4]
+    ],
+    mind: [
+      [{ psyche: 1 }, {}, 16],
+      [{ will: 3 }, {}, 11],
+      [{}, { shaken: 1 }, 16],
+      [{}, { guilt: 1 }, 24],
+      [{}, { composure: 1 }, 4]
+    ]
+  }
+
+  it.each(natures)('changes nothing but %s attacks with what is about them', (nature) => {
+    const all = natures.map((kind) => hit(8, { nature: kind }))
+    for (const [own, target, amount] of about[nature]) {
+      const [turn] = fight(own, target, all, []).log
+      const amounts = turn.events.flatMap((e) => (e.type === 'hit' ? [e.amount] : []))
+      expect(amounts).toEqual(natures.map((kind) => (kind === nature ? amount : 8)))
+    }
+  })
+
+  it('takes burns out of blows, and haze out of magic, but nothing out of the mind', () => {
+    const order = [hit(8), magic(8, 'fire'), mind(8, 'dark')]
+    expect(fight({ burn: 1 }, {}, order).dealt).toBe(4 + 8 + 8)
+    expect(fight({ haze: 1 }, {}, order).dealt).toBe(8 + 4 + 8)
+    expect(fight({}, { undead: 1 }, order).dealt).toBe(8 + 8 + 16)
   })
 
   it('builds strength, armour breaks, bleeding and barrier one hit at a time', () => {
@@ -75,32 +113,39 @@ describe('buff-de-buff attack bonuses', () => {
 
   it('triggers traps on a matching hit and sets up the next shot', () => {
     const start = { mine: 1, trap: 1, kindling: 1, shatter: 1, static: 1 }
-    const result = fight({}, start, [
-      hit(1, { element: 'fire', blade: true }),
-      hit(1, { element: 'ice' }),
-      hit(1, { element: 'bolt', times: 2 })
-    ])
-    expect(result.dealt).toBe(1 + 30 + 24 + 1 + 6 + 6 + 15)
-    expect(result.log[0].after.statuses[FOE]).toEqual({ burn: 2, sunder: 5, shock: 1 })
+    const result = fight({}, start, [magic(1, 'ice', { blade: true }), magic(1), hit(1), mind(1)])
+    const both = 1 + 30 + 24
+    // Magic leaves a shock behind, and a blow breaks the armour some more.
+    const sunder = 5
+    expect(result.dealt).toBe(both + (1 + sunder + 15) + (1 + sunder + 15) + (1 + 2 * sunder))
+    expect(result.log[0].after.statuses[FOE]).toEqual({ burn: 4, sunder: 2 * sunder })
   })
 })
 
 describe('buff-de-buff defences and action penalties', () => {
+  const pair = (nature: Nature) => [hit(9, { nature, times: 2, sure: true, pierce: true })]
+
   it.each([
-    [undefined, 'disarm', 'parry'],
-    ['ice', 'seal', 'veil']
-  ] as const)(
-    'blocks a whole attack or a single shot even with sure aim (%s)',
-    (element, block, defend) => {
-      const pair = [hit(9, { times: 2, sure: true, pierce: true, element })]
-      const result = fight({ [block]: 1 }, { [defend]: 1, armor: 4 }, pair, pair)
-      expect(result.dealt).toBe(5)
-      const messages = result.log.flatMap((turn) =>
-        turn.events.map((event) => eventText(event, []))
-      )
-      expect(messages.join('')).not.toContain('暗闇')
-    }
-  )
+    ['physical', 'disarm'],
+    ['mind', 'seal']
+  ] as const)('misses with a whole attack even with sure aim (%s)', (nature, block) => {
+    const result = fight({ [block]: 1 }, {}, pair(nature), pair(nature))
+    expect(result.dealt).toBe(9 * 2)
+    const messages = result.log.flatMap((turn) => turn.events.map((event) => eventText(event, [])))
+    expect(messages.join('')).not.toContain('暗闇')
+    for (const other of natures.filter((kind) => kind !== nature))
+      expect(fight({ [block]: 1 }, {}, pair(other)).dealt).toBe(9 * 2)
+  })
+
+  it.each([
+    ['physical', 'parry'],
+    ['magic', 'veil']
+  ] as const)('blocks a single shot even with sure aim (%s)', (nature, defend) => {
+    const target = { [defend]: 1, armor: 4 }
+    expect(fight({}, target, pair(nature)).dealt).toBe(9 - 4)
+    for (const other of natures.filter((kind) => kind !== nature))
+      expect(fight({}, target, pair(other)).dealt).toBe((9 - 4) * 2)
+  })
 
   it('damages each action, attack and successful buff grant separately', () => {
     const own = { haste: 1, curse: 1, insomnia: 1, backfire: 1 }
@@ -117,7 +162,7 @@ describe('buff-de-buff defences and action penalties', () => {
       rounds: 1,
       forms: [{ ...foe, hp: 25, start: { mine: 1, trap: 1 } }, foe]
     }
-    const attack = skill([hit(2, { element: 'fire', blade: true, times: 4 })])
+    const attack = skill([magic(2, 'fire', { blade: true, times: 4 })])
     expect(simulate(battle, [attack]).dealt).toBe(25)
   })
 
@@ -210,14 +255,13 @@ describe('buff-de-buff timers and healing', () => {
 
 describe('buff-de-buff permanent statuses', () => {
   const permanent = statusIds.filter((id) => statuses[id].permanent)
-  const elements = [undefined, 'fire', 'ice', 'bolt', 'holy', 'dark'] as const
-  const strike = (element: (typeof elements)[number]) => hit(1, { element })
+  const strikes = natures.map((nature) => hit(1, { nature }))
 
   it.each(permanent)('%s keeps its number through attacks, hits and turns', (id) => {
     const start = { [id]: 3 }
-    const acts = [{ name: '連打', wait: 1, magic: false, ops: elements.map(strike) }]
+    const acts = [{ name: '連打', wait: 1, spell: false, ops: strikes }]
     const battle = { hp: 1000, rounds: 1, start, forms: [{ ...foe, start, acts }] }
-    const turns = Array.from({ length: 4 }, () => skill(elements.map(strike)))
+    const turns = Array.from({ length: 4 }, () => skill(strikes))
     const { log } = simulate(battle, turns, true)
     expect(log).toHaveLength(4)
     for (const { after } of log) {

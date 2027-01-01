@@ -42,10 +42,11 @@ describe('buff-de-buff stage lessons', () => {
     expect(checkLesson(stage, order).met).toBe(false)
   })
 
-  it('allows a faster win to skip a trap only if both traps can still be demonstrated', () => {
+  it('allows a win to skip the traps only if both can still be demonstrated', () => {
     const stage = stages.find((s) => s.id === '4-6')
     expect.assert(stage)
-    const alternative = 'electrician mime sapper wizard coroner polaris trickshot'.split(' ')
+    const alternative =
+      'rimemaiden juggler magnetist polaris wizard electrician tempest trickshot'.split(' ')
     expect(simulate(stage.battle, alternative.map(getUnit)).won).toBe(true)
     expect(checkLesson(stage, alternative).order).toContain('trapper')
     const pool = stage.pool.filter((id) => id !== 'trapper')

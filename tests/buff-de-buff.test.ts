@@ -7,6 +7,7 @@ import {
   type Battle,
   FOE,
   finalStrike,
+  natures,
   type Op,
   previewEffects,
   type Skill,
@@ -23,21 +24,22 @@ import { paintStatus } from '#/lib/buff-de-buff/status-art'
 import { statuses, statusIds } from '#/lib/buff-de-buff/statuses'
 import { paintUnit } from '#/lib/buff-de-buff/unit-art'
 import {
-  devotionOf,
-  elements,
   gain,
   getUnit,
   heal,
   hit,
   inflict,
+  magic,
+  mind,
+  natureOf,
   ofRole,
   roles,
   units
 } from '#/lib/buff-de-buff/units'
 import solutions from './fixtures/buff-de-buff-solutions.json'
 
-const skill = (...ops: Op[]): Skill => ({ ops, magic: false })
-const spell = (...ops: Op[]): Skill => ({ ops, magic: true })
+const skill = (...ops: Op[]): Skill => ({ ops, spell: false })
+const spell = (...ops: Op[]): Skill => ({ ops, spell: true })
 const idle = skill()
 const dummy = (hp = 1000, rest: Partial<Battle['forms'][0]> = {}): Battle => ({
   hp: 100,
@@ -70,8 +72,8 @@ describe('buff-de-buff rules', () => {
     expect(dealt([flurry], dummy(100, { start: { barrier: 3 } }))).toBe(3)
   })
 
-  it('treats an enchanted blade as both physical and elemental', () => {
-    const order = [gain('boltblade', 3), gain('might', 3), gain('arcana', 3), hit(5)]
+  it('treats an enchanted blade as both physical and magic', () => {
+    const order = [gain('magicblade', 3), gain('might', 3), gain('arcana', 3), hit(5)]
     expect(dealt(order.map((op) => skill(op)))).toBe(20)
   })
 
@@ -87,16 +89,17 @@ describe('buff-de-buff rules', () => {
     expect(dealt([...order, swing, swing, swing, swing, swing])).toBe(90)
   })
 
-  it('reflects spells, not blades', () => {
+  it('reflects magic, but neither blades nor the mind', () => {
     const mirror = dummy(100, { start: { reflect: 1 } })
-    const bolt = spell(hit(10, { element: 'bolt' }))
-    expect(previewEffects(mirror, [bolt])[0].after.hp).toEqual([90, 100])
-    expect(previewEffects(mirror, [skill(hit(10))])[0].after.hp).toEqual([100, 90])
+    const hpAfter = (order: Skill) => previewEffects(mirror, [order])[0].after.hp
+    expect(hpAfter(spell(magic(10, 'bolt')))).toEqual([90, 100])
+    expect(hpAfter(skill(hit(10)))).toEqual([100, 90])
+    expect(hpAfter(skill(mind(10, 'dark')))).toEqual([100, 90])
   })
 
   it('turns healing into damage for the undead', () => {
     const healer = dummy(100, {
-      acts: [{ name: '回復', wait: 1, magic: true, ops: [heal(30)] }]
+      acts: [{ name: '回復', wait: 1, spell: true, ops: [heal(30)] }]
     })
     expect(dealt([skill(inflict('undead', 3)), idle], healer)).toBe(60)
   })
@@ -118,7 +121,7 @@ describe('buff-de-buff rules', () => {
   })
 
   it('lets the enemy act on schedule unless it is delayed, stunned or beaten first', () => {
-    const club = dummy(100, { acts: [{ name: '棒', wait: 2, magic: false, ops: [hit(30)] }] })
+    const club = dummy(100, { acts: [{ name: '棒', wait: 2, spell: false, ops: [hit(30)] }] })
     const hpAfterClub = (first: Skill) =>
       simulate(club, [first, idle, idle], true).log[1].after.hp[US]
     expect(hpAfterClub(idle)).toBe(70)
@@ -151,43 +154,39 @@ describe('buff-de-buff rules', () => {
 })
 
 describe('buff-de-buff cast', () => {
-  it('has 249 different jobs with different skills', () => {
-    expect(units).toHaveLength(249)
+  it('has 235 different jobs with different skills', () => {
+    expect(units).toHaveLength(235)
     expect(new Set(units.map((unit) => unit.id)).size).toBe(units.length)
     expect(new Set(units.map((unit) => unit.name)).size).toBe(units.length)
     expect(new Set(units.map((unit) => skillText(unit.ops))).size).toBe(units.length)
   })
 
-  it('has as many attackers of each element, more than enough to fill a party with one', () => {
-    const attackers = elements.map((element) =>
-      units.filter((unit) => devotionOf(unit) === element)
-    )
-    expect(attackers.map((some) => some.length)).toEqual([15, 15, 15, 15, 15])
+  it('has enough attackers of each nature to fill a party many times over', () => {
+    for (const nature of natures) {
+      const attackers = ofRole(nature)
+      expect(attackers.length, nature).toBeGreaterThan(30)
+      expect(attackers.filter(({ ops }) => !attacks(ops))).toEqual([])
+      expect(attackers.every((unit) => natureOf(unit) === nature)).toBe(true)
+    }
+    expect(ofRole('guard').some(natureOf)).toBe(false)
   })
 
-  it('counts among the casters only those who attack', () => {
-    expect(ofRole('spell').filter(({ ops }) => !attacks(ops))).toEqual([])
+  it('puts whoever strikes with magic or the mind under that role, even with a blade', () => {
+    // These three are warriors first. Their blade only takes on something more.
+    const warriors = ['spellblade', 'blackknight', 'valkyrie']
+    for (const { id, role, ops } of units) {
+      const own = ops.find((op) => op.do === 'hit')
+      if (own?.do !== 'hit' || !natures.some((nature) => nature === role)) continue
+      if (warriors.includes(id)) expect(own.blade && role, id).toBe('physical')
+      else if (own.nature === 'magic' || own.nature === 'mind') expect(own.nature, id).toBe(role)
+    }
   })
 
-  it('lists casters by element, and those who suit any element last', () => {
-    const ids = ofRole('spell').map((unit) => unit.id)
-    const at = (id: string) => ids.indexOf(id)
-    const blocks = [
-      ['pyromancer', 'firekeeper', 'firewalker'],
-      ['cryomancer', 'icecarver', 'frostknight'],
-      ['stormcaller', 'boltlancer'],
-      ['paladin', 'lightkeeper', 'choirmaster'],
-      ['warlock', 'stargazer', 'shadowstitcher'],
-      ['windcaller', 'elementalist', 'mandalist', 'tuner']
-    ].map((block) => block.map(at))
-    expect(blocks.flat()).not.toContain(-1)
-    for (const [i, block] of blocks.slice(1).entries())
-      expect(Math.min(...block)).toBeGreaterThan(Math.max(...blocks[i]))
-    // Nobody is lost or listed twice, and the other roles keep the order they joined in.
+  it('lists everyone once, in the order they joined', () => {
     const everyone = (Object.keys(roles) as (keyof typeof roles)[]).flatMap((role) => ofRole(role))
     expect(new Set(everyone)).toEqual(new Set(units))
     expect(everyone).toHaveLength(units.length)
-    expect(ofRole('blade')).toEqual(units.filter((unit) => unit.role === 'blade'))
+    expect(ofRole('magic')).toEqual(units.filter((unit) => unit.role === 'magic'))
   })
 
   it('paints each ally with a look of their own', () => {
@@ -224,9 +223,9 @@ describe('buff-de-buff cast', () => {
     }
   })
 
-  it('offers 64 buffs and 58 debuffs, all obtainable in battle', () => {
-    expect(statusIds.filter((id) => statuses[id].kind === 'buff')).toHaveLength(64)
-    expect(statusIds.filter((id) => statuses[id].kind === 'debuff')).toHaveLength(58)
+  it('offers 60 buffs and 55 debuffs, all obtainable in battle', () => {
+    expect(statusIds.filter((id) => statuses[id].kind === 'buff')).toHaveLength(60)
+    expect(statusIds.filter((id) => statuses[id].kind === 'debuff')).toHaveLength(55)
     const granted = new Set<string>()
     for (const unit of units) {
       const { log } = simulate(dummy(), [unit], true)
@@ -253,7 +252,7 @@ describe('buff-de-buff cast', () => {
 })
 
 describe('buff-de-buff stages', () => {
-  it('introduces all jobs before the final stage and offers all 249 there', () => {
+  it('introduces all jobs before the final stage and offers all 235 there', () => {
     expect(stages).toHaveLength(50)
     expect(new Set(stages.slice(0, -1).flatMap((stage) => stage.pool))).toEqual(
       new Set(units.map((unit) => unit.id))
@@ -453,7 +452,7 @@ describe('buff-de-buff links', () => {
         order: stage.first
       })
     }
-    expect(decodeLine('#5-1.00012r')).toEqual({
+    expect(decodeLine('#5-1.00012o')).toEqual({
       stage: '5-1',
       order: ['warrior', 'swordsman', 'changeling']
     })

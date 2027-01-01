@@ -147,18 +147,6 @@ export const debuffArt = {
       )
     }
   },
-  expose(c, t, ink) {
-    // Peel back the five elemental facets to uncover the weak spot.
-    const colors = [inks.fire, inks.ice, inks.bolt, inks.holy, inks.dark]
-    const open = arrive(t)
-    for (const [i, facet] of colors.entries()) {
-      const angle = (i * tau) / 5 + ease(t)
-      const r = 22 + open * 38
-      shard(c, facet, Math.sin(angle) * r, -Math.cos(angle) * r, angle + open * 1.2, 30)
-    }
-    ring(c, 25 * open, ink[1], 6)
-    glint(c, 0, 0, 26 * open, gold)
-  },
   wet(c, t, ink, floor) {
     for (let i = 0; i < 12; i++) {
       const x = ((i * 47) % 125) - 62
@@ -168,15 +156,16 @@ export const debuffArt = {
       else ripple(c, ink[2], x, h, 88 * (u - 0.72))
     }
   },
-  oil(c, t, _ink, floor) {
-    emblem(c, 'oil', -49, -floor - 8, 60, 0.3 + 0.9 * pulse(t))
-    for (let i = 0; i < 11; i++) {
-      const u = (i / 11 + t * 1.6) % 1
-      drop(c, '#553456', -26 + 54 * u, -floor + 2 * floor * u * u, 6 + 3 * u)
-    }
-    oval(c, '#221739', 11, floor, 62 * ease(t), 12)
-    oval(c, '#b08ced', -9, floor - 4, 26 * ease(t), 2)
-    oval(c, gold, 32, floor + 3, 17 * ease(t), 2)
+  shaken(c, t, ink) {
+    // The heart cannot keep still, and its beat runs out of step.
+    const sway = Math.sin(t * 38) * 9 * (1 - t)
+    for (const s of sides)
+      for (let i = 0; i < 3; i++) {
+        const x = s * (46 + i * 15) + sway
+        const h = (34 - i * 7) * pulse(Math.min(1, t * 1.3))
+        line(c, ink[2 - (i % 2)], 5, x, -h, x + s * 9, -h * 0.4, x - s * 5, h * 0.3, x + s * 4, h)
+      }
+    emblem(c, 'shaken', sway, 0, 92 * arrive(t), sway * 0.022)
   },
   mini(c, t, ink, floor) {
     const gap = 85 - 61 * arrive(t)
@@ -495,39 +484,7 @@ export const debuffArt = {
     }
   },
 
-  // Elemental weaknesses, armour, and traps
-  frostbite(c, t, ink) {
-    c.save()
-    c.rotate(ease(t) * 1.3)
-    const r = 69 * arrive(t)
-    for (let i = 0; i < 6; i++) {
-      c.rotate(tau / 6)
-      line(c, ink[2], 5, 0, -9, 0, -r)
-      line(c, white, 4, -14, -r + 6, 0, -r + 22, 14, -r + 6)
-      shard(c, ink, 0, -r, 0, 12)
-    }
-    c.restore()
-  },
-  eclipse(c, t) {
-    const y = -30
-    const x = -82 + 107 * ease(t)
-    oval(c, gold, 0, y, 37)
-    for (let i = 0; i < 14; i++) {
-      const a = (tau * i) / 14 + t
-      shard(c, inks.fire, Math.sin(a) * 51, y - Math.cos(a) * 51, a, 14 - 7 * t)
-    }
-    oval(c, '#1d1236', x, y, 35)
-    glint(c, -26, y + 24, 13 * pulse(t), gold)
-  },
-  judgment(c, t, _ink, floor) {
-    const y = floor - 123 + 95 * arrive(t)
-    ripple(c, gold, 0, y - 50, 51)
-    for (const i of [-2, -1, 1, 2]) {
-      const x = 27 * i
-      polygon(c, '#ffde6388', x - 6, y - 47, x + 6, y - 47, x, floor)
-    }
-    emblem(c, 'judgment', 0, y, 92)
-  },
+  // Weak spots, armour, and traps
   conductor(c, t, ink, floor) {
     const y = floor - 71 * arrive(t)
     line(c, steel, 7, 0, floor, 0, y)
@@ -538,6 +495,15 @@ export const debuffArt = {
       line(c, ink[2], 5, x, y - 54, x * 0.48, y - 15, x * 0.76, y - 12, 0, y)
     }
     glint(c, 0, y, 20 * pulse(t), gold)
+  },
+  guilt(c, t, _ink, floor) {
+    const y = floor - 123 + 95 * arrive(t)
+    ripple(c, gold, 0, y - 50, 51)
+    for (const i of [-2, -1, 1, 2]) {
+      const x = 27 * i
+      polygon(c, '#ffde6388', x - 6, y - 47, x + 6, y - 47, x, floor)
+    }
+    emblem(c, 'guilt', 0, y, 92)
   },
   brittle(c, t, ink) {
     // Cracks propagate through a thin shell, then stop at the edge.

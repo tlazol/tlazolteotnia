@@ -1,9 +1,9 @@
 import { statusIndex as I, type StatusId, statusIds } from '../statuses.ts'
+import type { Attack } from './attack.ts'
 import {
   type Battle,
   type Boon,
   type Condition,
-  type Element,
   FOE,
   type Op,
   opposite,
@@ -12,6 +12,7 @@ import {
   type Team,
   US
 } from './model.ts'
+import { bitOf, bitsOf } from './natures.ts'
 import { TurnRecord } from './record.ts'
 import { EnemySchedule, grown, tollAfter } from './schedule.ts'
 import { isDebuff, isFuse, StatusSet } from './status-set.ts'
@@ -34,8 +35,12 @@ export class BattleState {
   private slot = 0
   dealt = 0
   lastOps: Op[] | null = null
-  /** The elements each side has attacked with, the latest at the end. A new form changes nothing. */
-  readonly elements: [Element[], Element[]] = [[], []]
+  /** What the last attack of each side was, and all of them together. A new form changes nothing. */
+  readonly lastNatures: [number, number] = [0, 0]
+  readonly natures: [number, number] = [0, 0]
+  /** What the enemy is weak to and what it shrugs off. */
+  weak: number
+  resist: number
   private defeated?: Team
 
   get over() {
@@ -62,6 +67,8 @@ export class BattleState {
     this.battle = battle
     this.mode = mode
     this.schedule = new EnemySchedule(battle.forms[0])
+    this.weak = bitsOf(this.enemy.weak)
+    this.resist = bitsOf(this.enemy.resist)
     this.hp = [battle.hp - (battle.hurt ?? 0), this.enemy.hp]
     this.status = [new StatusSet(battle.start), new StatusSet(this.enemy.start)]
   }
@@ -129,10 +136,9 @@ export class BattleState {
     return team === US ? this.battle.hp : this.enemy.hp
   }
 
-  /** The elements a side is weak to, which only an enemy can be. */
+  /** What a side is weak to, which only an enemy can be. */
   weakTo(team: Team) {
-    const natures = (team === FOE && this.enemy.weak) || []
-    return natures.filter((nature) => nature !== 'physical')
+    return team === FOE ? this.weak : 0
   }
 
   /** Record use only when a status actually contributes, not when it is inspected or moved. */
@@ -151,7 +157,7 @@ export class BattleState {
 
   /** Seen by one side. */
   holds(team: Team, when: Condition) {
-    if (when.is === 'follows') return this.elements[team].at(-1) === when.element
+    if (when.is === 'follows') return (this.lastNatures[team] & bitOf[when.nature]) > 0
     const on = when.on === 'own' ? team : opposite(team)
     switch (when.is) {
       case 'hpAtMost':
@@ -163,11 +169,9 @@ export class BattleState {
     }
   }
 
-  noteElement(team: Team, element: Element) {
-    const used = this.elements[team]
-    const before = used.indexOf(element)
-    if (before >= 0) used.splice(before, 1)
-    used.push(element)
+  noteNatures(team: Team, kind: number) {
+    this.lastNatures[team] = kind
+    this.natures[team] |= kind
   }
 
   count(team: Team, list: readonly number[]) {
@@ -226,6 +230,8 @@ export class BattleState {
     this.record?.changeForm()
     this.form = next
     this.schedule = new EnemySchedule(this.battle.forms[next])
+    this.weak = bitsOf(this.enemy.weak)
+    this.resist = bitsOf(this.enemy.resist)
     this.hp[FOE] = this.enemy.hp
     this.status[FOE] = new StatusSet(this.enemy.start)
   }
@@ -290,16 +296,16 @@ export class BattleState {
       team,
       amount,
       hp: 0,
-      physical: true,
+      natures: ['physical'],
       terms: ['防御不可'],
       result: 'hit'
     })
     this.settle(team)
   }
 
-  takeHit(shot: ResolvedHit) {
+  takeHit(shot: ResolvedHit, attack: Pick<Attack, 'kind' | 'element'>) {
     const taken = this.lower(shot.victim, shot.amount)
-    this.record?.hit(shot)
+    this.record?.hit(shot, attack)
     this.settleWithLink(shot.victim, taken)
     return taken
   }

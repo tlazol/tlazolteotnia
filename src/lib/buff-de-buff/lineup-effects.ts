@@ -1,13 +1,13 @@
 import {
   type ActionEffects,
-  attunements,
   FOE,
   type Op,
   type Snapshot,
   type StatusAmounts,
   type Team,
   type TurnLog,
-  US
+  US,
+  weakSpots
 } from './engine.ts'
 import { hasFinalStrike } from './foe-turns.ts'
 import type { StatusValue } from './status-text.ts'
@@ -40,13 +40,13 @@ export type CardEffects = {
 // Enemy buffs get no line. They stay under their holder, and Details and Flow also show their use.
 const isEnemyBuff = (team: Team, id: StatusId) => team === FOE && statuses[id].kind === 'buff'
 
-/** The statuses a skill itself gives or doubles. One that leaves the element to the battle may give
- * any of five. An action can also raise others, by extending, copying or stealing whatever is there,
+/** The statuses a skill itself gives or doubles. One that goes by the weakness of the enemy may give
+ * any of three. An action can also raise others, by extending, copying or stealing whatever is there,
  * and those say nothing about who is acting. */
 export function ownStatuses(ops: Op[]): StatusId[] {
   return ops.flatMap((op) => {
     if (op.do === 'give') return op.status
-    if (op.do === 'attune') return attunements(op.kind)
+    if (op.do === 'attune') return Object.values(weakSpots)
     if (op.do === 'double') return op.statuses
     if (op.do === 'if') return [...ownStatuses(op.then), ...ownStatuses(op.else)]
     return []

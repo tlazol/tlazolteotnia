@@ -35,7 +35,7 @@ function attempt(state: BattleState, team: Team, skill: Skill) {
   if (state.spend(team, I.frog)) {
     ops = FROG
     state.record?.say({ type: 'note', team, by: 'frog', text: 'カエルの体当たり' })
-  } else if (skill.magic && state.use(team, I.silence)) {
+  } else if (skill.spell && state.use(team, I.silence)) {
     state.record?.say({ type: 'blocked', team, by: 'silence' })
     return
   }

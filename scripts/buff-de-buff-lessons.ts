@@ -42,6 +42,8 @@ function evidence(turn: TurnLog, index: number, order: string[], log: TurnLog[])
 }
 
 type Step = (turn: ReturnType<typeof evidence>) => boolean | number | undefined
+const doubles = ({ might, arcana, psyche }: ReturnType<typeof evidence>['us']) =>
+  might || arcana || psyche
 // Multiple steps must occur in order, on distinct turns of the same winning battle.
 const lessons: Record<string, [string, Step, ...Step[]]> = {
   '1-1': ['攻撃力アップと脆弱を重ねる', (t) => t.us.might && t.foe.vulnerable && t.hits],
@@ -70,7 +72,7 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
   '1-9': ['破砕で鎧くだきを積み上げる', (t) => t.foe.fracture && t.foe.sunder && t.hits > 1],
 
   '2-1': ['眠った敵に強い一撃を当てる', (t) => t.foe.sleep && t.us.charge && t.hits === 1],
-  '2-2': ['雷付与で攻撃力と魔力を両方使う', (t) => t.us.boltblade && t.us.might && t.us.arcana],
+  '2-2': ['魔法付与で攻撃力と魔力を両方使う', (t) => t.us.magicblade && t.us.might && t.us.arcana],
   '2-3': ['必中で回避を無視する', (t) => t.before[FOE].evade && t.us.truesight && t.hits],
   '2-4': ['脆弱の間に爆弾を爆発させる', (t) => t.hurt('bomb', 'vulnerable')],
   '2-5': [
@@ -95,7 +97,7 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
     (t) => t.hurt('doom'),
     (t) => t.hits
   ],
-  '2-9': ['聖付与で天罰を発動する', (t) => t.us.holyblade && t.foe.judgment],
+  '2-9': ['精神付与で罪悪感を発動する', (t) => t.us.mindblade && t.foe.guilt],
   '2-10': [
     '感染で毒を増やして厄災を重ねる',
     (t) => t.before[FOE].infection && t.hurt('poison', 'infection'),
@@ -111,7 +113,7 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
   '3-1': ['攻撃役を1人に絞り強化する', (t) => t.us.charge && t.hits],
   '3-2': ['出血を倍にして連続攻撃する', (t) => t.doubled('bleed'), (t) => t.hurt('bleed') > 1],
   '3-3': [
-    'ゾンビで回復も聖属性も攻撃に使う',
+    'ゾンビで回復をダメージに変えて精神攻撃も強める',
     (t) => t.hurt('undead'),
     (t) => t.foe.undead && t.hits
   ],
@@ -132,9 +134,9 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
   ],
   '3-7': ['ためるを2周目に持ち越す', (t) => t.carried?.charge && t.us.charge && t.hits],
   '3-8': [
-    '攻撃力アップを次の首に持ち越す',
-    (t) => t.changed && t.us.might,
-    (t) => t.us.might && t.hits
+    'ダメージが2倍になるバフを次の首に持ち越す',
+    (t) => t.changed && doubles(t.us),
+    (t) => doubles(t.us) && t.hits
   ],
   '3-9': ['回避中の敵に残響で連続攻撃する', (t) => t.before[FOE].evade && t.us.echo && t.hits > 1],
   '3-10': ['祟りの時間を進める', (t) => t.foe.blight && t.hurt('blight')],
@@ -144,8 +146,8 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
     (t) => t.id === 'shieldbreaker' && t.us.barrier && t.hits
   ],
   '3-12': [
-    '氷付与と霜割れで鎧くだきを増やす',
-    (t) => t.us.iceblade && t.foe.shatter && t.given[FOE].sunder
+    '霜割れの間に連続攻撃で鎧くだきを増やす',
+    (t) => t.foe.shatter && t.hits > 1 && t.given[FOE].sunder
   ],
 
   '4-1': [
@@ -164,9 +166,9 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
     (t) => t.carried?.strength && t.us.strength && t.hits
   ],
   '4-4': [
-    '最初の竜に霜割れ、次の竜に凍傷を使う',
-    (t) => t.form === 0 && t.foe.shatter && t.hits > 1,
-    (t) => t.form === 1 && t.foe.frostbite
+    '最初の竜に霜割れ、次の竜に避雷針を使う',
+    (t) => t.form === 0 && t.foe.shatter && t.hits > 1 && t.given[FOE].sunder,
+    (t) => t.form === 1 && t.foe.conductor
   ],
   '4-5': ['厄災で反撃を強める', (t) => t.hurt('counter', 'peril') > 1],
   '4-6': ['地雷と魔法の罠を一緒に起動する', (t) => t.hurt('mine') && t.hurt('trap')],
@@ -195,20 +197,20 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
   ],
   '4-12': [
     '星巡りのバフを奪い大志に使う',
-    (t) => t.given[US].radiance && t.given[US].strength && t.given[US].might,
-    (t) => t.us.ambition && t.us.radiance && t.hits
+    (t) => t.given[US].will && t.given[US].strength && t.given[US].might,
+    (t) => t.us.ambition && t.us.will && t.hits
   ],
-  '4-13': ['油まみれと弱点露出を炎で突く', (t) => t.foe.oil && t.foe.expose],
+  '4-13': ['水ぬれと避雷針を重ねて弱点を突く', (t) => t.foe.wet && t.foe.conductor],
   '4-14': [
-    '時止めで弱点露出を延ばし2周目に隕石を強める',
-    (t) => t.before[FOE].stop && t.given[FOE].expose,
-    (t) => !!t.carried && t.id === 'comet' && t.us.arcana && t.foe.expose && t.hits
+    '時止めで水ぬれを延ばし2周目に隕石を強める',
+    (t) => t.before[FOE].stop && t.given[FOE].wet,
+    (t) => !!t.carried && t.id === 'comet' && t.us.arcana && t.foe.wet && t.hits
   ],
   '4-15': [
-    '加護を消費し祓魔師で日食と弱点露出を移す',
+    '加護を消費し祓魔師で罪悪感と動揺を移す',
     (t) => t.foe.immunity,
-    (t) => t.id === 'exorcist' && t.given[FOE].eclipse && t.given[FOE].expose,
-    (t) => t.foe.eclipse && t.foe.expose
+    (t) => t.id === 'exorcist' && t.given[FOE].guilt && t.given[FOE].shaken,
+    (t) => t.foe.guilt && t.foe.shaken
   ],
   '4-16': [
     '回避と食いしばりと加護を奪う',
@@ -219,7 +221,7 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
     (t) => t.form === 0 && t.us.strength && t.hits > 1,
     (t) => t.form === 1 && t.given[US].reflect,
     (t) => t.form === 2 && t.enemy === '霧散' && t.blocked === 'silence',
-    (t) => t.form === 3 && t.foe.judgment && t.hits,
+    (t) => t.form === 3 && t.foe.guilt && t.hits,
     (t) => t.form === 4 && t.us.charge && t.us.strength && t.hits > 1
   ]
 }
@@ -228,16 +230,18 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
 // hints that the solver's best lines miss. A shorter party changes the round length.
 const examples: Record<string, string> = {
   '1-7': 'fencer priest wizard vanguard swordsman warrior',
+  '3-8': 'monk stormcaller priest runeblade mentor paladin',
   '3-11': 'architect fencer mason juggler priest twins shieldbreaker',
-  '4-2': 'friar bomber plaguedoctor monk mentor fortuneteller priest wizard berserker',
+  '4-1': 'reaper mentor strategist twins sage hydromancer wizard railgunner',
+  '4-2': 'contrarian swordsman bomber engraver twins fortuneteller mentor priest berserker',
   '4-3': 'bannerman twins priest mentor wizard juggler phoenix petrifier',
-  '4-4': 'glazier dancer blizzard snowmaker mentor hypnotist sage skater',
-  '4-6': 'warder trapper magnetist mime sapper wizard coroner tempest thunderbird',
-  '4-8': 'potter outlaw priest gravekeeper gladiator trickshot brawler',
-  '4-9': 'desertguide poisoner exorcist ratcatcher librarian wizard torturer coroner gasman',
-  '4-13': 'oilman yogi bellringer scout sage spiritist beastmaster comet',
-  '4-14': 'gardener cavalry yogi spiritist sage beastmaster oilman comet pyromancer',
-  '4-15': 'spiritist astronomer yogi stargazer echoist exorcist warlock soulreaper',
+  '4-4': 'glazier juggler dancer mentor skater tinker glacialist',
+  '4-6': 'sapper warder trapper magnetist coroner wizard thundersmith juggler',
+  '4-8': 'bandmaster potter outlaw gravekeeper fairy gladiator brawler',
+  '4-9': 'desertguide ratcatcher poisoner librarian torturer coroner wizard gasman',
+  '4-13': 'tinker scout bellringer yogi hydromancer sage beastmaster comet',
+  '4-14': 'thief sage hydromancer comet librarian yogi beastmaster painter tinker clockmaker',
+  '4-15': 'yogi scribe potter stargazer herald exorcist blackknight',
   '5-1': 'avenger strategist drummer juggler thief yogi judge bishop monk librarian'
 }
 

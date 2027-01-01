@@ -1,14 +1,16 @@
 import {
-  attunements,
   type BattleEvent,
-  elementNames,
   type FlipChange,
   FOE,
+  type Nature,
+  natureNames,
+  natures,
   type Op,
   opposite,
   sideNames,
   type Team,
-  US
+  US,
+  weakSpots
 } from './engine/model.ts'
 import type { FoeTiming, FoeTurn } from './foe-turns.ts'
 import type { CardEffects } from './lineup-effects.ts'
@@ -66,53 +68,49 @@ export function flipDetails(ops: Op[], card?: CardEffects) {
   return [{ label: '例', text: flipExample.map((id) => statuses[id].name).join('⇄') }]
 }
 
-/** What a skill gave because of an element the battle decided. */
+const attunes = (ops: Op[]) => ops.some((op) => op.do === 'attune')
+
+/** What a skill gave because of a weakness the battle decided. */
 function attuned(ops: Op[], { grants }: CardEffects) {
-  return ops.flatMap((op) => {
-    if (op.do !== 'attune') return []
-    const ids = attunements(op.kind)
-    return grants.filter(({ id }) => ids.includes(id))
-  })
+  const ids: StatusId[] = Object.values(weakSpots)
+  return attunes(ops) ? grants.filter(({ id }) => ids.includes(id)) : []
 }
 
-/** Which element of the battle a skill goes by, if any. */
-function goesBy(ops: Op[]) {
-  for (const op of ops) {
-    if (op.do === 'attune') return op.kind === 'blade' ? 'last' : 'weak'
-    if (op.do === 'hit' && (op.element === 'last' || op.element === 'weak')) return op.element
-  }
-}
+/** Which attack takes its nature from the battle, if any. */
+const adaptiveHit = (ops: Op[]) =>
+  ops.find((op) => op.do === 'hit' && (op.nature === 'last' || op.nature === 'weak')) as
+    | (Extract<Op, { do: 'hit' }> & { nature: 'last' | 'weak' })
+    | undefined
 
 const follows = (ops: Op[]) => ops.some((op) => op.do === 'if' && op.when.is === 'follows')
 
 /** What 前の味方 leaves out. */
 export function followingNote(ops: Op[]) {
-  const before = '攻撃しない味方や無属性の攻撃は飛ばして、その前の属性'
-  if (goesBy(ops) === 'last') return `${before}を引き継ぐ`
+  const before = '攻撃しない味方は飛ばして、その前の攻撃の種類'
+  if (adaptiveHit(ops)?.nature === 'last') return `${before}を引き継ぐ`
   if (follows(ops)) return `${before}で決まる`
 }
 
-/** In the lineup a skill that goes by an element of the battle tells which one that is. */
-export function elementDetails(ops: Op[], card?: CardEffects) {
-  const label = 'この順番では'
-  if (card && follows(ops)) {
-    const [last] = card.last ?? []
-    return [{ label, text: `前の味方は${last ? `${elementNames[last]}属性` : '属性なし'}` }]
-  }
-  const by = goesBy(ops)
-  if (!card || !by) return []
-  const attunes = ops.some((op) => op.do === 'attune')
-  const elements = card[by] ?? []
-  let text = '無属性の物理攻撃'
-  if (attunes) text = by === 'last' ? '属性なし' : '弱点の属性なし'
-  if (elements.length) {
-    // An attack has room for only one.
-    const names = (attunes ? elements : elements.slice(0, 1)).map((id) => elementNames[id])
+const namesOf = (list: readonly Nature[]) => list.map((nature) => natureNames[nature]).join('・')
+
+/** In the lineup a skill that goes by a nature of the battle tells which one that is. */
+export function natureDetails(ops: Op[], card?: CardEffects) {
+  if (!card) return []
+  const { last = [], weak = [] } = card
+  const say = (text: string) => [{ label: 'この順番では', text }]
+  if (follows(ops)) return say(last.length ? `前の味方は${namesOf(last)}攻撃` : '前の攻撃なし')
+  if (attunes(ops)) {
+    if (!weak.length) return say('敵の弱点なし')
     // Silence or an immunity can still keep the status away.
-    const failed = attunes && !attuned(ops, card).length
-    text = `${names.join('・')}属性${failed ? '、追加効果なし' : ''}`
+    return say(`弱点は${namesOf(weak)}${attuned(ops, card).length ? '' : '、追加効果なし'}`)
   }
-  return [{ label, text }]
+  const hit = adaptiveHit(ops)
+  if (!hit) return []
+  const taken = card[hit.nature] ?? []
+  const own = natures.filter((nature) =>
+    nature === 'physical' && (hit.blade || !taken.length) ? true : taken.includes(nature)
+  )
+  return say(`${namesOf(own)}攻撃`)
 }
 
 /** The flow and card labels have no glossary beside the skill. Include the durations here. */
@@ -129,7 +127,7 @@ export function skillText(ops: Op[], card?: CardEffects) {
       if (amount) changes.push(`${statuses[range.id].name}は延長で${amount}`)
     }
   }
-  changes.unshift(...elementDetails(ops, card).map(labelled))
+  changes.unshift(...natureDetails(ops, card).map(labelled))
   return changes.length ? `${skill}。${changes.join('、')}` : skill
 }
 
@@ -141,9 +139,9 @@ export function foeSkill({ act, blocked }: FoeTurn) {
   return enemyActText(act.ops)
 }
 
-// Silence checks the whole skill. A spell can still deal physical damage.
-export function actionName({ name, magic }: { name: string; magic: boolean }) {
-  return magic ? `${name}（魔法）` : name
+// Silence checks the whole skill, not the nature of its attack.
+export function actionName({ name, spell }: { name: string; spell: boolean }) {
+  return spell ? `${name}（呪文）` : name
 }
 
 /** The statuses a skill mentions, for the glossary under it. */
