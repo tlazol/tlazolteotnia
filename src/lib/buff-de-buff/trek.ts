@@ -218,8 +218,8 @@ function tryMap(random: () => number): Spot[][] | undefined {
   return map
 }
 
-/** More than one map in four has to be drawn again. With more fights in the plans it would be nearly
- * all of them. */
+/** Four maps in ten have to be drawn again. With more fights in the plans it would be nearly all of
+ * them. */
 function drawMap(seed: number) {
   const luck = draw(seed, 4, 0)
   for (;;) {

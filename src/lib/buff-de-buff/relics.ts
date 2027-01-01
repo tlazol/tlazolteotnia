@@ -201,7 +201,7 @@ export const relics: Relic[] = [
   // ---- For when things stand in a certain way
   { id: 'plaster', name: '傷だらけの胸当て', boons: own('barrier', 20, FIRST, half('own')) },
   { id: 'fetter', name: '脱獄囚の足枷', boons: own('haste', 1, 2, half('own')) },
-  { id: 'sheath', name: '処刑人の鞘', needs: 'mind', boons: own('will', 28, 3, half('foe')) },
+  { id: 'sheath', name: '処刑人の鞘', boons: own('charge', 1, 'even', half('foe')) },
   {
     id: 'report',
     name: '検死官の覚え書き',
@@ -267,13 +267,18 @@ export const relics: Relic[] = [
     rare: true,
     boons: [...own('might', 4), ...own('arcana', 4), ...own('psyche', 4)]
   },
-  { id: 'cauldron', name: '魔女の大釜', rare: true, boons: foe('vulnerable', 4, 2) },
+  { id: 'cauldron', name: '魔女の大釜', rare: true, boons: foe('vulnerable', 4, 1) },
   { id: 'knell', name: '弔いの大鐘', rare: true, boons: own('echo', 8) },
-  { id: 'medal', name: '百戦の勲章', rare: true, boons: own('ambition', 8) },
-  { id: 'hammer', name: '落城の大槌', rare: true, boons: foe('sunder', 9) },
+  {
+    id: 'medal',
+    name: '百戦の勲章',
+    rare: true,
+    boons: [...own('ambition', 8), ...own('strength', 1)]
+  },
+  { id: 'hammer', name: '落城の大槌', rare: true, boons: foe('sunder', 12) },
   { id: 'wolf', name: '狼王の牙', rare: true, boons: foe('bleed', 25) },
-  { id: 'serpent', name: '大蛇の毒袋', rare: true, boons: foe('poison', 25) },
-  { id: 'briar', name: '茨の兜', rare: true, start: { counter: 40 } },
+  { id: 'serpent', name: '大蛇の毒袋', rare: true, boons: foe('poison', 30) },
+  { id: 'briar', name: '茨の兜', rare: true, start: { counter: 80 } },
   { id: 'aegis', name: '女神像の盾', rare: true, boons: own('barrier', 20) },
   {
     id: 'emblem',
