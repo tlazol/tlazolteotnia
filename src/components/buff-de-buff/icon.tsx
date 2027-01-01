@@ -91,6 +91,7 @@ const marks = {
       fillRule="evenodd"
     />
   ),
+  crown: <path d="M1.8 6 7.2 10.6 12 2.6l4.8 8L22.2 6 20 16.8H4zM4 18.6h16v3H4z" />,
   relic: (
     <path d="M12 1.6 20.6 8.4 12 22.4 3.4 8.4zM12 5.4 8 8.7l4 7.4 4-7.4z" fillRule="evenodd" />
   ),

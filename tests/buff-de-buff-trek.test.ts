@@ -404,13 +404,13 @@ describe('buff-de-buff trek', () => {
     }
   })
 
-  it('tells nobody but the bosses before the party is there', () => {
+  it('tells nobody before the party is there', () => {
     for (const seed of seeds(20)) {
       const trek = { ...runTo(4, seed), relics: [] }
       trekMap(seed).forEach((spots, row) => {
         spots.forEach(({ kind }, lane) => {
-          const met = ['fight', 'elite'].includes(kind) && trek.path[row] === lane
-          expect(isKnown(trek, row, lane)).toBe(kind === 'boss' || met)
+          const met = ['fight', 'elite', 'boss'].includes(kind) && trek.path[row] === lane
+          expect(isKnown(trek, row, lane)).toBe(met)
         })
       })
       expect(isKnown(trek, trek.row, trek.path[trek.row])).toBe(true)
@@ -547,14 +547,14 @@ describe('buff-de-buff trek', () => {
         const there = carrying(trek, 'orb')
         trekMap(seed).forEach((spots, row) => {
           spots.forEach(({ kind }, lane) => {
-            const enemy = kind === 'fight' || kind === 'elite'
+            const enemy = ['fight', 'elite', 'boss'].includes(kind)
             const next = enemy && row === trek.row && openLanes(trek).includes(lane)
             expect(isKnown(there, row, lane)).toBe(isKnown(carrying(trek), row, lane) || next)
             if (next) foreseen.add(kind)
           })
         })
       }
-    expect(foreseen).toEqual(new Set(['fight', 'elite']))
+    expect(foreseen).toEqual(new Set(['fight', 'elite', 'boss']))
 
     const choosing = runToStep('relic', 5)
     const [, ...others] = choosing.relics
