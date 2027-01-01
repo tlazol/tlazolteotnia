@@ -303,7 +303,7 @@ export class BattleState {
     this.settle(team)
   }
 
-  takeHit(shot: ResolvedHit, attack: Pick<Attack, 'kind' | 'element'>) {
+  takeHit(shot: ResolvedHit, attack: Pick<Attack, 'target' | 'kind' | 'element'>) {
     const taken = this.lower(shot.victim, shot.amount)
     this.record?.hit(shot, attack)
     this.settleWithLink(shot.victim, taken)

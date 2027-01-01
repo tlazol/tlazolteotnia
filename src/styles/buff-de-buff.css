@@ -27,6 +27,7 @@ html:has(.bdb) { font-size: max(62.5%, min(100svh / 81, 100vw / 120)) }
   --blood: #98170c;
   --buff: #3df2b5;
   --debuff: #c583ff;
+  --weak: #5cd6ff;
   --corona: #ff4a22;
   --slant: -11.3deg;
   /* The same angle for clip paths: how far an edge leans for each pixel of height. */

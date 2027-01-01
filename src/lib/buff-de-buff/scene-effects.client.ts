@@ -3,7 +3,7 @@ import { type Ink, type Look, PIXELS, statusInk, trail } from './battle-art.ts'
 import { createBattleLayer } from './battle-layer.client.ts'
 import { cleave, glory, halo, nova, rush, storm } from './burst-art.ts'
 import { createBurstLayer } from './burst-layer.client.ts'
-import { FOE, type Nature, type Team, US } from './engine.ts'
+import { FOE, type Team, US } from './engine.ts'
 import { createGround } from './ground.client.ts'
 import { BIG, createShaker, HUGE } from './juice.ts'
 import { createLens } from './lens.client.ts'
@@ -55,15 +55,8 @@ export function createSceneEffects(
   let blast: ReturnType<typeof shatter> | null = null
   const spot = new Vector3()
 
-  function pop(
-    actor: Actor,
-    text: string,
-    kind: string,
-    icon?: StatusId,
-    force = 0,
-    natures?: readonly Nature[]
-  ) {
-    layer.pop(middle(actor), actor === stage.foe, text, kind, icon, force, natures)
+  function pop(actor: Actor, text: string, kind: string, icon?: StatusId, force = 0) {
+    layer.pop(middle(actor), actor === stage.foe, text, kind, icon, force)
   }
 
   function flash(actor: Actor, ink: Ink, strength: number, recoil = 0) {

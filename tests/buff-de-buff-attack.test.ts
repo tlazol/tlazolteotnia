@@ -55,6 +55,7 @@ describe('buff-de-buff shot resolution', () => {
         amount: 13,
         natures: ['physical', 'magic', 'mind'],
         result: 'reflected',
+        weak: true,
         terms: [
           '威力2',
           '力＋1',
@@ -81,6 +82,7 @@ describe('buff-de-buff shot resolution', () => {
       }
     ])
     expect(turn.events[1]).not.toHaveProperty('element')
+    expect(turn.events[2]).not.toHaveProperty('weak')
   })
 
   it('doubles an attack once, however many of its natures hurt', () => {
@@ -88,10 +90,11 @@ describe('buff-de-buff shot resolution', () => {
     const order = [skill(hit(5)), skill(magic(5, undefined, { blade: true })), skill(mind(5))]
     const { log } = simulate({ hp: 100, rounds: 1, forms }, order, true)
     expect(log.map(({ events }) => events[1])).toMatchObject([
-      { amount: 10, terms: ['威力5', '物理弱点×2'] },
-      { amount: 10, terms: ['威力5', '物理・魔法弱点×2'] },
+      { amount: 10, terms: ['威力5', '物理弱点×2'], weak: true },
+      { amount: 10, terms: ['威力5', '物理・魔法弱点×2'], weak: true },
       { amount: 5, terms: ['威力5'] }
     ])
+    expect(log[2].events[1]).not.toHaveProperty('weak')
   })
 
   it('heals no more than a fixed amount with each blow', () => {
