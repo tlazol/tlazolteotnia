@@ -93,12 +93,13 @@
   padding-right: calc(4cqw + 2rem);
 }
 @media (min-aspect-ratio: 1/1) and (min-width: 1200px) {
-  /* Two of a role share a row, and six rows fit: everyone who may join is in sight at once. */
+  /* The four who strike and two of each other role fill six rows, and that is how many fit:
+     everyone who may join is in sight at once. */
   .bdb-choice > .bdb-draft__list[data-pairs] {
     --tall: clamp(7.8rem, (100cqh - 24rem) / 6 - 0.8rem, 11rem);
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  /* Three of a role would leave the two of each element after them in different rows. */
+  /* Three of a role would leave the next ones in the gap beside them. */
   .bdb-choice > .bdb-draft__list > [data-first] { grid-column-start: 1 }
 }
 /* Three go together. The whole trio leans as one, and everything on it is set upright again. A large

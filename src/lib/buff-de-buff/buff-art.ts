@@ -73,14 +73,6 @@ function flame(c: Pen, ink: Ink, x: number, y: number, h: number, wind: number) 
   c.restore()
 }
 
-function bolt(c: Pen, ink: Ink, x: number, y: number, length: number) {
-  const path = [x, y, x - 10, y + length * 0.57, x + 8, y + length * 0.44, x - 5, y + length]
-  c.lineJoin = 'bevel'
-  line(c, ink[0], 13, ...path)
-  line(c, ink[1], 9, ...path)
-  line(c, white, 4, ...path)
-}
-
 function ripple(c: Pen, ink: Ink, y: number, r: number) {
   c.save()
   c.translate(0, y)
@@ -264,27 +256,7 @@ export const buffArt = {
   },
 
   // Each enchantment handles the blade differently.
-  fireblade(c, t, ink, floor) {
-    const angle = -1 + 1.8 * ease(t)
-    c.translate(0, floor - 3)
-    c.rotate(angle)
-    for (let i = 0; i < 7; i++) flame(c, ink, -14, -9 - i * 10, 38 + 17 * Math.sin(i + t * 8), -29)
-    sword(c, ink, 0, 0, 0, 1.38)
-  },
-  iceblade(c, t, ink, floor) {
-    for (let i = -2; i <= 2; i++) {
-      const size = (1.31 - Math.abs(i) * 0.22) * arrive(t - Math.abs(i) * 0.03)
-      sword(c, ink, i * 18, floor, i * 0.36, size)
-      glint(c, i * 34, floor - 66 * size, 14 * pulse(t), ink[2])
-    }
-  },
-  boltblade(c, t, ink, floor) {
-    const tip = -13 + (floor + 13) * arrive(t)
-    sword(c, ink, 0, tip - 86, Math.PI, 1.16)
-    for (const s of sides) bolt(c, ink, s * (19 + 29 * ease(t)), -83, 76 + tip)
-    ripple(c, ink, floor, 59 * ease(t))
-  },
-  holyblade(c, t, ink, floor) {
+  magicblade(c, t, ink, floor) {
     const y = floor + 20 - 45 * ease(t)
     sword(c, ink, 0, y, 0, 1.34)
     for (let i = 0; i < 3; i++) {
@@ -293,7 +265,7 @@ export const buffArt = {
       glint(c, Math.cos(7 * t + i) * r, y - 60 * t - i * 20, 11, white)
     }
   },
-  darkblade(c, t, ink) {
+  mindblade(c, t, ink) {
     c.rotate(-2.5 * ease(t))
     for (const s of sides) {
       const angle = (s * tau) / 4
@@ -325,6 +297,25 @@ export const buffArt = {
       line(c, ink[1], 3, -r, 0, r / 2, h)
       glint(c, -r, 0, 13 * pulse(t), ink[2])
     }
+  },
+  composure(c, t, ink, floor) {
+    // A lotus opens on water that has gone still.
+    for (let i = 0; i < 3; i++)
+      ripple(c, inks.tide, floor, (34 + i * 22) * ease(Math.min(1, t * 1.6)))
+    const open = arrive(t)
+    for (const [row, size] of [62, 44].entries())
+      for (const s of sides)
+        for (let i = 2 - row; i >= 0; i--) {
+          c.save()
+          c.translate(0, floor - 2)
+          c.rotate(s * (0.24 + i * 0.4) * open)
+          const w = size * 0.23
+          polygon(c, ink[0], 0, 4, -w - 2, -size * 0.55, 0, -size - 4, w + 2, -size * 0.55)
+          polygon(c, ink[1], 0, 0, -w, -size * 0.55, 0, -size, w, -size * 0.55)
+          polygon(c, ink[2], 0, -6, -w * 0.5, -size * 0.52, 0, -size, w * 0.3, -size * 0.52)
+          c.restore()
+        }
+    glint(c, 0, floor - 34, 22 * pulse(t), white)
   },
   barrier(c, t, ink, floor) {
     // Offset courses slide in from opposite sides.
@@ -620,7 +611,7 @@ export const buffArt = {
     glint(c, 0, floor - 70, 24 * pulse(t), ink[1])
   },
   prism(c, t, ink, floor) {
-    // White light falls on a prism and leaves it in the color of every element.
+    // White light falls on a prism and leaves it in every color.
     const y = -floor - 26
     const reach = 96 * ease(t)
     line(c, white, 5, -88, y - 24, -88 + 78 * arrive(t), y - 24 + 20 * arrive(t))
@@ -636,34 +627,30 @@ export const buffArt = {
     polygon(c, ink[2], 0, y - 24, 25, y + 21, 0, y + 21)
   },
 
-  // Elemental power
-  ember(c, t, ink, floor) {
+  // The power of each nature
+  mana(c, t, ink) {
+    // Crystals circle in and settle around the body.
+    for (let i = 0; i < 6; i++) {
+      const a = (i * tau) / 6 + 2.4 * ease(t)
+      const r = 92 - 38 * arrive(t)
+      const x = Math.cos(a) * r
+      const y = Math.sin(a) * r * 0.74 - 8
+      const h = 18 + (i % 2) * 6
+      polygon(c, ink[0], x - 10, y, x, y - h - 4, x + 10, y, x, y + h + 4)
+      polygon(c, ink[1], x - 7, y, x, y - h, x + 7, y, x, y + h)
+      polygon(c, ink[2], x - 7, y, x, y - h, x, y + h)
+      glint(c, x - 3, y - h * 0.4, 9 * pulse(t), white)
+    }
+    glint(c, 0, -8, 30 * pulse(t), ink[2])
+  },
+  will(c, t, ink, floor) {
     for (let i = 0; i < 9; i++) {
       const a = (i * tau) / 9 + t * 3
       const x = Math.cos(a) * (26 + 39 * ease(t))
       flame(c, ink, x, floor + 16 * Math.sin(a) - 41 * t, 28 + (i % 3) * 9, 8 * Math.cos(a))
     }
   },
-  sleet(c, t, ink, floor) {
-    for (let i = 0; i < 16; i++) {
-      const u = (t + (i % 4) * 0.25) % 1
-      const x = ((i * 47) % 119) - 57 - 21 * u
-      const y = -87 + (floor + 87) * u
-      polygon(c, ink[0], x - 7, y, x + 4, y - 16, x + 7, y, x - 4, y + 12)
-      polygon(c, ink[2], x - 6, y, x + 4, y - 16, x, y, x - 4, y + 9)
-    }
-    ripple(c, ink, floor, 73 * ease(t))
-  },
-  spark(c, t, ink) {
-    c.rotate(2.7 * t)
-    for (let i = 0; i < 4; i++) {
-      c.rotate(tau / 4)
-      const x = 67 - 29 * ease(t)
-      bolt(c, ink, x, -35, 63)
-      bead(c, ink, x, -35, 9)
-    }
-  },
-  radiance(c, t, ink) {
+  psyche(c, t, ink) {
     for (let i = 0; i < 16; i++) {
       c.rotate(tau / 16)
       const r = 37 + 15 * ease(t)
@@ -672,18 +659,6 @@ export const buffArt = {
       polygon(c, ink[2], r - 7, -4, length, 0, r - 7, 4)
     }
     glint(c, 0, 0, 34 * pulse(t), ink[2])
-  },
-  abyss(c, t, ink, floor) {
-    c.translate(0, floor)
-    c.scale(1, 0.46)
-    ring(c, 31 * arrive(t), ink[0], 57 * arrive(t) + 1)
-    c.rotate(-6 * t)
-    for (let i = 0; i < 4; i++) {
-      c.rotate(tau / 4)
-      ring(c, 59, ink[1], 12, 0, 1.3)
-      ring(c, 68, ink[2], 4, -0.26, 1.3)
-      glint(c, 56, 0, 12, ink[2])
-    }
   },
 
   // Reactions and defences

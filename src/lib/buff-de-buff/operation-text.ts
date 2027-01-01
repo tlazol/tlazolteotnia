@@ -1,7 +1,7 @@
 import {
   type Condition,
-  elementNames,
   FOE,
+  natureNames,
   type Op,
   type Scale,
   type Team,
@@ -13,9 +13,9 @@ import { type StatusId, statuses } from './statuses.ts'
 type Hit = Extract<Op, { do: 'hit' }>
 type Branch = Extract<Op, { do: 'if' }>
 
-/** `last` in words that need no rule to read. It passes over allies who used no element, which only
+/** `last` in words that need no rule to read. It passes over allies who did not attack, which only
  * the details tell. Whoever misses that expects less than the skill does. */
-const lastElement = '前の味方と同じ属性'
+const lastNature = '前の味方と同じ種類'
 
 function scaleText(scale: Scale, actor: Team, multiple: boolean) {
   const { own, foe } = voices[actor]
@@ -29,7 +29,7 @@ function scaleText(scale: Scale, actor: Team, multiple: boolean) {
     barrier: `${own}の障壁1につき`,
     burn: `${foe}のやけど1ターンにつき`,
     shock: `${foe}の感電1回につき`,
-    elements: 'これまでに使った属性1種類につき'
+    natures: 'これまでに使った攻撃の種類1つにつき'
   }
   return `${basis[scale.by]}${multiple ? '1回あたり' : ''}＋${scale.add}ダメージ`
 }
@@ -38,35 +38,35 @@ function hitAmount({ power, times = 1 }: Hit) {
   return `${power}ダメージ${times > 1 ? `×${times}回` : ''}`
 }
 
-function hitKind(op: Hit, actor: Team) {
+function hitKind({ nature = 'physical', blade, pierce, sure }: Hit, actor: Team) {
   // What follows the ally before says so at the start of the sentence.
-  const natures = { ...elementNames, last: '', weak: `${voices[actor].foe}の弱点の属性` }
+  const names = { ...natureNames, last: '', weak: `${voices[actor].foe}の弱点の種類` }
   return [
-    !op.element || (op.blade && op.element !== 'last') ? '物理' : '',
-    op.element ? natures[op.element] : '',
-    op.pierce ? statuses.pierce.name : '',
-    op.sure ? statuses.truesight.name : ''
+    blade && nature !== 'last' ? natureNames.physical : '',
+    names[nature],
+    pierce ? statuses.pierce.name : '',
+    sure ? statuses.truesight.name : ''
   ]
     .filter(Boolean)
     .join('・')
 }
 
 function hitText(op: Hit, actor: Team) {
-  const opening = op.element === 'last' ? `${lastElement}${op.blade ? 'の物理攻撃' : ''}で` : ''
+  const opening = op.nature === 'last' ? `${lastNature}${op.blade ? 'を加えた物理攻撃' : ''}で` : ''
   const kind = hitKind(op, actor)
   const scale = op.scale ? `、${scaleText(op.scale, actor, (op.times ?? 1) > 1)}` : ''
   return `${opening}${hitAmount(op)}${kind && `（${kind}）`}${scale}`
 }
 
 export function conditionText(when: Condition, actor: Team) {
-  if (when.is === 'follows') return `前の味方も${elementNames[when.element]}属性なら`
+  if (when.is === 'follows') return `前の味方も${natureNames[when.nature]}攻撃なら`
   const who = voices[actor][when.on]
   if (when.is === 'hpAtMost') return `${who}のHPが${when.percent}%以下なら`
   if (when.is === 'hpFull') return `${who}のHPが最大なら`
   return `${who}に${when.any.map((id) => statuses[id].name).join('か')}があれば`
 }
 
-// Only list elements alone when doing so preserves every hit and modifier.
+// Only list natures alone when doing so preserves every hit and modifier.
 function simpleHit(op: Op): op is Hit {
   return op.do === 'hit' && !op.times && !op.blade && !op.sure && !op.pierce && !op.scale
 }
@@ -89,11 +89,9 @@ function branchText(op: Branch, actor: Team): string {
   }`
 }
 
-/** The element is known only in the battle, so the skill tells what its status will do. */
-function attuneText({ kind, n }: Extract<Op, { do: 'attune' }>, actor: Team) {
-  if (kind === 'blade') return `次の${n}人が使う無属性の物理攻撃に、${lastElement}を追加`
-  return `${voices[actor].foe}が次に受ける、弱点の属性の攻撃${n}発のダメージが3倍になる`
-}
+/** The weakness is known only in the battle, so the skill tells what its status will do. */
+const attuneText = ({ n }: Extract<Op, { do: 'attune' }>, actor: Team) =>
+  `${voices[actor].foe}が次に受ける、弱点の種類の攻撃${n}発のダメージが3倍になる`
 
 function opText(op: Op, actor: Team): string {
   const voice = voices[actor]
@@ -139,22 +137,23 @@ function opText(op: Op, actor: Team): string {
   }
 }
 
-function elementalSequence(ops: readonly Op[], power: number) {
-  const elements = []
+function natureSequence(ops: readonly Op[], power: number) {
+  const names = []
   for (const op of ops) {
     if (!simpleHit(op) || op.power !== power) return
-    if (!op.element || op.element === 'last' || op.element === 'weak') return
-    elements.push(elementNames[op.element])
+    const { nature = 'physical' } = op
+    if (nature === 'last' || nature === 'weak') return
+    names.push(natureNames[nature])
   }
-  return `各${power}ダメージ（${elements.join('→')}）`
+  return `各${power}ダメージ（${names.join('→')}）`
 }
 
 /** One sentence for each operation. 「、」 joins what belongs to the same one, so that nobody takes
  * a bonus or a condition for something separate, or the next operation for a part of it. */
 function opsText(ops: readonly Op[], actor: Team, separator = '。'): string {
   const [first, second] = ops
-  if (first?.do === 'hit' && first.element && second) {
-    const sequence = elementalSequence(ops, first.power)
+  if (first?.do === 'hit' && second) {
+    const sequence = natureSequence(ops, first.power)
     if (sequence) return sequence
   }
   const texts: string[] = []

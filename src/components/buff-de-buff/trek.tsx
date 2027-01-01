@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { actionName, skillText } from '#/lib/buff-de-buff/describe'
-import { elementNames, GROWS_EVERY } from '#/lib/buff-de-buff/engine'
+import { GROWS_EVERY, natureNames } from '#/lib/buff-de-buff/engine'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import {
   actOf,
@@ -391,7 +391,7 @@ function Route({
   )
 }
 
-/** Whoever comes here first would have to compare twenty-five before anything has happened. So they
+/** Whoever comes here first would have to compare twenty-four before anything has happened. So they
  * are asked for one of three trios, and everyone else waits behind a button. */
 function Muster({
   trek,
@@ -427,7 +427,7 @@ function Muster({
       </h1>
       <ul className="bdb-draft__list bdb-trios">
         {offers.map((offer) => (
-          <li key={offer.element} data-in={offer === trio || undefined}>
+          <li key={offer.nature} data-in={offer === trio || undefined}>
             <button
               type="button"
               className="bdb-trio"
@@ -435,7 +435,7 @@ function Muster({
               onClick={() => setTrio(offer)}
             >
               <b className="bdb-trio__name">
-                {elementNames[offer.element]}
+                {natureNames[offer.nature]}
                 <span className="sr-only">の組</span>
               </b>
               {offer.party.map(getUnit).map((unit) => (
@@ -480,7 +480,7 @@ function Muster({
       </button>
       {trio && inspecting && (
         <Members
-          title={`${elementNames[trio.element]}の組`}
+          title={`${natureNames[trio.nature]}の組`}
           party={trio.party}
           inspect={setDetail}
           close={() => setInspecting(false)}
@@ -586,7 +586,7 @@ function Choice({
               <li
                 key={unit.id}
                 data-in={picked.includes(unit.id) || undefined}
-                data-first={unit.role !== shown[i - 1]?.role || undefined}
+                data-first={(founding && unit.role !== shown[i - 1]?.role) || undefined}
                 style={{ '--role': roles[unit.role].color } as React.CSSProperties}
               >
                 <Candidate

@@ -1,25 +1,24 @@
 import type { StatusId } from '../statuses.ts'
 
+/** The three natures of an attack. It can have more than one: a magic sword is physical and magic. */
+export type Nature = 'physical' | 'magic' | 'mind'
+export const natures = ['physical', 'magic', 'mind'] as const satisfies readonly Nature[]
+export const natureNames: Record<Nature, string> = {
+  physical: '物理',
+  magic: '魔法',
+  mind: '精神'
+}
+/** What an attack looks and sounds like. No rule asks for it. */
 export type Element = 'fire' | 'ice' | 'bolt' | 'holy' | 'dark'
-/** What a body can be weak to or shrug off. */
-export type Nature = Element | 'physical'
 /** Whose side an effect lands on, seen from whoever acts. */
 export type Target = 'own' | 'foe'
 
-/** Every element has one status of each kind: `blade` puts it on physical attacks, `power` adds to
- * its attacks and `weakness` multiplies the next one. */
-export const elementStatuses = {
-  fire: { blade: 'fireblade', power: 'ember', weakness: 'oil' },
-  ice: { blade: 'iceblade', power: 'sleet', weakness: 'frostbite' },
-  bolt: { blade: 'boltblade', power: 'spark', weakness: 'conductor' },
-  holy: { blade: 'holyblade', power: 'radiance', weakness: 'judgment' },
-  dark: { blade: 'darkblade', power: 'abyss', weakness: 'eclipse' }
-} as const satisfies Record<Element, Record<string, StatusId>>
-/** Which of them a skill can give without naming the element. */
-export type Attunement = 'blade' | 'weakness'
-/** Everything an attunement may turn out to give. */
-export const attunements = (kind: Attunement): StatusId[] =>
-  Object.values(elementStatuses).map((own) => own[kind])
+/** What triples the next hit of each nature. */
+export const weakSpots = {
+  physical: 'brittle',
+  magic: 'conductor',
+  mind: 'guilt'
+} as const satisfies Record<Nature, StatusId>
 
 export type Scale = {
   by:
@@ -32,34 +31,34 @@ export type Scale = {
     | 'barrier'
     | 'burn'
     | 'shock'
-    | 'elements'
+    | 'natures'
   add: number
 }
 export type Condition =
   | { is: 'hpAtMost'; on: Target; percent: number }
   | { is: 'hpFull'; on: Target }
   | { is: 'has'; on: Target; any: StatusId[] }
-  /** Whether the element its side used last is this one. */
-  | { is: 'follows'; element: Element }
+  /** Whether the last attack of its side was of this nature. */
+  | { is: 'follows'; nature: Nature }
 
 export type Op =
   | {
       do: 'hit'
       power: number
       times?: number
-      /** `last` is the element its side used last, and `weak` one that its target is weak to.
-       * While there is none, the attack is physical. */
-      element?: Element | 'last' | 'weak'
-      /** An elemental attack that also counts as physical. */
+      /** `last` is what the last attack of its side was, and `weak` what its target is weak to.
+       * Without any, the attack is physical. */
+      nature?: Nature | 'last' | 'weak'
+      /** An attack of another nature that is physical as well. */
       blade?: boolean
+      element?: Element
       pierce?: boolean
       sure?: boolean
       scale?: Scale
     }
   | { do: 'give'; to: Target; status: StatusId; n: number }
-  /** Give the status of this kind for an element the battle decides: `blade` follows the one used
-   * last, and `weakness` whatever the enemy is weak to. */
-  | { do: 'attune'; kind: Attunement; n: number }
+  /** Give the enemy whichever of `weakSpots` fits what it is weak to. */
+  | { do: 'attune'; n: number }
   | { do: 'heal'; n: number }
   | { do: 'pay'; n: number }
   | { do: 'cleanse' }
@@ -79,7 +78,8 @@ export type Op =
 
 export type Skill = {
   ops: Op[]
-  magic: boolean
+  /** Whether silence stops it. */
+  spell: boolean
   /** What the battle record calls it. */
   name?: string
   /** What an ally does for the party. Nothing but a boon asks for it. */
@@ -89,7 +89,7 @@ export type EnemyAct = Skill & { name: string; wait: number }
 export const finalStrike: EnemyAct = {
   name: 'とどめの一撃',
   wait: 0,
-  magic: false,
+  spell: false,
   ops: [{ do: 'finish' }]
 }
 export type EnemyForm = {
@@ -97,8 +97,7 @@ export type EnemyForm = {
   art: string
   hp: number
   weak?: Nature[]
-  /** Never an element: choosing one should pay off against some enemies, not fail against others. */
-  resist?: 'physical'[]
+  resist?: Nature[]
   start?: StatusAmounts
   acts: EnemyAct[]
 }
@@ -157,12 +156,12 @@ export type Snapshot = Held & {
   wait: number
   act: number
 }
+/** What a hit was. */
+export type Strike = { natures: Nature[]; element?: Element }
 // After reflection and absorption, before applying endurance or an HP cap.
 export type ResolvedHit = {
   victim: Team
   amount: number
-  element?: Element
-  physical: boolean
   guarded: boolean
   reflected: boolean
   terms?: string[]
@@ -171,17 +170,15 @@ export type ResolvedHit = {
 export type Outcome =
   | { type: 'act'; team: Team; slot: number; name?: string; final?: boolean }
   | { type: 'blocked'; team: Team; by: StatusId }
-  | {
+  | ({
       type: 'hit'
       team: Team
       amount: number
       hp: number
-      element?: Element
-      physical: boolean
       terms: string[]
       by?: StatusId
       result: 'hit' | 'miss' | 'reflected'
-    }
+    } & Strike)
   | { type: 'hurt'; team: Team; amount: number; hp: number; by: StatusId | 'pay' }
   | { type: 'heal'; team: Team; amount: number; hp: number; by?: StatusId }
   | { type: 'status'; team: Team; status: StatusId; n: number; by?: StatusId }
@@ -199,10 +196,10 @@ export type ActionEffects = {
   stacks?: Held['stacks']
   given: [StatusAmounts, StatusAmounts]
   used: [StatusAmounts, StatusAmounts]
-  /** What can decide an element, before the action: the one this side used last, and what the other
-   * side is weak to. */
-  last?: Element[]
-  weak?: Element[]
+  /** What can decide the nature of an attack, before the action: what the last one of this side was,
+   * and what the other side is weak to. */
+  last?: Nature[]
+  weak?: Nature[]
   /** Turns left immediately before and after an extension, before the end-of-turn tick. */
   extensions?: { team: Team; id: StatusId; from: number; to: number }[]
   /** One entry per cast, including a second cast that reverses the first. */
@@ -230,13 +227,3 @@ export type Result = {
 export function opposite(team: Team): Team {
   return team === US ? FOE : US
 }
-
-export const elementNames: Record<Element, string> = {
-  fire: '炎',
-  ice: '氷',
-  bolt: '雷',
-  holy: '聖',
-  dark: '闇'
-}
-
-export const natureNames: Record<Nature, string> = { physical: '物理', ...elementNames }

@@ -1,4 +1,5 @@
 import {
+  DRAIN_CAP,
   statusIndex as I,
   MINE_DAMAGE,
   SHOCK_DAMAGE,
@@ -7,33 +8,10 @@ import {
   TRAP_DAMAGE
 } from '../statuses.ts'
 import { shotDamage } from './damage.ts'
-import {
-  type Element,
-  elementStatuses,
-  FOE,
-  type Op,
-  opposite,
-  type Scale,
-  type Team
-} from './model.ts'
+import { FOE, type Op, opposite, type Scale, type Team } from './model.ts'
+import { bitOf, countOf, MAGIC, MIND, naturesIn, PHYSICAL } from './natures.ts'
 import type { BattleState } from './state.ts'
 import { BUFFS, DEBUFFS } from './status-set.ts'
-
-// Resolved once: the solver reads these on every attack.
-const elements = Object.fromEntries(
-  Object.entries(elementStatuses).map(([element, { blade, power, weakness }]) => [
-    element,
-    { blade: I[blade], power: I[power], weakness: I[weakness] }
-  ])
-) as Record<Element, { blade: number; power: number; weakness: number }>
-// Several blades can coexist. Their priority is independent of grant order.
-const bladePriority: readonly Element[] = ['dark', 'holy', 'bolt', 'ice', 'fire']
-
-function bladeElement(state: BattleState, team: Team) {
-  for (const element of bladePriority) {
-    if (state.use(team, elements[element].blade)) return element
-  }
-}
 
 function scaled(state: BattleState, team: Team, scale: Scale) {
   const other = opposite(team)
@@ -55,13 +33,26 @@ function scaled(state: BattleState, team: Team, scale: Scale) {
     case 'burn':
     case 'shock':
       return scale.add * state.use(opposite(team), I[scale.by])
-    case 'elements':
-      return scale.add * state.elements[team].length
+    case 'natures':
+      return scale.add * countOf(state.natures[team])
   }
 }
 
 type Hit = Extract<Op, { do: 'hit' }>
 export type Attack = ReturnType<typeof prepare>
+
+function naturesOf(state: BattleState, team: Team, target: Team, { nature, blade }: Hit) {
+  let kind = 0
+  if (nature === 'last') kind = state.lastNatures[team]
+  else if (nature === 'weak') kind = state.weakTo(target)
+  else if (nature) kind = bitOf[nature]
+  if (!kind || blade) kind |= PHYSICAL
+  if (kind & PHYSICAL) {
+    if (state.use(team, I.magicblade)) kind |= MAGIC
+    if (state.use(team, I.mindblade)) kind |= MIND
+  }
+  return kind
+}
 
 /** Spend attack-wide charges once, even when every shot misses. */
 function prepare(state: BattleState, team: Team, op: Hit) {
@@ -70,11 +61,11 @@ function prepare(state: BattleState, team: Team, op: Hit) {
     target = team
     state.record?.say({ type: 'note', team, by: 'confuse', text: '混乱で自分を攻撃' })
   }
-  const last = state.elements[team].at(-1)
-  const own =
-    op.element === 'last' ? last : op.element === 'weak' ? state.weakTo(target)[0] : op.element
-  const physical = !own || !!op.blade
-  const element = own ?? bladeElement(state, team)
+  const last = state.lastNatures[team]
+  const kind = naturesOf(state, team, target, op)
+  const physical = (kind & PHYSICAL) > 0
+  const magic = (kind & MAGIC) > 0
+  const mind = (kind & MIND) > 0
   const charge = state.spend(team, I.charge) > 0
   const crit = state.spend(team, I.crit) > 0
   const multi = state.spend(team, I.multi)
@@ -83,11 +74,11 @@ function prepare(state: BattleState, team: Team, op: Hit) {
   const sure = !!op.sure || state.use(team, I.truesight) > 0
   const power = op.power + (op.scale ? scaled(state, team, op.scale) : 0)
   const times = (op.times ?? 1) * (multi ? 2 : 1) + (echo ? 1 : 0)
-  if (element) state.noteElement(team, element)
+  state.noteNatures(team, kind)
 
   let blocked: StatusId | undefined
   if (physical && state.spend(team, I.disarm)) blocked = 'disarm'
-  else if (element && state.spend(team, I.seal)) blocked = 'seal'
+  else if (mind && state.spend(team, I.seal)) blocked = 'seal'
 
   return {
     blocked,
@@ -95,16 +86,18 @@ function prepare(state: BattleState, team: Team, op: Hit) {
     team,
     target,
     formBefore: state.form,
+    kind,
     physical,
-    element,
+    magic,
+    mind,
+    element: op.element,
     power,
     times,
     charge,
     crit,
     pierce,
-    affinity: element && elements[element],
-    /** The buff for following up on the element used last, with the same one or with another. */
-    sequel: element && last && (element === last ? I.resonance : I.prism)
+    /** The buff for following up on the last attack, with one of its natures or with none. */
+    sequel: last && (kind & last ? I.resonance : I.prism)
   }
 }
 
@@ -116,7 +109,7 @@ export function attack(state: BattleState, team: Team, op: Hit) {
     if (!state.inForm(formBefore)) return
   }
   const attack = prepare(state, team, op)
-  const { target, times, physical, element, blocked } = attack
+  const { target, times, kind, element, blocked } = attack
   for (let shot = 0; shot < times && state.inForm(formBefore); shot++) {
     const by = blocked ?? defend(state, attack)
     if (by) {
@@ -125,8 +118,8 @@ export function attack(state: BattleState, team: Team, op: Hit) {
         team: target,
         amount: 0,
         hp: state.hp[target],
-        element,
-        physical,
+        natures: naturesIn(kind),
+        ...(element && { element }),
         by,
         terms: [statuses[by].name],
         result: 'miss'
@@ -138,19 +131,19 @@ export function attack(state: BattleState, team: Team, op: Hit) {
 }
 
 function defend(state: BattleState, attack: Attack): StatusId | undefined {
-  const { team, target, physical, element } = attack
+  const { team, target, physical, magic } = attack
   if (!attack.sure) {
     if (physical && state.use(team, I.blind)) return 'blind'
     if (state.spend(target, I.evade)) return 'evade'
   }
   if (physical && state.spend(target, I.parry)) return 'parry'
-  if (element && state.spend(target, I.veil)) return 'veil'
+  if (magic && state.spend(target, I.veil)) return 'veil'
 }
 
 function land(state: BattleState, attack: Attack) {
   const { target, team, formBefore } = attack
   const shot = shotDamage(state, attack)
-  const taken = state.takeHit(shot)
+  const taken = state.takeHit(shot, attack)
   if (shot.victim !== team) reward(state, team, formBefore, taken)
   if (shot.victim === target && state.inForm(formBefore)) onContact(state, attack)
 }
@@ -158,7 +151,10 @@ function land(state: BattleState, attack: Attack) {
 // Even healing and buff grants can replace the attacker via undead or curse.
 type Reward = (state: BattleState, team: Team, taken: number) => void
 const rewards: readonly [number, Reward][] = [
-  [I.drain, (state, team, taken) => state.heal(team, Math.floor(taken / 2), 'drain')],
+  [
+    I.drain,
+    (state, team, taken) => state.heal(team, Math.min(DRAIN_CAP, Math.floor(taken / 2)), 'drain')
+  ],
   [I.mending, (state, team) => state.heal(team, 3, 'mending')],
   [I.bolster, (state, team) => state.give(team, I.barrier, 3)],
   [I.fervor, (state, team) => state.give(team, I.strength, 1)]
@@ -173,12 +169,12 @@ function reward(state: BattleState, team: Team, formBefore: number, taken: numbe
 }
 
 function onContact(state: BattleState, attack: Attack) {
-  const { team, target, physical, element, formBefore } = attack
+  const { team, target, physical, magic, formBefore } = attack
   if (state.use(team, I.toxic)) state.give(target, I.poison, 2)
   if (state.use(team, I.shred)) state.give(target, I.sunder, 1)
   if (state.use(target, I.fracture)) state.give(target, I.sunder, 2)
-  if (element === 'fire' && state.use(target, I.kindling)) state.give(target, I.burn, 2)
-  if (element === 'ice' && state.use(target, I.shatter)) state.give(target, I.sunder, 5)
+  if (magic && state.use(target, I.kindling)) state.give(target, I.burn, 2)
+  if (physical && state.use(target, I.shatter)) state.give(target, I.sunder, 5)
   if (state.use(target, I.rage)) state.give(target, I.strength, 2)
   if (!state.inForm(formBefore)) return
 
@@ -194,13 +190,13 @@ function onContact(state: BattleState, attack: Attack) {
     if (state.form !== formBefore) return
   }
   if (state.use(team, I.serration)) state.give(target, I.bleed, 2)
-  if (element === 'bolt' && state.use(target, I.static)) state.give(target, I.shock, 1)
+  if (magic && state.use(target, I.static)) state.give(target, I.shock, 1)
 
   if (physical && state.spend(target, I.mine)) {
     state.hurt(target, MINE_DAMAGE, 'mine')
     if (!state.inForm(formBefore)) return
   }
-  if (element && state.spend(target, I.trap)) {
+  if (magic && state.spend(target, I.trap)) {
     state.hurt(target, TRAP_DAMAGE, 'trap')
     if (!state.inForm(formBefore)) return
   }

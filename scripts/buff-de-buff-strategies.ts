@@ -34,7 +34,7 @@ function effectsUsed(log: TurnLog[]) {
     }
     for (const e of turn.events) {
       if (e.type === 'hit' && e.amount)
-        effects.add(`${e.team}:hit:${e.physical}:${e.element ?? ''}:${e.result}`)
+        effects.add(`${e.team}:hit:${e.natures.join('+')}:${e.result}`)
       if ((e.type === 'hurt' && e.amount) || e.type === 'blocked') effects.add(`${e.team}:${e.by}`)
     }
   }

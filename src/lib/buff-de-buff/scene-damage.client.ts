@@ -1,6 +1,16 @@
 import type { Vector3 } from 'three'
 import { enemyWeapon, weapon } from './attack-style.ts'
-import { ease, impact, inks, shockwave, sparks, spell, statusInk, strike } from './battle-art.ts'
+import {
+  ease,
+  impact,
+  inks,
+  lookOf,
+  shockwave,
+  sparks,
+  spell,
+  statusInk,
+  strike
+} from './battle-art.ts'
 import { type BattleEvent, FOE, type Team, US } from './engine.ts'
 import { BIG, forceOf, HUGE } from './juice.ts'
 import type { Actor } from './scene-actor.client.ts'
@@ -48,7 +58,8 @@ export function createSceneDamage(
     const size = big ? ' is-big' : ''
     const huge = force >= HUGE ? ' is-huge' : ''
     const ours = event.team === US ? ' is-ours' : ''
-    pop(actor, String(event.amount), `is-damage${tick}${size}${huge}${ours}`, icon, force)
+    const natures = event.type === 'hit' ? event.natures : undefined
+    pop(actor, String(event.amount), `is-damage${tick}${size}${huge}${ours}`, icon, force, natures)
   }
 
   function miss(event: Hit, target: Actor, caster: Actor | null) {
@@ -68,16 +79,21 @@ export function createSceneDamage(
   const styleOf = ({ side, slot }: Aim) =>
     side === FOE ? enemyWeapon(stage.foeArt) : weapon(readLook(stage.party[slot].look).gear)
 
+  const isPhysical = ({ natures }: Hit) => natures.includes('physical')
+
   /** Whether the attacker runs up to the target instead of sending something across. */
   const charges = (event: Hit, aim: Aim) =>
     !calm &&
-    event.physical &&
+    isPhysical(event) &&
     event.result !== 'reflected' &&
     event.team !== aim.side &&
     styleOf(aim) !== 'shot'
 
-  const inkOf = ({ element }: Hit, side: Team) =>
-    element ? inks[element] : side === FOE ? inks.foe : inks.blade
+  function inkOf(event: Hit, side: Team) {
+    const look = lookOf(event)
+    if (look) return inks[look]
+    return side === FOE ? inks.foe : inks.blade
+  }
 
   /** Each further hit of a combo lands a little harder and comes a little sooner. */
   const forceBehind = (event: Hit, { maxHp, blow }: Aim) =>
@@ -155,8 +171,8 @@ export function createSceneDamage(
       if (charged) {
         const reach = side === FOE ? 0.24 + force * 0.24 : 0.5 + force * 0.32
         await charge(caster, target, stand, reach)
-      } else if (!event.physical || style === 'shot')
-        await fly(caster, target, ink, event.physical ? 0 : 32)
+      } else if (!isPhysical(event) || style === 'shot')
+        await fly(caster, target, ink, isPhysical(event) ? 0 : 32)
     }
     return { event, target, caster, charged, style, ink, force, lethal, scale, at, aim } as const
   }
@@ -165,10 +181,11 @@ export function createSceneDamage(
   function drawStrike(shot: Shot, big: boolean) {
     const { event, target, style, ink, force, at, scale } = shot
     const { side, reverse, blow } = shot.aim
-    const { element, physical } = event
+    const look = lookOf(event)
+    const physical = isPhysical(event)
     const lit = crash(target, ink, force, {
       ...blow,
-      element,
+      look,
       slash: physical && (style === 'slash' || style === 'claw'),
       reverse
     })
@@ -178,7 +195,7 @@ export function createSceneDamage(
       at,
       big ? 0.6 : 0.43,
       (c, t) => {
-        if (element) spell(c, t, element)
+        if (look) spell(c, t, look)
         if (physical) {
           strike(c, t, ink, style, reverse)
           if (lit && big && style === 'slash') strike(c, t, ink, style, !reverse)
@@ -191,7 +208,7 @@ export function createSceneDamage(
         at,
         big ? 0.32 : 0.21,
         (c, t) => impact(c, t, ink, big),
-        scale * (element ? 0.62 : 0.82)
+        scale * (look ? 0.62 : 0.82)
       )
     flash(target, ink, lit ? 0.54 + force * 0.4 : 0.2, 0.16 + force * 0.5)
     if (event.team === FOE) effects.tally(event.amount)
@@ -202,7 +219,7 @@ export function createSceneDamage(
   function land(shot: Shot, last: boolean) {
     const { event, target, caster, charged, ink, force, at, scale, aim } = shot
     const big = force >= BIG
-    const pause = big ? 0.3 + force * 0.16 : event.element ? 0.24 : 0.17
+    const pause = big ? 0.3 + force * 0.16 : lookOf(event) ? 0.24 : 0.17
     const rest = Math.max(0.08, pause * 0.88 ** aim.blow.chain)
     // The light of a heavy blow hides the attacker. Let it fade on the pose, not on the way back.
     if (charged && caster) stepBack(caster, aim.stand, big && last ? rest : 0)
@@ -244,7 +261,7 @@ export function createSceneDamage(
     flash(actor, ink, 0.5, 0.07 + force * 0.4)
     crash(actor, ink, force, {
       ...blow,
-      element: ink === inks.fire ? 'fire' : ink === inks.dark ? 'dark' : undefined
+      look: ink === inks.fire ? 'fire' : ink === inks.dark ? 'dark' : undefined
     })
     if (event.team === FOE) effects.tally(event.amount)
     damage(actor, event, force, heavy, event.by === 'pay' ? undefined : event.by)

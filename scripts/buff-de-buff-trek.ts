@@ -2,6 +2,7 @@ import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import {
   type Battle,
+  type Nature,
   type Past,
   type Result,
   type Skill,
@@ -155,7 +156,7 @@ function appeal(spot: Spot, trek: Trek, nerve: number) {
   return ready + suited - (lost > 0.5 ? 0.2 : 0)
 }
 const borrowedWeakness = ({ foe }: Spot) =>
-  borrowedFoe(foe ?? '', 0, 'fight', 1).forms[0].weak as ['fire']
+  borrowedFoe(foe ?? '', 0, 'fight', 1).forms[0].weak as [Nature]
 
 /** They look down the way as far as the map shows it, less and less closely. */
 function outlook(trek: Trek, row: number, lane: number, nerve: number, left = 3): number {

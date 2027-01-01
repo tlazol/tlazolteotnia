@@ -4,7 +4,7 @@
 export type Decay = 'turn' | 'use' | 'stack'
 export const statusKindNames = { buff: 'バフ', debuff: 'デバフ' } as const
 export type StatusKind = keyof typeof statusKindNames
-export const statusFamilies = ['攻撃', '守り', '属性', '継続', '行動', '仕掛け'] as const
+export const statusFamilies = ['攻撃', '守り', '継続', '行動', '仕掛け'] as const
 export type StatusFamily = (typeof statusFamilies)[number]
 
 type StatusSpec = {
@@ -26,6 +26,8 @@ export const BURN_DAMAGE = 6
 export const LEECH_DAMAGE = 6
 export const SHOCK_DAMAGE = 15
 export const HIT_CAP = 20
+/** Without an end to it, one strong attacker would heal the whole party late in a 出撃. */
+export const DRAIN_CAP = 10
 export const FROG_DAMAGE = 3
 export const MINE_DAMAGE = 30
 export const TRAP_DAMAGE = 24
@@ -45,25 +47,39 @@ export const stacked = (amount: number, grants: number) =>
 const table = {
   // ---- Buffs: attack
   might: s('攻撃力アップ', 'buff', 'turn', '攻撃', '物理攻撃のダメージが2倍'),
-  arcana: s('魔力アップ', 'buff', 'turn', '攻撃', '属性攻撃のダメージが2倍'),
+  arcana: s('魔力アップ', 'buff', 'turn', '攻撃', '魔法攻撃のダメージが2倍'),
+  psyche: s('念力アップ', 'buff', 'turn', '攻撃', '精神攻撃のダメージが2倍'),
   strength: permanent('力', 'buff', '攻撃', '攻撃1発ごとの威力に力の数を足す'),
+  mana: permanent('魔素', 'buff', '攻撃', '魔法攻撃1発ごとの威力に魔素の数を足す'),
+  will: permanent('念', 'buff', '攻撃', '精神攻撃1発ごとの威力に念の数を足す'),
+  magicblade: s('魔法付与', 'buff', 'turn', '攻撃', '物理攻撃が魔法攻撃にもなる'),
+  mindblade: s('精神付与', 'buff', 'turn', '攻撃', '物理攻撃が精神攻撃にもなる'),
   charge: s('ためる', 'buff', 'use', '攻撃', '次の攻撃のダメージが3倍'),
-  crit: s('会心', 'buff', 'use', '攻撃', '次の攻撃のダメージが2倍。守備アップ・結界・障壁を無視'),
+  crit: s(
+    '会心',
+    'buff',
+    'use',
+    '攻撃',
+    '次の攻撃のダメージが2倍。守備アップ・結界・平常心・障壁を無視'
+  ),
   multi: s('連撃', 'buff', 'use', '攻撃', '次の攻撃の発数が2倍'),
-  pierce: s('貫通', 'buff', 'turn', '攻撃', '守備アップ・結界・障壁を無視して攻撃'),
+  pierce: s('貫通', 'buff', 'turn', '攻撃', '守備アップ・結界・平常心・障壁を無視して攻撃'),
   truesight: s('必中', 'buff', 'turn', '攻撃', '回避と暗闇を無視して攻撃'),
   desperation: s('背水', 'buff', 'turn', '攻撃', 'HPが半分以下なら攻撃で与えるダメージが2倍'),
   momentum: s('高揚', 'buff', 'turn', '攻撃', '毎ターン、力が1増える'),
-  drain: s('吸血', 'buff', 'turn', '攻撃', '攻撃1発ごとに、減らした相手のHPの半分だけHPを回復'),
+  drain: s(
+    '吸血',
+    'buff',
+    'turn',
+    '攻撃',
+    `攻撃1発ごとに、減らした相手のHPの半分だけHPを回復（1発につき最大${DRAIN_CAP}）`
+  ),
   toxic: s('毒の刃', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに相手の毒が2増える'),
   combo: s('コンボ', 'buff', 'stack', '攻撃', '攻撃技を使うたびに1増え、攻撃以外の行動で0に戻る'),
-  // ---- Buffs: elements
-  fireblade: s('炎付与', 'buff', 'turn', '属性', '無属性の物理攻撃に炎属性を追加'),
-  iceblade: s('氷付与', 'buff', 'turn', '属性', '無属性の物理攻撃に氷属性を追加'),
-  boltblade: s('雷付与', 'buff', 'turn', '属性', '無属性の物理攻撃に雷属性を追加'),
   // ---- Buffs: defence
   guard: s('守備アップ', 'buff', 'turn', '守り', '受ける物理ダメージが半分'),
-  ward: s('結界', 'buff', 'turn', '守り', '受ける属性ダメージが半分'),
+  ward: s('結界', 'buff', 'turn', '守り', '受ける魔法ダメージが半分'),
+  composure: s('平常心', 'buff', 'turn', '守り', '受ける精神ダメージが半分'),
   barrier: s(
     '障壁',
     'buff',
@@ -72,7 +88,7 @@ const table = {
     '攻撃のダメージを障壁の数まで防ぐ。防いだ分だけ障壁が減る'
   ),
   evade: s('回避', 'buff', 'use', '守り', '必中以外の攻撃を1発よける'),
-  reflect: s('反射', 'buff', 'use', '守り', '属性攻撃を1発跳ね返す'),
+  reflect: s('反射', 'buff', 'use', '守り', '魔法攻撃を1発跳ね返す'),
   thorns: permanent(
     'とげ',
     'buff',
@@ -112,15 +128,8 @@ const table = {
     '守り',
     '受ける攻撃1発ごとの威力が、鎧くだきの数だけ上がる'
   ),
-  expose: s('弱点露出', 'debuff', 'turn', '属性', '属性攻撃で受けるダメージが2倍になる'),
-  wet: s(
-    '水ぬれ',
-    'debuff',
-    'turn',
-    '属性',
-    '雷攻撃で受けるダメージが2倍、炎攻撃で受けるダメージが半分になる'
-  ),
-  oil: s('油まみれ', 'debuff', 'use', '属性', '次に受ける炎攻撃1発のダメージが3倍になる'),
+  wet: s('水ぬれ', 'debuff', 'turn', '守り', '魔法攻撃で受けるダメージが2倍になる'),
+  shaken: s('動揺', 'debuff', 'turn', '守り', '精神攻撃で受けるダメージが2倍になる'),
   mini: s(
     '小人',
     'debuff',
@@ -149,14 +158,14 @@ const table = {
     'debuff',
     'stack',
     '継続',
-    '物理・属性攻撃を1発受けるたびに、出血の数のダメージも受け、出血の数が1減る'
+    '攻撃を1発受けるたびに、出血の数のダメージも受け、出血の数が1減る'
   ),
   shock: s(
     '感電',
     'debuff',
     'use',
     '継続',
-    `物理・属性攻撃を1発受けるたびに、${SHOCK_DAMAGE}ダメージも受け、残り回数が1減る`
+    `攻撃を1発受けるたびに、${SHOCK_DAMAGE}ダメージも受け、残り回数が1減る`
   ),
   leech: s(
     '寄生',
@@ -185,7 +194,7 @@ const table = {
     'debuff',
     'turn',
     '継続',
-    'HPが回復する代わりに、同じ量のダメージを受ける。聖攻撃で受けるダメージは2倍になる'
+    'HPが回復する代わりに、同じ量のダメージを受ける。精神攻撃で受けるダメージは2倍になる'
   ),
   // ---- Debuffs: actions
   stun: s('気絶', 'debuff', 'use', '行動', '次の行動ができない'),
@@ -213,7 +222,7 @@ const table = {
     '行動',
     '次の技を相手のために使う。攻撃やデバフは自分自身に、回復やバフは相手にかかる'
   ),
-  silence: s('沈黙', 'debuff', 'turn', '行動', '魔法を使えない'),
+  silence: s('沈黙', 'debuff', 'turn', '行動', '呪文を使えない'),
   frog: s(
     'カエル',
     'debuff',
@@ -245,16 +254,8 @@ const table = {
   precision: s('一意専心', 'buff', 'turn', '攻撃', '1発だけ放つ攻撃の威力が10上がる'),
   barrage: s('乱れ撃ち', 'buff', 'turn', '攻撃', '2発以上放つ攻撃は1発ごとの威力が2上がる'),
   echo: s('残響', 'buff', 'use', '攻撃', '次の攻撃の発数が1増える。連撃があれば2倍にした後で足す'),
-  resonance: s('共鳴', 'buff', 'turn', '攻撃', '前の味方と同じ属性で攻撃すると、ダメージが2倍'),
-  prism: s('七変化', 'buff', 'turn', '攻撃', '前の味方と違う属性で攻撃すると、ダメージが2倍'),
-  // ---- Elements
-  holyblade: s('聖付与', 'buff', 'turn', '属性', '無属性の物理攻撃に聖属性を追加'),
-  darkblade: s('闇付与', 'buff', 'turn', '属性', '無属性の物理攻撃に闇属性を追加'),
-  ember: permanent('火種', 'buff', '属性', '炎攻撃1発ごとの威力に火種の数を足す'),
-  sleet: permanent('みぞれ', 'buff', '属性', '氷攻撃1発ごとの威力にみぞれの数を足す'),
-  spark: permanent('電荷', 'buff', '属性', '雷攻撃1発ごとの威力に電荷の数を足す'),
-  radiance: permanent('光輝', 'buff', '属性', '聖攻撃1発ごとの威力に光輝の数を足す'),
-  abyss: permanent('深淵', 'buff', '属性', '闇攻撃1発ごとの威力に深淵の数を足す'),
+  resonance: s('共鳴', 'buff', 'turn', '攻撃', '前の味方と同じ種類の攻撃なら、ダメージが2倍'),
+  prism: s('七変化', 'buff', 'turn', '攻撃', '前の味方と違う種類の攻撃なら、ダメージが2倍'),
   // ---- Reactions and defences
   shred: s('削り刃', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに相手の鎧くだきが1増える'),
   serration: s('のこぎり刃', 'buff', 'turn', '攻撃', '攻撃が1発当たるたびに相手の出血が2増える'),
@@ -267,7 +268,7 @@ const table = {
     '攻撃1発で受けるダメージから装甲の数を引く。貫通にも有効'
   ),
   parry: s('受け流し', 'buff', 'use', '守り', '物理攻撃を1発防ぐ。必中にも有効'),
-  veil: s('魔除け', 'buff', 'use', '守り', '属性攻撃を1発防ぐ。必中にも有効'),
+  veil: s('魔除け', 'buff', 'use', '守り', '魔法攻撃を1発防ぐ。必中にも有効'),
   shelter: s(
     '厄除け',
     'buff',
@@ -300,18 +301,10 @@ const table = {
   ),
   spring: fuse('命の泉', 'buff', '回復量', `残りターン数が0になるとHPを${SPRING_HEAL}回復`),
   // ---- Weak points and traps
-  frostbite: s('凍傷', 'debuff', 'use', '属性', '次に受ける氷攻撃1発のダメージが3倍になる'),
-  eclipse: s('日食', 'debuff', 'use', '属性', '次に受ける闇攻撃1発のダメージが3倍になる'),
-  judgment: s('天罰', 'debuff', 'use', '属性', '次に受ける聖攻撃1発のダメージが3倍になる'),
-  conductor: s('避雷針', 'debuff', 'use', '属性', '次に受ける雷攻撃1発のダメージが3倍になる'),
-  brittle: s('ひび割れ', 'debuff', 'use', '守り', '次に受ける物理攻撃1発のダメージが2倍になる'),
-  fracture: s(
-    '破砕',
-    'debuff',
-    'turn',
-    '守り',
-    '物理・属性攻撃を1発受けるたびに、鎧くだきが2増える'
-  ),
+  brittle: s('ひび割れ', 'debuff', 'use', '守り', '次に受ける物理攻撃1発のダメージが3倍になる'),
+  conductor: s('避雷針', 'debuff', 'use', '守り', '次に受ける魔法攻撃1発のダメージが3倍になる'),
+  guilt: s('罪悪感', 'debuff', 'use', '守り', '次に受ける精神攻撃1発のダメージが3倍になる'),
+  fracture: s('破砕', 'debuff', 'turn', '守り', '攻撃を1発受けるたびに、鎧くだきが2増える'),
   mark: s('照準', 'debuff', 'use', '守り', '次に受ける攻撃1発の威力が10上がる'),
   mine: s(
     '地雷',
@@ -325,14 +318,20 @@ const table = {
     'debuff',
     'use',
     '仕掛け',
-    `属性攻撃を1発受けるたびに、${TRAP_DAMAGE}ダメージも受け、残り回数が1減る`
+    `魔法攻撃を1発受けるたびに、${TRAP_DAMAGE}ダメージも受け、残り回数が1減る`
   ),
-  kindling: s('引火', 'debuff', 'turn', '属性', '炎攻撃を1発受けるたびに、やけどが2ターン増える'),
-  shatter: s('霜割れ', 'debuff', 'turn', '属性', '氷攻撃を1発受けるたびに、鎧くだきが5増える'),
-  static: s('帯電', 'debuff', 'turn', '属性', '雷攻撃を1発受けるたびに、感電が1回増える'),
+  kindling: s(
+    '引火',
+    'debuff',
+    'turn',
+    '仕掛け',
+    '魔法攻撃を1発受けるたびに、やけどが2ターン増える'
+  ),
+  shatter: s('霜割れ', 'debuff', 'turn', '仕掛け', '物理攻撃を1発受けるたびに、鎧くだきが5増える'),
+  static: s('帯電', 'debuff', 'turn', '仕掛け', '魔法攻撃を1発受けるたびに、感電が1回増える'),
   // ---- Attack and action penalties
   attrition: permanent('消耗', 'debuff', '攻撃', '攻撃1発ごとの威力が、消耗の数だけ下がる'),
-  haze: s('かすみ', 'debuff', 'turn', '攻撃', '属性攻撃で与えるダメージが半分になる'),
+  haze: s('かすみ', 'debuff', 'turn', '攻撃', '魔法攻撃で与えるダメージが半分になる'),
   backfire: s(
     '反動',
     'debuff',
@@ -341,7 +340,7 @@ const table = {
     '攻撃の直前に8ダメージを受ける。複数発の攻撃でも1回だけ'
   ),
   disarm: s('武器封じ', 'debuff', 'use', '行動', '次の物理攻撃がすべて外れる。必中の攻撃も外れる'),
-  seal: s('属性封じ', 'debuff', 'use', '行動', '次の属性攻撃がすべて外れる。必中の攻撃も外れる'),
+  seal: s('心封じ', 'debuff', 'use', '行動', '次の精神攻撃がすべて外れる。必中の攻撃も外れる'),
   curse: s('呪縛', 'debuff', 'turn', '行動', 'バフを受けるたびに、6ダメージを受ける'),
   insomnia: s('不眠', 'debuff', 'turn', '行動', '行動の直前に8ダメージを受ける'),
   countdown: fuse(
@@ -434,8 +433,10 @@ export const extendableDebuffs = statusIds.filter(
 export const opposites: readonly (readonly [StatusId, StatusId])[] = [
   ['might', 'weak'],
   ['guard', 'vulnerable'],
-  ['ward', 'expose'],
+  ['ward', 'wet'],
+  ['composure', 'shaken'],
   ['arcana', 'silence'],
+  ['psyche', 'seal'],
   ['strength', 'sunder'],
   ['regen', 'leech'],
   ['thorns', 'bleed'],
@@ -452,7 +453,7 @@ export const opposites: readonly (readonly [StatusId, StatusId])[] = [
   ['antidote', 'infection'],
   ['focus', 'countdown'],
   ['parry', 'disarm'],
-  ['veil', 'seal']
+  ['veil', 'conductor']
 ]
 
 export const amountText = (id: StatusId, n: number) =>

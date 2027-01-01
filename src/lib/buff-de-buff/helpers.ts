@@ -18,7 +18,7 @@ export type Helper = {
 function awaitsUse(id: StatusId) {
   const { kind, family } = statuses[id]
   if (kind !== 'buff' || id === 'momentum') return false
-  return family === '攻撃' || family === '属性' || id === 'haste'
+  return family === '攻撃' || id === 'haste'
 }
 
 /** Everyone whose status is on whoever acts, those who help this action first.

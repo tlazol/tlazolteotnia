@@ -1,8 +1,9 @@
 import {
-  type Attunement,
   type Condition,
   type Element,
-  elementStatuses,
+  type Nature,
+  natureNames,
+  natures,
   type Op,
   type Scale,
   type Skill,
@@ -12,12 +13,13 @@ import { type StatusId, statusKindNames } from './statuses.ts'
 
 // Each ally has exactly one skill, and it never changes between stages,
 // so whatever a player learns about someone stays true all the way to the last boss.
-// Everyone with the role of `spell` attacks. Whoever only helps others to strike with an element has
-// the role of what they bring: `boost` or `trick`.
+// Each nature of attack has a role of its own, and everyone with it attacks. Whoever only helps others
+// to strike has the role of what they bring: `boost` or `trick`.
 
 export const roles = {
-  blade: { name: '武器', color: '#ff7a59' },
-  spell: { name: '属性', color: '#8f7bff' },
+  physical: { name: natureNames.physical, color: '#ff7a59' },
+  magic: { name: natureNames.magic, color: '#7487ff' },
+  mind: { name: natureNames.mind, color: '#cf7bff' },
   venom: { name: '仕込み', color: '#7ed957' },
   boost: { name: statusKindNames.buff, color: '#ffc93c' },
   guard: { name: '守り', color: '#4cc3ff' },
@@ -34,13 +36,17 @@ export const hit = (power: number, options: HitOptions = {}): Op => ({
   power,
   ...options
 })
-const spell = (power: number, element: Element | 'last' | 'weak', options: HitOptions = {}) =>
-  hit(power, { element, ...options })
+const strike =
+  (nature: Nature) =>
+  (power: number, element?: Element, options: HitOptions = {}) =>
+    hit(power, { nature, ...(element && { element }), ...options })
+// Fire, ice and bolts are magic, light and darkness go to the mind. Nobody but a scolding old man and
+// a monk who walks on fire goes against that, and what they do speaks for itself.
+export const magic = strike('magic')
+export const mind = strike('mind')
 const per = (by: Scale['by'], add: number): Scale => ({ by, add })
 export const gain = (status: StatusId, n: number): Op => ({ do: 'give', to: 'own', status, n })
 export const inflict = (status: StatusId, n: number): Op => ({ do: 'give', to: 'foe', status, n })
-/** The battle decides the element, so one ally suits a party of any. */
-const attune = (kind: Attunement, n: number): Op => ({ do: 'attune', kind, n })
 export const heal = (n: number): Op => ({ do: 'heal', n })
 const pay = (n: number): Op => ({ do: 'pay', n })
 const extend = (to: Target, n: number): Op => ({ do: 'extend', to, n })
@@ -51,157 +57,159 @@ const when = (condition: Condition, then: Op[], otherwise: Op[] = []): Op => ({
   else: otherwise
 })
 const foeHas = (...any: StatusId[]): Condition => ({ is: 'has', on: 'foe', any })
+const follows = (nature: Nature): Condition => ({ is: 'follows', nature })
 
 // Shared links store positions in this list, so removing or moving anyone changes what older links open.
 // That is fine: never keep a person or a skill only for the sake of links.
 const list: Unit[] = []
-function add(role: Role, id: string, name: string, look: string, ops: Op[], magic = false) {
-  list.push({ id, name, role, ops, magic, look })
+function add(role: Role, id: string, name: string, look: string, ops: Op[], spell = false) {
+  list.push({ id, name, role, ops, spell, look })
 }
+/** Whoever strikes with magic casts a spell. So do many of those who help. */
 const cast = (role: Role, id: string, name: string, look: string, ops: Op[]) =>
   add(role, id, name, look, ops, true)
 
-// ---- Blades -----------------------------------------------------------------
-add('blade', 'warrior', '戦士', 'short helm sword armor chestnut red steel 1', [hit(12)])
-add('blade', 'swordsman', '剣士', 'ponytail band twin tunic indigo blue ivory 1', [
+// ---- Weapons ----------------------------------------------------------------
+add('physical', 'warrior', '戦士', 'short helm sword armor chestnut red steel 1', [hit(12)])
+add('physical', 'swordsman', '剣士', 'ponytail band twin tunic indigo blue ivory 1', [
   hit(5, { times: 3 })
 ])
-add('blade', 'monk', '武闘家', 'short band fists bare ink orange yellow 2', [hit(3, { times: 5 })])
-add('blade', 'berserker', '狂戦士', 'long horned greataxe bare coral tan red 2', [pay(12), hit(28)])
-add('blade', 'samurai', '侍', 'ponytail topknot katana kimono ink royal ivory 1', [
+add('physical', 'monk', '武闘家', 'short band fists bare ink orange yellow 2', [
+  hit(3, { times: 5 })
+])
+add('physical', 'berserker', '狂戦士', 'long horned greataxe bare coral tan red 2', [
+  pay(12),
+  hit(28)
+])
+add('physical', 'samurai', '侍', 'ponytail topknot katana kimono ink royal ivory 1', [
   when({ is: 'hpFull', on: 'foe' }, [hit(26)], [hit(9)])
 ])
-add('blade', 'ninja', '忍者', 'short mask dagger tunic ink night red 1', [
+add('physical', 'ninja', '忍者', 'short mask dagger tunic ink night red 1', [
   hit(3, { times: 2, scale: per('foeDebuffs', 2) })
 ])
-add('blade', 'thief', '盗賊', 'spiky bandana dagger tunic blond green tan 2', [
+add('physical', 'thief', '盗賊', 'spiky bandana dagger tunic blond green tan 2', [
   { do: 'steal' },
   hit(5)
 ])
-add('blade', 'pirate', '海賊', 'long tricorn cutlass coat brown red ivory 2', [
+add('physical', 'pirate', '海賊', 'long tricorn cutlass coat brown red ivory 2', [
   hit(6, { scale: per('ownBuffs', 4) })
 ])
-add('blade', 'lancer', '槍使い', 'braid helm spear armor blond teal steel 0', [
+add('physical', 'lancer', '槍使い', 'braid helm spear armor blond teal steel 0', [
   hit(11, { pierce: true })
 ])
-add('blade', 'axeman', '斧使い', 'braid horned axe tunic orange moss tan 1', [
+add('physical', 'axeman', '斧使い', 'braid horned axe tunic orange moss tan 1', [
   hit(8),
   inflict('sunder', 2)
 ])
-add('blade', 'archer', '弓使い', 'ponytail feather bow tunic blond green tan 0', [
+add('physical', 'archer', '弓使い', 'ponytail feather bow tunic blond green tan 0', [
   hit(10, { sure: true })
 ])
-add('blade', 'hunter', '狩人', 'bob fur bow cloak brown tan moss 3', [hit(4), inflict('bleed', 5)])
-add('blade', 'assassin', '暗殺者', 'long hood dagger cloak ink abyss wine 1', [
+add('physical', 'hunter', '狩人', 'bob fur bow cloak brown tan moss 3', [
+  hit(4),
+  inflict('bleed', 5)
+])
+add('physical', 'assassin', '暗殺者', 'long hood dagger cloak ink abyss wine 1', [
   when({ is: 'hpAtMost', on: 'foe', percent: 35 }, [hit(36)], [hit(8)])
 ])
-add('blade', 'gladiator', '剣闘士', 'short crest sword bare chestnut red yellow 3', [
+add('physical', 'gladiator', '剣闘士', 'short crest sword bare chestnut red yellow 3', [
   hit(7, { scale: per('lost', 5) })
 ])
-add('blade', 'dragoon', '竜騎士', 'long dragon lance armor sky blue sky 0', [
+add('physical', 'dragoon', '竜騎士', 'long dragon lance armor sky blue sky 0', [
   hit(5, { scale: per('turn', 2) })
 ])
-add('blade', 'shieldbreaker', '重戦士', 'short fullhelm shield armor ink wine iron 1', [
+add('physical', 'shieldbreaker', '重戦士', 'short fullhelm shield armor ink wine iron 1', [
   hit(5, { scale: per('barrier', 2) })
 ])
-add('blade', 'crusher', '鉄球使い', 'bald none flail bare ink night orange 4', [
+add('physical', 'crusher', '鉄球使い', 'bald none flail bare ink night orange 4', [
   when(foeHas('freeze', 'petrify', 'sleep'), [hit(30)], [hit(10)])
 ])
-add('blade', 'mercenary', '傭兵', 'spiky bandana greatsword armor chestnut wine iron 3', [
+add('physical', 'mercenary', '傭兵', 'spiky bandana greatsword armor chestnut wine iron 3', [
   hit(22),
   gain('weak', 2)
 ])
-add('blade', 'wrestler', '力士', 'short topknot fists bare ink blue ivory 1', [
+add('physical', 'wrestler', '力士', 'short topknot fists bare ink blue ivory 1', [
   hit(7),
   inflict('stun', 1)
 ])
-add('blade', 'juggler', '投げ師', 'twintails cap boomerang tunic coral red yellow 0', [
+add('physical', 'juggler', '投げ師', 'twintails cap boomerang tunic coral red yellow 0', [
   hit(2, { times: 6 })
 ])
-add('blade', 'spellblade', '魔法剣士', 'bob band sword coat coral purple yellow 1', [
-  hit(6, { element: 'fire', blade: true, times: 2, sure: true })
+cast('physical', 'spellblade', '魔法剣士', 'bob band sword coat coral purple yellow 1', [
+  magic(6, 'fire', { blade: true, times: 2, sure: true })
 ])
-add('blade', 'duelist', '決闘者', 'long feather rapier coat cream rose ivory 0', [
+add('physical', 'duelist', '決闘者', 'long feather rapier coat cream rose ivory 0', [
   hit(7, { scale: per('combo', 4) })
 ])
-add('blade', 'executioner', '処刑人', 'bald sack greataxe bare ink night wine 2', [
+add('physical', 'executioner', '処刑人', 'bald sack greataxe bare ink night wine 2', [
   { do: 'burst', status: 'bleed', power: 5 },
   hit(7)
 ])
-add('blade', 'gunner', '銃士', 'ponytail cowboy gun coat chestnut tan blue 2', [
+add('physical', 'gunner', '銃士', 'ponytail cowboy gun coat chestnut tan blue 2', [
   hit(6, { times: 2, pierce: true, sure: true })
 ])
 
-// ---- Spells -----------------------------------------------------------------
+// ---- Magic and mind ---------------------------------------------------------
 cast('trick', 'wizard', '魔法使い', 'long wizard staff robe snow purple yellow 1', [
   inflict('vulnerable', 3)
 ])
-cast('spell', 'pyromancer', '炎術士', 'spiky none torch robe red orange yellow 1', [
-  spell(12, 'fire'),
-  inflict('burn', 3)
+cast('magic', 'pyromancer', '炎術士', 'spiky none torch robe red orange yellow 1', [
+  magic(10, 'fire'),
+  inflict('burn', 2)
 ])
-cast('spell', 'cryomancer', '氷術士', 'long tiara staff dress sky blue sky 0', [
-  spell(8, 'ice'),
+cast('magic', 'cryomancer', '氷術士', 'long tiara staff dress sky blue sky 0', [
+  magic(8, 'ice'),
   inflict('freeze', 1)
 ])
-cast('spell', 'stormcaller', '雷術士', 'spiky none staff robe yellow royal yellow 2', [
-  spell(16, 'bolt')
+cast('magic', 'stormcaller', '雷術士', 'spiky none staff robe yellow royal yellow 2', [
+  magic(16, 'bolt')
 ])
 cast('trick', 'hydromancer', '水術士', 'long veil orb dress sky blue mint 1', [
   heal(6),
   inflict('wet', 4)
 ])
-add('trick', 'oilman', '油売り', 'short cloth jar apron ink tan brown 3', [inflict('oil', 1)])
-cast('spell', 'windcaller', '風使い', 'twintails feather fan cloak mint green ivory 0', [
+cast('magic', 'windcaller', '風使い', 'twintails feather fan cloak mint green ivory 0', [
   { do: 'dispel' },
-  hit(4, { times: 2 })
+  magic(4, undefined, { times: 2 })
 ])
 cast('boost', 'sage', '賢者', 'long beard book robe snow teal cream 1', [gain('arcana', 3)])
-cast('spell', 'paladin', '聖騎士', 'long helm sword armor blond ivory yellow 0', [
-  hit(8, { element: 'holy', blade: true }),
+add('mind', 'paladin', '聖騎士', 'long helm sword armor blond ivory yellow 0', [
+  mind(8, 'holy', { blade: true }),
   heal(8)
 ])
-cast('spell', 'bishop', '司教', 'short mitre staff robe snow ivory red 2', [
-  spell(12, 'holy'),
+add('mind', 'bishop', '司教', 'short mitre staff robe snow ivory red 2', [
+  mind(12, 'holy'),
   gain('immunity', 1)
 ])
-cast('spell', 'warlock', '闇術士', 'long hood orb robe lilac abyss purple 0', [
+add('mind', 'warlock', '闇術士', 'long hood orb robe lilac abyss purple 0', [
   pay(8),
-  spell(24, 'dark')
+  mind(24, 'dark')
 ])
 cast('trick', 'necromancer', '死霊術師', 'long skull staff robe snow moss lime 0', [
   inflict('undead', 4)
 ])
-cast('spell', 'summoner', '召喚士', 'long antlers book dress mint teal yellow 1', [
-  spell(6, 'dark', { scale: per('left', 1) }),
+add('mind', 'summoner', '召喚士', 'long antlers book dress mint teal yellow 1', [
+  mind(6, 'dark', { scale: per('left', 1) }),
   inflict('venom', 2)
 ])
 cast('trick', 'spiritist', '精霊使い', 'twintails flower orb dress pink green ivory 0', [
-  inflict('expose', 3)
+  inflict('shaken', 4)
 ])
-cast('spell', 'elementalist', '元素術師', 'buns halo orb robe lilac red sky 1', [
-  spell(5, 'fire'),
-  spell(5, 'ice'),
-  spell(5, 'bolt')
-])
-add('boost', 'flamesmith', '炎の鍛冶師', 'short goggles hammer apron coral brown orange 2', [
-  gain('fireblade', 4),
-  gain('strength', 1)
-])
-add('boost', 'frostsmith', '氷の鍛冶師', 'bob goggles hammer apron sky indigo sky 0', [
-  gain('iceblade', 4),
-  gain('strength', 1)
+cast('magic', 'elementalist', '元素術師', 'buns halo orb robe lilac red sky 1', [
+  magic(4, 'bolt'),
+  inflict('burn', 1),
+  inflict('shock', 1),
+  inflict('wet', 2)
 ])
 add('boost', 'thundersmith', '雷の鍛冶師', 'spiky goggles hammer apron yellow purple yellow 1', [
-  gain('boltblade', 4),
+  gain('magicblade', 4),
   gain('strength', 1)
 ])
-cast('spell', 'electrician', '電気技師', 'short cap wrench coat ink yellow blue 3', [
-  spell(4, 'bolt'),
+cast('magic', 'electrician', '電気技師', 'short cap wrench coat ink yellow blue 3', [
+  magic(4, 'bolt'),
   inflict('shock', 3)
 ])
-cast('spell', 'vampire', '吸血鬼', 'short fangs goblet cloak ink abyss wine 0', [
-  spell(8, 'dark'),
+add('mind', 'vampire', '吸血鬼', 'short fangs goblet cloak ink abyss wine 0', [
+  mind(8, 'dark'),
   gain('drain', 3)
 ])
 
@@ -270,8 +278,8 @@ add('boost', 'cook', '料理人', 'short chef ladle apron brown ivory red 1', [
   heal(12),
   gain('strength', 1)
 ])
-cast('spell', 'hero', '勇者', 'spiky circlet greatsword cloak blond red blue 0', [
-  hit(6, { element: 'holy', blade: true, scale: per('ownBuffs', 3) })
+add('mind', 'hero', '勇者', 'spiky circlet greatsword cloak blond red blue 0', [
+  mind(6, 'holy', { blade: true, scale: per('ownBuffs', 3) })
 ])
 cast('boost', 'gravekeeper', '墓守', 'long straw lantern cloak iron night sand 1', [
   pay(10),
@@ -293,7 +301,7 @@ cast('guard', 'friar', '修道士', 'short none book robe brown tan sand 2', [
 ])
 cast('guard', 'warder', '結界師', 'long eboshi talisman kimono ink ivory red 0', [
   gain('ward', 4),
-  gain('immunity', 1)
+  gain('composure', 4)
 ])
 cast('guard', 'illusionist', '幻術師', 'bob tophat cards coat lilac abyss pink 0', [
   gain('evade', 2)
@@ -303,7 +311,7 @@ cast('guard', 'mirrorist', '鏡術師', 'long circlet mirror dress snow lilac iv
 ])
 cast('guard', 'phoenix', '不死鳥使い', 'ponytail plume torch cloak orange red yellow 2', [
   gain('endure', 1),
-  spell(6, 'fire')
+  magic(6, 'fire')
 ])
 add('guard', 'thornknight', '茨の騎士', 'long thorn sword armor wine moss rose 0', [
   gain('thorns', 5),
@@ -336,7 +344,7 @@ add('trick', 'sandman', '砂使い', 'short turban jar cloak brown sand tan 4', 
 ])
 cast('trick', 'librarian', '司書', 'braid glasses book dress brown indigo sand 0', [
   inflict('silence', 5),
-  spell(5, 'bolt')
+  magic(5, 'bolt')
 ])
 cast('trick', 'succubus', '夢魔', 'long devil none dress rose abyss wine 0', [inflict('charm', 1)])
 add('trick', 'clown', '道化師', 'spiky jester cards tunic red yellow blue 0', [
@@ -361,161 +369,140 @@ add('trick', 'armorsmith', '鎧師', 'bald goggles hammer bare brown tan steel 4
 ])
 cast('trick', 'gravitist', '重力使い', 'bob halo orb coat indigo abyss lilac 1', [
   { do: 'delay', n: 3 },
-  hit(5)
+  magic(5)
 ])
 cast('trick', 'changeling', '取り替え子', 'bob ears mirror tunic cream teal pink 0', [
   { do: 'swap' }
 ])
 
 // ---- The second hundred: weapon techniques ---------------------------------------
-add('blade', 'vanguard', '先陣武者', 'short crest spear armor ink green steel 3', [
+add('physical', 'vanguard', '先陣武者', 'short crest spear armor ink green steel 3', [
   when({ is: 'hpFull', on: 'own' }, [hit(21)], [hit(7)])
 ])
-add('blade', 'ronin', '浪人', 'long straw katana kimono iron night sand 2', [
+add('physical', 'ronin', '浪人', 'long straw katana kimono iron night sand 2', [
   when({ is: 'hpAtMost', on: 'own', percent: 25 }, [hit(32)], [hit(9)])
 ])
-add('blade', 'pikeman', '長槍兵', 'short fullhelm spear armor brown orange steel 2', [
+add('physical', 'pikeman', '長槍兵', 'short fullhelm spear armor brown orange steel 2', [
   pay(5),
   hit(7, { times: 2, pierce: true })
 ])
-add('blade', 'brawler', '拳闘士', 'spiky none fists bare coral blue red 4', [
+add('physical', 'brawler', '拳闘士', 'spiky none fists bare coral blue red 4', [
   hit(4, { times: 4 }),
   gain('sunder', 2)
 ])
-add('blade', 'acrobat', '軽業師', 'buns jester twin tunic mint purple orange 1', [
+add('physical', 'acrobat', '軽業師', 'buns jester twin tunic mint purple orange 1', [
   hit(3, { times: 3, scale: per('combo', 1) })
 ])
-add('blade', 'musketeer', '鉄砲足軽', 'short straw gun armor ink red iron 2', [
+add('physical', 'musketeer', '鉄砲足軽', 'short straw gun armor ink red iron 2', [
   hit(16, { sure: true }),
   gain('blind', 1)
 ])
-add('blade', 'falconknight', '鷹騎士', 'braid plume falcon armor cream royal steel 1', [
+add('physical', 'falconknight', '鷹騎士', 'braid plume falcon armor cream royal steel 1', [
   hit(5, { times: 2, sure: true }),
   gain('evade', 1)
 ])
-add('blade', 'reaver', '追いはぎ', 'bald mask axe cloak ink moss wine 2', [
+add('physical', 'reaver', '追いはぎ', 'bald mask axe cloak ink moss wine 2', [
   when(foeHas('bleed', 'poison'), [hit(25)], [hit(8)])
 ])
-add('blade', 'harpooner', '銛打ち', 'ponytail bandana spear bare sky teal ivory 4', [
+add('physical', 'harpooner', '銛打ち', 'ponytail bandana spear bare sky teal ivory 4', [
   when(foeHas('wet'), [hit(24)], [hit(10)])
 ])
-add('blade', 'cavalry', '騎兵', 'short helmGold lance armor blond blue ivory 2', [
+add('physical', 'cavalry', '騎兵', 'short helmGold lance armor blond blue ivory 2', [
   hit(8, { scale: per('left', 1) })
 ])
-add('blade', 'bodyguard', '用心棒', 'long band club kimono brown wine sand 3', [
+add('physical', 'bodyguard', '用心棒', 'long band club kimono brown wine sand 3', [
   hit(10),
   gain('barrier', 7)
 ])
-add('blade', 'matador', '闘牛士', 'buns none rapier cloak ink red yellow 2', [
+add('physical', 'matador', '闘牛士', 'buns none rapier cloak ink red yellow 2', [
   when({ is: 'has', on: 'own', any: ['evade', 'parry'] }, [hit(20)], [hit(8)])
 ])
-add('blade', 'shogun', '大名', 'short eboshi katana kimono snow purple yellow 1', [
+add('physical', 'shogun', '大名', 'short eboshi katana kimono snow purple yellow 1', [
   hit(10),
   gain('might', 1)
 ])
-add('blade', 'raider', '山賊', 'spiky fur cutlass bare brown moss orange 3', [
+add('physical', 'raider', '山賊', 'spiky fur cutlass bare brown moss orange 3', [
   hit(5, { times: 2 }),
   inflict('bleed', 4)
 ])
-add('blade', 'woodsman', '薪割り', 'ponytail cloth axe tunic chestnut blue tan 2', [
+add('physical', 'woodsman', '薪割り', 'ponytail cloth axe tunic chestnut blue tan 2', [
   when(foeHas('sunder'), [hit(24)], [hit(9)])
 ])
-add('blade', 'marauder', '破戒僧', 'bald band spear robe ink wine night 2', [
+add('physical', 'marauder', '破戒僧', 'bald band spear robe ink wine night 2', [
   { do: 'dispel' },
   hit(9, { pierce: true })
 ])
-add('blade', 'bandmaster', '楽隊長', 'bob plume drum coat blond blue yellow 3', [
+add('physical', 'bandmaster', '楽隊長', 'bob plume drum coat blond blue yellow 3', [
   hit(8),
   gain('strength', 2)
 ])
-add('blade', 'trickshot', '曲射手', 'twintails cowboy bow tunic chestnut wine orange 2', [
+add('physical', 'trickshot', '曲射手', 'twintails cowboy bow tunic chestnut wine orange 2', [
   hit(2, { times: 5, sure: true })
 ])
-add('blade', 'blackknight', '黒騎士', 'long devil greatsword armor snow abyss iron 0', [
-  hit(12, { element: 'dark', blade: true }),
+add('physical', 'blackknight', '黒騎士', 'long devil greatsword armor snow abyss iron 0', [
+  mind(12, 'dark', { blade: true }),
   inflict('noheal', 3)
 ])
-add('blade', 'valkyrie', '戦乙女', 'long wings lance armor blond blue ivory 1', [
-  hit(6, { element: 'holy', blade: true, times: 2 })
+add('physical', 'valkyrie', '戦乙女', 'long wings lance armor blond blue ivory 1', [
+  mind(6, 'holy', { blade: true, times: 2 })
 ])
 
-// ---- Elemental attacks ----------------------------------------------------------
-add('spell', 'firebreather', '火吹き師', 'bald turban torch bare ink red yellow 4', [
-  spell(4, 'fire', { times: 3 })
+// ---- More ways to strike with magic or the mind ----------------------------------
+cast('magic', 'thunderbird', '雷鳥使い', 'spiky wings falcon coat blond night yellow 3', [
+  magic(5, 'bolt', { times: 3 })
 ])
-cast('spell', 'blizzard', '雪女', 'long none fan kimono sky ivory sky 0', [
-  spell(3, 'ice', { times: 4 })
+add('mind', 'batkeeper', '蝙蝠使い', 'twintails fangs whip dress lilac night purple 0', [
+  when(foeHas('bleed'), [mind(5, 'dark', { times: 4 })], [mind(3, 'dark', { times: 4 })])
 ])
-cast('spell', 'thunderbird', '雷鳥使い', 'spiky wings falcon coat blond night yellow 3', [
-  spell(5, 'bolt', { times: 3 })
+cast('magic', 'salamander', '火竜使い', 'buns dragon orb robe orange red yellow 2', [
+  when(foeHas('burn'), [magic(7, 'fire', { times: 3 })], [magic(3, 'fire', { times: 3 })])
 ])
-cast('spell', 'seraph', '熾天使', 'braid wings bell robe snow ivory yellow 0', [
-  spell(4, 'holy', { times: 3 })
-])
-cast('spell', 'batkeeper', '蝙蝠使い', 'twintails fangs whip dress lilac night purple 0', [
-  spell(3, 'dark', { times: 4 })
-])
-cast('spell', 'salamander', '火竜使い', 'buns dragon orb robe orange red yellow 2', [
-  when(foeHas('burn'), [spell(7, 'fire', { times: 3 })], [spell(3, 'fire', { times: 3 })])
-])
-add('spell', 'skater', '氷上剣士', 'ponytail tiara rapier dress cream royal sky 0', [
-  hit(13, { element: 'ice', blade: true }),
+cast('magic', 'skater', '氷上剣士', 'ponytail tiara rapier dress cream royal sky 0', [
+  magic(11, 'ice', { blade: true }),
   inflict('wet', 2)
 ])
-add('spell', 'tempest', '雷剣士', 'spiky circlet twin armor ink yellow blue 1', [
-  hit(5, { element: 'bolt', blade: true, times: 2 }),
+cast('magic', 'tempest', '雷剣士', 'spiky circlet twin armor ink yellow blue 1', [
+  magic(5, 'bolt', { blade: true, times: 2 }),
   inflict('shock', 1)
 ])
-cast('spell', 'sunpriest', '日輪の巫女', 'long halo talisman kimono ink red ivory 1', [
+add('mind', 'sunpriest', '日輪の巫女', 'long halo talisman kimono ink red ivory 1', [
   { do: 'cleanse' },
-  spell(5, 'holy', { times: 2 })
+  mind(5, 'holy', { times: 2 })
 ])
-cast('spell', 'oracle', '託宣者', 'short veil book robe lilac night rose 3', [
-  spell(3, 'dark', { times: 2, scale: per('foeDebuffs', 2) })
+add('mind', 'oracle', '託宣者', 'short veil book robe lilac night rose 3', [
+  mind(3, 'dark', { times: 2, scale: per('foeDebuffs', 2) })
 ])
-cast('spell', 'comet', '隕石術師', 'spiky wizard orb cloak orange wine orange 2', [
-  spell(6, 'fire', { scale: per('turn', 1) })
+cast('magic', 'comet', '隕石術師', 'spiky wizard orb cloak orange wine orange 2', [
+  magic(6, 'fire', { scale: per('turn', 1) })
 ])
-cast('spell', 'lamplighter', '点灯夫', 'short cap lantern coat chestnut royal yellow 2', [
-  spell(4, 'holy', { times: 2, scale: per('combo', 2) })
+add('mind', 'lamplighter', '点灯夫', 'short cap lantern coat chestnut royal yellow 2', [
+  mind(4, 'holy', { times: 2, scale: per('combo', 2) })
 ])
-cast('spell', 'polaris', '星詠み', 'bob circlet wand cloak indigo blue sky 0', [
-  spell(9, 'ice', { pierce: true }),
+cast('magic', 'polaris', '星詠み', 'bob circlet wand cloak indigo blue sky 0', [
+  magic(9, 'ice', { pierce: true }),
   gain('evade', 1)
 ])
-cast('spell', 'eel', '電気鰻使い', 'short net snake tunic ink teal yellow 3', [
-  spell(10, 'bolt'),
+cast('magic', 'eel', '電気鰻使い', 'short net snake tunic ink teal yellow 3', [
+  magic(8, 'bolt'),
   inflict('wet', 3)
 ])
 
 // ---- Enchantments ---------------------------------------------------------------
 cast('boost', 'chaplain', '従軍司祭', 'short mitre sword robe brown blue ivory 2', [
   heal(6),
-  gain('holyblade', 4)
+  gain('mindblade', 4)
 ])
-cast('spell', 'shade', '影法師', 'long mask katana kimono lilac night purple 0', [
-  spell(2, 'dark', { times: 3 }),
-  gain('darkblade', 4)
+add('mind', 'shade', '影法師', 'long mask katana kimono lilac night purple 0', [
+  mind(2, 'dark', { times: 3 }),
+  gain('mindblade', 4)
 ])
-add('spell', 'firekeeper', '火守り', 'braid hood torch cloak brown wine orange 3', [
-  spell(5, 'fire'),
-  gain('ember', 5)
+cast('magic', 'galvanist', '発電技師', 'buns goggles wrench apron indigo yellow orange 4', [
+  magic(5, 'bolt'),
+  gain('mana', 5)
 ])
-add('spell', 'icecarver', '氷彫師', 'bob fur hammer apron snow blue sky 1', [
-  spell(5, 'ice'),
-  gain('sleet', 5)
-])
-add('spell', 'galvanist', '発電技師', 'buns goggles wrench apron indigo yellow orange 4', [
-  spell(5, 'bolt'),
-  gain('spark', 5)
-])
-cast('spell', 'lightkeeper', '灯台守', 'short beard lantern coat snow red yellow 3', [
-  spell(5, 'holy'),
-  gain('radiance', 5)
-])
-cast('spell', 'stargazer', '星見師', 'braid wizard book robe mint night sky 1', [
-  spell(5, 'dark'),
-  gain('abyss', 5)
+add('mind', 'stargazer', '星見師', 'braid wizard book robe mint night sky 1', [
+  mind(5, 'dark'),
+  gain('will', 5)
 ])
 
 // ---- Setting up attacks ---------------------------------------------------------
@@ -581,15 +568,7 @@ add('guard', 'medic', '衛生兵', 'bob helm flask coat brown ivory red 2', [
 ])
 
 // ---- Weak spots and traps -------------------------------------------------------
-cast('trick', 'snowmaker', '雪降らし', 'short fur wand coat sky teal snow 1', [
-  inflict('frostbite', 1)
-])
-cast('trick', 'astronomer', '天文学者', 'long glasses pendulum robe iron royal yellow 1', [
-  inflict('eclipse', 1)
-])
-add('trick', 'judge', '裁判官', 'bob none hammer robe snow night purple 3', [
-  inflict('judgment', 1)
-])
+add('trick', 'judge', '裁判官', 'bob none hammer robe snow night purple 3', [inflict('guilt', 1)])
 add('trick', 'tinker', '鋳掛け屋', 'ponytail goggles cauldron apron blue orange yellow 2', [
   inflict('conductor', 1)
 ])
@@ -627,7 +606,7 @@ add('trick', 'bandit', '野盗', 'short bandana whip cloak brown orange night 3'
   inflict('disarm', 1)
 ])
 cast('trick', 'scribe', '書記官', 'short beret book robe chestnut blue sand 1', [
-  hit(8),
+  magic(8),
   inflict('seal', 1)
 ])
 add('trick', 'alchemist', '錬金術師', 'long glasses flask coat blond wine lime 1', [
@@ -688,245 +667,208 @@ add('trick', 'smuggler', '密輸商', 'long tricorn key coat chestnut night yell
   { do: 'pass' }
 ])
 
-// ---- Any element ----------------------------------------------------------------
-// A party of one element has only a fifth of the spells to choose from. These fit every one of
-// them, and those who count or change elements give a mixed party a reason of its own.
-cast('spell', 'mandalist', '曼荼羅師', 'bald none talisman kimono ink orange purple 3', [
-  spell(3, 'fire'),
-  spell(3, 'ice'),
-  spell(3, 'bolt'),
-  spell(3, 'holy'),
-  spell(3, 'dark')
+// ---- Across the natures ---------------------------------------------------------
+// They go along with any party, or give a mixed one a reason of its own.
+cast('mind', 'mandalist', '曼荼羅師', 'bald none talisman kimono ink orange purple 3', [
+  hit(5),
+  magic(5),
+  mind(5)
 ])
-cast('spell', 'prismatist', '虹術士', 'twintails halo wand robe pink ivory sky 0', [
-  hit(6, { scale: per('elements', 6) })
+add('mind', 'prismatist', '虹術士', 'twintails halo wand robe pink ivory sky 0', [
+  mind(6, undefined, { scale: per('natures', 8) })
 ])
-add('spell', 'spellarcher', '魔弓士', 'braid hood bow coat snow royal lilac 1', [
-  spell(2, 'last', { times: 6 })
+add('magic', 'spellarcher', '魔弓士', 'braid hood bow coat snow royal lilac 1', [
+  hit(2, { nature: 'last', times: 5 })
 ])
-add('spell', 'runeblade', '魔装剣士', 'long circlet katana armor iron purple night 1', [
-  spell(10, 'last', { blade: true })
+add('magic', 'runeblade', '魔装剣士', 'long circlet katana armor iron purple night 1', [
+  hit(10, { nature: 'last', blade: true })
 ])
 cast('boost', 'resonator', '共鳴術師', 'bob ears pendulum robe teal mint ivory 1', [
-  gain('resonance', 4)
+  gain('resonance', 3)
 ])
 add('boost', 'painter', '絵師', 'spiky beret wand apron chestnut rose sky 1', [gain('prism', 4)])
 add('trick', 'engraver', '刻印師', 'ponytail glasses needle apron ink royal tan 2', [
-  attune('weakness', 1)
+  { do: 'attune', n: 1 }
 ])
-cast('boost', 'enchanter', '付与術師', 'long pin book dress blond royal yellow 0', [
-  attune('blade', 4),
-  gain('strength', 1)
+add('boost', 'storyteller', '語り部', 'long pin book dress blond royal yellow 0', [
+  gain('psyche', 3)
 ])
-cast('spell', 'tuner', '調律師', 'short glasses lute coat snow teal sand 1', [spell(12, 'weak')])
+add('mind', 'tuner', '調律師', 'short glasses lute coat snow teal sand 1', [
+  hit(12, { nature: 'weak' })
+])
 
-// ---- More ways to strike with one element ---------------------------------------
-add('spell', 'pyrotechnist', '花火師', 'short band bomb kimono ink night orange 2', [
-  spell(1, 'fire', { times: 7 })
-])
-cast('spell', 'lavamancer', '溶岩術師', 'bald horned staff robe ink abyss orange 4', [
-  spell(24, 'fire'),
+// ---- Strikes that ask for something ----------------------------------------------
+cast('magic', 'lavamancer', '溶岩術師', 'bald horned staff robe ink abyss orange 4', [
+  magic(24, 'fire'),
   gain('burn', 2)
 ])
-cast('spell', 'detonator', '爆炎術師', 'spiky goggles orb robe orange wine yellow 2', [
+cast('magic', 'detonator', '爆炎術師', 'spiky goggles orb robe orange wine yellow 2', [
   inflict('burn', 1),
-  spell(6, 'fire', { scale: per('burn', 3) })
+  magic(6, 'fire', { scale: per('burn', 3) })
 ])
-add('spell', 'firewalker', '火渡り僧', 'bald band torch robe ink orange ivory 3', [
+add('mind', 'firewalker', '火渡り僧', 'bald band torch robe ink orange ivory 3', [
   when(
     { is: 'hpAtMost', on: 'own', percent: 50 },
-    [spell(7, 'fire', { times: 4 })],
-    [spell(5, 'fire', { times: 2 })]
+    [mind(7, 'fire', { times: 4 })],
+    [mind(5, 'fire', { times: 2 })]
   )
 ])
-add('spell', 'icebreaker', '砕氷兵', 'spiky fur pickaxe coat snow blue ivory 1', [
+cast('magic', 'icebreaker', '砕氷兵', 'spiky fur pickaxe coat snow blue ivory 1', [
   when(
     foeHas('freeze', 'petrify'),
-    [spell(12, 'ice', { times: 2, pierce: true })],
-    [spell(3, 'ice', { times: 2, pierce: true })]
+    [magic(12, 'ice', { times: 2, pierce: true })],
+    [magic(3, 'ice', { times: 2, pierce: true })]
   )
 ])
-add('spell', 'icewarden', '氷壁の番人', 'long fur tower armor sky sky steel 0', [
+cast('magic', 'icewarden', '氷壁の番人', 'long fur tower armor sky sky steel 0', [
   gain('barrier', 7),
-  spell(5, 'ice', { scale: per('barrier', 1) })
+  magic(5, 'ice', { scale: per('barrier', 1) })
 ])
-cast('spell', 'coldwind', '木枯らし使い', 'bob hood fan cloak sky ivory blue 0', [
-  when(foeHas('wet'), [spell(6, 'ice', { times: 4 })], [spell(9, 'ice')])
-])
-cast('spell', 'glacialist', '氷河術師', 'long beard staff robe snow blue sky 1', [
-  spell(24, 'ice'),
+cast('magic', 'glacialist', '氷河術師', 'long beard staff robe snow blue sky 1', [
+  magic(24, 'ice'),
   gain('stun', 1)
 ])
-add('spell', 'frostknight', '氷の騎士', 'short fullhelm greatsword armor snow sky indigo 0', [
-  hit(8, { element: 'ice', blade: true }),
+cast('magic', 'frostknight', '氷の騎士', 'short fullhelm greatsword armor snow sky indigo 0', [
+  magic(8, 'ice', { blade: true }),
   gain('ward', 3)
 ])
-add('spell', 'boltlancer', '迅雷兵', 'spiky crest lance armor yellow royal yellow 2', [
+cast('magic', 'boltlancer', '迅雷兵', 'spiky crest lance armor yellow royal yellow 2', [
   when(
     { is: 'hpFull', on: 'foe' },
-    [hit(12, { element: 'bolt', blade: true, times: 2 })],
-    [hit(4, { element: 'bolt', blade: true, times: 2 })]
+    [magic(12, 'bolt', { blade: true, times: 2 })],
+    [magic(4, 'bolt', { blade: true, times: 2 })]
   )
 ])
-cast('spell', 'discharger', '放電術師', 'buns goggles staff coat yellow night yellow 1', [
-  spell(4, 'bolt', { times: 2, scale: per('shock', 3) })
+cast('magic', 'discharger', '放電術師', 'buns goggles staff coat yellow night yellow 1', [
+  magic(4, 'bolt', { times: 2, scale: per('shock', 3) })
 ])
-cast('spell', 'raijin', '雷獣使い', 'spiky horned drum bare yellow purple yellow 4', [
-  spell(7, 'bolt'),
+cast('magic', 'raijin', '雷獣使い', 'spiky horned drum bare yellow purple yellow 4', [
+  magic(7, 'bolt'),
   inflict('stun', 1)
 ])
-cast('spell', 'chainlighter', '稲妻術師', 'ponytail wizard wand robe yellow blue yellow 0', [
-  when(foeHas('wet'), [spell(5, 'bolt', { times: 4 })], [spell(9, 'bolt')])
+cast('magic', 'chainlighter', '稲妻術師', 'ponytail wizard wand robe yellow blue yellow 0', [
+  when(foeHas('wet'), [magic(5, 'bolt', { times: 4 })], [magic(9, 'bolt')])
 ])
-add('spell', 'crusader', '十字騎士', 'short helm greatsword armor blond red ivory 1', [
+add('mind', 'crusader', '十字騎士', 'short helm greatsword armor blond red ivory 1', [
   when(
     { is: 'hpFull', on: 'own' },
-    [hit(19, { element: 'holy', blade: true })],
-    [hit(8, { element: 'holy', blade: true })]
+    [mind(19, 'holy', { blade: true })],
+    [mind(8, 'holy', { blade: true })]
   )
 ])
-cast('spell', 'purifier', '破邪僧', 'bald eboshi talisman robe ink ivory yellow 2', [
+add('mind', 'purifier', '破邪僧', 'bald eboshi talisman robe ink ivory yellow 2', [
   { do: 'dispel' },
-  spell(9, 'holy')
+  mind(9, 'holy')
 ])
-cast('spell', 'requiem', '鎮魂歌手', 'long veil none dress lilac ivory night 0', [
+add('mind', 'requiem', '鎮魂歌手', 'long veil none dress lilac ivory night 0', [
   inflict('undead', 2),
-  spell(7, 'holy')
+  mind(7, 'holy')
 ])
-cast('spell', 'choirmaster', '聖歌隊長', 'bob mitre book robe chestnut royal ivory 1', [
-  spell(7, 'holy'),
-  gain('arcana', 2)
+add('mind', 'choirmaster', '聖歌隊長', 'bob mitre book robe chestnut royal ivory 1', [
+  mind(7, 'holy'),
+  gain('psyche', 2)
 ])
-cast('spell', 'soulreaper', '魂狩り', 'long skull scythe robe lilac abyss rose 0', [
-  when({ is: 'hpAtMost', on: 'foe', percent: 35 }, [spell(32, 'dark')], [spell(8, 'dark')])
+add('mind', 'soulreaper', '魂狩り', 'long skull scythe robe lilac abyss rose 0', [
+  when({ is: 'hpAtMost', on: 'foe', percent: 35 }, [mind(32, 'dark')], [mind(8, 'dark')])
 ])
-cast('spell', 'nightmare', '悪夢使い', 'twintails devil pendulum dress night purple wine 0', [
-  spell(4, 'dark', { times: 2 }),
+add('mind', 'nightmare', '悪夢使い', 'twintails devil pendulum dress night purple wine 0', [
+  mind(4, 'dark', { times: 2 }),
   extend('foe', 1)
 ])
-cast('spell', 'offering', '生贄の巫女', 'long none dagger kimono ink ivory wine 0', [
-  spell(10, 'dark', { times: 2 }),
+add('mind', 'offering', '生贄の巫女', 'long none dagger kimono ink ivory wine 0', [
+  mind(10, 'dark', { times: 2 }),
   gain('debt', 4)
 ])
-add('spell', 'shadowstitcher', '影縫い', 'ponytail mask needle kimono night abyss purple 1', [
-  hit(4, { element: 'dark', blade: true, times: 2 }),
+add('mind', 'shadowstitcher', '影縫い', 'ponytail mask needle kimono night abyss purple 1', [
+  mind(4, 'dark', { blade: true, times: 2 }),
   inflict('blind', 2)
 ])
 
-// ---- To make it fifteen for each element ---------------------------------------
-// Each one does what nobody of the same element did before. One of each element waits for whoever
-// came before to have used it too, so there is something to gain from a party of just one.
-const follows = (element: Element): Condition => ({ is: 'follows', element })
-
-add('spell', 'wisp', '鬼火使い', 'long horned lantern kimono snow red orange 0', [
-  when(follows('fire'), [spell(6, 'fire', { times: 3 })], [spell(8, 'fire')])
-])
-add('spell', 'firebottler', '火炎瓶使い', 'short mask flask coat ink wine orange 1', [
+cast('magic', 'firebottler', '火炎瓶使い', 'short mask flask coat ink wine orange 1', [
   inflict('kindling', 2),
-  spell(5, 'fire')
+  magic(5, 'fire')
 ])
-add('spell', 'torchdancer', '炎の踊り子', 'twintails veil torch dress red orange yellow 3', [
-  spell(3, 'fire', { times: 2 }),
+cast('magic', 'torchdancer', '炎の踊り子', 'twintails veil torch dress red orange yellow 3', [
+  magic(3, 'fire', { times: 2 }),
   gain('fervor', 1)
 ])
-add('spell', 'blaster', '発破師', 'buns band jar tunic chestnut iron orange 1', [
-  spell(5, 'fire'),
+cast('magic', 'blaster', '発破師', 'buns band jar tunic chestnut iron orange 1', [
+  magic(5, 'fire'),
   inflict('bomb', 6)
 ])
 
-add('spell', 'beartamer', '白熊使い', 'short ears club coat snow ivory blue 2', [
-  when(follows('ice'), [gain('armor', 3)]),
-  hit(10, { element: 'ice', blade: true })
+cast('magic', 'beartamer', '白熊使い', 'short ears club coat snow ivory blue 2', [
+  when(follows('magic'), [gain('armor', 3)]),
+  magic(10, 'ice', { blade: true })
 ])
-cast('spell', 'chiller', '冷気使い', 'long wizard wand cloak snow teal ivory 0', [
-  spell(8, 'ice'),
+cast('magic', 'chiller', '冷気使い', 'long wizard wand cloak snow teal ivory 0', [
+  magic(8, 'ice'),
   inflict('chill', 3)
 ])
-add('spell', 'wintergeneral', '冬将軍', 'long helmGold greatsword armor snow blue ivory 1', [
-  hit(6, { element: 'ice', blade: true }),
+cast('magic', 'wintergeneral', '冬将軍', 'long helmGold greatsword armor snow blue ivory 1', [
+  magic(5, 'ice', { blade: true }),
   inflict('weak', 2)
 ])
-add('spell', 'iceshaver', 'かき氷屋', 'bob band goblet apron coral sky red 1', [
-  spell(3, 'ice', { times: 2 }),
+cast('magic', 'iceshaver', 'かき氷屋', 'bob band goblet apron coral sky red 1', [
+  magic(3, 'ice', { times: 2 }),
   heal(6)
 ])
-cast('spell', 'rimemaiden', '樹氷の巫女', 'long tiara bell kimono sky ivory teal 0', [
-  spell(5, 'ice'),
+cast('magic', 'rimemaiden', '樹氷の巫女', 'long tiara bell kimono sky ivory teal 0', [
+  magic(5, 'ice'),
   inflict('shatter', 2)
 ])
 
-cast('spell', 'stormherd', '嵐呼び', 'long beard staff cloak purple night yellow 1', [
-  when(follows('bolt'), [spell(5, 'bolt', { times: 4 })], [spell(8, 'bolt')])
+cast('magic', 'stormherd', '嵐呼び', 'long beard staff cloak purple night yellow 1', [
+  when(follows('magic'), [magic(4, 'bolt', { times: 4 })], [magic(8, 'bolt')])
 ])
-add('spell', 'railgunner', '電磁砲兵', 'short fullhelm gun armor ink royal yellow 2', [
-  spell(22, 'bolt', { pierce: true }),
+cast('magic', 'railgunner', '電磁砲兵', 'short fullhelm gun armor ink royal yellow 2', [
+  magic(22, 'bolt', { pierce: true }),
   gain('backfire', 2)
 ])
-cast('spell', 'staticker', '静電気使い', 'spiky glasses orb dress blond yellow purple 0', [
+cast('magic', 'staticker', '静電気使い', 'spiky glasses orb dress blond yellow purple 0', [
   inflict('static', 2),
-  spell(5, 'bolt')
+  magic(5, 'bolt')
 ])
-add('spell', 'scolder', '雷親父', 'spiky beard cane kimono iron yellow brown 2', [
+add('mind', 'scolder', '雷親父', 'spiky beard cane kimono iron yellow brown 2', [
   pay(8),
-  spell(5, 'bolt'),
+  mind(5, 'bolt'),
   gain('haste', 1)
 ])
 
-cast('spell', 'pilgrim', '巡礼者', 'long straw staff cloak brown ivory sand 2', [
-  when(follows('holy'), [heal(14)]),
-  spell(4, 'holy', { times: 2 })
+add('mind', 'pilgrim', '巡礼者', 'long straw staff cloak brown ivory sand 2', [
+  when(follows('mind'), [heal(14)]),
+  mind(4, 'holy', { times: 2 })
 ])
-cast('spell', 'dazzler', '閃光術師', 'spiky glasses mirror robe blond ivory yellow 1', [
-  spell(24, 'holy'),
+add('mind', 'dazzler', '閃光術師', 'spiky glasses mirror robe blond ivory yellow 1', [
+  mind(24, 'holy'),
   gain('blind', 2)
 ])
-add('spell', 'whiteknight', '白馬の騎士', 'long plume lance cloak blond ivory red 0', [
+add('mind', 'whiteknight', '白馬の騎士', 'long plume lance cloak blond ivory red 0', [
   when(
-    { is: 'has', on: 'own', any: ['guard', 'ward', 'barrier'] },
-    [hit(6, { element: 'holy', blade: true, times: 3 })],
-    [hit(8, { element: 'holy', blade: true })]
+    { is: 'has', on: 'own', any: ['guard', 'ward', 'composure', 'barrier'] },
+    [mind(6, 'holy', { blade: true, times: 3 })],
+    [mind(8, 'holy', { blade: true })]
   )
 ])
 
-cast('spell', 'shadowtag', '影踏み', 'twintails bow none dress lilac purple ivory 0', [
-  when(follows('dark'), [spell(11, 'dark', { times: 2 })], [spell(4, 'dark', { times: 2 })])
+add('mind', 'shadowtag', '影踏み', 'twintails bow none dress lilac purple ivory 0', [
+  when(foeHas('blind', 'fear'), [mind(11, 'dark', { times: 2 })], [mind(4, 'dark', { times: 2 })])
 ])
-cast('spell', 'hexreturner', '呪い返し師', 'ponytail eboshi mirror robe night purple ivory 1', [
+add('mind', 'hexreturner', '呪い返し師', 'ponytail eboshi mirror robe night purple ivory 1', [
   { do: 'pass' },
-  spell(9, 'dark')
+  mind(5, 'dark', { scale: per('foeDebuffs', 3) })
 ])
-cast('spell', 'blackcat', '黒猫使い', 'bob ears bell dress night rose yellow 1', [
-  spell(7, 'dark'),
+add('mind', 'blackcat', '黒猫使い', 'bob ears bell dress night rose yellow 1', [
+  mind(7, 'dark'),
   inflict('peril', 2)
 ])
 
 export const units: readonly Unit[] = list
 
-export const elements = Object.keys(elementStatuses) as Element[]
-function elementsIn(ops: Op[]): Element[] {
-  return ops.flatMap((op) => {
-    if (op.do === 'if') return elementsIn([...op.then, ...op.else])
-    return op.do === 'hit' ? elements.filter((element) => element === op.element) : []
-  })
-}
-
-/** The one element an ally attacks with. Whoever goes with any has none. */
-export function devotionOf({ ops }: Unit): Element | undefined {
-  const [first, ...others] = new Set(elementsIn(ops))
-  return others.length ? undefined : first
-}
-
-/** Allies of one role. Those devoted to a single element stand together, before the ones who go
- * with any, so that a party of one element can be picked from one place. */
-export function ofRole(role: Role, from: readonly Unit[] = units) {
-  const members = from.filter((unit) => unit.role === role)
-  if (role !== 'spell') return members
-  const place = (unit: Unit) => {
-    const element = devotionOf(unit)
-    return element ? elements.indexOf(element) : elements.length
-  }
-  return members.sort((a, b) => place(a) - place(b))
-}
+/** What an ally strikes with, if that is what they are there for. */
+export const natureOf = ({ role }: Unit) => natures.find((nature) => nature === role)
+export const ofRole = (role: Role, from: readonly Unit[] = units) =>
+  from.filter((unit) => unit.role === role)
 export const unitById = new Map(units.map((unit) => [unit.id, unit]))
 export function getUnit(id: string) {
   const unit = unitById.get(id)

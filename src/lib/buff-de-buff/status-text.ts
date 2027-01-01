@@ -24,8 +24,8 @@ const textBySide: Partial<Record<StatusId, Partial<Record<Team, string>>>> = {
       'かかったターンから、他のバフ・デバフの残りターン数が減らず、毎ターンの効果と次の行動までのカウントも止まる'
   },
   // An enemy that steals these has no allies to follow.
-  resonance: { [FOE]: '前の攻撃と同じ属性で攻撃すると、ダメージが2倍' },
-  prism: { [FOE]: '前の攻撃と違う属性で攻撃すると、ダメージが2倍' }
+  resonance: { [FOE]: '前の攻撃と同じ種類の攻撃なら、ダメージが2倍' },
+  prism: { [FOE]: '前の攻撃と違う種類の攻撃なら、ダメージが2倍' }
 }
 
 /** The amount already appears beside the name or in the skill, so the text only explains it.
@@ -67,6 +67,10 @@ export function isAilment(id: StatusId) {
 }
 
 const lasting = (id: StatusId) => (statuses[id].permanent ? '（永続）' : '')
+const spans = {
+  periodic: (n: number) => `次のターンから${n}ターン`,
+  immediate: (n: number) => `このターンと次の${n}ターン`
+}
 
 export type Grant = Extract<Op, { do: 'give' }>
 
@@ -74,15 +78,12 @@ function allyGrant(id: StatusId, n: number) {
   const status = statuses[id]
   if (id === 'charge' && n === 1) return `${status.text}になる`
   const timing = allyBuffTiming(id)
-  if (timing === 'periodic' || timing === 'immediate') {
-    const duration =
-      timing === 'periodic' ? `次のターンから${n}ターン` : `このターンと次の${n}ターン`
-    return `味方に「${status.name}」をかける（${duration}）`
-  }
+  if (timing === 'periodic' || timing === 'immediate')
+    return `味方に「${status.name}」をかける（${spans[timing](n)}）`
   if (timing === 'nextAllies') {
     const next = `次の${n}人`
-    if (id === 'might' || id === 'arcana') return `${next}は${status.text}になる`
-    if (status.family === '属性') return `${next}が使う${status.text}`
+    if (id === 'might' || id === 'arcana' || id === 'psyche') return `${next}は${status.text}になる`
+    if (id === 'magicblade' || id === 'mindblade') return `${next}が使う${status.text}`
     if (id === 'truesight' || id === 'pierce') return `${next}の攻撃に「${status.name}」を付ける`
     return `${next}に「${status.name}」をかける`
   }
@@ -130,7 +131,12 @@ export function pairedGrants(first: Grant, second: Grant, actor: Team) {
         : `${a.name}を${first.n}、${b.name}を${second.n}`
     return `${to}の${amounts}増やす${lasting(first.status)}`
   }
-  if (a.decay === 'turn' && a.kind === 'debuff' && first.n === second.n && !a.fuse && !b.fuse) {
+  if (a.decay !== 'turn' || first.n !== second.n || a.fuse || b.fuse) return
+  if (a.kind === 'debuff')
     return `${to}に「${a.name}」と「${b.name}」を順にかける（各${first.n}ターン）`
+  const timing = actor === US && first.to === 'own' && allyBuffTiming(first.status)
+  if (timing && timing in spans && timing === allyBuffTiming(second.status)) {
+    const span = spans[timing as keyof typeof spans](first.n)
+    return `${to}に「${a.name}」と「${b.name}」をかける（各${span}）`
   }
 }

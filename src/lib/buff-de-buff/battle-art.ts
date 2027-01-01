@@ -1,7 +1,7 @@
 // Each painting is a single frame, in pixels relative to a point on the stage.
 // t runs from 0 to 1 on the same clock as the sprites, even during a speed change.
 import type { AttackStyle } from './attack-style.ts'
-import type { Element } from './engine.ts'
+import type { Element, Nature } from './engine.ts'
 import { type StatusId, statuses } from './statuses.ts'
 
 type Pen = CanvasRenderingContext2D
@@ -21,6 +21,8 @@ export const inks = {
   bolt: ['#7631dc', '#ffbd17', '#ffff60'],
   holy: ['#ec7218', '#ffcd3d', '#fff6a6'],
   dark: ['#190d33', '#8d24ff', '#ff72f3'],
+  magic: ['#1c2fa8', '#4f7dff', '#b4dcff'],
+  mind: ['#5b0f7c', '#cf55ff', '#ffc4f4'],
   buff: ['#006462', '#16f7b5', '#e2ff88'],
   debuff: ['#3a095d', '#ae33ff', '#ff98fb'],
   heal: ['#038855', '#5af460', '#d4ff97'],
@@ -285,9 +287,46 @@ function lightning(c: Pen, t: number) {
   }
 }
 
-export function spell(c: Pen, t: number, element: Element) {
+/** What an attack of a nature looks like when nobody says fire, ice, bolts, light or darkness. */
+export type Look = Element | Exclude<Nature, 'physical'>
+export function lookOf({ natures, element }: { natures: readonly Nature[]; element?: Element }) {
+  if (element) return element
+  if (natures.includes('mind')) return 'mind'
+  return natures.includes('magic') ? 'magic' : undefined
+}
+
+export function spell(c: Pen, t: number, look: Look) {
   c.save()
-  switch (element) {
+  switch (look) {
+    case 'magic': {
+      // A circle of runes stands up in the air and shoots stars out of its rim.
+      c.save()
+      c.scale(1, 2.2)
+      seal(c, t * 1.6, inks.magic, 78 * ease(Math.min(1, t * 2)) * (1 - t * t * 0.5))
+      c.restore()
+      for (let i = 0; i < 10; i++) {
+        const a = (i * tau) / 10 + 2.2 * t
+        const r = 34 + 84 * ease(t)
+        const size = (i % 2 ? 13 : 24) * pulse(t)
+        glint(c, Math.cos(a) * r, Math.sin(a) * r, size, inks.magic[i % 2 ? 1 : 2])
+      }
+      break
+    }
+    case 'mind': {
+      // Waves close in on the head and shake as they go.
+      for (let i = 0; i < 4; i++) {
+        const u = (t * 1.3 + i / 4) % 1
+        c.save()
+        c.rotate(Math.sin(t * 26 + i) * 0.14)
+        c.scale(1 + 0.18 * Math.sin(t * 19 + i * 2), 0.82)
+        ring(c, 118 * (1 - u) + 10, inks.mind[0], 11 * pulse(u))
+        ring(c, 118 * (1 - u) + 10, inks.mind[i % 2 ? 1 : 2], 6 * pulse(u))
+        c.restore()
+      }
+      glow(c, inks.mind[1], 74 * pulse(t))
+      glint(c, 0, 0, 46 * pulse(t), inks.mind[2])
+      break
+    }
     case 'fire':
       fire(c, t)
       break
@@ -372,7 +411,6 @@ export function statusInk(id: StatusId) {
     case 'fracture':
       return inks.steel
     case 'charm':
-    case 'arcana':
     case 'drain':
     case 'link':
     case 'echo':
@@ -384,12 +422,23 @@ export function statusInk(id: StatusId) {
     case 'stop':
     case 'confuse':
     case 'fear':
+      return inks.dusk
+    case 'arcana':
+    case 'mana':
+    case 'magicblade':
     case 'ward':
     case 'veil':
     case 'haze':
-      return inks.dusk
+    case 'trap':
+      return inks.magic
+    case 'psyche':
+    case 'will':
+    case 'mindblade':
+    case 'composure':
+    case 'shaken':
+    case 'seal':
+      return inks.mind
     case 'mire':
-    case 'oil':
     case 'rust':
     case 'thirst':
     case 'attrition':
@@ -415,22 +464,15 @@ export function statusInk(id: StatusId) {
     case 'haste':
     case 'resonance':
       return inks.tide
-    case 'fireblade':
-    case 'ember':
     case 'kindling':
     case 'mine':
     case 'burn':
     case 'bomb':
       return inks.fire
-    case 'iceblade':
-    case 'sleet':
     case 'shatter':
-    case 'frostbite':
     case 'chill':
     case 'freeze':
       return inks.ice
-    case 'boltblade':
-    case 'spark':
     case 'conductor':
     case 'static':
     case 'shock':
@@ -446,21 +488,16 @@ export function statusInk(id: StatusId) {
     case 'berserk':
       return inks.foe
     case 'doom':
-    case 'abyss':
-    case 'eclipse':
-    case 'darkblade':
     case 'curse':
     case 'blight':
     case 'blind':
       return inks.dark
-    case 'holyblade':
-    case 'radiance':
     case 'immunity':
     case 'cap':
     case 'truesight':
     case 'ambition':
     case 'vigor':
-    case 'judgment':
+    case 'guilt':
       return inks.holy
     case 'regen':
     case 'antidote':
