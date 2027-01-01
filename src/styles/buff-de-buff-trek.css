@@ -319,7 +319,7 @@
   .bdb-choice:has(> .bdb-founders) { grid-template-rows: auto auto auto minmax(0, 1fr) calc(var(--go-h) + var(--below)) }
   .bdb-founders { margin: 0 }
   .bdb-founders > h2 { padding-top: 0 }
-  .bdb-founders > .bdb-draft__list { --tall: 5.2rem; gap: 0.5rem; padding-right: calc(var(--gutter) - 2px) }
+  .bdb-founders > .bdb-draft__list { gap: 0.5rem; padding-right: calc(var(--gutter) - 2px) }
   .bdb-choice::before {
     inset: 6rem -10cqw 0;
     transform: skewY(-3deg);
@@ -379,12 +379,18 @@
   .bdb-trek__gate > ul:not(.bdb-trek__party) { line-height: 1.5 }
   .bdb-trek__gate > ul:not(.bdb-trek__party) > li { margin-bottom: 0.3em }
   .bdb-choice > .bdb-draft__list { --tall: 7rem }
-  /* All of them fit above the button, most of the time. */
   .bdb-founders { margin: 0 0 calc(var(--go-h) + var(--below) + 0.4rem) -2.6rem }
   .bdb-founders > h2 { padding-block: 0 0.4rem }
-  .bdb-founders > .bdb-draft__list { --tall: 4.4rem; gap: 0.4rem }
+  .bdb-founders > .bdb-draft__list { gap: 0.4rem }
   .bdb-founders .bdb-draft__unit { gap: 1rem }
   .bdb-route__spot > span { gap: 0.3rem }
+}
+@media (max-aspect-ratio: 1/1), (max-height: 520px) {
+  /* The skill follows the name on the same line, so that all four fit, most of the time lying down
+     and always upright, and leave room to choose. */
+  .bdb-founders > .bdb-draft__list { --tall: 4.4rem }
+  .bdb-founders .bdb-draft__unit > span:not(.bdb-bust) { padding-block: 0.3rem 0.4rem; font-size: 1.12rem; line-height: 1.35 }
+  .bdb-founders .bdb-draft__unit b { display: inline; margin-right: 0.6em }
 }
 @media (min-aspect-ratio: 1/1) and (min-width: 1200px) {
   .bdb-map__land { padding-right: 9rem }

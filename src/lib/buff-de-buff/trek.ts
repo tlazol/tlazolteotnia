@@ -27,11 +27,11 @@ import { getUnit, natureOf, ofRole, type Role, roles, type Unit, units } from '.
 // way, the bosses too, stays unknown until the party gets there, but for what it is weak to. Beating
 // someone brings a relic. The other spots cost nothing but that relic: at some the party rests, at
 // others someone joins.
-// Four set out: three whom nobody chose, and one chosen to go with them. No more than eight act at a
-// time. Wounds stay from one battle to the next, and the run ends once no HP is left. An enemy still
-// standing once everyone has acted strikes hard. Then the battle waits for the order of the next
-// round, so that a plan can follow what has become of the last one. There is no last round, but the
-// attacks of the enemy land more often the longer it takes.
+// Five set out: four whom nobody chose, each with a part of their own, and one chosen to go with
+// them. No more than eight act at a time. Wounds stay from one battle to the next, and the run ends
+// once no HP is left. An enemy still standing once everyone has acted strikes hard. Then the battle
+// waits for the order of the next round, so that a plan can follow what has become of the last one.
+// There is no last round, but the attacks of the enemy land more often the longer it takes.
 // Skills never grow. Whatever a player learned about someone on the stages stays true here, so
 // the party grows as a whole instead: in number, in HP and through what it carries.
 
@@ -48,12 +48,14 @@ export const LINE = 8
 const TOLL = 1.1
 /** The HP to set out with, and what every victory adds to it. */
 const STAMINA = 280
-const GROWTH = 14
+const GROWTH = 18
 /** The share of the most HP that a rest gives back, or the end of an act. */
 export const REST = 0.3
-/** How many set out whether they are wanted or not, and how many with the one who is chosen. */
-const DRAWN = 3
-export const FOUNDERS = DRAWN + 1
+/** What those who set out in any case are there for: one strikes, one defends, one helps the party,
+ * and one weakens the enemy or harms it over time. */
+const parts: readonly (readonly Role[])[] = [natures, ['guard'], ['boost'], ['trick', 'venom']]
+/** How many set out, with the one who is chosen. */
+export const FOUNDERS = parts.length + 1
 /** How many ask to join at a spot for it. */
 export const RECRUITS = 3
 /** How many relics there are to choose from after a victory. */
@@ -95,7 +97,7 @@ type Kind = Spot['kind']
 
 /** What waits in the rows of each act, by the first letters of its kinds: the first rows, then some
  * in any order, and the one before the boss, where there is a rest. Someone can be fought in every
- * row. Four are too few for long, so the first can join in the second row. */
+ * row. Five are too few for long, so the first can join in the second row. */
 const plans = [
   { first: ['fff', 'ffs'], mixed: ['efs', 'fs', 'fs', 'frs', 'fr', 'ff'], last: 'ffr' },
   { first: ['ffs'], mixed: ['efs', 'fs', 'frs', 'frs', 'fr', 'ef', 'ff'], last: 'ffr' },
@@ -367,17 +369,17 @@ function sharedNature(party: string[], random: () => number): Role {
   return from[Math.floor(random() * from.length)]
 }
 
-/** Those who set out whether they are wanted or not. One of them strikes at least, or the only one
- * to be chosen would have to. */
+/** Those who set out whether they are wanted or not: one for every part. */
 export function founders({ seed }: Trek) {
   const random = draw(seed, 0, 0)
-  const fighters = recruitable.filter(({ role }) => isNature(role))
-  const first = some(fighters, 1, random)
-  return [...first, ...some(strangersTo(first), DRAWN - 1, random)]
+  return parts.flatMap((part) => {
+    const fit = recruitable.filter(({ role }) => part.includes(role))
+    return some(fit, 1, random)
+  })
 }
 
-/** Who asks to go with them, so that someone has whatever they lack: one who strikes with each
- * nature, one more with that of someone among them, and two of every other role. */
+/** Who asks to go with them, so that the party can lean any way: one who strikes with each nature,
+ * one more with that of the one among them who does, and two of every other role. */
 export function aspirants(trek: Trek) {
   const party = founders(trek)
   const random = draw(trek.seed, 1, party.length)

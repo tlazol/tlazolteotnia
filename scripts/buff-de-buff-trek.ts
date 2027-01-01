@@ -3,7 +3,6 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import {
   type Battle,
   type Nature,
-  natures,
   type Past,
   type Result,
   type Skill,
@@ -49,15 +48,15 @@ import {
   type Rank,
   weaknessOf
 } from '../src/lib/buff-de-buff/trek-foes.ts'
-import { getUnit, roles } from '../src/lib/buff-de-buff/units.ts'
+import { getUnit, type Role, roles } from '../src/lib/buff-de-buff/units.ts'
 import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
 // npm run buff-de-buff:trek --
-//   [--elites | --natures | --fit | --relics | --first=blanket,cup] [--times=4]
+//   [--elites | --roles | --fit | --relics | --first=blanket,cup] [--times=4]
 // Play whole runs of 出撃 with three imaginary players and report how far each gets.
 // --elites has the middle player shun the strongest, weigh them up or go after all of them.
-// --natures has the middle player choose the last to set out among those who strike with each nature,
-// to see them all get as far.
+// --roles has the middle player choose the last to set out among those of each role, to see that no
+// choice is much better or worse than the others.
 // --fit prints the HP that beats the middle player as often as planned, to paste into trek-foes.ts.
 // --relics tells what each relic is worth to the middle player in one battle.
 // --first tells how many of their runs succeed with each of these as the first relic. It takes longer,
@@ -66,9 +65,8 @@ import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
 /** `looks` is how many orders someone weighs before each round. It is a stand-in for thought:
  * a person looks at fewer, but not at random. `nerve` is what draws them to the strongest, whatever
- * shape they are in. Without it they weigh them up. `nature` is what the last to set out has to
- * strike with. */
-type Player = { name: string; looks: number; drafts: number; nerve?: number; nature?: Nature }
+ * shape they are in. Without it they weigh them up. `role` is that of the last to set out. */
+type Player = { name: string; looks: number; drafts: number; nerve?: number; role?: Role }
 const players: Player[] = [
   { name: 'せっかち', looks: 3, drafts: 0 },
   { name: 'ふつう', looks: 15, drafts: 4 },
@@ -80,8 +78,8 @@ const daring: Player[] = [
   { ...middle, name: '様子を見る' },
   { ...middle, name: '強敵に挑む', nerve: 1 }
 ]
-const settled = natures.map(
-  (nature): Player => ({ ...middle, name: `${roles[nature].name}を選ぶ`, nature })
+const settled = (Object.keys(roles) as Role[]).map(
+  (role): Player => ({ ...middle, name: `${roles[role].name}を選ぶ`, role })
 )
 
 /** The mode has no limit, but whoever takes this many rounds has lost. */
@@ -212,8 +210,8 @@ function welcome(
 }
 
 function found(trek: Trek, player: Player, random: () => number) {
-  const { nature } = player
-  const asking = aspirants(trek).filter((id) => !nature || getUnit(id).role === nature)
+  const { role } = player
+  const asking = aspirants(trek).filter((id) => !role || getUnit(id).role === role)
   return welcome(asking, (id) => muster(trek, id), player, random)
 }
 
@@ -380,7 +378,7 @@ function values(seed: number, player: Player) {
   return found
 }
 
-const mode = ['--elites', '--natures', '--fit', '--relics'].find((flag) =>
+const mode = ['--elites', '--roles', '--fit', '--relics'].find((flag) =>
   process.argv.includes(flag)
 )
 const given = (flag: string) =>
@@ -391,7 +389,7 @@ const given = (flag: string) =>
 const firsts = given('--first')
 const times = Number(given('--times')?.[0] ?? 1)
 /** Who plays the runs. */
-const cast = mode === '--elites' ? daring : mode === '--natures' ? settled : players
+const cast = mode === '--elites' ? daring : mode === '--roles' ? settled : players
 
 /** The same work on several threads, each with seeds of its own. */
 async function inParallel<T>(): Promise<T[]> {

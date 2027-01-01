@@ -305,7 +305,7 @@ describe('buff-de-buff trek', () => {
         const many = (kind: Spot['kind']) => kinds.filter((spot) => spot.kind === kind).length
         plans.add([act, many('fight'), many('elite'), many('scout'), many('rest')].join())
       }
-      // Three cannot be left to fight on for long.
+      // Those who set out cannot be left to fight on for long.
       expect(map[1].map(({ kind }) => kind)).toContain('scout')
     }
     expect([...plans].sort()).toEqual(['0,14,1,5,3', '1,12,2,5,4', '2,13,2,4,4'])
@@ -491,9 +491,9 @@ describe('buff-de-buff trek', () => {
   it('has relics that count what the party has been through, and who is in it', () => {
     const counts = (trek: Trek, id: string) => tally(trek, getRelic(id))
     const early = runTo(0)
-    expect(startOf(carrying(early, 'pelt'))).toEqual({ strength: 4 })
+    expect(startOf(carrying(early, 'pelt'))).toEqual({ strength: 8 - FOUNDERS })
     expect(startOf(carrying(early, 'ledger', 'notch'))).toEqual({})
-    expect(maxHp(carrying(early, 'pennant')) - maxHp(carrying(early))).toBe(4 * 7)
+    expect(maxHp(carrying(early, 'pennant')) - maxHp(carrying(early))).toBe(FOUNDERS * 7)
     expect(maxHp(carrying(early, 'laurel'))).toBe(maxHp(carrying(early)))
 
     const late = runTo(25, 2, 'scout')
@@ -668,29 +668,35 @@ describe('buff-de-buff trek', () => {
     expect(given('scales', ['pyromancer'], 'balm')).toBe(false)
   })
 
-  it('sends out three whom nobody chose, with someone among them who strikes', () => {
+  it('sends out four whom nobody chose: one to strike, one to defend, one to help and one to harm', () => {
     const seen = new Set<string>()
+    const met = new Set<string>()
     for (const seed of seeds(300)) {
       const trek = newTrek(seed)
-      const three = founders(trek)
-      expect(founders({ ...trek })).toEqual(three)
-      expect(new Set(three).size).toBe(3)
-      expect(fighters(three)).not.toEqual([])
-      for (const id of three) seen.add(id)
+      const four = founders(trek)
+      expect(founders({ ...trek })).toEqual(four)
+      const [striker, ...others] = four.map((id) => getUnit(id).role)
+      expect(natures).toContain(striker)
+      expect(others.slice(0, 2)).toEqual(['guard', 'boost'])
+      expect(['trick', 'venom']).toContain(others[2])
+      expect(others).toHaveLength(3)
+      for (const role of [striker, others[2]]) met.add(role)
+      for (const id of four) seen.add(id)
     }
+    expect([...met].sort()).toEqual([...natures, 'trick', 'venom'].sort())
     expect(seen.size).toBeGreaterThan(190)
   })
 
   it('lets one of twelve go with them: some who strike with each nature and two of every other role', () => {
     for (const seed of seeds(200)) {
       const trek = newTrek(seed)
-      const three = founders(trek)
+      const four = founders(trek)
       const ids = aspirants(trek)
       expect(aspirants({ ...trek })).toEqual(ids)
-      expect(new Set([...ids, ...three]).size).toBe(12 + 3)
+      expect(new Set([...ids, ...four]).size).toBe(12 + 4)
       const cast = castOf(ids)
       expect(natures.map((nature) => cast[nature]).sort()).toEqual([1, 1, 2])
-      expect(shared(three)).toContain(natures.find((nature) => cast[nature] > 1))
+      expect(shared(four)).toEqual([natures.find((nature) => cast[nature] > 1)])
       expect(helpers.map((role) => cast[role])).toEqual([2, 2, 2, 2])
     }
   })
@@ -773,7 +779,7 @@ describe('buff-de-buff trek', () => {
     expect(first).toEqual(offered)
   })
 
-  it('lines up whoever was chosen behind the three', () => {
+  it('lines up whoever was chosen behind the four', () => {
     const trek = newTrek(3)
     const [id] = aspirants(trek)
     const party = [...founders(trek), id]
