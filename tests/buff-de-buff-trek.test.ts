@@ -306,6 +306,7 @@ describe('buff-de-buff trek', () => {
 
   it('leads through three acts, always with someone to fight and a boss at the end', () => {
     const plans = new Set<string>()
+    const starts = Array.from({ length: ACTS }, () => new Set<string>())
     for (const seed of seeds(200)) {
       const map = trekMap(seed)
       expect(trekMap(seed)).toEqual(map)
@@ -325,10 +326,17 @@ describe('buff-de-buff trek', () => {
         const kinds = map.slice(act * LEGS, bossRow(act)).flat()
         const many = (kind: Spot['kind']) => kinds.filter((spot) => spot.kind === kind).length
         plans.add([act, many('fight'), many('elite'), many('scout'), many('rest')].join())
+        // Nobody needs a rest yet.
+        const start = map[act * LEGS].map(({ kind }) => kind)
+        expect(start).not.toContain('rest')
+        starts[act].add(start.sort().join())
       }
       // Those who set out cannot be left to fight on for long.
-      expect(map[1].map(({ kind }) => kind)).toContain('scout')
+      const early = map.slice(0, 3).flat()
+      expect(early.map(({ kind }) => kind)).toContain('scout')
     }
+    // No act always begins alike.
+    for (const start of starts) expect(start.size).toBe(3)
     expect([...plans].sort()).toEqual(['0,28,2,8,7', '1,25,3,9,8', '2,27,3,7,8'])
   })
 
