@@ -105,11 +105,11 @@ const plans = [
     last: 'fffrr'
   },
   {
-    mixed: ['fffff', 'ffffs', 'fffss', 'effrs', 'effrs', 'effrs', 'ffrss', 'ffrrs'],
+    mixed: ['efffs', 'efffr', 'effrs', 'ffffs', 'fffss', 'ffrss', 'fffrs', 'ffrrs'],
     last: 'fffrr'
   },
   {
-    mixed: ['fffff', 'ffffs', 'fffss', 'effrs', 'effrs', 'efffr', 'fffrs', 'ffrrs'],
+    mixed: ['efffs', 'efffr', 'effrs', 'ffffs', 'fffss', 'ffffr', 'fffrs', 'ffrrs'],
     last: 'fffrr'
   }
 ]
@@ -132,16 +132,15 @@ const STRAIGHT = 2
  * and it would not matter how they came. */
 const FORK = 3
 
-/** The rows of an act, never with two of the strongest right after each other, nor with one right
- * after a boss. Nobody needs a rest in the first row either: the party has just set out, or the boss
- * has given back HP. */
+/** The rows of an act, never with two of the strongest right after each other. Nobody needs a rest in
+ * the first: the party has just set out, or the boss before has given back HP. */
 function drawRows({ mixed, last }: Plan, act: number, random: () => number) {
   for (;;) {
     const rows = [...shuffled(mixed, mixed.length, random), last]
     const elites = rows.flatMap((letters, leg) => (letters.includes('e') ? leg : []))
     if (
       !rows[0].includes('r') &&
-      elites[0] >= (act ? 1 : ELITES_FROM) &&
+      (act || elites[0] >= ELITES_FROM) &&
       elites.every((leg, i) => !i || leg > elites[i - 1] + 1)
     )
       return rows.map((letters) =>
@@ -168,7 +167,7 @@ function drawWays(here: number, next: number, random: () => number) {
 
 /** Whether someone who looks ahead from the first row on can stay clear of all the strongest. */
 function hasDetour(rows: Kind[][], ways: number[][][]) {
-  let lanes = rows[0].map((_, lane) => lane)
+  let lanes = rows[0].flatMap((kind, lane) => (kind === 'elite' ? [] : lane))
   for (const [leg, row] of ways.entries())
     lanes = lanes.flatMap((lane) => row[lane]).filter((to) => rows[leg + 1][to] !== 'elite')
   return lanes.length > 0
