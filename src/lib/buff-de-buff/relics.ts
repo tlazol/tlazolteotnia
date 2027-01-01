@@ -143,7 +143,7 @@ export const relics: Relic[] = [
   { id: 'collar', name: '猟犬の首輪', boons: foe('bleed', 8) },
   { id: 'vane', name: '塔の風見', needs: 'magic', boons: foe('conductor', 1) },
   { id: 'scales', name: '司祭の天秤', needs: 'mind', boons: foe('guilt', 1) },
-  { id: 'straw', name: '乾いた藁束', needs: 'magic', boons: foe('kindling', 6) },
+  { id: 'straw', name: '乾いた藁束', needs: 'magic', boons: foe('kindling', 4) },
   { id: 'icicle', name: '軒先のつらら', needs: 'physical', boons: foe('shatter', 5) },
   { id: 'amber', name: '琥珀の首飾り', needs: 'magic', boons: foe('static', 8) },
   { id: 'gauze', name: '蘇りの包帯', needs: 'mind', boons: foe('undead', 3, 2) },
