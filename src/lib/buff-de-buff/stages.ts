@@ -102,7 +102,7 @@ export const stages: Stage[] = [
     id: '1-4',
     chapter: 0,
     name: '連続攻撃の威力',
-    hint: '攻撃力アップは「力」と「鎧くだき」を足した後の威力を2倍にする。',
+    hint: '「戦神の恩寵」は「力」と「鎧くだき」を足した後の威力を2倍にする。',
     pool: 'monk warrior strategist armorsmith priest',
     battle: { hp: 30, rounds: 1, forms: [foe('鎧かぶと', 'armor', 130)] }
   }),
@@ -191,7 +191,7 @@ export const stages: Stage[] = [
     id: '2-2',
     chapter: 1,
     name: '魔法付与',
-    hint: '魔法を付与した物理攻撃には、攻撃力アップも魔力アップも2倍で効く。',
+    hint: '魔法を付与した物理攻撃には、「戦神の恩寵」も「古の叡智」も2倍で効く。',
     pool: 'swordsman stormcaller hydromancer thundersmith sage priest',
     battle: {
       hp: 30,
@@ -442,7 +442,7 @@ export const stages: Stage[] = [
     id: '3-5',
     chapter: 2,
     name: '3匹の蜘蛛',
-    hint: '時止めの間は攻撃力アップや狂化の残りターン数が減らない。バフを重ねて、続けて攻撃する。',
+    hint: '時止めの間は「戦神の恩寵」や「狂化」の残りターン数が減らない。バフを重ねて、続けて攻撃する。',
     pool: 'warrior swordsman duelist lancer monk priest beastmaster clockmaker wizard knight iceshaver',
     pick: 7,
     battle: {

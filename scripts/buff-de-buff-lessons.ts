@@ -46,11 +46,11 @@ const doubles = ({ might, arcana, psyche }: ReturnType<typeof evidence>['us']) =
   might || arcana || psyche
 // Multiple steps must occur in order, on distinct turns of the same winning battle.
 const lessons: Record<string, [string, Step, ...Step[]]> = {
-  '1-1': ['攻撃力アップと脆弱を重ねる', (t) => t.us.might && t.foe.vulnerable && t.hits],
+  '1-1': ['戦神の恩寵と脆弱を重ねる', (t) => t.us.might && t.foe.vulnerable && t.hits],
   '1-2': ['剣士の連続攻撃にためるを使う', (t) => t.id === 'swordsman' && t.us.charge && t.hits > 1],
   '1-3': ['こん棒を障壁で防ぐ', (t) => t.defense?.barrier],
   '1-4': [
-    '力と鎧くだきを攻撃力アップで倍にする',
+    '力と鎧くだきを戦神の恩寵で倍にする',
     (t) => t.us.strength && t.foe.sunder && t.us.might && t.hits > 1
   ],
   '1-5': [
@@ -123,7 +123,7 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
     (t) => t.us.desperation && t.hits
   ],
   '3-5': [
-    '時止めで攻撃力アップと狂化を維持する',
+    '時止めで戦神の恩寵と狂化を維持する',
     (t) => t.before[US].stop && t.us.might && t.us.berserk,
     (t) => !t.before[US].stop && t.us.might && t.us.berserk
   ],

@@ -60,7 +60,7 @@ describe('buff-de-buff shot resolution', () => {
           '力＋1',
           '鎧くだき＋3',
           '念＋2',
-          '攻撃力アップ×2',
+          '戦神の恩寵×2',
           '罪悪感×3',
           '精神弱点×2',
           '物理耐性÷2',
@@ -77,7 +77,7 @@ describe('buff-de-buff shot resolution', () => {
         amount: 7,
         natures: ['magic'],
         element: 'ice',
-        terms: ['威力1', '力＋1', '鎧くだき＋3', '攻撃力アップ×1.5']
+        terms: ['威力1', '力＋1', '鎧くだき＋3', '戦神の恩寵×1.5']
       }
     ])
     expect(turn.events[1]).not.toHaveProperty('element')

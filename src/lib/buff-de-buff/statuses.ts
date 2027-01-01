@@ -49,9 +49,9 @@ export const stacked = (amount: number, grants: number) =>
 
 const table = {
   // ---- Buffs: attack
-  might: s('攻撃力アップ', 'buff', 'turn', '攻撃', `攻撃のダメージが${UNSUITED}倍、物理なら2倍`),
-  arcana: s('魔力アップ', 'buff', 'turn', '攻撃', `攻撃のダメージが${UNSUITED}倍、魔法なら2倍`),
-  psyche: s('念力アップ', 'buff', 'turn', '攻撃', `攻撃のダメージが${UNSUITED}倍、精神なら2倍`),
+  might: s('戦神の恩寵', 'buff', 'turn', '攻撃', `攻撃のダメージが${UNSUITED}倍、物理なら2倍`),
+  arcana: s('古の叡智', 'buff', 'turn', '攻撃', `攻撃のダメージが${UNSUITED}倍、魔法なら2倍`),
+  psyche: s('魂の呼び声', 'buff', 'turn', '攻撃', `攻撃のダメージが${UNSUITED}倍、精神なら2倍`),
   strength: permanent('力', 'buff', '攻撃', '攻撃1発ごとの威力に力の数を足す'),
   mana: permanent('魔素', 'buff', '攻撃', '魔法攻撃1発ごとの威力に魔素の数を足す'),
   will: permanent('念', 'buff', '攻撃', '精神攻撃1発ごとの威力に念の数を足す'),
