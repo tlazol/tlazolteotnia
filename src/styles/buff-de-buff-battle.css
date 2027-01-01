@@ -395,7 +395,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 58%, #08070bd9 88%);
+  background: linear-gradient(transparent 72%, #08070bb3 94%);
   border-bottom: 0.3rem solid var(--role);
   pointer-events: none;
 }
@@ -423,14 +423,14 @@
   text-shadow: 0 0 0.3rem var(--ink), 0 0 0.3rem var(--ink);
 }
 .bdb-card__name {
-  inset: auto calc(var(--cut) * 0.9) 7% 0;
+  inset: auto calc(var(--cut) * 0.9) 0.4rem 0;
   text-align: center;
-  font-size: min(var(--fit, 19cqw), var(--cap, 1.4rem));
+  font-size: min(var(--fit, 19cqw), 1.4rem);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1;
   letter-spacing: -0.03em;
   white-space: nowrap;
-  text-shadow: 0 0 0.3rem var(--ink), 0 0 0.3rem var(--ink);
+  text-shadow: 0 0 2px var(--ink), 0 0 2px var(--ink), 0 0 0.3rem var(--ink), 0 1px 2px var(--ink);
 }
 .bdb-card__name[data-long] { --fit: 16.5cqw; letter-spacing: -0.06em }
 .bdb-card__name[data-long="6"] { --fit: 15cqw; letter-spacing: -0.09em }
@@ -633,7 +633,8 @@
     align-items: center;
   }
   .bdb-line { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) }
-  .bdb-card__name { font-size: min(var(--fit, 20cqw), 1.4rem) }
+  /* The art is small here, so a larger name would hide the body. */
+  .bdb-card__name { font-size: min(var(--fit, 20cqw), 1.2rem) }
   .bdb-card__name[data-long] { --fit: 18.5cqw }
   .bdb-card__name[data-long="6"] { --fit: 16.5cqw }
 
@@ -663,7 +664,7 @@
       container-type: size;
     }
     .bdb-slot::after { content: ""; height: 0.5rem }
-    .bdb-card__name { bottom: 0.3rem; line-height: 1.05; font-size: min(var(--fit, 18cqw), 1.4rem) }
+    .bdb-card__name { font-size: min(var(--fit, 18cqw), 1.2rem) }
     .bdb-card__name[data-long] { --fit: 16.5cqw }
     .bdb-card__name[data-long="6"] { --fit: 14.5cqw }
     .bdb-card .bdb-sprite { width: min(94cqw, 112cqh); bottom: max(18%, 0.9rem) }
@@ -671,7 +672,6 @@
     .bdb-card:is([aria-expanded="true"], [data-state="acting"]) { translate: 0 -0.45rem }
     @container (height < 3.1rem) {
       .bdb-card__number { top: 0; font-size: clamp(1rem, 42cqh, 1.3rem) }
-      .bdb-card__name { line-height: 1 }
     }
   }
 
