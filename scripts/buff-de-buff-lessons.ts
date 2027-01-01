@@ -146,8 +146,8 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
     (t) => t.id === 'shieldbreaker' && t.us.barrier && t.hits
   ],
   '3-12': [
-    '魔法付与と霜割れで鎧くだきを増やす',
-    (t) => t.us.magicblade && t.foe.shatter && t.given[FOE].sunder
+    '霜割れの間に連続攻撃で鎧くだきを増やす',
+    (t) => t.foe.shatter && t.hits > 1 && t.given[FOE].sunder
   ],
 
   '4-1': [
@@ -167,7 +167,7 @@ const lessons: Record<string, [string, Step, ...Step[]]> = {
   ],
   '4-4': [
     '最初の竜に霜割れ、次の竜に避雷針を使う',
-    (t) => t.form === 0 && t.foe.shatter && t.hits > 1,
+    (t) => t.form === 0 && t.foe.shatter && t.hits > 1 && t.given[FOE].sunder,
     (t) => t.form === 1 && t.foe.conductor
   ],
   '4-5': ['厄災で反撃を強める', (t) => t.hurt('counter', 'peril') > 1],
@@ -232,9 +232,10 @@ const examples: Record<string, string> = {
   '1-7': 'fencer priest wizard vanguard swordsman warrior',
   '3-8': 'monk stormcaller priest runeblade mentor paladin',
   '3-11': 'architect fencer mason juggler priest twins shieldbreaker',
+  '4-1': 'reaper mentor strategist twins sage hydromancer wizard railgunner',
   '4-2': 'contrarian swordsman bomber engraver twins fortuneteller mentor priest berserker',
   '4-3': 'bannerman twins priest mentor wizard juggler phoenix petrifier',
-  '4-4': 'glazier dancer mentor sage thunderbird tinker glacialist',
+  '4-4': 'glazier juggler dancer mentor skater tinker glacialist',
   '4-6': 'sapper warder trapper magnetist coroner wizard thundersmith juggler',
   '4-8': 'bandmaster potter outlaw gravekeeper fairy gladiator brawler',
   '4-9': 'desertguide ratcatcher poisoner librarian torturer coroner wizard gasman',

@@ -13,7 +13,7 @@
   "2-3": ["priest", "falconer", "mentor", "berserker", "juggler", "archer"],
   "2-4": ["bomber", "wizard", "warrior", "priest", "swordsman", "strategist"],
   "2-5": ["bard", "priest", "thief", "pirate", "hero", "warrior"],
-  "2-6": ["pyromancer", "plaguedoctor", "beekeeper", "torturer", "twins", "ninja", "witch"],
+  "2-6": ["beekeeper", "plaguedoctor", "pyromancer", "witch", "twins", "ninja", "torturer"],
   "2-7": ["contrarian", "priest", "exorcist", "swordsman", "warrior", "wizard"],
   "2-8": [
     "reaper",
@@ -25,26 +25,26 @@
     "twins",
     "warrior"
   ],
-  "2-9": ["chaplain", "judge", "weaver", "sniper", "mercenary", "paladin", "lightkeeper"],
+  "2-9": ["chaplain", "judge", "weaver", "sniper", "mercenary", "paladin", "stargazer"],
   "2-10": ["poisoner", "ratcatcher", "bandit", "coroner", "reaver", "gasman", "distiller"],
   "2-11": ["galvanist", "tinker", "mistweaver", "sage", "stormcaller", "thunderbird", "weaver"],
   "2-12": ["bellringer", "raider", "yogi", "potter", "echoist", "reaver", "shogun", "scout"],
   "3-1": ["priest", "mentor", "wizard", "monk"],
   "3-2": ["hunter", "beekeeper", "pharmacist", "juggler", "executioner"],
-  "3-3": ["wizard", "requiem", "sage", "bishop", "necromancer"],
+  "3-3": ["wizard", "requiem", "bishop", "sunpriest", "warrior"],
   "3-4": ["warlock", "phoenix", "mentor", "gravekeeper", "twins", "gladiator"],
   "3-5": ["clockmaker", "priest", "beastmaster", "swordsman", "knight", "monk", "duelist"],
-  "3-6": ["thief", "elementalist", "warlock", "spiritist", "hydromancer", "changeling"],
+  "3-6": ["thief", "elementalist", "spiritist", "stormcaller", "prismatist", "crusader"],
   "3-7": ["priest", "strategist", "monk", "mentor", "wizard"],
   "3-8": [
-    "priest",
     "swordsman",
-    "sage",
-    "frostknight",
-    "wizard",
-    "lavamancer",
-    "runeblade",
-    "monk"
+    "mentor",
+    "stormcaller",
+    "twins",
+    "storyteller",
+    "bishop",
+    "lamplighter",
+    "frostknight"
   ],
   "3-9": ["echoist", "maestro", "stonecutter", "musketeer", "falconknight", "trickshot", "piper"],
   "3-10": ["lender", "inquisitor", "plaguedoctor", "coroner", "rebel", "torturer", "chronoburner"],
@@ -59,38 +59,38 @@
     "warrior"
   ],
   "3-12": [
-    "twins",
-    "frostsmith",
     "glazier",
+    "archer",
+    "twins",
     "trickshot",
-    "cryomancer",
     "monk",
-    "herald",
-    "courier"
+    "galvanist",
+    "icebreaker",
+    "thundersmith"
   ],
   "4-1": [
-    "reaper",
-    "electrician",
-    "twins",
     "mentor",
-    "resonator",
+    "twins",
     "sage",
     "wizard",
-    "discharger",
-    "poisoner",
-    "drummer"
+    "priest",
+    "boltlancer",
+    "knight",
+    "ninja",
+    "shieldbearer",
+    "hydromancer"
   ],
   "4-2": [
     "bomber",
-    "wizard",
     "hypnotist",
-    "fortuneteller",
     "mentor",
+    "wizard",
+    "storyteller",
     "engraver",
     "bishop",
-    "flamesmith",
-    "spiritist",
-    "thief"
+    "blaster",
+    "swordsman",
+    "warrior"
   ],
   "4-3": [
     "snaker",
@@ -107,14 +107,14 @@
   "4-4": [
     "dancer",
     "mentor",
-    "snowmaker",
-    "beastmaster",
     "sage",
-    "icecarver",
-    "blizzard",
-    "wizard",
-    "hypnotist",
-    "reaper"
+    "beastmaster",
+    "skater",
+    "glacialist",
+    "tinker",
+    "tuner",
+    "contrarian",
+    "monk"
   ],
   "4-5": [
     "thornknight",
@@ -128,16 +128,16 @@
     "bodyguard"
   ],
   "4-6": [
-    "electrician",
+    "thundersmith",
     "magnetist",
     "coroner",
     "wizard",
+    "juggler",
     "thunderbird",
-    "mandalist",
-    "mime",
-    "warder",
-    "valkyrie",
-    "spellblade"
+    "polaris",
+    "rimemaiden",
+    "trickshot",
+    "berserker"
   ],
   "4-7": [
     "alchemist",
@@ -152,16 +152,16 @@
     "harpooner"
   ],
   "4-8": [
-    "potter",
     "echoist",
-    "outlaw",
+    "potter",
     "priest",
+    "gravekeeper",
     "fairy",
     "gladiator",
-    "brawler",
-    "ranger",
-    "surgeon",
-    "blackknight"
+    "trickshot",
+    "maestro",
+    "assassin",
+    "vanguard"
   ],
   "4-9": [
     "desertguide",
@@ -188,87 +188,87 @@
     "strategist"
   ],
   "4-11": [
-    "lightkeeper",
     "judge",
     "herald",
-    "sage",
     "spiritist",
+    "storyteller",
     "requiem",
-    "skater",
-    "polaris",
-    "bandmaster",
-    "healer"
+    "stargazer",
+    "batkeeper",
+    "valkyrie",
+    "ranger",
+    "necromancer"
   ],
   "4-12": [
-    "judge",
-    "monarch",
-    "sage",
-    "thief",
     "mentor",
-    "whiteknight",
-    "locksmith",
+    "monarch",
+    "storyteller",
     "smuggler",
-    "hero",
-    "shogun"
+    "chaplain",
+    "juggler",
+    "thief",
+    "whiteknight",
+    "brawler",
+    "judge"
   ],
   "4-13": [
-    "scout",
-    "yogi",
     "bellringer",
     "engraver",
-    "sage",
+    "scout",
+    "hydromancer",
+    "yogi",
     "beastmaster",
-    "spiritist",
-    "pyromancer",
-    "dollmaker",
-    "weaver"
+    "sage",
+    "comet",
+    "weaver",
+    "salamander"
   ],
   "4-14": [
     "thief",
-    "yogi",
-    "spiritist",
-    "oilman",
-    "flamesmith",
-    "priest",
-    "beastmaster",
+    "tinker",
+    "mentor",
+    "hydromancer",
+    "twins",
     "sage",
-    "dragoon",
-    "strategist"
+    "painter",
+    "beastmaster",
+    "stormcaller",
+    "librarian"
   ],
   "4-15": [
-    "yogi",
-    "stargazer",
     "contrarian",
-    "astronomer",
-    "echoist",
+    "potter",
+    "twins",
+    "yogi",
+    "herald",
     "exorcist",
-    "warlock",
-    "soulreaper",
-    "engraver",
-    "necromancer"
+    "blackknight",
+    "stormcaller",
+    "scribe",
+    "oracle"
   ],
   "4-16": [
     "thief",
-    "astronomer",
-    "mentor",
+    "judge",
     "fortuneteller",
+    "twins",
+    "mentor",
     "spiritist",
-    "sage",
+    "storyteller",
     "warlock",
-    "brawler",
-    "valkyrie",
-    "offering"
+    "smuggler",
+    "brawler"
   ],
   "5-1": [
-    "twins",
     "coach",
-    "spellarcher",
-    "dancer",
+    "scolder",
     "juggler",
-    "pyrotechnist",
-    "mime",
-    "blizzard",
-    "contrarian",
-    "succubus"
+    "spellarcher",
+    "requiem",
+    "brawler",
+    "succubus",
+    "elementalist",
+    "cryomancer",
+    "yogi"
   ]
 }

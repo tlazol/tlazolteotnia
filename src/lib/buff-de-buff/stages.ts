@@ -259,7 +259,7 @@ export const stages: Stage[] = [
     battle: {
       hp: 30,
       rounds: 1,
-      forms: [foe('沼の主', 'toad', 140, [act('のみこみ', 3, [hit(18)])])]
+      forms: [foe('沼の主', 'toad', 125, [act('のみこみ', 3, [hit(18)])])]
     }
   }),
   stage({
@@ -469,7 +469,7 @@ export const stages: Stage[] = [
         foe(
           '鏡の魔物',
           'mirror',
-          230,
+          210,
           [
             act('光線', 2, [magic(18, 'bolt')], true),
             act('鏡をはる', 2, [gain('reflect', 2)], true)
@@ -588,8 +588,8 @@ export const stages: Stage[] = [
   stage({
     id: '3-12',
     chapter: 2,
-    name: '水晶を砕く魔法',
-    hint: '「霜割れ」があれば、魔法攻撃のたびに鎧くだきが増える。雷の鍛冶師の後なら、発数の多い物理攻撃も魔法攻撃になる。',
+    name: '水晶を砕く連撃',
+    hint: '「霜割れ」の間は、物理攻撃が1発当たるたびに鎧くだきが増える。「はさみ」を受けると次の物理攻撃は外れるので、砕くのはその前に。',
     pool: 'thunderbird polaris galvanist glazier tinker skater thundersmith monk cryomancer medic yeti warder herald trickshot sage twins archer courier icebreaker frostknight staticker',
     pick: 8,
     battle: {
@@ -599,7 +599,7 @@ export const stages: Stage[] = [
         foe(
           '水晶サソリ',
           'scorpion',
-          330,
+          525,
           [
             act('毒針', 2, [hit(10), inflict('venom', 8)]),
             act('はさみ', 3, [hit(12), inflict('disarm', 1)])
@@ -620,7 +620,7 @@ export const stages: Stage[] = [
       hp: 50,
       rounds: 1,
       forms: [
-        foe('山の巨人', 'colossus', 1250, [
+        foe('山の巨人', 'colossus', 1150, [
           act('岩落とし', 3, [hit(20)]),
           act('地ならし', 3, [hit(16), inflict('weak', 2)]),
           act('大岩落とし', 3, [hit(60)])
@@ -695,8 +695,8 @@ export const stages: Stage[] = [
     id: '4-4',
     chapter: 3,
     name: '竜の変身',
-    hint: 'どちらの竜も魔法に弱い。最初の竜に霜割れと連続攻撃を使うなら、次の竜には避雷針と一撃の大きい魔法攻撃を残しておこう。',
-    pool: 'swordsman monk berserker gladiator juggler wizard cryomancer sage priest strategist mentor fortuneteller beastmaster dancer hydromancer reaper hypnotist contrarian thunderbird glazier galvanist tinker thundersmith polaris skater glacialist tuner engraver knight rimemaiden',
+    hint: 'どちらの竜も魔法に弱い。最初の竜に霜割れと物理の連続攻撃を使うなら、次の竜には避雷針と一撃の大きい魔法攻撃を残しておこう。',
+    pool: 'swordsman monk berserker gladiator juggler wizard cryomancer sage priest strategist mentor fortuneteller beastmaster dancer hydromancer reaper hypnotist contrarian brawler glazier galvanist tinker thundersmith polaris skater glacialist tuner engraver knight rimemaiden',
     pick: 10,
     battle: {
       hp: 70,
@@ -1027,7 +1027,7 @@ export const stages: Stage[] = [
         foe(
           '六翼の天使',
           'seraph',
-          1750,
+          1950,
           [
             act('審判', 2, [{ do: 'dispel' }, inflict('vulnerable', 2)], true),
             act('光の剣', 3, [mind(18, 'holy'), gain('guard', 3)]),
