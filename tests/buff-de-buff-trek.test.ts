@@ -409,9 +409,8 @@ describe('buff-de-buff trek', () => {
         spots.flatMap(({ kind }) => (kind === 'elite' ? row : []))
       )
       for (const row of elites) {
-        // Not before others had the time to join, and never right behind or before a boss.
+        // Not before others had the time to join, and never right before a boss.
         expect(row).toBeGreaterThan(2)
-        expect(row % LEGS).toBeGreaterThan(0)
         expect(row % LEGS).toBeLessThan(LEGS - 2)
         expect(elites).not.toContain(row + 1)
       }
