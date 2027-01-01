@@ -154,7 +154,7 @@ const between = ([first, last]: [number, number], from: number, to: number, row:
 export type Rank = 'fight' | 'elite' | 'boss'
 /** Some of those on the way are much stronger than the others of their row, for a better prize. Most of
  * it is HP: with harder blows, a party in full health could fall before it has had a second round. */
-const ELITE = { hp: 2.5, might: 1.25 }
+const ELITE = { hp: 2.75, might: 1.25 }
 
 function hpOf(id: string, row: number, rank: Rank) {
   if (rank === 'boss') return between(bosses[id], ...BOSS_ROWS, row)
