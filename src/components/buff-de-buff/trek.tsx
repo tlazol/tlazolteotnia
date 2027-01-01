@@ -1,13 +1,12 @@
-import { type ReactNode, useMemo, useRef, useState } from 'react'
-import { actionName, skillText } from '#/lib/buff-de-buff/describe'
-import { GROWS_EVERY, natureNames } from '#/lib/buff-de-buff/engine'
+import { useMemo, useRef, useState } from 'react'
+import { GROWS_EVERY } from '#/lib/buff-de-buff/engine'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import {
   actOf,
   aspirants,
   bossRow,
-  FOUNDERS,
   foeAt,
+  founders,
   headFor,
   hold,
   isKnown,
@@ -30,25 +29,22 @@ import {
   restShare,
   settle,
   spotOf,
-  TRIOS,
   type Trek,
-  type Trio,
   takeRelic,
   trekMap,
   trekStage,
   trekStep,
-  trios,
   wayAhead,
   welcomeHere,
   writeTrek
 } from '#/lib/buff-de-buff/trek'
-import { getUnit, type Role, roles, type Unit } from '#/lib/buff-de-buff/units'
+import { getUnit, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { BattleScreen } from './battle'
 import { Health, Natures } from './battle-field'
 import { Icon } from './icon'
 import { UnitDetail } from './parts'
 import { CarriedRelics, RelicCard } from './relic'
-import { Candidate, type RoleTab, RoleTabs } from './roster'
+import { Candidate } from './roster'
 import { FoePortrait, Sprite } from './sprite'
 import { type Place, SpotMark, samePlace, spotKinds, TrekMap, Weakness } from './trek-map'
 import type { TrekBattle } from './use-battle'
@@ -94,7 +90,6 @@ export function TrekScreen({
   if (step === 'cleared' || step === 'lost')
     return <Ending trek={trek} depart={depart} leave={leave} />
   if (step === 'route') return <Route key={key} trek={trek} advance={advance} leave={leave} />
-  if (step === 'muster') return <Muster key={key} trek={trek} advance={advance} leave={leave} />
   return <Choice key={key} trek={trek} step={step} advance={advance} leave={leave} />
 }
 
@@ -391,141 +386,32 @@ function Route({
   )
 }
 
-/** Whoever comes here first would have to compare twenty-four before anything has happened. So they
- * are asked for one of three trios, and everyone else waits behind a button. */
-function Muster({
-  trek,
-  advance,
-  leave
-}: {
-  trek: Trek
-  advance: (next: Trek) => void
-  leave: () => void
-}) {
-  const [byHand, setByHand] = useState(false)
-  const [trio, setTrio] = useState<Trio>()
-  const [inspecting, setInspecting] = useState(false)
-  const [detail, setDetail] = useState<Unit>()
-  const offers = useMemo(() => trios(trek), [trek])
-  if (byHand)
-    return (
-      <Choice
-        trek={trek}
-        step="muster"
-        advance={advance}
-        leave={leave}
-        back={() => setByHand(false)}
-      />
-    )
-  return (
-    <main className="bdb-trek bdb-choice" data-chapter={landOf(trek.row) + 1}>
-      <div className="bdb-scenery" />
-      <TrekTop trek={trek} leave={leave} />
-      <h1>
-        {choices.muster.title}
-        <small>{TRIOS}組から1組</small>
-      </h1>
-      <ul className="bdb-draft__list bdb-trios">
-        {offers.map((offer) => (
-          <li key={offer.nature} data-in={offer === trio || undefined}>
-            <button
-              type="button"
-              className="bdb-trio"
-              aria-pressed={offer === trio}
-              onClick={() => setTrio(offer)}
-            >
-              <b className="bdb-trio__name">
-                {natureNames[offer.nature]}
-                <span className="sr-only">の組</span>
-              </b>
-              {offer.party.map(getUnit).map((unit) => (
-                <span
-                  key={unit.id}
-                  className="bdb-trio__unit"
-                  style={{ '--role': roles[unit.role].color } as React.CSSProperties}
-                >
-                  <span className="bdb-bust">
-                    <Sprite id={unit.id} />
-                  </span>
-                  <span>
-                    <b>{actionName(unit)}</b>
-                    {skillText(unit.ops)}
-                  </span>
-                </span>
-              ))}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="bdb-commands">
-        <button
-          type="button"
-          className="bdb-tool"
-          disabled={!trio}
-          onClick={() => setInspecting(true)}
-        >
-          <Icon name="record" /> 技の詳細
-        </button>
-        <button type="button" className="bdb-tool" onClick={() => setByHand(true)}>
-          <Icon name="party" /> 自分で組む
-        </button>
-      </div>
-      <button
-        type="button"
-        className="bdb-button bdb-go"
-        disabled={!trio}
-        onClick={() => trio && advance(muster(trek, trio.party))}
-      >
-        {choices.muster.decide}
-      </button>
-      {trio && inspecting && (
-        <Members
-          title={`${natureNames[trio.nature]}の組`}
-          party={trio.party}
-          inspect={setDetail}
-          close={() => setInspecting(false)}
-        />
-      )}
-      {detail && (
-        <Window title="技の詳細" close={() => setDetail(undefined)}>
-          <UnitDetail unit={detail} />
-        </Window>
-      )}
-    </main>
-  )
-}
-
 const choices = {
-  muster: { title: '最初の仲間を選ぶ', many: FOUNDERS, decide: '決定' },
-  recruit: { title: '仲間に加える1人を選ぶ', many: 1, decide: '加える' },
-  relic: { title: '持っていく形見を選ぶ', many: 1, decide: '持つ' },
-  prize: { title: 'レアな形見を選ぶ', many: 1, decide: '持つ' }
+  muster: { title: '最後のメンバーを選ぶ', decide: '決定' },
+  recruit: { title: '仲間に加える1人を選ぶ', decide: '加える' },
+  relic: { title: '持っていく形見を選ぶ', decide: '持つ' },
+  prize: { title: 'レアな形見を選ぶ', decide: '持つ' }
 }
 
-/** A few to choose from, with what lies ahead in sight. The first three are chosen on their own
- * merits, before there is anything to see of the way. */
+/** A few to choose from, with what lies ahead in sight. At the start that is whoever sets out in any
+ * case: there is nothing to see of the way yet. */
 function Choice({
   trek,
   step,
   advance,
-  leave,
-  back
+  leave
 }: {
   trek: Trek
   step: 'muster' | 'recruit' | 'relic'
   advance: (next: Trek) => void
   leave: () => void
-  /** To the trios. */
-  back?: () => void
 }) {
-  const [picked, setPicked] = useState<string[]>([])
+  const [picked, setPicked] = useState<string>()
   const [detail, setDetail] = useState<Unit>()
   const [sheet, setSheet] = useState<'party' | 'map'>()
   /** The enemy being looked at, whether from here or from the map. */
   const [place, setPlace] = useState<Place>()
-  const [role, setRole] = useState<RoleTab>('all')
-  const list = useRef<HTMLUListElement>(null)
-  const { title, many, decide } = choices[step === 'relic' && isPrize(trek) ? 'prize' : step]
+  const { title, decide } = choices[step === 'relic' && isPrize(trek) ? 'prize' : step]
   const founding = step === 'muster'
   /** Someone joins where the party stands, but a relic is taken along from the row before. */
   const row = step === 'recruit' ? trek.row + 1 : trek.row
@@ -534,21 +420,12 @@ function Choice({
     () => (founding ? aspirants(trek) : recruits(trek)).map(getUnit),
     [founding, trek]
   )
-  const shown = strangers.filter((unit) => role === 'all' || role === unit.role)
-  const full = picked.length === many
-
-  function pick(id: string) {
-    if (!founding) setPicked([id])
-    else if (picked.includes(id)) setPicked(picked.filter((item) => item !== id))
-    else if (!full) setPicked([...picked, id])
-  }
 
   function settleOn() {
-    const [first] = picked
-    const relic = offers.find(({ id }) => id === first)
-    if (!full) return
+    const relic = offers.find(({ id }) => id === picked)
+    if (!picked) return
     if (founding) advance(muster(trek, picked))
-    else if (step === 'recruit') advance(recruit(trek, first))
+    else if (step === 'recruit') advance(recruit(trek, picked))
     else if (relic) advance(takeRelic(trek, relic))
   }
 
@@ -556,44 +433,25 @@ function Choice({
     <main className="bdb-trek bdb-choice" data-chapter={landOf(trek.row) + 1}>
       <div className="bdb-scenery" />
       <TrekTop trek={trek} underway={!founding} leave={leave} />
-      {!founding && <Ahead trek={trek} row={row} look={setPlace} />}
-      <h1>
-        {title}
-        {founding && (
-          <small role="status">
-            <b>{picked.length}</b>/{many}人
-          </small>
-        )}
-      </h1>
       {founding ? (
-        <Faces party={picked} label="選んだ仲間" />
+        <Founders trek={trek} inspect={setDetail} />
       ) : (
-        <Faces party={trek.party} label="今の仲間" />
+        <Ahead trek={trek} row={row} look={setPlace} />
       )}
-      {founding && (
-        <RoleTabs
-          kinds={Object.keys(roles) as Role[]}
-          shown={role}
-          show={(tab) => {
-            setRole(tab)
-            list.current?.scrollTo(0, 0)
-          }}
-        />
-      )}
-      <ul className="bdb-draft__list" ref={list} data-pairs={step !== 'relic' || undefined}>
+      <h1>{title}</h1>
+      {!founding && <Faces party={trek.party} label="今の仲間" />}
+      <ul className="bdb-draft__list" data-pairs={founding || undefined}>
         {step !== 'relic'
-          ? shown.map((unit, i) => (
+          ? strangers.map((unit) => (
               <li
                 key={unit.id}
-                data-in={picked.includes(unit.id) || undefined}
-                data-first={(founding && unit.role !== shown[i - 1]?.role) || undefined}
+                data-in={picked === unit.id || undefined}
                 style={{ '--role': roles[unit.role].color } as React.CSSProperties}
               >
                 <Candidate
                   unit={unit}
-                  pressed={picked.includes(unit.id)}
-                  disabled={founding && full && !picked.includes(unit.id)}
-                  inspect={({ id }) => pick(id)}
+                  pressed={picked === unit.id}
+                  inspect={({ id }) => setPicked(id)}
                 />
                 <button
                   type="button"
@@ -606,25 +464,18 @@ function Choice({
               </li>
             ))
           : offers.map((relic) => (
-              <li key={relic.id} data-in={picked.includes(relic.id) || undefined}>
+              <li key={relic.id} data-in={picked === relic.id || undefined}>
                 <button
                   type="button"
                   className="bdb-draft__unit"
-                  aria-pressed={picked.includes(relic.id)}
-                  onClick={() => pick(relic.id)}
+                  aria-pressed={picked === relic.id}
+                  onClick={() => setPicked(relic.id)}
                 >
                   <RelicCard relic={relic} trek={trek} />
                 </button>
               </li>
             ))}
       </ul>
-      {back && (
-        <div className="bdb-commands">
-          <button type="button" className="bdb-tool" onClick={back}>
-            <Icon name="party" /> {TRIOS}組から選ぶ
-          </button>
-        </div>
-      )}
       {!founding && (
         <div className="bdb-commands">
           <button type="button" className="bdb-tool" onClick={() => setSheet('map')}>
@@ -635,7 +486,7 @@ function Choice({
           </button>
         </div>
       )}
-      <button type="button" className="bdb-button bdb-go" disabled={!full} onClick={settleOn}>
+      <button type="button" className="bdb-button bdb-go" disabled={!picked} onClick={settleOn}>
         {decide}
       </button>
       {sheet === 'party' && (
@@ -668,6 +519,18 @@ function Choice({
   )
 }
 
+/** Nobody chose them, so whoever is to go with them has to make up for what they lack. */
+function Founders({ trek, inspect }: { trek: Trek; inspect: (unit: Unit) => void }) {
+  return (
+    <section className="bdb-founders" aria-labelledby="bdb-founders">
+      <h2 id="bdb-founders">今回の出撃メンバー</h2>
+      <ul className="bdb-draft__list">
+        <Allies party={founders(trek)} inspect={inspect} />
+      </ul>
+    </section>
+  )
+}
+
 function Faces({ party, label }: { party: string[]; label: string }) {
   return (
     <ul
@@ -685,45 +548,29 @@ function Faces({ party, label }: { party: string[]; label: string }) {
   )
 }
 
+/** Some allies, each to be looked at more closely. */
+const Allies = ({ party, inspect }: { party: string[]; inspect: (unit: Unit) => void }) =>
+  party.map(getUnit).map((unit) => (
+    <li key={unit.id} style={{ '--role': roles[unit.role].color } as React.CSSProperties}>
+      <Candidate unit={unit} inspect={inspect} />
+    </li>
+  ))
+
 /** Who is already here and what they carry, for judging what is still missing. */
 function Company({
   trek,
-  ...sheet
+  inspect,
+  close
 }: {
   trek: Trek
   inspect: (unit: Unit) => void
   close: () => void
 }) {
   return (
-    <Members title="仲間と形見" party={trek.party} {...sheet}>
-      <CarriedRelics trek={trek} />
-    </Members>
-  )
-}
-
-/** Some allies, each to be looked at more closely. */
-function Members({
-  title,
-  party,
-  inspect,
-  close,
-  children
-}: {
-  title: string
-  party: string[]
-  inspect: (unit: Unit) => void
-  close: () => void
-  children?: ReactNode
-}) {
-  return (
-    <Sheet title={title} back="戻る" close={close} className="bdb-draft">
+    <Sheet title="仲間と形見" back="戻る" close={close} className="bdb-draft">
       <ul className="bdb-draft__list">
-        {party.map(getUnit).map((unit) => (
-          <li key={unit.id} style={{ '--role': roles[unit.role].color } as React.CSSProperties}>
-            <Candidate unit={unit} inspect={inspect} />
-          </li>
-        ))}
-        {children}
+        <Allies party={trek.party} inspect={inspect} />
+        <CarriedRelics trek={trek} />
       </ul>
     </Sheet>
   )

@@ -16,7 +16,6 @@ import {
   aspirants,
   battleAgainst,
   bossRow,
-  FOUNDERS,
   foeAt,
   headFor,
   isAtWork,
@@ -27,7 +26,6 @@ import {
   muster,
   newTrek,
   openLanes,
-  RECRUITS,
   ROWS,
   recruit,
   recruits,
@@ -37,13 +35,11 @@ import {
   type Spot,
   settle,
   spotOf,
-  TRIOS,
   type Trek,
   takeRelic,
   trekMap,
   trekStage,
-  trekStep,
-  trios
+  trekStep
 } from '../src/lib/buff-de-buff/trek.ts'
 import {
   BOSS_ROWS,
@@ -53,25 +49,25 @@ import {
   packs,
   type Rank
 } from '../src/lib/buff-de-buff/trek-foes.ts'
-import { roles } from '../src/lib/buff-de-buff/units.ts'
+import { getUnit, roles } from '../src/lib/buff-de-buff/units.ts'
 import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
 // npm run buff-de-buff:trek --
-//   [--elites | --natures | --fit | --relics | --first=blanket,cup] [--own] [--times=4]
+//   [--elites | --natures | --fit | --relics | --first=blanket,cup] [--times=4]
 // Play whole runs of 出撃 with three imaginary players and report how far each gets.
 // --elites has the middle player shun the strongest, weigh them up or go after all of them.
-// --natures has the middle player set out with the trio of each nature, to see them all get as far.
+// --natures has the middle player choose the last to set out among those who strike with each nature,
+// to see them all get as far.
 // --fit prints the HP that beats the middle player as often as planned, to paste into trek-foes.ts.
 // --relics tells what each relic is worth to the middle player in one battle.
 // --first tells how many of their runs succeed with each of these as the first relic. It takes longer,
 // but nothing else shows the worth of what is for the map rather than for a battle.
-// --own has everyone put together their first three themselves instead of taking one of the trios.
 // --times=4 plays four times as many runs: twice as sure, and four times as long.
 
 /** `looks` is how many orders someone weighs before each round. It is a stand-in for thought:
  * a person looks at fewer, but not at random. `nerve` is what draws them to the strongest, whatever
- * shape they are in. Without it they weigh them up. `nature` is that of the trio they set out with,
- * if they do not choose. */
+ * shape they are in. Without it they weigh them up. `nature` is what the last to set out has to
+ * strike with. */
 type Player = { name: string; looks: number; drafts: number; nerve?: number; nature?: Nature }
 const players: Player[] = [
   { name: 'せっかち', looks: 3, drafts: 0 },
@@ -85,7 +81,7 @@ const daring: Player[] = [
   { ...middle, name: '強敵に挑む', nerve: 1 }
 ]
 const settled = natures.map(
-  (nature): Player => ({ ...middle, name: `${roles[nature].name}の組`, nature })
+  (nature): Player => ({ ...middle, name: `${roles[nature].name}を選ぶ`, nature })
 )
 
 /** The mode has no limit, but whoever takes this many rounds has lost. */
@@ -197,25 +193,25 @@ function choose(trek: Trek, player: Player, random: () => number) {
   return headFor(trek, lanes[values.indexOf(Math.max(...values))])
 }
 
-/** One of the trios, or with --own out of some parties put together at random from everyone. */
-function found(trek: Trek, player: Player, random: () => number) {
-  const trio = trios(trek).find(({ nature }) => nature === player.nature)
-  if (trio) return muster(trek, trio.party)
-  const chances = own
-    ? Array.from({ length: Math.max(1, 5 * player.drafts) }, () =>
-        shuffled(aspirants(trek), FOUNDERS, random)
-      )
-    : shuffled(trios(trek), TRIOS, random).map(({ party }) => party)
-  const parties = chances.map((ids) => muster(trek, ids))
+/** The first of equals is taken, and they are listed by role. In that order it would be a blade. */
+function welcome(
+  asking: string[],
+  join: (id: string) => Trek,
+  player: Player,
+  random: () => number
+) {
+  const parties = shuffled(asking, asking.length, random).map(join)
   return player.drafts ? favorite(parties, player, random) : parties[0]
 }
-const own = process.argv.includes('--own')
 
-function draft(trek: Trek, player: Player, random: () => number) {
-  // The first of equals is taken, and they are listed by role. In that order it would be a blade.
-  const parties = shuffled(recruits(trek), RECRUITS, random).map((id) => recruit(trek, id))
-  return player.drafts ? favorite(parties, player, random) : parties[0]
+function found(trek: Trek, player: Player, random: () => number) {
+  const { nature } = player
+  const asking = aspirants(trek).filter((id) => !nature || getUnit(id).role === nature)
+  return welcome(asking, (id) => muster(trek, id), player, random)
 }
+
+const draft = (trek: Trek, player: Player, random: () => number) =>
+  welcome(recruits(trek), (id) => recruit(trek, id), player, random)
 
 function pickUp(trek: Trek, player: Player, random: () => number, first?: string) {
   if (first && !trek.relics.length) return takeRelic(trek, getRelic(first))
