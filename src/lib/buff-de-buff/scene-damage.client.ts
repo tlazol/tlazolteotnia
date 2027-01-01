@@ -58,8 +58,7 @@ export function createSceneDamage(
     const size = big ? ' is-big' : ''
     const huge = force >= HUGE ? ' is-huge' : ''
     const ours = event.team === US ? ' is-ours' : ''
-    const natures = event.type === 'hit' ? event.natures : undefined
-    pop(actor, String(event.amount), `is-damage${tick}${size}${huge}${ours}`, icon, force, natures)
+    pop(actor, String(event.amount), `is-damage${tick}${size}${huge}${ours}`, icon, force)
   }
 
   function miss(event: Hit, target: Actor, caster: Actor | null) {
