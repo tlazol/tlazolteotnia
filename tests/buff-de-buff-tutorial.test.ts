@@ -82,11 +82,11 @@ describe('buff-de-buff tutorial', () => {
       return step?.id === 'boost' ? step : undefined
     }
     expect(boost(second.first)).toMatchObject({
-      text: '僧侶もこの位置だと、攻撃力アップの意味がない。\n戦士と剣士より前に動かそう。',
+      text: '僧侶もこの位置だと、「戦神の恩寵」の意味がない。\n戦士と剣士より前に動かそう。',
       waits: true
     })
     expect(boost(['warrior', 'priest', 'mentor', 'swordsman'])?.text).toBe(
-      '僧侶がこの位置だと、戦士に攻撃力アップが効かない。\n戦士より前に動かそう。'
+      '僧侶がこの位置だと、戦士に「戦神の恩寵」が効かない。\n戦士より前に動かそう。'
     )
     const wins: string[][] = []
     permutations(second.pool, (order) => {

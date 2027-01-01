@@ -102,7 +102,7 @@ export const stages: Stage[] = [
     id: '1-4',
     chapter: 0,
     name: '連続攻撃の威力',
-    hint: '攻撃力アップは「力」と「鎧くだき」を足した後の威力を2倍にする。',
+    hint: '「戦神の恩寵」は「力」と「鎧くだき」を足した後の威力を2倍にする。',
     pool: 'monk warrior strategist armorsmith priest',
     battle: { hp: 30, rounds: 1, forms: [foe('鎧かぶと', 'armor', 130)] }
   }),
@@ -191,12 +191,12 @@ export const stages: Stage[] = [
     id: '2-2',
     chapter: 1,
     name: '魔法付与',
-    hint: '魔法を付与した物理攻撃には、攻撃力アップと魔力アップの両方が効く。',
+    hint: '魔法を付与した物理攻撃には、「戦神の恩寵」も「古の叡智」も2倍で効く。',
     pool: 'swordsman stormcaller hydromancer thundersmith sage priest',
     battle: {
       hp: 30,
       rounds: 1,
-      forms: [foe('鉄のかかし', 'scarecrow', 165, [act('体当たり', 3, [hit(12)])])]
+      forms: [foe('鉄のかかし', 'scarecrow', 195, [act('体当たり', 3, [hit(12)])])]
     }
   }),
   stage({
@@ -442,7 +442,7 @@ export const stages: Stage[] = [
     id: '3-5',
     chapter: 2,
     name: '3匹の蜘蛛',
-    hint: '時止めの間は攻撃力アップや狂化の残りターン数が減らない。バフを重ねて、続けて攻撃する。',
+    hint: '時止めの間は「戦神の恩寵」や「狂化」の残りターン数が減らない。バフを重ねて、続けて攻撃する。',
     pool: 'warrior swordsman duelist lancer monk priest beastmaster clockmaker wizard knight iceshaver',
     pick: 7,
     battle: {
@@ -469,7 +469,7 @@ export const stages: Stage[] = [
         foe(
           '鏡の魔物',
           'mirror',
-          210,
+          290,
           [
             act('光線', 2, [magic(18, 'bolt')], true),
             act('鏡をはる', 2, [gain('reflect', 2)], true)
@@ -512,10 +512,10 @@ export const stages: Stage[] = [
           weak: ['physical'],
           start: { cap: 99 }
         }),
-        foe('炎の首', 'hydra-fire', 65, [act('炎の息', 2, [magic(18, 'fire')], true)], {
+        foe('炎の首', 'hydra-fire', 70, [act('炎の息', 2, [magic(18, 'fire')], true)], {
           weak: ['magic']
         }),
-        foe('王の首', 'hydra-king', 95, [act('丸のみ', 2, [hit(26)])], { weak: ['mind'] })
+        foe('王の首', 'hydra-king', 105, [act('丸のみ', 2, [hit(26)])], { weak: ['mind'] })
       ]
     }
   }),
@@ -620,7 +620,7 @@ export const stages: Stage[] = [
       hp: 50,
       rounds: 1,
       forms: [
-        foe('山の巨人', 'colossus', 1150, [
+        foe('山の巨人', 'colossus', 1200, [
           act('岩落とし', 3, [hit(20)]),
           act('地ならし', 3, [hit(16), inflict('weak', 2)]),
           act('大岩落とし', 3, [hit(60)])
@@ -652,7 +652,7 @@ export const stages: Stage[] = [
         foe(
           '夜の女王',
           'lich',
-          430,
+          445,
           [
             act('かなしばり', 2, [inflict('weak', 3), inflict('vulnerable', 3)], true),
             act('夜のとばり', 2, [{ do: 'dispel' }, mind(16, 'dark')])
@@ -705,7 +705,7 @@ export const stages: Stage[] = [
         foe(
           '灰の竜',
           'dragon',
-          262,
+          270,
           [
             act('ひっかき', 3, [hit(18, { times: 2 })]),
             act('灰の息', 3, [magic(24, 'fire'), inflict('burn', 3)], true),
@@ -716,7 +716,7 @@ export const stages: Stage[] = [
         foe(
           '目ざめた竜',
           'dragon-awake',
-          745,
+          775,
           [
             act('咆哮', 3, [gain('might', 4), inflict('fear', 1)]),
             act('終の息', 3, [magic(33, 'fire')], true)
@@ -790,7 +790,7 @@ export const stages: Stage[] = [
         foe(
           '嵐の見張り塔',
           'rook',
-          380,
+          405,
           [
             act('警鐘', 3, [gain('evade', 2), gain('ward', 3)]),
             act('矢の雨', 3, [hit(14, { times: 3 })]),
@@ -895,7 +895,7 @@ export const stages: Stage[] = [
         foe(
           '不死鳥',
           'phoenix',
-          970,
+          1010,
           [
             act('火の粉', 3, [magic(16, 'fire'), inflict('burn', 3)], true),
             act('蘇生', 3, [heal(170), gain('endure', 1)], true),
@@ -920,7 +920,7 @@ export const stages: Stage[] = [
         foe(
           '天球儀',
           'orrery',
-          1850,
+          2030,
           [
             act('星巡り', 3, [gain('strength', 5), gain('might', 4), gain('will', 6)], true),
             act('光の環', 3, [mind(13, 'holy', { times: 3 }), { do: 'steal' }]),

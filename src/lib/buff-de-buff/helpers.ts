@@ -1,6 +1,6 @@
 import { type EnemyForm, FOE, type Op, type Team, US } from './engine.ts'
 import { type CardEffects, ownStatuses } from './lineup-effects.ts'
-import { type StatusId, type StatusKind, statuses, statusKindNames } from './statuses.ts'
+import { type StatusId, type StatusKind, statuses, statusKindNames, UNSUITED } from './statuses.ts'
 import type { Unit } from './units.ts'
 
 /** Who put a status there: an ally by their skill, or the enemy by its move. */
@@ -90,18 +90,22 @@ export function moveNote(
   const allyAt = (index: number) => party[(index / 2) % party.length]
   const lands = new Map<string, StatusId[]>()
   const wasted: StatusId[] = []
-  for (const { team, id, targets } of grants) {
+  const lesser = new Set<StatusId>()
+  for (const { team, id, targets, lesser: unsuited = [] } of grants) {
     // The price of a skill is no help to anyone.
     if (team === US && statuses[id].kind === 'debuff') continue
     // Hits under someone else's buff can add more statuses. They are not what the skill is for.
     if (attacker && !ownStatuses(ops).includes(id) && !ops.some((op) => op.do === 'steal')) continue
     let to = team === FOE ? '敵' : '味方'
     if (team === US && awaitsUse(id)) {
-      const users = new Set(targets.map(allyAt))
-      if (!users.size) {
+      if (!targets.length) {
         wasted.push(id)
         continue
       }
+      // Name whom it was made for. The others matter only when there is no one else.
+      const suited = targets.filter((index) => !unsuited.includes(index))
+      if (!suited.length) lesser.add(id)
+      const users = new Set((suited.length ? suited : targets).map(allyAt))
       const others = Array.from(users).filter((user) => user.id !== self)
       to = others.length ? names(others.map(({ name }) => name)) : '自分'
     }
@@ -110,7 +114,9 @@ export function moveNote(
   if (lands.size)
     return Array.from(lands).flatMap(([to, ids], i) => [
       strong(to),
-      { text: `に${effectNames(ids)}${i < lands.size - 1 ? '、' : '！'}` }
+      {
+        text: `に${effectNames(ids)}${ids.every((id) => lesser.has(id)) ? `（${UNSUITED}倍）` : ''}${i < lands.size - 1 ? '、' : '！'}`
+      }
     ])
 
   const helpers = new Set<string>()

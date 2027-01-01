@@ -21,6 +21,9 @@ type StatusSpec = {
   fuse?: '威力' | '失うHP' | '回復量' | '回数'
 }
 
+/** What a status made for one nature of attack is worth to the others. Its own doubles the damage. It
+ * has to be worth giving to any party, and clearly more to the right one. */
+export const UNSUITED = 1.5
 export const BOMB_DAMAGE = 80
 export const BURN_DAMAGE = 6
 export const LEECH_DAMAGE = 6
@@ -46,9 +49,9 @@ export const stacked = (amount: number, grants: number) =>
 
 const table = {
   // ---- Buffs: attack
-  might: s('攻撃力アップ', 'buff', 'turn', '攻撃', '物理攻撃のダメージが2倍'),
-  arcana: s('魔力アップ', 'buff', 'turn', '攻撃', '魔法攻撃のダメージが2倍'),
-  psyche: s('念力アップ', 'buff', 'turn', '攻撃', '精神攻撃のダメージが2倍'),
+  might: s('戦神の恩寵', 'buff', 'turn', '攻撃', `攻撃のダメージが${UNSUITED}倍、物理なら2倍`),
+  arcana: s('古の叡智', 'buff', 'turn', '攻撃', `攻撃のダメージが${UNSUITED}倍、魔法なら2倍`),
+  psyche: s('魂の呼び声', 'buff', 'turn', '攻撃', `攻撃のダメージが${UNSUITED}倍、精神なら2倍`),
   strength: permanent('力', 'buff', '攻撃', '攻撃1発ごとの威力に力の数を足す'),
   mana: permanent('魔素', 'buff', '攻撃', '魔法攻撃1発ごとの威力に魔素の数を足す'),
   will: permanent('念', 'buff', '攻撃', '精神攻撃1発ごとの威力に念の数を足す'),
@@ -128,8 +131,20 @@ const table = {
     '守り',
     '受ける攻撃1発ごとの威力が、鎧くだきの数だけ上がる'
   ),
-  wet: s('水ぬれ', 'debuff', 'turn', '守り', '魔法攻撃で受けるダメージが2倍になる'),
-  shaken: s('動揺', 'debuff', 'turn', '守り', '精神攻撃で受けるダメージが2倍になる'),
+  wet: s(
+    '水ぬれ',
+    'debuff',
+    'turn',
+    '守り',
+    `攻撃で受けるダメージが${UNSUITED}倍、魔法なら2倍になる`
+  ),
+  shaken: s(
+    '動揺',
+    'debuff',
+    'turn',
+    '守り',
+    `攻撃で受けるダメージが${UNSUITED}倍、精神なら2倍になる`
+  ),
   mini: s(
     '小人',
     'debuff',

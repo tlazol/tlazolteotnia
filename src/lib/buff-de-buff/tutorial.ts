@@ -102,8 +102,8 @@ export const tutorials: Record<string, TutorialStep[]> = {
         const missed = unboosted(order)
         const waste =
           missed.length > 1
-            ? '僧侶もこの位置だと、攻撃力アップの意味がない。'
-            : `僧侶がこの位置だと、${missed[0]}に攻撃力アップが効かない。`
+            ? '僧侶もこの位置だと、「戦神の恩寵」の意味がない。'
+            : `僧侶がこの位置だと、${missed[0]}に「戦神の恩寵」が効かない。`
         return `${waste}\n${missed.join('と')}より前に動かそう。`
       },
       until: (order) => !unboosted(order).length

@@ -1,4 +1,4 @@
-import { HIT_CAP, statusIndex as I, statuses, statusIds } from '../statuses.ts'
+import { HIT_CAP, statusIndex as I, statuses, statusIds, UNSUITED } from '../statuses.ts'
 import type { Attack } from './attack.ts'
 import { FOE, natureNames, opposite, type ResolvedHit, sideNames, type Team } from './model.ts'
 import { naturesIn } from './natures.ts'
@@ -79,11 +79,18 @@ class Damage {
     if (this.state.use(side, index)) this.multiply(factor, statuses[statusIds[index]].name)
   }
 
+  /** Made for one nature of attack, but of some use to all of them. */
+  private suit(side: Team, index: number, suited: boolean) {
+    if (!this.state.use(side, index)) return
+    this.multiply(suited ? 2 : UNSUITED, statuses[statusIds[index]].name)
+    this.state.record?.suit(side, index, suited)
+  }
+
   attackerMultipliers({ team, target, physical, magic, mind, charge, crit, sequel }: Attack) {
     const { state } = this
-    if (physical) this.apply(team, I.might, 2)
-    if (magic) this.apply(team, I.arcana, 2)
-    if (mind) this.apply(team, I.psyche, 2)
+    this.suit(team, I.might, physical)
+    this.suit(team, I.arcana, magic)
+    this.suit(team, I.psyche, mind)
     if (sequel) this.apply(team, sequel, 2)
     if (charge) this.multiply(3, statuses.charge.name)
     if (crit) this.multiply(2, statuses.crit.name)
@@ -111,8 +118,8 @@ class Damage {
     this.apply(target, I.vulnerable, 2)
     if (target !== team && state.use(target, I.berserk))
       this.multiply(2, `${sideNames[target]}の${statuses.berserk.name}`)
-    if (magic) this.apply(target, I.wet, 2)
-    if (mind) this.apply(target, I.shaken, 2)
+    this.suit(target, I.wet, magic)
+    this.suit(target, I.shaken, mind)
     if (mind) this.apply(target, I.undead, 2)
     if (physical && state.spend(target, I.brittle)) this.multiply(3, statuses.brittle.name)
     if (magic && state.spend(target, I.conductor)) this.multiply(3, statuses.conductor.name)

@@ -147,7 +147,14 @@ describe('the word after a move', () => {
   it('names whoever gets the effect', () => {
     const { note } = fight(['mentor', 'priest', 'swordsman', 'warrior'])
     expect(note('mentor')).toBe('剣士に「ためる」！')
-    expect(note('priest')).toBe('剣士と戦士に「攻撃力アップ」！')
+    expect(note('priest')).toBe('剣士と戦士に「戦神の恩寵」！')
+  })
+
+  it('names whom a boost was made for, and tells when it meets only others', () => {
+    const mixed = ['sage', 'warrior', 'stormcaller', 'swordsman']
+    expect(fight(mixed).note('sage')).toBe('雷術士に「古の叡智」！')
+    expect(fight(['sage', 'warrior']).note('sage')).toBe('戦士に「古の叡智」（1.5倍）！')
+    expect(fight(['warrior', 'sage']).note('sage')).toBe('「古の叡智」を誰も使わない…')
   })
 
   it('names the enemy for a debuff and the party for a defence', () => {
@@ -181,6 +188,6 @@ describe('the word after a move', () => {
 
   it('shortens a long list of people', () => {
     const { note } = fight(['priest', 'warrior', 'swordsman', 'lancer'])
-    expect(note('priest')).toBe('戦士と剣士、ほか1人に「攻撃力アップ」！')
+    expect(note('priest')).toBe('戦士と剣士、ほか1人に「戦神の恩寵」！')
   })
 })
