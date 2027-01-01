@@ -366,7 +366,7 @@ function Route({
 
 const choices = {
   muster: { title: '最後のメンバーを選ぶ', decide: '決定' },
-  recruit: { title: '合流する仲間を選ぶ', decide: '加える' },
+  recruit: { title: '合流する仲間を選ぶ', decide: '決定' },
   relic: { title: '持っていく形見を選ぶ', decide: '持つ' },
   prize: { title: 'レアな形見を選ぶ', decide: '持つ' }
 }
