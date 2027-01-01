@@ -44,6 +44,7 @@ import {
   type Borrowed,
   borrowedFoe,
   bosses,
+  burden,
   packs,
   type Rank,
   weaknessOf
@@ -52,9 +53,11 @@ import { getUnit, type Role, roles } from '../src/lib/buff-de-buff/units.ts'
 import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
 // npm run buff-de-buff:trek --
-//   [--elites | --roles | --fit | --relics | --first=blanket,cup] [--times=4]
+//   [--elites | --ways | --roles | --fit | --relics | --first=blanket,cup] [--times=4]
 // Play whole runs of 出撃 with three imaginary players and report how far each gets.
 // --elites has the middle player shun the strongest, weigh them up or go after all of them.
+// --ways has the middle and the last player stay clear of every fight they can, or look for all of
+// them, to see that it takes fights to get through the last act.
 // --roles has the middle player choose the last to set out among those of each role, to see that no
 // choice is much better or worse than the others.
 // --fit prints the HP that beats the middle player as often as planned, to paste into trek-foes.ts.
@@ -65,19 +68,32 @@ import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
 /** `looks` is how many orders someone weighs before each round. It is a stand-in for thought:
  * a person looks at fewer, but not at random. `nerve` is what draws them to the strongest, whatever
- * shape they are in. Without it they weigh them up. `role` is that of the last to set out. */
-type Player = { name: string; looks: number; drafts: number; nerve?: number; role?: Role }
+ * shape they are in. Without it they weigh them up. `role` is that of the last to set out. `way` is
+ * for those who plan the whole act by how many fights there are in it. */
+type Player = {
+  name: string
+  looks: number
+  drafts: number
+  nerve?: number
+  role?: Role
+  way?: 'peace' | 'war'
+}
 const players: Player[] = [
   { name: 'せっかち', looks: 3, drafts: 0 },
   { name: 'ふつう', looks: 15, drafts: 4 },
   { name: 'じっくり', looks: 60, drafts: 8 }
 ]
-const [, middle] = players
+const [, middle, careful] = players
 const daring: Player[] = [
   { ...middle, name: '強敵を避ける', nerve: -1 },
   { ...middle, name: '様子を見る' },
   { ...middle, name: '強敵に挑む', nerve: 1 }
 ]
+const ways = [middle, careful].flatMap((player): Player[] => [
+  { ...player, name: `${player.name}・戦闘を避ける`, way: 'peace' },
+  { ...player, name: `${player.name}・様子を見る` },
+  { ...player, name: `${player.name}・戦闘を選ぶ`, way: 'war' }
+])
 const settled = (Object.keys(roles) as Role[]).map(
   (role): Player => ({ ...middle, name: `${roles[role].name}を選ぶ`, role })
 )
@@ -176,6 +192,20 @@ function outlook(trek: Trek, row: number, lane: number, nerve: number, left = 3)
   return appeal(spot, trek, nerve) + 0.7 * after
 }
 
+/** As few fights as there can be before the next boss, or as many. Even who looks for them goes after
+ * the strongest only when ready. What they get elsewhere just settles a tie. */
+function tour(trek: Trek, row: number, lane: number, way: 'peace' | 'war', ready: boolean): number {
+  const { kind, exits } = trekMap(trek.seed)[row][lane]
+  if (kind === 'boss') return 0
+  const worths = {
+    peace: { fight: -1, elite: -2 },
+    war: { fight: 1, elite: ready ? 1.3 : 0.3 }
+  }[way]
+  const others = { rest: 0.3 * (trek.hurt / maxHp(trek)), scout: 0.15 }
+  const after = Math.max(...exits.map((exit) => tour(trek, row + 1, exit, way, ready)))
+  return { ...worths, ...others }[kind] + after
+}
+
 /** Whether to go after the strongest: only if enough HP should be left after beating one. */
 function dare(trek: Trek, { drafts }: Player, random: () => number) {
   const { row } = trek
@@ -193,8 +223,11 @@ function choose(trek: Trek, player: Player, random: () => number) {
   const lanes = openLanes(trek)
   if (!player.drafts || lanes.length < 2)
     return headFor(trek, lanes[Math.floor(random() * lanes.length)])
-  const nerve = player.nerve ?? dare(trek, player, random)
-  const values = lanes.map((lane) => outlook(trek, trek.row, lane, nerve))
+  const { way } = player
+  const nerve = player.nerve ?? (way === 'peace' ? -1 : dare(trek, player, random))
+  const values = lanes.map((lane) =>
+    way ? tour(trek, trek.row, lane, way, nerve > 0) : outlook(trek, trek.row, lane, nerve)
+  )
   return headFor(trek, lanes[values.indexOf(Math.max(...values))])
 }
 
@@ -316,7 +349,8 @@ function limits(seed: number, player: Player) {
       seen.add(name + end)
       if (random() > SAMPLED) return
       let low = 0
-      for (let step = 8192; step >= 4; step /= 2) {
+      // Far more than anyone beats, `burden` and all. Otherwise the last rows would stop at the top.
+      for (let step = 2 ** 18; step >= 4; step /= 2) {
         const { forms } = borrowedFoe(id, row, boss ? 'boss' : 'fight', low + step)
         const battle = { ...battleAgainst(trek, forms, row), rounds: PACE }
         let round = 0
@@ -324,7 +358,7 @@ function limits(seed: number, player: Player) {
         if (won && hp >= SPARED * battle.hp) low += step
       }
       found[name] ??= [[], []]
-      found[name][end].push(low)
+      found[name][end].push(low / burden(row))
     }
     for (const { from, to, foes } of packs)
       for (const id of Object.keys(foes)) {
@@ -378,7 +412,7 @@ function values(seed: number, player: Player) {
   return found
 }
 
-const mode = ['--elites', '--roles', '--fit', '--relics'].find((flag) =>
+const mode = ['--elites', '--ways', '--roles', '--fit', '--relics'].find((flag) =>
   process.argv.includes(flag)
 )
 const given = (flag: string) =>
@@ -389,7 +423,8 @@ const given = (flag: string) =>
 const firsts = given('--first')
 const times = Number(given('--times')?.[0] ?? 1)
 /** Who plays the runs. */
-const cast = mode === '--elites' ? daring : mode === '--roles' ? settled : players
+const casts: Record<string, Player[]> = { '--elites': daring, '--ways': ways, '--roles': settled }
+const cast = casts[mode ?? ''] ?? players
 
 /** The same work on several threads, each with seeds of its own. */
 async function inParallel<T>(): Promise<T[]> {
@@ -460,7 +495,7 @@ async function reportFit() {
   const tell = (name: string, planned: number) => {
     const hp = ([0, 1] as const).map((end) => {
       const sorted = found.flatMap((run) => run[name]?.[end] ?? []).sort((a, b) => a - b)
-      return sorted[Math.floor(sorted.length * (1 - planned))]
+      return Math.round(sorted[Math.floor(sorted.length * (1 - planned))])
     })
     return `'${name.split(' ').at(-1)}': [${hp.join(', ')}]`
   }

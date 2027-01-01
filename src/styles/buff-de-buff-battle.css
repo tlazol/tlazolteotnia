@@ -137,6 +137,7 @@
   text-shadow: inherit;
 }
 .is-party .bdb-gauge__name { font-size: clamp(1.4rem, 2.2cqh, 2rem) }
+.bdb-gauge .bdb-level { margin-left: -0.6rem }
 @media (hover: hover) {
   button.bdb-gauge__name:hover { color: var(--corona) }
 }
@@ -523,6 +524,9 @@
   /* The party's gauge stands beside the commands, unless the rounds need that place. */
   .bdb-gauge.is-party { width: 33cqw; margin-bottom: calc(-1 * var(--sink)) }
   .is-party .bdb-gauge__name { font-size: 1.4rem }
+  /* Two digits of a level and four of HP leave no room for it, and nobody else has a level. */
+  .bdb-gauge__name:has(+ .bdb-level) { display: none }
+  .bdb-gauge .bdb-level { margin-left: 0 }
   .is-party .bdb-gauge__head { min-height: 2.4rem }
   .is-party .bdb-chips { left: calc(100% + 1.4rem); bottom: calc(var(--sink) + 0.3rem); max-width: 57cqw }
   /* While the battle plays, the statuses take the place of the commands. */

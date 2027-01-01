@@ -16,7 +16,7 @@ type Pack = {
   /** The rows of the map its enemies can turn up in, counted from 0. */
   from: number
   to: number
-  /** By stage: the HP over all forms in the first and the last of those rows. */
+  /** By stage: the HP over all forms in the first and the last of those rows, before `burden`. */
   foes: Record<string, [number, number]>
 }
 
@@ -105,8 +105,8 @@ export const packs: Pack[] = [
   }
 ]
 
-/** The bosses, with their HP at the end of the first act and of the last. Those who do not turn up as
- * one may still be met on the way through the last act, with less of it. */
+/** The bosses, with their HP at the end of the first act and of the last, before `burden`. Those who do
+ * not turn up as one may still be met on the way through the last act, with less of it. */
 export const bosses: Record<string, [number, number]> = {
   '4-1': [1132, 15236],
   '4-2': [128, 708],
@@ -151,17 +151,26 @@ export function weaknessOf(id: string) {
 const between = ([first, last]: [number, number], from: number, to: number, row: number) =>
   Math.round(first * (last / first) ** ((row - from) / Math.max(1, to - from)))
 
+/** What the relics of a run add up to outgrows the HP above. So there is more of it from the second act
+ * on: little at first, and this many times as much for the last boss. The way begins gently, and who
+ * stayed clear of the fights gets stuck in the last act. */
+const BURDEN = 6
+export const burden = (row: number) => {
+  const [first, last] = BOSS_ROWS
+  return BURDEN ** ((Math.max(0, row - first) / (last - first)) ** 2)
+}
+
 export type Rank = 'fight' | 'elite' | 'boss'
 /** Some of those on the way are much stronger than the others of their row, for a better prize. Most of
  * it is HP: with harder blows, a party in full health could fall before it has had a second round. */
-const ELITE = { hp: 2.75, might: 1.25 }
+const ELITE = { hp: 3, might: 1.25 }
 
 function hpOf(id: string, row: number, rank: Rank) {
-  if (rank === 'boss') return between(bosses[id], ...BOSS_ROWS, row)
+  if (rank === 'boss') return Math.round(burden(row) * between(bosses[id], ...BOSS_ROWS, row))
   const pack = packs.find(({ foes }) => id in foes)
   if (!pack) throw new Error(`No enemy from ${id}`)
-  const hp = between(pack.foes[id], pack.from, pack.to, row)
-  return rank === 'elite' ? Math.round(hp * ELITE.hp) : hp
+  const hp = burden(row) * between(pack.foes[id], pack.from, pack.to, row)
+  return Math.round(rank === 'elite' ? hp * ELITE.hp : hp)
 }
 
 /** What the blows of the enemies are weighed against. Much lower, and a defence that takes a little

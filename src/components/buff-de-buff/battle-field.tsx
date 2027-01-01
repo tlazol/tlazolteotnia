@@ -30,6 +30,13 @@ export function SoundToggle({ save, update }: SavedGame) {
   )
 }
 
+/** What the party has grown to on a 出撃. */
+export const Level = ({ level }: { level: number }) => (
+  <span className="bdb-level">
+    Lv<b>{level}</b>
+  </span>
+)
+
 /** What the party has left for the battles ahead. */
 export function Health({ hp, max }: { hp: number; max: number }) {
   return (
@@ -119,6 +126,7 @@ export function Natures({ form }: { form: Pick<EnemyForm, 'weak' | 'resist'> }) 
 export function BattleField({
   refs,
   battle,
+  level,
   hud,
   order,
   fallback,
@@ -127,6 +135,7 @@ export function BattleField({
 }: {
   refs: FieldRefs
   battle: Battle
+  level?: number
   hud: Hud
   order: string[]
   fallback: boolean
@@ -192,6 +201,7 @@ export function BattleField({
       <div className="bdb-gauge is-party" ref={refs.partyHud}>
         <div className="bdb-gauge__head">
           <span className="bdb-gauge__name">味方</span>
+          {level && <Level level={level} />}
         </div>
         <HealthBar value={hud.hp[US]} max={battle.hp} label="味方のHP" />
         <StatusChips

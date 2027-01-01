@@ -30,13 +30,16 @@ import {
   FOUNDERS,
   foeAt,
   founders,
+  GROWTH,
   headFor,
   hold,
   isKnown,
   isPrize,
   isUseful,
   LEGS,
+  LINE,
   landOf,
+  levelOf,
   maxHp,
   muster,
   newTrek,
@@ -65,6 +68,7 @@ import {
   BOSS_ROWS,
   borrowedFoe,
   bosses,
+  burden,
   packs,
   type Rank,
   weaknessOf
@@ -230,6 +234,21 @@ describe('buff-de-buff trek', () => {
     expect(simulate(trekStage(next).battle, []).hp).toBe(maxHp(next) - 10)
   })
 
+  const campOf = (id: string) => getRelic(id).camp ?? 0
+
+  it('raises the level with every victory and with nothing else, and the most HP with it', () => {
+    for (const kind of ['fight', 'scout'] as const)
+      for (const { trek, step } of walk(3, kind)) {
+        const level = levelOf(trek)
+        const bare = { ...trek, relics: [] }
+        expect(maxHp(bare)).toBe(maxHp({ ...newTrek(3) }) + GROWTH * (level - 1))
+        if (step !== 'fight') continue
+        expect(levelOf(win(trek))).toBe(level + 1)
+        expect(levelOf(lose(trek))).toBe(level)
+      }
+    expect(levelOf(newTrek(3))).toBe(1)
+  })
+
   it('gives back a share of the most HP at a rest, and goes on at once', () => {
     for (const seed of seeds(20)) {
       const restAt = (trek: Trek) =>
@@ -248,7 +267,9 @@ describe('buff-de-buff trek', () => {
       expect(rest(5).hurt).toBe(0)
       expect(restHere({ ...trek, hurt: 5 })).toBe(5)
       const blanket = { ...trek, relics: ['blanket', ...trek.relics.slice(1)] }
-      expect(rest(most - 1, blanket).hurt).toBe(most - 1 - Math.round((REST + 0.2) * most))
+      expect(rest(most - 1, blanket).hurt).toBe(
+        most - 1 - Math.round((REST + campOf('blanket')) * most)
+      )
       expect(rest(0)).toMatchObject({ row: trek.row + 1, party: trek.party, relics: trek.relics })
       expect(trekStep(rest(0))).toBe('route')
     }
@@ -434,6 +455,8 @@ describe('buff-de-buff trek', () => {
     expect(Math.max(...sizes)).toBeGreaterThan(8)
   })
 
+  const strengthOf = (id: string) => getRelic(id).start?.strength ?? 0
+
   it('gives the party the effects of its relics', () => {
     const trek = { ...runTo(0), relics: [] }
     const plain = trekStage(trek).battle
@@ -448,12 +471,12 @@ describe('buff-de-buff trek', () => {
     const all = trekStage({ ...trek, relics: steady.map(({ id }) => id) }).battle
     expect(all.boons).toEqual(steady.flatMap(({ boons = [] }) => boons))
     // Two with the same status add up.
-    expect(all.start?.strength).toBe(3 + 10)
+    expect(all.start?.strength).toBe(strengthOf('ring') + strengthOf('contract'))
     const line = ['warrior', 'priest', 'wizard'].map(getUnit)
     const forms = plain.forms.map((form) => ({ ...form, hp: 9999 }))
     const { dealt } = simulate({ ...plain, forms, rounds: 1 }, line)
     const ring = { ...trekStage({ ...trek, relics: ['ring'] }).battle, forms, rounds: 1 }
-    expect(simulate(ring, line).dealt - dealt).toBe(3)
+    expect(simulate(ring, line).dealt - dealt).toBe(strengthOf('ring'))
   })
 
   const carrying = (trek: Trek, ...ids: string[]): Trek => ({ ...trek, relics: ids })
@@ -471,7 +494,8 @@ describe('buff-de-buff trek', () => {
         for (const { kind } of trekMap(seed)[trek.row - 1]) {
           const there = carrying(after(trek, kind), 'regicide', 'flask', 'goblet')
           const boss = trek.row === bossRow(actOf(trek.row))
-          const strength = (boss ? 12 : 0) + (kind === 'rest' ? 8 : 0)
+          const strength =
+            (boss ? strengthOf('regicide') : 0) + (kind === 'rest' ? strengthOf('flask') : 0)
           expect(startOf(there)).toEqual(strength ? { strength } : {})
           expect(battleAgainst(there, [], trek.row).boons).toHaveLength(Number(kind === 'scout'))
           seen.add(`${kind} ${boss}`)
@@ -491,9 +515,14 @@ describe('buff-de-buff trek', () => {
   it('has relics that count what the party has been through, and who is in it', () => {
     const counts = (trek: Trek, id: string) => tally(trek, getRelic(id))
     const early = runTo(0)
-    expect(startOf(carrying(early, 'pelt'))).toEqual({ strength: 8 - FOUNDERS })
+    expect(startOf(carrying(early, 'pelt'))).toEqual({
+      strength: (LINE - FOUNDERS) * strengthOf('pelt')
+    })
     expect(startOf(carrying(early, 'ledger', 'notch'))).toEqual({})
-    expect(maxHp(carrying(early, 'pennant')) - maxHp(carrying(early))).toBe(FOUNDERS * 7)
+    const hpOf = (id: string) => getRelic(id).hp ?? 0
+    expect(maxHp(carrying(early, 'pennant')) - maxHp(carrying(early))).toBe(
+      FOUNDERS * hpOf('pennant')
+    )
     expect(maxHp(carrying(early, 'laurel'))).toBe(maxHp(carrying(early)))
 
     const late = runTo(25, 2, 'scout')
@@ -508,10 +537,13 @@ describe('buff-de-buff trek', () => {
     expect(counts(late, 'pelt')).toBe(0)
     expect(counts(late, 'ring')).toBeUndefined()
     expect(startOf(carrying(late, 'pelt'))).toEqual({})
-    expect(startOf(carrying(late, 'notch'))).toEqual({ strength: Math.floor(victories(late) / 2) })
-    expect(maxHp(carrying(late, 'laurel')) - maxHp(carrying(late))).toBe(2 * 35)
+    expect(startOf(carrying(late, 'notch'))).toEqual({
+      strength: victories(late) * strengthOf('notch')
+    })
+    expect(maxHp(carrying(late, 'laurel')) - maxHp(carrying(late))).toBe(2 * hpOf('laurel'))
     const [boon] = battleAgainst(carrying(late, 'weave'), [], late.row).boons ?? []
-    expect(boon.n).toBe(4 * (counts(late, 'weave') ?? 0))
+    const [{ n }] = getRelic('weave').boons ?? []
+    expect(boon.n).toBe(n * (counts(late, 'weave') ?? 0))
   })
 
   it('never takes the last HP for a relic', () => {
@@ -530,13 +562,15 @@ describe('buff-de-buff trek', () => {
     // No good to rest any more, unless something else helps.
     const resting = runToStep('route', 5)
     expect(restHere({ ...carrying(resting, 'candle'), hurt: 99 })).toBe(0)
-    const both = { ...carrying(resting, 'candle', 'blanket'), hurt: 99 }
-    expect(restHere(both)).toBe(Math.round(0.2 * maxHp(both)))
+    const both = { ...carrying(resting, 'candle', 'blanket'), hurt: 299 }
+    const share = REST + campOf('candle') + campOf('blanket')
+    expect(restHere(both)).toBe(Math.round(share * maxHp(both)))
 
     // Whoever joins brings something to eat.
     const joining = { ...carrying(runToStep('recruit', 5, 1, 'scout'), 'soup'), hurt: 90 }
     const [id] = recruits(joining)
-    expect(recruit(joining, id).hurt).toBe(90 - Math.round(0.1 * maxHp(joining)))
+    const { welcome = 0 } = getRelic('soup')
+    expect(recruit(joining, id).hurt).toBe(90 - Math.round(welcome * maxHp(joining)))
     expect(recruit({ ...joining, hurt: 3 }, id).hurt).toBe(0)
 
     // Only the enemies right ahead are known.
@@ -585,18 +619,18 @@ describe('buff-de-buff trek', () => {
     expect(new Set(relics.map(relicText)).size).toBe(relics.length)
     const told = (id: string) => relicText(getRelic(id))
     expect(told('powder')).toMatch(/^毎周、4人目が動く前に「ためる」（1回）が付く。/)
-    expect(told('curtain')).toMatch(/^毎周、最後の味方が動く前に「ためる」（1回）が付く。/)
-    expect(told('fang')).toMatch(/^毎周の始めに敵に「毒」（6）が付く。/)
-    expect(told('ring')).toBe('開戦時に「力」（3、永続）が付く。攻撃1発ごとの威力に力の数を足す')
-    expect(told('blanket')).toBe('休息で回復するHPが、最大HPの20%増える')
-    expect(told('candle')).toBe('最大HPが100増える。休息で回復するHPが、最大HPの30%減る')
+    expect(told('curtain')).toMatch(/^毎周、最後の味方が動く前に「ためる」（3回）が付く。/)
+    expect(told('fang')).toMatch(/^毎周の始めに敵に「毒」（14）が付く。/)
+    expect(told('ring')).toBe('開戦時に「力」（6、永続）が付く。攻撃1発ごとの威力に力の数を足す')
+    expect(told('blanket')).toBe('休息で回復するHPが、最大HPの30%増える')
+    expect(told('candle')).toBe('最大HPが120増える。休息で回復するHPが、最大HPの30%減る')
     expect(told('door')).toMatch(/^1周目の始めに「障壁」/)
-    expect(told('liquor')).toMatch(/^2周目からは毎周、2人目が動く前に「ためる」/)
+    expect(told('liquor')).toMatch(/^2周目からは毎周の始めに「ためる」/)
     expect(told('relay')).toMatch(/^毎周、偶数番目の味方が動く前に「残響」/)
     expect(told('strap')).toMatch(/^毎周、「守り」の役割の味方が動く前に「障壁」/)
     expect(told('fetter')).toMatch(/^毎周、3人目が動く前に、味方のHPが50%以下なら「加速」/)
     expect(told('report')).toMatch(
-      /^毎周、最後から2人目が動く前に、敵に毒か猛毒か出血があれば「ためる」/
+      /^毎周、最後から3人目が動く前に、敵に毒か猛毒か出血があれば「ためる」/
     )
     expect(told('crest')).toMatch(/^毎周、奇数番目の味方が動く前に、味方に障壁があれば「力」/)
     expect(told('regicide')).toMatch(/^ボスとの戦いでは、開戦時に「力」/)
@@ -606,7 +640,7 @@ describe('buff-de-buff trek', () => {
     )
     expect(told('gauntlet')).toMatch(/敵に「力」（2、永続）も付く$/)
     expect(relicText(getRelic('laurel'), 2)).toBe(
-      '倒したボス1体につき、最大HPが35増える（今は2体）'
+      '倒したボス1体につき、最大HPが50増える（今は2体）'
     )
   })
 
@@ -865,6 +899,17 @@ describe('buff-de-buff trek', () => {
     for (const { id, row, rank } of meetings)
       for (const { acts } of borrowedFoe(id, row, rank).forms)
         expect(acts.some(({ ops }) => attacks(ops))).toBe(true)
+  })
+
+  it('begins gently and adds most of the HP in the last act', () => {
+    for (let row = 0; row <= bossRow(0); row++) expect(burden(row)).toBe(1)
+    // Row by row, and by more each time. There is no step that a party could not see coming.
+    const grown = Array.from({ length: ROWS - LEGS }, (_, i) => bossRow(0) + i).map(
+      (row) => burden(row + 1) / burden(row)
+    )
+    expect(grown[0]).toBeGreaterThan(1)
+    expect(grown).toEqual([...grown].sort((a, b) => a - b))
+    expect(burden(bossRow(2)) / burden(bossRow(1))).toBeGreaterThan(2 * burden(bossRow(1)))
   })
 
   it('makes a boss of someone stronger than the others around', () => {
@@ -1155,8 +1200,8 @@ describe('buff-de-buff boons', () => {
       [3, 'bomb', 80],
       [8, 'bomb', 80]
     ])
-    expect(blasts('epitaph')).toEqual([[6, 'doom', 4999]])
-    expect(blasts('epitaph', reaper)).toEqual([[6, 'doom', 5999]])
+    expect(blasts('epitaph')).toEqual([[4, 'doom', 4999]])
+    expect(blasts('epitaph', reaper)).toEqual([[4, 'doom', 5999]])
   })
 
   it('are turned away like whatever a skill brings', () => {

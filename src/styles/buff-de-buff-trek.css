@@ -10,6 +10,10 @@
 }
 .bdb-health .bdb-icon { align-self: center; width: 1.5rem; height: 1.5rem; color: var(--corona) }
 .bdb-health b { font: 2.2rem/1 var(--number) }
+/* The level stands beside the HP it raises, on the map and in a battle. */
+.bdb-level { font: 1.3rem/1 var(--number); white-space: nowrap; color: var(--corona); text-shadow: var(--shade) }
+.bdb-level b { font: 2.2rem/1 var(--number); margin-left: 1px; color: var(--bone) }
+.bdb-shape { display: inline-flex; align-items: baseline; gap: 0.6rem }
 .bdb-result__score > .bdb-health { font-size: 2rem }
 .bdb-result__score > .bdb-health b { font-size: 3.6rem }
 .bdb-result__score > .bdb-health .bdb-icon { width: 2.2rem; height: 2.2rem }
