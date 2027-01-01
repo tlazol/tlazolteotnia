@@ -2,9 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { GROWS_EVERY } from '#/lib/buff-de-buff/engine'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import {
-  actOf,
   aspirants,
-  bossRow,
   foeAt,
   founders,
   headFor,
@@ -168,7 +166,9 @@ function Gate({
         </h1>
         <ul>
           <li>
-            <b>{ROWS}</b>段の道を、行き先を選びながら進む。{LEGS}段ごとにボスがいる。
+            <b>{ROWS}</b>段の道を、行き先を選びながら進む。{LEGS}段ごとに
+            <SpotMark kind="boss" />
+            がいる。
           </li>
           <li>
             <SpotMark kind="fight" />
@@ -234,38 +234,16 @@ function TrekTop({
   )
 }
 
-/** The boss the party is on the way to, and what can come before: that is what the choice is for. */
-function Ahead({ trek, row, look }: { trek: Trek; row: number; look: (place: Place) => void }) {
-  const end = bossRow(actOf(row))
-  const [form] = foeAt(trek, end).forms
+/** What can come next: that is what the choice is for. */
+function Ahead({ trek, row }: { trek: Trek; row: number }) {
   const spots = trekMap(trek.seed)[row]
   return (
-    <section className="bdb-choice__foes" aria-label="この先">
-      <button
-        type="button"
-        className="bdb-choice__foe"
-        aria-haspopup="dialog"
-        onClick={() => look({ row: end, lane: 0 })}
-      >
-        <span className="bdb-choice__art" aria-hidden="true">
-          <i className="bdb-sun" />
-          <FoePortrait art={form.art} />
-        </span>
-        <span className="bdb-choice__name">
-          <small>{row === end ? '次はボス' : `${end + 1}段目のボス`}</small>
-          {form.name}
-          <Natures form={form} />
-        </span>
-      </button>
-      {row < end && (
-        <p>
-          次は
-          {wayAhead(trek)[row].map((lane) => (
-            <SpotMark key={lane} kind={spots[lane].kind} spot={spots[lane]} />
-          ))}
-        </p>
-      )}
-    </section>
+    <p className="bdb-choice__ahead">
+      次は
+      {wayAhead(trek)[row].map((lane) => (
+        <SpotMark key={lane} kind={spots[lane].kind} spot={spots[lane]} />
+      ))}
+    </p>
   )
 }
 
@@ -388,7 +366,7 @@ function Route({
 
 const choices = {
   muster: { title: '最後のメンバーを選ぶ', decide: '決定' },
-  recruit: { title: '仲間に加える1人を選ぶ', decide: '加える' },
+  recruit: { title: '合流する仲間を選ぶ', decide: '決定' },
   relic: { title: '持っていく形見を選ぶ', decide: '持つ' },
   prize: { title: 'レアな形見を選ぶ', decide: '持つ' }
 }
@@ -409,7 +387,7 @@ function Choice({
   const [picked, setPicked] = useState<string>()
   const [detail, setDetail] = useState<Unit>()
   const [sheet, setSheet] = useState<'party' | 'map'>()
-  /** The enemy being looked at, whether from here or from the map. */
+  /** The enemy being looked at on the map. */
   const [place, setPlace] = useState<Place>()
   const { title, decide } = choices[step === 'relic' && isPrize(trek) ? 'prize' : step]
   const founding = step === 'muster'
@@ -433,11 +411,7 @@ function Choice({
     <main className="bdb-trek bdb-choice" data-chapter={landOf(trek.row) + 1}>
       <div className="bdb-scenery" />
       <TrekTop trek={trek} underway={!founding} leave={leave} />
-      {founding ? (
-        <Founders trek={trek} inspect={setDetail} />
-      ) : (
-        <Ahead trek={trek} row={row} look={setPlace} />
-      )}
+      {founding ? <Founders trek={trek} inspect={setDetail} /> : <Ahead trek={trek} row={row} />}
       <h1>{title}</h1>
       {!founding && <Faces party={trek.party} label="今の仲間" />}
       <ul className="bdb-draft__list" data-pairs={founding || undefined}>

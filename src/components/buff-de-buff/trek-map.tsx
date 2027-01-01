@@ -25,7 +25,7 @@ export const samePlace = (a?: Place, b?: Place) => a?.row === b?.row && a?.lane 
 export const spotKinds = {
   fight: { name: '戦闘', icon: 'swords' },
   elite: { name: '強敵', icon: 'skull' },
-  boss: { name: 'ボス', icon: 'swords' },
+  boss: { name: 'ボス', icon: 'crown' },
   rest: { name: '休息', icon: 'heart' },
   scout: { name: '仲間', icon: 'party' }
 } as const
@@ -130,7 +130,7 @@ export function TrekMap({
                   const known = isKnown(trek, row, lane)
                   const form = known ? foeAt(trek, row, lane).forms[0] : undefined
                   // Of someone foreseen the face is enough: below the name, the party would be covered.
-                  const named = spot.kind === 'boss' || path[row] === lane ? form : undefined
+                  const named = path[row] === lane ? form : undefined
                   const { name, icon } = spotKinds[spot.kind]
                   const reachable = open.includes(lane) && row === here
                   return (

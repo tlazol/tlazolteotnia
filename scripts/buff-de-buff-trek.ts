@@ -16,7 +16,6 @@ import {
   aspirants,
   battleAgainst,
   bossRow,
-  foeAt,
   headFor,
   isAtWork,
   isUseful,
@@ -47,7 +46,8 @@ import {
   borrowedFoe,
   bosses,
   packs,
-  type Rank
+  type Rank,
+  weaknessOf
 } from '../src/lib/buff-de-buff/trek-foes.ts'
 import { getUnit, roles } from '../src/lib/buff-de-buff/units.ts'
 import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
@@ -127,17 +127,24 @@ function rumour(row: number, random: () => number, rank: Rank = 'fight'): Borrow
   return borrowedFoe(foe, row, rank)
 }
 
-/** On how many they try out a party or a relic, beside the boss they are on the way to. */
+/** Someone who might be the boss at the end of an act. The map tells what the boss is weak to. */
+function suspect({ seed }: Trek, end: number, random: () => number): Borrowed {
+  const [{ foe = '' }] = trekMap(seed)[end]
+  const alike = Object.keys(bosses).filter((id) => weaknessOf(id) === weaknessOf(foe))
+  return borrowedFoe(shuffled(alike, 1, random)[0], end, 'boss')
+}
+
+/** On how many they try out a party or a relic, beside one who might be the next boss. */
 const GUESSES = 3
 /** Everyone is tried out on the same enemies, with the HP the party will have by then. */
 function favorite(parties: Trek[], { drafts }: Player, random: () => number) {
-  const { row, seed } = parties[0]
+  const { row } = parties[0]
   const end = bossRow(actOf(row))
   const tests = Array.from({ length: GUESSES }, () => {
     const near = Math.min(end - 1, row + Math.floor(random() * 3))
     return { at: near, forms: rumour(near, random).forms }
   })
-  tests.push({ at: end, forms: foeAt({ seed }, end).forms })
+  tests.push({ at: end, forms: suspect(parties[0], end, random).forms })
   const values = parties.map((there) =>
     tests.reduce((sum, { at, forms }) => {
       const battle = { ...battleAgainst(there, forms, at), rounds: HORIZON, hurt: 0 }

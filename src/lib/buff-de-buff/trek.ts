@@ -23,10 +23,10 @@ import {
 } from './trek-foes.ts'
 import { getUnit, natureOf, ofRole, type Role, roles, type Unit, units } from './units.ts'
 
-// 出撃: a long way through three acts of ten rows, each with a boss at its end. The bosses can be
-// seen from the start. Whoever else waits on the way stays unknown until the party gets there, but
-// for what it is weak to. Beating someone brings a relic. The other spots cost nothing but that
-// relic: at some the party rests, at others someone joins.
+// 出撃: a long way through three acts of ten rows, each with a boss at its end. Whoever waits on the
+// way, the bosses too, stays unknown until the party gets there, but for what it is weak to. Beating
+// someone brings a relic. The other spots cost nothing but that relic: at some the party rests, at
+// others someone joins.
 // Four set out: three whom nobody chose, and one chosen to go with them. No more than eight act at a
 // time. Wounds stay from one battle to the next, and the run ends once no HP is left. An enemy still
 // standing once everyone has acted strikes hard. Then the battle waits for the order of the next
@@ -276,11 +276,10 @@ export function wayAhead(trek: Trek) {
   })
 }
 
-/** Fights stay unknown until the party is there, or right ahead of one that can tell. Bosses are
- * known from afar. */
+/** Whoever has to be fought stays unknown until the party is there, or right ahead of one that can
+ * tell. */
 export const isKnown = (trek: Trek, row: number, lane: number) => {
-  const { kind } = trekMap(trek.seed)[row][lane]
-  if (!isRank(kind) || kind === 'boss') return kind === 'boss'
+  if (!fights(trekMap(trek.seed)[row][lane])) return false
   if (trek.path[row] === lane) return true
   const next = row === trek.row && trek.path.length === row && openLanes(trek).includes(lane)
   return next && relicsOf(trek).some(({ foresight }) => foresight)
