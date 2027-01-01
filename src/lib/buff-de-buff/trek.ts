@@ -95,24 +95,21 @@ export type Spot = {
 } & ({ kind: Rank; foe: string } | { kind: 'rest' | 'scout'; foe?: undefined })
 type Kind = Spot['kind']
 
-/** What waits in the rows of each act, by the first letters of its kinds: the first rows, then some
- * in any order, and the one before the boss, where there is a rest. Someone can be fought in every
- * row. Those who set out are too few for long, so the first can join in the second row. All rows are
- * five wide: with fewer, the ways meet again so soon that it hardly matters which of them is taken. */
+/** What waits in the rows of each act, by the first letters of its kinds: most of them in any order,
+ * then the one before the boss, where there is a rest. Someone can be fought in every row. All rows
+ * are five wide: with fewer, the ways meet again so soon that it hardly matters which of them is
+ * taken. Several rows of each act are without a rest, so that it does not always begin alike. */
 const plans = [
   {
-    first: ['fffff', 'fffss'],
-    mixed: ['efffs', 'fffss', 'ffrss', 'fffrs', 'effrr', 'ffffr'],
+    mixed: ['fffff', 'ffffs', 'fffss', 'effss', 'ffrss', 'fffrs', 'effrr', 'ffffr'],
     last: 'fffrr'
   },
   {
-    first: ['fffrs'],
-    mixed: ['efffs', 'efffr', 'effss', 'ffrss', 'fffrs', 'ffrrs', 'ffffs'],
+    mixed: ['fffff', 'ffffs', 'fffss', 'effrs', 'effrs', 'effrs', 'ffrss', 'ffrrs'],
     last: 'fffrr'
   },
   {
-    first: ['fffrs'],
-    mixed: ['efffs', 'efffr', 'effss', 'fffrs', 'ffrrs', 'ffffr', 'ffffs'],
+    mixed: ['fffff', 'ffffs', 'fffss', 'effrs', 'effrs', 'efffr', 'fffrs', 'ffrrs'],
     last: 'fffrr'
   }
 ]
@@ -135,13 +132,16 @@ const STRAIGHT = 2
  * and it would not matter how they came. */
 const FORK = 3
 
-/** The rows of an act, never with two of the strongest right after each other. */
-function drawRows({ first, mixed, last }: Plan, act: number, random: () => number) {
+/** The rows of an act, never with two of the strongest right after each other, nor with one right
+ * after a boss. Nobody needs a rest in the first row either: the party has just set out, or the boss
+ * has given back HP. */
+function drawRows({ mixed, last }: Plan, act: number, random: () => number) {
   for (;;) {
-    const rows = [...first, ...shuffled(mixed, mixed.length, random), last]
+    const rows = [...shuffled(mixed, mixed.length, random), last]
     const elites = rows.flatMap((letters, leg) => (letters.includes('e') ? leg : []))
     if (
-      (act || elites[0] >= ELITES_FROM) &&
+      !rows[0].includes('r') &&
+      elites[0] >= (act ? 1 : ELITES_FROM) &&
       elites.every((leg, i) => !i || leg > elites[i - 1] + 1)
     )
       return rows.map((letters) =>
@@ -273,7 +273,7 @@ function tryMap(random: () => number): Spot[][] | undefined {
         return new Set(from)
       })
     }
-    const [next] = plans[act + 1]?.first ?? ['']
+    const next = plans[act + 1]?.last ?? ''
     map.push([{ kind: 'boss', foe: ends[act], exits: [...next].map((_, lane) => lane) }])
   }
   return map
