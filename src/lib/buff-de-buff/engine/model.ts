@@ -178,6 +178,8 @@ export type Outcome =
       terms: string[]
       by?: StatusId
       result: 'hit' | 'miss' | 'reflected'
+      /** Whether the enemy's weakness doubled it. */
+      weak?: true
     } & Strike)
   | { type: 'hurt'; team: Team; amount: number; hp: number; by: StatusId | 'pay' }
   | { type: 'heal'; team: Team; amount: number; hp: number; by?: StatusId }

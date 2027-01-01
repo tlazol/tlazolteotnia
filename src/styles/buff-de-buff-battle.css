@@ -198,6 +198,7 @@
   background: var(--bone);
 }
 .bdb-natures b { font-weight: 900; margin-left: 0.5rem }
+.bdb-battle .bdb-natures > span:not(.is-resist)::before { background: var(--weak) }
 .bdb-natures .is-resist { color: var(--bone) }
 .bdb-natures .is-resist::before { background: #2b2834f2 }
 .bdb-chips {
@@ -828,6 +829,7 @@
   font-size: calc(clamp(4.4rem, min(11vw, 8.4dvh), 8.4rem) * var(--swell));
 }
 .bdb-pop.is-damage.is-ours { color: #ff6a50 }
+.bdb-pop.is-damage.is-weak { color: var(--weak) }
 .bdb-pop.is-heal { color: var(--buff) }
 .bdb-pop:is(.is-word, .is-mark) {
   isolation: isolate;

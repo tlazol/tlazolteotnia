@@ -58,7 +58,9 @@ export function createSceneDamage(
     const size = big ? ' is-big' : ''
     const huge = force >= HUGE ? ' is-huge' : ''
     const ours = event.team === US ? ' is-ours' : ''
-    pop(actor, String(event.amount), `is-damage${tick}${size}${huge}${ours}`, icon, force)
+    // A weakness also doubles what the enemy reflects, but that hurts us.
+    const weak = event.type === 'hit' && event.weak && !ours ? ' is-weak' : ''
+    pop(actor, String(event.amount), `is-damage${tick}${size}${huge}${ours}${weak}`, icon, force)
   }
 
   function miss(event: Hit, target: Actor, caster: Actor | null) {

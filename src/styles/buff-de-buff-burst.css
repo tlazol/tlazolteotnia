@@ -76,10 +76,16 @@
     animation: bdb-embers 1.2s ease-in-out infinite;
     animation-delay: calc(var(--i, 0) * -0.1s);
   }
+  .bdb-pop.is-damage.is-huge.is-weak b { animation-name: bdb-glint }
   @keyframes bdb-embers {
     0%, 100% { color: #fff3ca }
     30%, 70% { color: #ffbf5d }
     50% { color: #ff8263 }
+  }
+  @keyframes bdb-glint {
+    0%, 100% { color: #effbff }
+    30%, 70% { color: #8fe4ff }
+    50% { color: #3db4ff }
   }
   /* The card whose turn it is comes forward. */
   .bdb-line .bdb-card[data-state="acting"] {

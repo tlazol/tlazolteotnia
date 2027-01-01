@@ -103,7 +103,7 @@ export class TurnRecord {
     if (this.action) this.action.given[FOE] = {}
   }
 
-  hit(shot: ResolvedHit, { kind, element }: Pick<Attack, 'kind' | 'element'>) {
+  hit(shot: ResolvedHit, { target, kind, element }: Pick<Attack, 'target' | 'kind' | 'element'>) {
     this.say({
       type: 'hit',
       team: shot.victim,
@@ -113,7 +113,8 @@ export class TurnRecord {
       ...(element && { element }),
       terms: shot.terms ?? [],
       by: shot.guarded ? 'barrier' : undefined,
-      result: shot.reflected ? 'reflected' : 'hit'
+      result: shot.reflected ? 'reflected' : 'hit',
+      ...(kind & this.state.weakTo(target) && { weak: true })
     })
   }
 
