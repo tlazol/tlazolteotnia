@@ -377,14 +377,18 @@ export function aspirants({ seed }: Trek) {
 
 export type Trio = { nature: Nature; party: string[] }
 
+/** Whether it is up to the battle what someone strikes with. */
+const adapts = ({ ops }: Unit) =>
+  ops.some((op) => op.do === 'hit' && (op.nature === 'last' || op.nature === 'weak'))
+
 /** Three at a time, for whoever would rather not compare everyone who asks to set out: a pair who
- * strike with the same and a guard. Even picked without a thought they get nearly as far as three
- * picked with care, which cannot be said of any three. */
+ * strike with what the trio goes by and a guard. Even picked without a thought they get nearly as
+ * far as three picked with care, which cannot be said of any three. */
 export function trios(trek: Trek): Trio[] {
   const pool = aspirants(trek).map(getUnit)
   const guards = pool.filter(({ role }) => role === 'guard')
   return natures.map((nature, i) => {
-    const pair = pool.filter((unit) => natureOf(unit) === nature).slice(0, PAIR)
+    const pair = pool.filter((unit) => natureOf(unit) === nature && !adapts(unit)).slice(0, PAIR)
     return { nature, party: [...pair, guards[i]].map(({ id }) => id) }
   })
 }

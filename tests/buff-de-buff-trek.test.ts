@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { skillText } from '#/lib/buff-de-buff/describe'
 import {
   attacks,
   type Battle,
@@ -6,6 +7,7 @@ import {
   type EnemyAct,
   FOE,
   type Nature,
+  natureNames,
   natures,
   type Op,
   type Skill,
@@ -691,6 +693,9 @@ describe('buff-de-buff trek', () => {
       for (const { nature, party } of offers) {
         expect(party).toHaveLength(FOUNDERS)
         expect(party.map((id) => getUnit(id).role)).toEqual([nature, nature, 'guard'])
+        // Their skills have to say so as well, or the name of the trio would be wrong.
+        const strikes = new RegExp(`ダメージ(×\\d+回)?（[^）]*${natureNames[nature]}`)
+        for (const id of party.slice(0, 2)) expect(skillText(getUnit(id).ops), id).toMatch(strikes)
       }
       const all = offers.flatMap(({ party }) => party)
       expect(new Set(all).size).toBe(9)
