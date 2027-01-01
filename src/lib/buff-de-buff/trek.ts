@@ -33,7 +33,7 @@ import { getUnit, natureOf, ofRole, type Role, roles, type Unit, units } from '.
 // waits for the order of the next round, so that a plan can follow what has become of the last one.
 // There is no last round, but the attacks of the enemy land more often the longer it takes.
 // Skills never grow. Whatever a player learned about someone on the stages stays true here, so
-// the party grows as a whole instead: in number, in HP and through what it carries.
+// the party grows as a whole instead: in number, in HP with every level, and through what it carries.
 
 export const ACTS = 3
 /** The rows of one act. Its boss stands alone in the last. */
@@ -46,9 +46,9 @@ export const LINE = 8
 /** The strike that ends a round, as a share of the enemy's might. It lands more often the longer the
  * battle takes, as every attack does. */
 const TOLL = 1.1
-/** The HP to set out with, and what every victory adds to it. */
+/** The HP to set out with, and what every level adds to it. */
 const STAMINA = 280
-const GROWTH = 18
+export const GROWTH = 18
 /** The share of the most HP that a rest gives back, or the end of an act. */
 export const REST = 0.3
 /** What those who set out in any case are there for: one strikes, one defends, one helps the party,
@@ -240,6 +240,8 @@ const passed = ({ seed, row, path }: Trek) =>
     .slice(0, row)
     .map((spots, i) => spots[path[i]])
 export const victories = (trek: Trek) => passed(trek).filter(fights).length
+/** The party has one level between them, and every victory raises it by one. */
+export const levelOf = (trek: Trek) => 1 + victories(trek)
 /** Where the party stands, once it has chosen the way. */
 export const spotOf = ({ seed, row, path }: Trek): Spot | undefined =>
   trekMap(seed)[row]?.[path[row]]
@@ -429,9 +431,9 @@ const tallies: Record<Tally, (trek: Trek) => number> = {
   vacancy: ({ party }) => Math.max(0, LINE - party.length)
 }
 /** How much there is by now of what a relic counts. */
-export const tally = (trek: Trek, { per }: Relic) => per && tallies[per.of](trek)
-const times = (trek: Trek, relic: Relic) =>
-  Math.floor((tally(trek, relic) ?? 1) / (relic.per?.each ?? 1))
+export const tally = (trek: Trek, { per }: Relic) => per && tallies[per](trek)
+/** How many times over a relic gives what it gives. */
+const times = (trek: Trek, relic: Relic) => tally(trek, relic) ?? 1
 
 /** Whether there is, or will be, anything a relic is of use for. */
 function hasChance(trek: Trek, relic: Relic) {
@@ -450,8 +452,8 @@ function hasChance(trek: Trek, relic: Relic) {
   if (choice || foresight) return left('fight', 'elite') > 1
   if (!per || times(trek, relic) > 0) return true
   // The last boss is the end, and the party never grows smaller.
-  if (per.of === 'boss') return left('boss') > 1
-  return per.of === 'rest' ? left('rest') > 0 : per.of !== 'vacancy'
+  if (per === 'boss') return left('boss') > 1
+  return per === 'rest' ? left('rest') > 0 : per !== 'vacancy'
 }
 /** Of use to the party as it is, on the way it has left. */
 export const isUseful = (trek: Trek, relic: Relic) =>
@@ -482,7 +484,7 @@ export const relicsOf = (trek: Trek) => trek.relics.map(getRelic)
 
 export const maxHp = (trek: Trek) =>
   STAMINA +
-  GROWTH * victories(trek) +
+  GROWTH * (levelOf(trek) - 1) +
   relicsOf(trek).reduce((sum, relic) => sum + weighed(relic, times(trek, relic)).hp, 0)
 
 /** A round is over and the enemy still stands. */

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { type StatusValue, statusText } from '#/lib/buff-de-buff/describe'
 import type { FoeTiming } from '#/lib/buff-de-buff/foe-turns'
+import { levelOf } from '#/lib/buff-de-buff/trek'
 import { chargesAttack, defeatLesson } from '#/lib/buff-de-buff/tutorial'
 import { BattleBar, BattleField } from './battle-field'
 import { Inspector, useInspector } from './battle-inspector'
@@ -148,6 +149,7 @@ export function BattleScreen(props: BattleProps) {
       <BattleField
         refs={refs}
         battle={stage.battle}
+        level={trek && levelOf(trek.run)}
         hud={hud}
         order={order}
         fallback={lineup.mode === 'fallback'}

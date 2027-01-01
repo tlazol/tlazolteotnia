@@ -5,12 +5,14 @@ import {
   aspirants,
   foeAt,
   founders,
+  GROWTH,
   headFor,
   hold,
   isKnown,
   isPrize,
   LEGS,
   landOf,
+  levelOf,
   maxHp,
   muster,
   newTrek,
@@ -38,7 +40,7 @@ import {
 } from '#/lib/buff-de-buff/trek'
 import { getUnit, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { BattleScreen } from './battle'
-import { Health, Natures } from './battle-field'
+import { Health, Level, Natures } from './battle-field'
 import { Icon } from './icon'
 import { UnitDetail } from './parts'
 import { CarriedRelics, RelicCard } from './relic'
@@ -138,6 +140,7 @@ function TrekFight({
 const spoils = (trek: Trek, healed: number) =>
   trek.row < ROWS - 1
     ? [
+        `Lv${levelOf(trek) + 1}に上がった（最大HP＋${GROWTH}）`,
         ...(healed > 0 ? [`HPが${healed}回復した`] : []),
         `${spotOf(trek)?.kind === 'elite' ? 'レアな' : ''}形見を1つ選べる`
       ]
@@ -172,9 +175,9 @@ function Gate({
           </li>
           <li>
             <SpotMark kind="fight" />
-            に勝つと形見を1つ、
+            に勝つとLvが1上がって最大HPが{GROWTH}増え、形見を1つ選べる。
             <SpotMark kind="elite" />
-            ならレアな形見を1つ選べる。相手は着くまで弱点しかわからない。
+            ならレアな形見を選べる。相手は着くまで弱点しかわからない。
           </li>
           <li>
             戦わない
@@ -229,7 +232,12 @@ function TrekTop({
           <b>{trek.row}</b>/{ROWS}段
         </span>
       )}
-      {trek && <Health hp={maxHp(trek) - trek.hurt} max={maxHp(trek)} />}
+      {trek && (
+        <span className="bdb-shape">
+          <Level level={levelOf(trek)} />
+          <Health hp={maxHp(trek) - trek.hurt} max={maxHp(trek)} />
+        </span>
+      )}
     </header>
   )
 }
@@ -256,10 +264,11 @@ function gain(trek: Trek, { row, lane }: Place) {
     const healed = row > trek.row ? 0 : welcomeHere(trek)
     return `${RECRUITS}人から1人を選んで加える${healed ? `＋HP${healed}回復` : ''}`
   }
-  if (kind === 'fight') return '勝つと形見を1つ選べる'
-  if (kind === 'elite') return '勝つとレアな形見を1つ選べる'
+  // The line is short on a phone, and the screen of a victory tells what a level is worth.
+  if (kind === 'fight') return 'Lv＋1、形見を1つ'
+  if (kind === 'elite') return 'Lv＋1、レアな形見を1つ'
   if (kind === 'boss')
-    return row < ROWS - 1 ? `勝つと形見＋HP${percent(REST)}回復` : 'ここを越えれば出撃成功'
+    return row < ROWS - 1 ? `Lv＋1、形見、HP${percent(REST)}回復` : 'ここを越えれば出撃成功'
   if (row > trek.row) return `最大HPの${percent(restShare(trek))}が回復する`
   return trek.hurt ? `HPが${restHere(trek)}回復する` : 'HPは減っていない'
 }
