@@ -87,7 +87,7 @@ describe('buff-de-buff battle artwork', () => {
       ]
     }
     const [turn] = previewEffects(battle, [
-      { magic: false, ops: [hit(2, { times: 2 }), inflict('poison', 3)] }
+      { spell: false, ops: [hit(2, { times: 2 }), inflict('poison', 3)] }
     ])
     const [start, miss, impact, poison] = turn.events
     expect(start.statuses[US]).toEqual({ charge: 1 })
@@ -109,7 +109,7 @@ describe('buff-de-buff battle artwork', () => {
         { ...foe, start: { guard: 2 } }
       ]
     }
-    const [turn] = previewEffects(battle, [{ magic: false, ops: [inflict('stun', 1), hit(12)] }])
+    const [turn] = previewEffects(battle, [{ spell: false, ops: [inflict('stun', 1), hit(12)] }])
     const [, resisted, , form] = turn.events
     expect(resisted).toMatchObject({ type: 'resist', by: 'immunity' })
     expect(resisted.statuses[FOE]).toEqual({ burn: 2 })

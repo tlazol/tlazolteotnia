@@ -28,7 +28,7 @@ import {
 import { stages } from '#/lib/buff-de-buff/stages'
 import { statuses, statusIds } from '#/lib/buff-de-buff/statuses'
 import { battleTimeline, lineupCards, phoneLineup } from '#/lib/buff-de-buff/timeline'
-import { gain, getUnit, heal, hit, inflict, units } from '#/lib/buff-de-buff/units'
+import { gain, getUnit, heal, hit, inflict, magic, units } from '#/lib/buff-de-buff/units'
 import solutions from './fixtures/buff-de-buff-solutions.json'
 
 const target = { name: '的', art: 'slime', hp: 1000, acts: [] }
@@ -36,7 +36,7 @@ const battle: Battle = { hp: 100, rounds: 1, forms: [target] }
 
 describe('buff-de-buff action effects', () => {
   it('distinguishes the duration of might from the attacks it boosts', () => {
-    const order = ['priest', 'sage', 'stormcaller', 'paladin', 'warrior'].map(getUnit)
+    const order = ['priest', 'sage', 'stormcaller', 'skater', 'warrior'].map(getUnit)
     const log = previewEffects(battle, order)
     const played = simulate(battle, order, true).log
     expect(log.slice(0, -1)).toEqual(played.slice(0, -1))
@@ -61,7 +61,7 @@ describe('buff-de-buff action effects', () => {
   })
 
   it('separates an enemy counterattack from the ally acting on the same turn', () => {
-    const attack = { name: '棒', wait: 1, magic: false, ops: [hit(8), inflict('weak', 2)] }
+    const attack = { name: '棒', wait: 1, spell: false, ops: [hit(8), inflict('weak', 2)] }
     const fight = { ...battle, forms: [{ ...target, acts: [attack] }] }
     const [first, second] = previewEffects(fight, ['knight', 'warrior'].map(getUnit))
     expect(first.effects[US].given[US]).toEqual({ guard: 3 })
@@ -72,7 +72,7 @@ describe('buff-de-buff action effects', () => {
   })
 
   it('keeps charge when stunned but spends it even on a miss', () => {
-    const stun = { name: '気絶', wait: 1, magic: false, ops: [inflict('stun', 1)] }
+    const stun = { name: '気絶', wait: 1, spell: false, ops: [inflict('stun', 1)] }
     const pause = { ...stun, wait: 4 }
     const fight = { ...battle, forms: [{ ...target, start: { evade: 1 }, acts: [stun, pause] }] }
     const order = ['mentor', 'warrior', 'lancer', 'swordsman'].map(getUnit)
@@ -91,7 +91,7 @@ describe('buff-de-buff action effects', () => {
   })
 
   it('previews the full line past lethal hits without skipping form changes or altering battles', () => {
-    const attack = { name: '棒', wait: 1, magic: false, ops: [hit(100)] }
+    const attack = { name: '棒', wait: 1, spell: false, ops: [hit(100)] }
     const first = { ...target, hp: 1 }
     const fight = { ...battle, forms: [first, { ...first, acts: [attack] }] }
     const order = ['warrior', 'mentor', 'swordsman'].map(getUnit)
@@ -119,7 +119,7 @@ describe('effects on order cards', () => {
   }
 
   it('orders simultaneous grants by the glossary and puts applied marks first', () => {
-    const buffs = { magic: false, ops: [gain('strength', 1), gain('arcana', 1), gain('might', 1)] }
+    const buffs = { spell: false, ops: [gain('strength', 1), gain('arcana', 1), gain('might', 1)] }
     const cards = lineupEffects(previewEffects(battle, [buffs, getUnit('warrior')]))
     expect(cards[position(1, US)].grants.map(({ id }) => id)).toEqual([
       'might',
@@ -196,7 +196,7 @@ describe('effects on order cards', () => {
   })
 
   it('keeps only surviving debuffs after the scheduled move and end-of-turn ticks', () => {
-    const act = { name: '棒', wait: 1, magic: false, ops: [hit(10)] }
+    const act = { name: '棒', wait: 1, spell: false, ops: [hit(10)] }
     const start = { stun: 1, weak: 1, poison: 3 }
     const fight = { ...battle, forms: [{ ...target, acts: [act], start }] }
     const order = [getUnit('wizard')]
@@ -215,35 +215,36 @@ describe('effects on order cards', () => {
 
   it.each([
     { at: 1, given: {} },
-    { at: 5, given: { burn: 3, plague: 5 } },
-    { at: 6, given: { plague: 4 } }
+    { at: 4, given: { burn: 3, plague: 6 } },
+    { at: 5, given: { plague: 5 } }
   ])('extends only active debuffs with the torturer in slot $at of 2-6', ({ at, given }) => {
     const stage = stages.find(({ id }) => id === '2-6')
     if (!stage) throw new Error('Missing stage 2-6')
-    // Burn from turn 2 lasts through turn 5 unless the torturer catches it in time.
-    const names = ['beekeeper', 'pyromancer', 'plaguedoctor', 'witch', 'twins', 'torturer', 'ninja']
-    names[5] = names[at - 1]
+    // Burn from turn 2 lasts through turn 4 unless the torturer catches it in time.
+    const names = ['beekeeper', 'pyromancer', 'plaguedoctor', 'witch', 'torturer', 'ninja', 'twins']
+    names[4] = names[at - 1]
     names[at - 1] = 'torturer'
     const order = names.map(getUnit)
     const { battle } = stage
-    const ninja = position(7, US)
+    const caught = at === 4
+    const ninja = position(6, US)
     for (const log of [previewEffects(battle, order), simulate(battle, order, true).log]) {
       const cards = lineupEffects(log)
       expect(log[at - 1].effects[US].given[FOE]).toEqual(given)
       const source = cards[position(2, US)]
       const extender = cards[position(at, US)]
       const strip = trace(source, extender)
-      expect(strip.includes('+2')).toBe(at === 5)
+      expect(strip.includes('+2')).toBe(caught)
       const detail = renderToStaticMarkup(
         createElement(UnitDetail, { unit: order[1], effects: source })
       )
-      expect(detail).toContain(at === 5 ? '3→5ターン' : '>3ターン<')
+      expect(detail).toContain(caught ? '2→4ターン' : '>2ターン<')
       expect(source.grants[0]).toMatchObject({
         id: 'burn',
-        through: at === 5 ? ninja : position(5, US),
-        targets: at === 5 ? [position(3, FOE), position(6, FOE), ninja] : [position(3, FOE)]
+        through: caught ? position(6, FOE) : position(4, US),
+        targets: caught ? [position(3, FOE), ninja, position(6, FOE)] : [position(3, FOE)]
       })
-      expect(log[6].effects[US].used[FOE].burn).toBe(at === 5 ? 1 : undefined)
+      expect(log[5].effects[US].used[FOE].burn).toBe(caught ? 1 : undefined)
     }
   })
 
@@ -344,7 +345,7 @@ describe('effects on order cards', () => {
     expect(card(7).marks).toEqual([])
     expect(card(7).usedFoeStatuses).toEqual([
       { team: FOE, id: 'poison', n: 2, used: true },
-      { team: FOE, id: 'burn', n: 4, used: true },
+      { team: FOE, id: 'burn', n: 3, used: true },
       { team: FOE, id: 'bleed', n: 1, used: true },
       { team: FOE, id: 'plague', n: 2, used: true }
     ])
@@ -358,8 +359,8 @@ describe('effects on order cards', () => {
   })
 
   it('traces wet for its full duration and records which ally uses it', () => {
-    const act = { name: '棒', wait: 2, magic: false, ops: [hit(8)] }
-    const card = line(['hydromancer', 'oilman', 'stormcaller', 'warrior', 'lancer', 'archer'], {
+    const act = { name: '棒', wait: 2, spell: false, ops: [hit(8)] }
+    const card = line(['hydromancer', 'judge', 'stormcaller', 'warrior', 'lancer', 'archer'], {
       ...battle,
       forms: [{ ...target, acts: [act] }]
     })
@@ -371,17 +372,17 @@ describe('effects on order cards', () => {
     })
     expect(card(2, FOE).marks).toEqual([
       { team: FOE, id: 'wet', n: 4, used: false },
-      { team: FOE, id: 'oil', n: 1, used: false }
+      { team: FOE, id: 'guilt', n: 1, used: false }
     ])
     expect(card(3).marks).toEqual([])
     expect(card(3).usedFoeStatuses).toEqual([{ team: FOE, id: 'wet', n: 3, used: true }])
     expect(card(5).usedFoeStatuses).toEqual([])
-    expect(card(4, FOE).marks.map(({ id }) => id)).toEqual(['wet', 'oil'])
-    expect(card(6, FOE).marks.map(({ id }) => id)).toEqual(['oil'])
+    expect(card(4, FOE).marks.map(({ id }) => id)).toEqual(['wet', 'guilt'])
+    expect(card(6, FOE).marks.map(({ id }) => id)).toEqual(['guilt'])
   })
 
   it('shows a remaining enemy buff under the next enemy card without changing grant flags', () => {
-    const act = { name: '霧', wait: 1, magic: true, ops: [gain('evade', 2), inflict('weak', 1)] }
+    const act = { name: '霧', wait: 1, spell: true, ops: [gain('evade', 2), inflict('weak', 1)] }
     const card = line(['mentor', 'warrior'], {
       ...battle,
       forms: [{ ...target, acts: [act] }]
@@ -395,7 +396,7 @@ describe('effects on order cards', () => {
   })
 
   it('shows held buffs alongside debuffs and removes stolen buffs from later enemy cards', () => {
-    const act = { name: '棒', wait: 1, magic: false, ops: [hit(8)] }
+    const act = { name: '棒', wait: 1, spell: false, ops: [hit(8)] }
     const fight = { ...battle, forms: [{ ...target, start: { might: 3 }, acts: [act] }] }
     const order = ['wizard', 'thief'].map(getUnit)
     for (const log of [previewEffects(fight, order), simulate(fight, order, true).log]) {
@@ -414,14 +415,14 @@ describe('effects on order cards', () => {
   })
 
   it('shows a combo stolen by the enemy even on a move that does not use it', () => {
-    const steal = { name: '写し取り', wait: 1, magic: true, ops: [{ do: 'steal' } as const] }
+    const steal = { name: '写し取り', wait: 1, spell: true, ops: [{ do: 'steal' } as const] }
     const card = line(['warrior', 'priest'], { ...battle, forms: [{ ...target, acts: [steal] }] })
     expect(card(1, FOE).marks).toEqual([])
     expect(card(2, FOE).marks).toEqual([{ team: FOE, id: 'combo', n: 1, used: false }])
   })
 
   it('shows enemy buffs only while no card is selected', () => {
-    const act = { name: '霧', wait: 1, magic: true, ops: [inflict('weak', 2)] }
+    const act = { name: '霧', wait: 1, spell: true, ops: [inflict('weak', 2)] }
     const start = { guard: 5, ward: 5, might: 5, arcana: 5, regen: 5 }
     const card = line(['wizard', 'warrior'], {
       ...battle,
@@ -469,7 +470,7 @@ describe('effects on order cards', () => {
   })
 
   it('drops the previous form’s debuffs but keeps ones given after a lethal hit', () => {
-    const act = { name: '棒', wait: 1, magic: false, ops: [hit(8)] }
+    const act = { name: '棒', wait: 1, spell: false, ops: [hit(8)] }
     const card = line(['wizard', 'axeman', 'warrior'], {
       ...battle,
       forms: [
@@ -483,7 +484,7 @@ describe('effects on order cards', () => {
   })
 
   it('ends a range on dispel, without treating dispel as a boosted attack', () => {
-    const act = { name: '夜風', wait: 2, magic: true, ops: [{ do: 'dispel' } as const] }
+    const act = { name: '夜風', wait: 2, spell: true, ops: [{ do: 'dispel' } as const] }
     const card = line(['priest', 'mentor', 'warrior'], {
       ...battle,
       forms: [{ ...target, acts: [act] }]
@@ -495,7 +496,7 @@ describe('effects on order cards', () => {
   })
 
   it('keeps guard and weak on the ally even when guard blocks an enemy attack', () => {
-    const act = { name: '棒', wait: 1, magic: false, ops: [hit(10), inflict('weak', 1)] }
+    const act = { name: '棒', wait: 1, spell: false, ops: [hit(10), inflict('weak', 1)] }
     const card = line(['knight', 'warrior'], { ...battle, forms: [{ ...target, acts: [act] }] })
     expect(card(1, FOE).marks).toEqual([])
     expect(card(1, FOE).grants[0].targets).toEqual([position(2, US)])
@@ -523,16 +524,17 @@ describe('the whole battle in one list', () => {
       .slice(1)
       .map((row) => row.replace(/^[^>]*>|<[^>]*>/g, ''))
   }
-  const strike = { name: '棒', wait: 2, magic: false, ops: [hit(8)] }
+  const strike = { name: '棒', wait: 2, spell: false, ops: [hit(8)] }
 
   it('shows the full duration on the source and the remaining turns on the torturer', () => {
     const stage = stages.find(({ id }) => id === '2-6')
     if (!stage) throw new Error('Missing stage 2-6')
+    const order = ['beekeeper', 'ninja', 'plaguedoctor', 'pyromancer', 'twins', 'torturer', 'witch']
     for (const played of [false, true]) {
-      const flow = rows(stage.battle, stage.first, played)
-      expect(flow[2]).toContain('3→5ターン')
-      expect(flow[4]).toContain('4→6ターン')
-      expect(flow[6]).toContain('やけど 残り1→3ターン、疫病 残り3→5ターン')
+      const flow = rows(stage.battle, order, played)
+      expect(flow[2]).toContain('4→6ターン')
+      expect(flow[4]).toContain('2→4ターン')
+      expect(flow[6]).toContain('疫病 残り2→4ターン、やけど 残り1→3ターン')
     }
     const earlier = rows(stage.battle, [
       'beekeeper',
@@ -577,7 +579,7 @@ describe('the whole battle in one list', () => {
   })
 
   it('separates reflection, retaliation and poison from a direct attack', () => {
-    const act = { ...strike, wait: 1, ops: [hit(8, { element: 'ice' }), hit(4)] }
+    const act = { ...strike, wait: 1, ops: [magic(8, 'ice'), hit(4)] }
     const fight = {
       ...battle,
       start: { reflect: 1, counter: 2 },
@@ -651,7 +653,7 @@ describe('the lineup and the full battle list', () => {
   })
 
   it('compacts a final enemy row only when it contains no editable slots', () => {
-    const act = { name: '棒', magic: false, ops: [hit(5)], wait: 1 }
+    const act = { name: '棒', spell: false, ops: [hit(5)], wait: 1 }
     const fight = { ...battle, forms: [{ ...target, acts: [act] }] }
     const { rounds } = battleTimeline(fight, ['knight'])
     const [ally, foe, final] = lineupCards(rounds[0], 1)
@@ -664,7 +666,7 @@ describe('the lineup and the full battle list', () => {
   })
 
   it('leaves empty slots before the final strike, after the regular enemy move', () => {
-    const act = { name: '棒', magic: false, ops: [hit(5)], wait: 2 }
+    const act = { name: '棒', spell: false, ops: [hit(5)], wait: 2 }
     const fight = { ...battle, forms: [{ ...target, acts: [act] }], rounds: 2 }
     const { rounds, final } = battleTimeline(fight, ['knight'])
     expect(lineupCards(rounds[0], 2).map((card) => card.kind)).toEqual(['ally', 'empty'])
@@ -720,7 +722,7 @@ describe('the lineup and the full battle list', () => {
   })
 
   it('goes back to the forecast on a restart, except for the damage dealt last time', () => {
-    const act = { name: '棒', magic: false, ops: [hit(5)], wait: 1 }
+    const act = { name: '棒', spell: false, ops: [hit(5)], wait: 1 }
     const fight = { ...battle, hp: 6, forms: [{ ...target, acts: [act] }] }
     const order = ['warrior', 'swordsman', 'priest']
     const result = simulate(fight, order.map(getUnit), true)
@@ -738,7 +740,7 @@ describe('the lineup and the full battle list', () => {
   })
 
   it('keeps the rounds before a pause as they were fought and plans only the next', () => {
-    const act = { name: '棒', magic: false, ops: [hit(5)], wait: 2 }
+    const act = { name: '棒', spell: false, ops: [hit(5)], wait: 2 }
     const fight = { ...battle, forms: [{ ...target, acts: [act] }], rounds: Infinity, toll: 10 }
     const first = ['warrior', 'swordsman']
     const next = ['priest', 'swordsman', 'warrior']
@@ -795,7 +797,7 @@ describe('the lineup and the full battle list', () => {
       )
       return event.type === 'hit' ? event.amount : 0
     }
-    const idle = { ops: [], magic: false }
+    const idle = { ops: [], spell: false }
     const alone = strike([], [hourglass])
     expect(strike([], [hourglass, idle])).toBe(alone + 3)
     // Two of three rounds are left, whatever the first one was like.
@@ -806,7 +808,7 @@ describe('the lineup and the full battle list', () => {
   })
 
   it('counts the final strike as carried out only when time runs out', () => {
-    const act = { name: '棒', magic: false, ops: [hit(5)], wait: 1 }
+    const act = { name: '棒', spell: false, ops: [hit(5)], wait: 1 }
     const fight = { ...battle, forms: [{ ...target, acts: [act] }] }
     const final = (hp: number) => {
       const result = simulate({ ...fight, hp }, [getUnit('warrior')], true)

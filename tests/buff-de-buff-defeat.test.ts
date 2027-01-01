@@ -7,7 +7,7 @@ import { simulate } from '#/lib/buff-de-buff/engine'
 import { stages } from '#/lib/buff-de-buff/stages'
 import { getUnit, hit } from '#/lib/buff-de-buff/units'
 
-const blow = { name: '打撃', wait: 1, magic: false, ops: [hit(4)] }
+const blow = { name: '打撃', wait: 1, spell: false, ops: [hit(4)] }
 const foe = { name: '的', art: 'slime', hp: 100, acts: [blow] }
 const battle = { hp: 5, rounds: 1, forms: [foe] }
 

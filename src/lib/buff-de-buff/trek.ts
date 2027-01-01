@@ -396,8 +396,9 @@ export function recruits({ seed, party }: Trek) {
   const random = draw(seed, 1, party.length)
   const strangers = recruitable.filter(({ id }) => !party.includes(id))
   // Drawn by ally: the more of them share a nature, the more often it is that one.
-  const fighters = party.flatMap((id) => natureOf(getUnit(id)) ?? [])
-  const more = fighters[Math.floor(random() * fighters.length)] ?? natures[0]
+  const shared = party.flatMap((id) => natureOf(getUnit(id)) ?? [])
+  const from = shared.length ? shared : natures
+  const more = from[Math.floor(random() * from.length)]
   const helpers = (RECRUITS - natures.length - 1) / (roleIds.length - natures.length)
   return roleIds.flatMap((role) =>
     some(

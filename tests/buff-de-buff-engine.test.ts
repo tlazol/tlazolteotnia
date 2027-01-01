@@ -9,9 +9,9 @@ import {
   US
 } from '#/lib/buff-de-buff/engine'
 import { type StatusId, statuses, statusIds } from '#/lib/buff-de-buff/statuses'
-import { gain, getUnit, hit, inflict } from '#/lib/buff-de-buff/units'
+import { gain, getUnit, hit, inflict, magic } from '#/lib/buff-de-buff/units'
 
-const skill = (...ops: Op[]): Skill => ({ magic: false, ops })
+const skill = (...ops: Op[]): Skill => ({ spell: false, ops })
 const foe = { name: '的', art: 'slime', hp: 100, acts: [] }
 
 describe('buff-de-buff battle log boundaries', () => {
@@ -60,9 +60,9 @@ describe('buff-de-buff battle log boundaries', () => {
 
   it('spends weaknesses on the original target and absorbs reflected damage on the victim', () => {
     const own = { charge: 1, armor: 1, barrier: 5 }
-    const target = { oil: 2, reflect: 1, barrier: 4 }
+    const target = { conductor: 2, reflect: 1, barrier: 4 }
     const battle = { hp: 100, rounds: 1, start: own, forms: [{ ...foe, start: target }] }
-    const order = [skill(hit(2, { element: 'fire', times: 3 }))]
+    const order = [skill(magic(2, 'fire', { times: 3 }))]
     const { log, ...result } = simulate(battle, order, true)
     expect(simulate(battle, order)).toEqual({ ...result, log: [] })
     const [turn] = log
@@ -71,7 +71,7 @@ describe('buff-de-buff battle log boundaries', () => {
       { type: 'hit', team: FOE, amount: 14 },
       { type: 'hit', team: FOE, amount: 6 }
     ])
-    expect(turn.events[1].statuses).toEqual([{ armor: 1 }, { barrier: 4, oil: 1 }])
+    expect(turn.events[1].statuses).toEqual([{ armor: 1 }, { barrier: 4, conductor: 1 }])
     expect(turn.events[2].statuses).toEqual([{ armor: 1 }, {}])
     expect(turn.effects[US].used).toEqual([own, target])
   })
@@ -142,18 +142,18 @@ describe('buff-de-buff battle log boundaries', () => {
     expect(given('torturer')).toEqual([{}, { wet: 3 }])
     expect(given('bard')).toEqual([{ guard: 4, might: 3 }, {}])
     // The solver keeps no record, but time passes there just the same.
-    const order = [getUnit('torturer'), skill(), skill(hit(5, { element: 'bolt' }))]
+    const order = [getUnit('torturer'), skill(), skill(magic(5, 'bolt'))]
     expect(simulate(battle, order).dealt).toBe(simulate(battle, order, true).dealt)
   })
 
   it('never revives what was turned into something else in the same turn', () => {
-    const battle = { hp: 100, rounds: 1, forms: [{ ...foe, start: { vulnerable: 3, wet: 1 } }] }
+    const battle = { hp: 100, rounds: 1, forms: [{ ...foe, start: { vulnerable: 3, haze: 1 } }] }
     const [turn] = simulate(
       battle,
       [skill({ do: 'flip' }, { do: 'extend', to: 'foe', n: 2 })],
       true
     ).log
-    expect(turn.after.statuses[FOE]).toEqual({ guard: 2, wet: 2 })
+    expect(turn.after.statuses[FOE]).toEqual({ guard: 2, haze: 2 })
   })
 })
 
@@ -161,7 +161,7 @@ describe('buff-de-buff action and form boundaries', () => {
   it('rechecks frog and silence on haste, then mimics the intended skill', () => {
     const start = { haste: 1, frog: 1, silence: 1 }
     const battle = { hp: 100, rounds: 1, start, forms: [foe] }
-    const spell = { magic: true, ops: [hit(17, { element: 'ice' })] }
+    const spell = { spell: true, ops: [magic(17, 'ice')] }
     const [first, second] = simulate(battle, [spell, skill({ do: 'mimic' })], true).log
     expect(first.events.slice(1)).toMatchObject([
       { type: 'note', by: 'frog' },

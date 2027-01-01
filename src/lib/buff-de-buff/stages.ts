@@ -614,7 +614,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '山の巨人',
     hint: '発動に数ターンかかる技は前半に使う。後半は攻撃役の直前にバフを重ねる。',
-    pool: 'warrior swordsman monk samurai ninja assassin wizard stormcaller hydromancer sage priest strategist mentor twins dancer drummer poisoner bomber reaper knight shieldbearer spellarcher thundersmith resonator boltlancer electrician discharger railgunner blaster dazzler',
+    pool: 'warrior swordsman monk samurai ninja assassin wizard stormcaller hydromancer sage priest strategist mentor twins dancer drummer poisoner bomber reaper knight shieldbearer spellarcher thundersmith resonator boltlancer electrician discharger railgunner lavamancer dazzler',
     pick: 10,
     battle: {
       hp: 50,
@@ -886,7 +886,7 @@ export const stages: Stage[] = [
     chapter: 3,
     name: '再生の炎',
     hint: 'ゾンビなら祝福で倍になった回復もダメージになる。食いしばりでHPが1残っても、さらに攻撃を当てれば倒せる。',
-    pool: 'salamander tinker valkyrie stargazer chaplain sunpriest monk necromancer warder healer skater thundersmith thunderbird storyteller batkeeper lamplighter judge sage spiritist polaris galvanist piper bandmaster echoist ranger herald requiem choirmaster icewarden chiller',
+    pool: 'salamander tinker valkyrie stargazer chaplain sunpriest monk necromancer warder healer skater thundersmith thunderbird storyteller batkeeper lamplighter judge sage spiritist beartamer galvanist piper bandmaster echoist ranger herald requiem choirmaster icewarden chiller',
     pick: 10,
     battle: {
       hp: 64,

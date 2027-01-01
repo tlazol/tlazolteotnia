@@ -5,6 +5,8 @@ import {
   type Boon,
   type EnemyAct,
   FOE,
+  type Nature,
+  natures,
   type Op,
   type Skill,
   type StatusAmounts,
@@ -68,7 +70,7 @@ import {
   type Rank,
   weaknessOf
 } from '#/lib/buff-de-buff/trek-foes'
-import { devotionOf, elements, getUnit, hit, roles, units } from '#/lib/buff-de-buff/units'
+import { getUnit, hit, natureOf, roles, units } from '#/lib/buff-de-buff/units'
 
 const win = (trek: Trek) => settle(trek, { won: true, hp: maxHp(trek) - trek.hurt })
 const lose = (trek: Trek) => settle(trek, { won: false, hp: 0 })
@@ -173,7 +175,14 @@ describe('buff-de-buff trek', () => {
     }
   })
 
-  it('offers twelve strangers, two of each role', () => {
+  /** How many of some allies strike with each nature, or have another role. */
+  const castOf = (ids: string[]) => {
+    const many = (role: string) => ids.filter((id) => getUnit(id).role === role).length
+    return Object.fromEntries(Object.keys(roles).map((role) => [role, many(role)]))
+  }
+  const helpers = Object.keys(roles).filter((role) => !natures.some((nature) => nature === role))
+
+  it('offers twelve strangers: some who strike with each nature and two of every other role', () => {
     for (const seed of seeds(50))
       for (const { trek, step } of walk(seed, 'scout')) {
         if (step !== 'recruit') continue
@@ -181,37 +190,33 @@ describe('buff-de-buff trek', () => {
         expect(recruits({ ...trek })).toEqual(offered)
         expect(offered).toHaveLength(12)
         expect(new Set([...offered, ...trek.party]).size).toBe(12 + trek.party.length)
-        expect(offered.map((id) => getUnit(id).role)).toEqual(
-          Object.keys(roles).flatMap((role) => [role, role])
-        )
+        const cast = castOf(offered)
+        expect(natures.map((nature) => cast[nature]).sort()).toEqual([1, 1, 2])
+        expect(helpers.map((role) => cast[role])).toEqual([2, 2, 2, 2])
       }
     expect(recruits(runTo(0, 1))).not.toEqual(recruits(runTo(0, 2)))
   })
 
-  it('offers someone who shares the element of an ally', () => {
-    const casters = (party: string[]) =>
-      seeds(200).map((seed) =>
-        recruits({ ...newTrek(seed), party })
-          .map(getUnit)
-          .flatMap((unit) => (unit.role === 'spell' ? [devotionOf(unit)] : []))
-      )
-    // Whoever has the element need not be there for it: a blade or a shield will do.
-    for (const [id, element] of [
-      ['stormcaller', 'bolt'],
-      ['valkyrie', 'holy'],
-      ['phoenix', 'fire']
-    ] as const)
-      for (const two of casters(['warrior', 'priest', id])) expect(two).toContain(element)
-    // Of two elements it is more often the one with more allies, but not every time.
-    const mixed = casters(['pyromancer', 'comet', 'salamander', 'blizzard'])
-    const times = (element: string) => mixed.filter((two) => two.some((e) => e === element)).length
-    expect(times('ice')).toBeGreaterThan(40)
-    expect(times('fire')).toBeGreaterThan(1.5 * times('ice'))
-    for (const two of mixed) expect(two.some((e) => e === 'fire' || e === 'ice')).toBe(true)
-    // With no element to go by, anyone can come. So can the other one of the two.
-    const everyone = new Set([...elements, undefined])
-    expect(new Set(casters(['warrior', 'priest']).flat())).toEqual(everyone)
-    expect(new Set(mixed.flat())).toEqual(everyone)
+  it('offers two who strike as someone in the party does', () => {
+    const doubled = (party: string[]) =>
+      seeds(200).map((seed) => {
+        const cast = castOf(recruits({ ...newTrek(seed), party }))
+        return natures.find((nature) => cast[nature] > 1)
+      })
+    for (const [id, nature] of [
+      ['warrior', 'physical'],
+      ['stormcaller', 'magic'],
+      ['nightmare', 'mind']
+    ])
+      expect(new Set(doubled(['cook', 'priest', id]))).toEqual(new Set([nature]))
+    // Of two natures it is more often the one with more allies, but not every time.
+    const mixed = doubled(['pyromancer', 'comet', 'salamander', 'warrior'])
+    const times = (nature: Nature) => mixed.filter((more) => more === nature).length
+    expect(times('physical')).toBeGreaterThan(30)
+    expect(times('magic')).toBeGreaterThan(2 * times('physical'))
+    expect(times('mind')).toBe(0)
+    // With none to go by, it can be any of them.
+    expect(new Set(doubled(['cook', 'priest']))).toEqual(new Set(natures))
   })
 
   it('carries wounds to the next battle', () => {
@@ -655,55 +660,42 @@ describe('buff-de-buff trek', () => {
     const four = ['warrior', 'monk', 'samurai', 'lancer']
     expect(given('mud', four)).toBe(false)
     expect(given('mud', four, 'fang')).toBe(true)
-    expect(given('dark', ['warrior'], 'balm')).toBe(false)
-    expect(given('dark', ['warrior'], 'crape')).toBe(true)
-    // Nobody has a weapon to put the element on.
-    expect(given('dark', ['pyromancer'], 'crape')).toBe(false)
+    expect(given('scales', ['warrior'], 'plate')).toBe(false)
+    expect(given('scales', ['warrior'], 'balm')).toBe(true)
+    // Nobody has a weapon to change.
+    expect(given('scales', ['pyromancer'], 'balm')).toBe(false)
   })
 
-  it('lets three set out of twenty-five, three of each role but two of each element', () => {
+  it('lets three set out of twenty-four, four of each nature and three of every other role', () => {
     const seen = new Set<string>()
     for (let seed = 0; seed < 200; seed++) {
       const trek = newTrek(seed)
       const ids = aspirants(trek)
       expect(aspirants({ ...trek })).toEqual(ids)
-      expect(ids).toHaveLength(25)
-      expect(new Set(ids).size).toBe(25)
-      const others = ids.map(getUnit)
-      expect(others.map((unit) => (unit.role === 'spell' ? devotionOf(unit) : unit.role))).toEqual(
-        Object.keys(roles).flatMap((role) =>
-          role === 'spell'
-            ? ['fire', 'fire', 'ice', 'ice', 'bolt', 'bolt', 'holy', 'holy', 'dark', 'dark']
-            : [role, role, role]
-        )
-      )
-      expect(others.some(({ ops }) => attacks(ops))).toBe(true)
+      expect(ids).toHaveLength(24)
+      expect(new Set(ids).size).toBe(24)
+      const cast = castOf(ids)
+      expect(natures.map((nature) => cast[nature])).toEqual([4, 4, 4])
+      expect(helpers.map((role) => cast[role])).toEqual([3, 3, 3, 3])
       for (const id of ids) seen.add(id)
     }
     expect(seen.size).toBeGreaterThan(200)
   })
 
-  it('makes up three trios of them, each a pair of one element and a guard', () => {
-    const seen = new Set<string>()
+  it('makes up a trio of them for each nature: a pair who strike with it and a guard', () => {
     for (let seed = 0; seed < 200; seed++) {
       const trek = newTrek(seed)
       const offers = trios(trek)
       expect(trios({ ...trek })).toEqual(offers)
-      const found = offers.map(({ element }) => element)
-      expect(found).toHaveLength(3)
-      expect(found).toEqual(elements.filter((element) => found.includes(element)))
-      for (const { element, party } of offers) {
+      expect(offers.map(({ nature }) => nature)).toEqual(natures)
+      for (const { nature, party } of offers) {
         expect(party).toHaveLength(FOUNDERS)
-        const three = party.map(getUnit)
-        expect(three.map(({ role }) => role)).toEqual(['spell', 'spell', 'guard'])
-        expect(three.slice(0, 2).map(devotionOf)).toEqual([element, element])
-        seen.add(element)
+        expect(party.map((id) => getUnit(id).role)).toEqual([nature, nature, 'guard'])
       }
       const all = offers.flatMap(({ party }) => party)
       expect(new Set(all).size).toBe(9)
       expect(aspirants(trek)).toEqual(expect.arrayContaining(all))
     }
-    expect(seen.size).toBe(elements.length)
   })
 
   /** Everyone who ever offers to come, at the start or on the way. */
@@ -727,11 +719,17 @@ describe('buff-de-buff trek', () => {
   })
 
   it('leaves at home whoever leaves little or nothing of the blows of the enemy', () => {
-    // A blow every turn, by weapon and by magic in turn. One of those left at home needs a wet enemy.
-    const blow = (ops: Op[], magic: boolean): EnemyAct => ({ name: '攻撃', wait: 1, magic, ops })
-    const acts = [blow([hit(50)], false), blow([hit(50, { element: 'fire' })], true)]
+    // A blow every turn, with each nature in turn. One of those left at home needs a wet enemy.
+    const acts = natures.map(
+      (nature): EnemyAct => ({
+        name: '攻撃',
+        wait: 1,
+        spell: nature === 'magic',
+        ops: [hit(50, { nature })]
+      })
+    )
     const forms = [{ name: '的', art: 'slime', hp: 1e6, start: { wet: 9 }, acts }]
-    const idle: Skill = { ops: [], magic: false }
+    const idle: Skill = { ops: [], spell: false }
     /** What gets through in a round, after some others just like it. */
     const blows = (skill: Skill, rounds = 0) => {
       const line = [skill, ...Array(5).fill(idle)]
@@ -776,11 +774,9 @@ describe('buff-de-buff trek', () => {
   it('lets everyone else come sooner or later', () => {
     // 26 who foil blows, three who would wait in vain and one who grows with every bit of HP lost.
     expect(offered.size).toBe(units.length - 30)
-    // Whoever goes with any element is not there at the start.
+    // All of them can be there from the start.
     const first = new Set(Array.from({ length: 300 }, (_, seed) => aspirants(newTrek(seed))).flat())
-    const later = [...offered].map(getUnit).filter(({ id }) => !first.has(id))
-    expect(later).toHaveLength(7)
-    expect(later.every((unit) => unit.role === 'spell' && !devotionOf(unit))).toBe(true)
+    expect(first).toEqual(offered)
   })
 
   it('lines up the three in the order they were chosen', () => {
@@ -825,19 +821,24 @@ describe('buff-de-buff trek', () => {
     expect([...ends].sort()).toEqual(Object.keys(bosses).sort())
   })
 
-  it('gives every enemy one element to fear, in all its forms and as on its stage', () => {
+  it('gives every enemy one nature to fear, in all its forms and as on its stage', () => {
     const feared: Record<string, number> = {}
+    const mixed: string[] = []
     for (const { from, foes } of packs)
       for (const id of Object.keys(foes)) {
         const weakness = weaknessOf(id)
         for (const { weak } of borrowedFoe(id, from).forms) expect(weak).toEqual([weakness])
-        const own = stages.find((stage) => stage.id === id)?.battle.forms ?? []
-        for (const { weak } of own) if (weak) expect(weak).toEqual([weakness])
+        const forms = stages.find((stage) => stage.id === id)?.battle.forms ?? []
+        const own = new Set(forms.flatMap(({ weak = [] }) => weak))
+        if (own.size > 1) mixed.push(id)
+        else if (own.size) expect([...own], id).toEqual([weakness])
         feared[weakness] = (feared[weakness] ?? 0) + 1
       }
-    // No element is a better bet than the others before the map is seen.
-    expect(Object.keys(feared).sort()).toEqual(['bolt', 'dark', 'fire', 'holy', 'ice'])
-    expect(Math.max(...Object.values(feared)) - Math.min(...Object.values(feared))).toBeLessThan(3)
+    // On its stage each of the three heads fears another.
+    expect(mixed).toEqual(['3-8'])
+    // None of them is a better bet than the others before the map is seen.
+    expect(Object.keys(feared).sort()).toEqual([...natures].sort())
+    expect(Math.max(...Object.values(feared)) - Math.min(...Object.values(feared))).toBeLessThan(2)
   })
 
   type Meeting = { id: string; row: number; rank: Rank }
@@ -883,7 +884,7 @@ describe('buff-de-buff trek', () => {
     // Without any defence, from full HP, with as many as there can be by then.
     for (const { id, row, rank } of [...meetings, ...elites]) {
       const trek = { ...runTo(row), relics: [] }
-      const line: Skill[] = Array(trek.order.length).fill({ ops: [], magic: false })
+      const line: Skill[] = Array(trek.order.length).fill({ ops: [], spell: false })
       for (const form of borrowedFoe(id, row, rank).forms) {
         const battle = battleAgainst(trek, [{ ...form, hp: 1e6 }], row)
         expect(simulate({ ...battle, hurt: 0 }, line).end, `${rank} ${id} in row ${row}`).toBe(
@@ -950,7 +951,7 @@ describe('buff-de-buff toll', () => {
   })
   const line = ['cook', 'priest', 'wizard']
   const party = line.map(getUnit)
-  const idle: Skill = { ops: [], magic: false }
+  const idle: Skill = { ops: [], spell: false }
   const hpBy = (battle: Battle, order: Skill[]) =>
     simulate(battle, order, true).log.map(({ after }) => after.hp[US])
 
@@ -974,7 +975,7 @@ describe('buff-de-buff toll', () => {
   })
 
   it('adds a shot to every attack of the enemy every second round, and to nothing else', () => {
-    const act = (ops: Op[]) => ({ name: '技', wait: 1, magic: false, ops })
+    const act = (ops: Op[]) => ({ name: '技', wait: 1, spell: false, ops })
     const low = { is: 'hpAtMost', on: 'foe', percent: 50 } as const
     const then = [hit(9)]
     const forms = [
@@ -1020,7 +1021,7 @@ describe('buff-de-buff toll', () => {
   })
 
   it('takes the place of a move and leaves the clock of the enemy alone', () => {
-    const blow = { name: '一打', wait: 3, magic: false, ops: [hit(1)] }
+    const blow = { name: '一打', wait: 3, spell: false, ops: [hit(1)] }
     const names = simulate(fight({ forms: [foe([blow])] }), [idle, idle], true).log.map(
       ({ events }) => events.flatMap((e) => (e.type === 'act' && e.team === FOE ? [e.name] : []))
     )
@@ -1047,7 +1048,7 @@ describe('buff-de-buff toll', () => {
 })
 
 describe('buff-de-buff boons', () => {
-  const idle: Skill = { ops: [], magic: false }
+  const idle: Skill = { ops: [], spell: false }
   const line = [idle, idle, idle]
   const battle = (boons: Battle['boons'], more: Partial<Battle> = {}): Battle => ({
     hp: 200,
@@ -1116,7 +1117,7 @@ describe('buff-de-buff boons', () => {
       simulate(boon({ role }), party, true).log.map(
         ({ effects }) => effects[0].before[US].strength ?? 0
       )
-    expect(standing('blade')).toEqual([0, 1, 2])
+    expect(standing('physical')).toEqual([0, 1, 2])
     expect(standing(party[0].role)).toEqual([1, 1, 1])
     expect(standing('venom')).toEqual([0, 0, 0])
   })

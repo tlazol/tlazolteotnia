@@ -120,7 +120,7 @@ describe('buff-de-buff playback', () => {
 
   it('distinguishes an enemy action and final strike without WebGL, using live speed', async () => {
     vi.useFakeTimers()
-    const foe = { ...first, hp: 100, acts: [{ name: '棒', magic: false, wait: 1, ops: [hit(5)] }] }
+    const foe = { ...first, hp: 100, acts: [{ name: '棒', spell: false, wait: 1, ops: [hit(5)] }] }
     const fight = { hp: 40, rounds: 1, forms: [foe] }
     const loss = simulate(fight, [getUnit('warrior')], true)
     const view = screen()
@@ -141,7 +141,7 @@ describe('buff-de-buff playback', () => {
 
   it('skips an enemy move to the winning ally instead of displaying a predicted attack', async () => {
     vi.useFakeTimers()
-    const foe = { ...first, hp: 24, acts: [{ name: '棒', magic: false, wait: 1, ops: [hit(5)] }] }
+    const foe = { ...first, hp: 24, acts: [{ name: '棒', spell: false, wait: 1, ops: [hit(5)] }] }
     const fight = { hp: 40, rounds: 2, forms: [foe] }
     const result = simulate(fight, [getUnit('warrior')], true)
     const view = screen()
