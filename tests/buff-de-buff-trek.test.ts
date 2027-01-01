@@ -1,13 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { skillText } from '#/lib/buff-de-buff/describe'
 import {
   attacks,
   type Battle,
   type Boon,
   type EnemyAct,
   FOE,
-  type Nature,
-  natureNames,
   natures,
   type Op,
   type Skill,
@@ -32,6 +29,7 @@ import {
   bossRow,
   FOUNDERS,
   foeAt,
+  founders,
   headFor,
   hold,
   isKnown,
@@ -59,7 +57,6 @@ import {
   trekMap,
   trekStage,
   trekStep,
-  trios,
   victories,
   wayAhead,
   writeTrek
@@ -72,15 +69,15 @@ import {
   type Rank,
   weaknessOf
 } from '#/lib/buff-de-buff/trek-foes'
-import { getUnit, hit, roles, units } from '#/lib/buff-de-buff/units'
+import { getUnit, hit, natureOf, roles, units } from '#/lib/buff-de-buff/units'
 
 const win = (trek: Trek) => settle(trek, { won: true, hp: maxHp(trek) - trek.hurt })
 const lose = (trek: Trek) => settle(trek, { won: false, hp: 0 })
 
 /** Whoever is chosen without a thought. */
-const anyone = (trek: Trek, from: string[], many = 1) =>
-  shuffled(from, many, randomFrom(trek.seed * 100 + trek.party.length))
-const anyParty = (trek: Trek) => muster(trek, anyone(trek, aspirants(trek), FOUNDERS))
+const anyone = (trek: Trek, from: string[]) =>
+  shuffled(from, 1, randomFrom(trek.seed * 100 + trek.party.length))[0]
+const anyParty = (trek: Trek) => muster(trek, anyone(trek, aspirants(trek)))
 
 /** The first way on, or the first to a spot of some kind. */
 function onwards(trek: Trek, kind?: Spot['kind']) {
@@ -94,7 +91,7 @@ function step(trek: Trek, kind?: Spot['kind']) {
   const next = trekStep(trek)
   if (next === 'route') return onwards(trek, kind)
   if (next === 'muster') return anyParty(trek)
-  if (next === 'recruit') return recruit(trek, anyone(trek, recruits(trek))[0])
+  if (next === 'recruit') return recruit(trek, anyone(trek, recruits(trek)))
   if (next === 'relic') return takeRelic(trek, relicOffers(trek)[0])
 }
 
@@ -139,7 +136,7 @@ function strollers(row: number) {
 const seeds = (count: number) => Array.from({ length: count }, (_, seed) => seed)
 
 describe('buff-de-buff trek', () => {
-  it('asks for one thing after another, from the first three to the last boss', () => {
+  it('asks for one thing after another, from the one to set out with to the last boss', () => {
     for (const seed of seeds(20)) {
       const map = trekMap(seed)
       let trek = newTrek(seed)
@@ -184,41 +181,44 @@ describe('buff-de-buff trek', () => {
   }
   const helpers = Object.keys(roles).filter((role) => !natures.some((nature) => nature === role))
 
-  it('offers twelve strangers: some who strike with each nature and two of every other role', () => {
+  const fighters = (ids: string[]) =>
+    ids.flatMap((id) => natures.find((nature) => getUnit(id).role === nature) ?? [])
+  /** What those in the party strike with, though some of them have another role. */
+  const shared = (party: string[]) => party.flatMap((id) => natureOf(getUnit(id)) ?? [])
+
+  it('offers three strangers of different roles, one of whom strikes as the party does', () => {
     for (const seed of seeds(50))
       for (const { trek, step } of walk(seed, 'scout')) {
         if (step !== 'recruit') continue
         const offered = recruits(trek)
         expect(recruits({ ...trek })).toEqual(offered)
-        expect(offered).toHaveLength(12)
-        expect(new Set([...offered, ...trek.party]).size).toBe(12 + trek.party.length)
-        const cast = castOf(offered)
-        expect(natures.map((nature) => cast[nature]).sort()).toEqual([1, 1, 2])
-        expect(helpers.map((role) => cast[role])).toEqual([2, 2, 2, 2])
+        expect(new Set([...offered, ...trek.party]).size).toBe(3 + trek.party.length)
+        expect(Math.max(...Object.values(castOf(offered)))).toBe(1)
+        expect(fighters(offered).some((nature) => shared(trek.party).includes(nature))).toBe(true)
       }
     expect(recruits(runTo(0, 1))).not.toEqual(recruits(runTo(0, 2)))
   })
 
-  it('offers two who strike as someone in the party does', () => {
-    const doubled = (party: string[]) =>
-      seeds(200).map((seed) => {
-        const cast = castOf(recruits({ ...newTrek(seed), party }))
-        return natures.find((nature) => cast[nature] > 1)
-      })
+  it('has more often someone to strike as most of the party does', () => {
+    const met = (party: string[]) => {
+      const all = seeds(300).flatMap((seed) => fighters(recruits({ ...newTrek(seed), party })))
+      return Object.fromEntries(
+        natures.map((nature) => [nature, all.filter((one) => one === nature).length])
+      )
+    }
     for (const [id, nature] of [
       ['warrior', 'physical'],
       ['stormcaller', 'magic'],
       ['nightmare', 'mind']
     ])
-      expect(new Set(doubled(['cook', 'priest', id]))).toEqual(new Set([nature]))
+      expect(met(['cook', 'priest', id])[nature]).toBe(300)
     // Of two natures it is more often the one with more allies, but not every time.
-    const mixed = doubled(['pyromancer', 'comet', 'salamander', 'warrior'])
-    const times = (nature: Nature) => mixed.filter((more) => more === nature).length
-    expect(times('physical')).toBeGreaterThan(30)
-    expect(times('magic')).toBeGreaterThan(2 * times('physical'))
-    expect(times('mind')).toBe(0)
-    // With none to go by, it can be any of them.
-    expect(new Set(doubled(['cook', 'priest']))).toEqual(new Set(natures))
+    const mixed = met(['pyromancer', 'comet', 'salamander', 'warrior'])
+    expect(mixed.magic).toBeLessThan(300)
+    expect(mixed.magic).toBeGreaterThan(1.3 * mixed.physical)
+    expect(mixed.physical).toBeGreaterThan(1.1 * mixed.mind)
+    // With none to go by, it can be any of them, but there is always one.
+    for (const many of Object.values(met(['cook', 'priest']))) expect(many).toBeGreaterThan(100)
   })
 
   it('carries wounds to the next battle', () => {
@@ -491,9 +491,9 @@ describe('buff-de-buff trek', () => {
   it('has relics that count what the party has been through, and who is in it', () => {
     const counts = (trek: Trek, id: string) => tally(trek, getRelic(id))
     const early = runTo(0)
-    expect(startOf(carrying(early, 'pelt'))).toEqual({ strength: 5 })
+    expect(startOf(carrying(early, 'pelt'))).toEqual({ strength: 4 })
     expect(startOf(carrying(early, 'ledger', 'notch'))).toEqual({})
-    expect(maxHp(carrying(early, 'pennant')) - maxHp(carrying(early))).toBe(3 * 7)
+    expect(maxHp(carrying(early, 'pennant')) - maxHp(carrying(early))).toBe(4 * 7)
     expect(maxHp(carrying(early, 'laurel'))).toBe(maxHp(carrying(early)))
 
     const late = runTo(25, 2, 'scout')
@@ -668,44 +668,37 @@ describe('buff-de-buff trek', () => {
     expect(given('scales', ['pyromancer'], 'balm')).toBe(false)
   })
 
-  it('lets three set out of twenty-four, four of each nature and three of every other role', () => {
+  it('sends out three whom nobody chose, with someone among them who strikes', () => {
     const seen = new Set<string>()
-    for (let seed = 0; seed < 200; seed++) {
+    for (const seed of seeds(300)) {
       const trek = newTrek(seed)
-      const ids = aspirants(trek)
-      expect(aspirants({ ...trek })).toEqual(ids)
-      expect(ids).toHaveLength(24)
-      expect(new Set(ids).size).toBe(24)
-      const cast = castOf(ids)
-      expect(natures.map((nature) => cast[nature])).toEqual([4, 4, 4])
-      expect(helpers.map((role) => cast[role])).toEqual([3, 3, 3, 3])
-      for (const id of ids) seen.add(id)
+      const three = founders(trek)
+      expect(founders({ ...trek })).toEqual(three)
+      expect(new Set(three).size).toBe(3)
+      expect(fighters(three)).not.toEqual([])
+      for (const id of three) seen.add(id)
     }
-    expect(seen.size).toBeGreaterThan(200)
+    expect(seen.size).toBeGreaterThan(190)
   })
 
-  it('makes up a trio of them for each nature: a pair who strike with it and a guard', () => {
-    for (let seed = 0; seed < 200; seed++) {
+  it('lets one of twelve go with them: some who strike with each nature and two of every other role', () => {
+    for (const seed of seeds(200)) {
       const trek = newTrek(seed)
-      const offers = trios(trek)
-      expect(trios({ ...trek })).toEqual(offers)
-      expect(offers.map(({ nature }) => nature)).toEqual(natures)
-      for (const { nature, party } of offers) {
-        expect(party).toHaveLength(FOUNDERS)
-        expect(party.map((id) => getUnit(id).role)).toEqual([nature, nature, 'guard'])
-        // Their skills have to say so as well, or the name of the trio would be wrong.
-        const strikes = new RegExp(`ダメージ(×\\d+回)?（[^）]*${natureNames[nature]}`)
-        for (const id of party.slice(0, 2)) expect(skillText(getUnit(id).ops), id).toMatch(strikes)
-      }
-      const all = offers.flatMap(({ party }) => party)
-      expect(new Set(all).size).toBe(9)
-      expect(aspirants(trek)).toEqual(expect.arrayContaining(all))
+      const three = founders(trek)
+      const ids = aspirants(trek)
+      expect(aspirants({ ...trek })).toEqual(ids)
+      expect(new Set([...ids, ...three]).size).toBe(12 + 3)
+      const cast = castOf(ids)
+      expect(natures.map((nature) => cast[nature]).sort()).toEqual([1, 1, 2])
+      expect(shared(three)).toContain(natures.find((nature) => cast[nature] > 1))
+      expect(helpers.map((role) => cast[role])).toEqual([2, 2, 2, 2])
     }
   })
 
   /** Everyone who ever offers to come, at the start or on the way. */
   const offered = new Set(
     Array.from({ length: 300 }, (_, seed) => [
+      ...founders(newTrek(seed)),
       ...aspirants(newTrek(seed)),
       ...recruits(runToStep('recruit', 0, seed, 'scout'))
     ]).flat()
@@ -716,11 +709,7 @@ describe('buff-de-buff trek', () => {
       ops.some((op) => op.do === 'hit' && op.scale?.by === 'lost')
     )
     expect(grows.map(({ id }) => id)).toEqual(['gladiator'])
-    for (let seed = 0; seed < 300; seed++) {
-      const trek = runToStep('recruit', 0, seed, 'scout')
-      expect(aspirants(trek)).not.toContain('gladiator')
-      expect(recruits(trek)).not.toContain('gladiator')
-    }
+    expect(offered).not.toContain('gladiator')
   })
 
   it('leaves at home whoever leaves little or nothing of the blows of the enemy', () => {
@@ -784,12 +773,13 @@ describe('buff-de-buff trek', () => {
     expect(first).toEqual(offered)
   })
 
-  it('lines up the three in the order they were chosen', () => {
+  it('lines up whoever was chosen behind the three', () => {
     const trek = newTrek(3)
-    const three = aspirants(trek).slice(-3).reverse()
-    const chosen = onwards(muster(trek, three), 'fight')
+    const [id] = aspirants(trek)
+    const party = [...founders(trek), id]
+    const chosen = onwards(muster(trek, id), 'fight')
     expect(trekStep(chosen)).toBe('fight')
-    expect(trekStage(chosen)).toMatchObject({ pool: three, first: three, pick: 3 })
+    expect(trekStage(chosen)).toMatchObject({ pool: party, first: party, pick: FOUNDERS })
   })
 
   it('keeps the orders of the rounds until the battle is decided', () => {
@@ -1291,6 +1281,8 @@ describe('buff-de-buff trek save', () => {
     { ...stored(runTo(2)), party: null },
     { ...stored(runTo(2)), path: runTo(2).path.slice(0, -2) },
     { ...stored(runTo(2)), path: ['0', '0', '0'] },
+    // From when three set out.
+    { ...stored(runTo(0)), party: runTo(0).party.slice(1), order: runTo(0).order.slice(1) },
     // From when a run was ten battles in a row.
     { ...stored(runTo(2)), row: undefined, won: 2 },
     { ...stored(runTo(2)), hurt: undefined },

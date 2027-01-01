@@ -21,17 +21,17 @@ import {
   type Rank,
   weaknessOf
 } from './trek-foes.ts'
-import { getUnit, natureOf, type Role, roles, type Unit, units } from './units.ts'
+import { getUnit, natureOf, ofRole, type Role, roles, type Unit, units } from './units.ts'
 
 // 出撃: a long way through three acts of ten rows, each with a boss at its end. The bosses can be
 // seen from the start. Whoever else waits on the way stays unknown until the party gets there, but
 // for what it is weak to. Beating someone brings a relic. The other spots cost nothing but that
 // relic: at some the party rests, at others someone joins.
-// Three set out, as a trio or picked from twenty-four, and no more than eight act at a time. Wounds
-// stay from one battle to the next, and the run ends once no HP is left. An enemy still standing once everyone has acted
-// strikes hard. Then the battle waits for the order of the next round, so that a plan can follow
-// what has become of the last one. There is no last round, but the attacks of the enemy land more
-// often the longer it takes.
+// Four set out: three whom nobody chose, and one chosen to go with them. No more than eight act at a
+// time. Wounds stay from one battle to the next, and the run ends once no HP is left. An enemy still
+// standing once everyone has acted strikes hard. Then the battle waits for the order of the next
+// round, so that a plan can follow what has become of the last one. There is no last round, but the
+// attacks of the enemy land more often the longer it takes.
 // Skills never grow. Whatever a player learned about someone on the stages stays true here, so
 // the party grows as a whole instead: in number, in HP and through what it carries.
 
@@ -47,20 +47,15 @@ export const LINE = 8
  * battle takes, as every attack does. */
 const TOLL = 1.1
 /** The HP to set out with, and what every victory adds to it. */
-const STAMINA = 230
-const GROWTH = 10
+const STAMINA = 280
+const GROWTH = 14
 /** The share of the most HP that a rest gives back, or the end of an act. */
 export const REST = 0.3
-export const FOUNDERS = 3
-/** How many of each role ask to set out, and how many of those who are there to strike. */
-const HELPERS = 3
-const FIGHTERS = 4
-/** How many trios are ready to set out: one for each nature, with one of the guards who ask to. */
-export const TRIOS = natures.length
-/** How many strike with the same in a trio. */
-const PAIR = 2
+/** How many set out whether they are wanted or not, and how many with the one who is chosen. */
+const DRAWN = 3
+export const FOUNDERS = DRAWN + 1
 /** How many ask to join at a spot for it. */
-export const RECRUITS = 12
+export const RECRUITS = 3
 /** How many relics there are to choose from after a victory. */
 const OFFERS = 3
 
@@ -100,7 +95,7 @@ type Kind = Spot['kind']
 
 /** What waits in the rows of each act, by the first letters of its kinds: the first rows, then some
  * in any order, and the one before the boss, where there is a rest. Someone can be fought in every
- * row. Three are too few for long, so the first can join in the second row. */
+ * row. Four are too few for long, so the first can join in the second row. */
 const plans = [
   { first: ['fff', 'ffs'], mixed: ['efs', 'fs', 'fs', 'frs', 'fr', 'ff'], last: 'ffr' },
   { first: ['ffs'], mixed: ['efs', 'fs', 'frs', 'frs', 'fr', 'ef', 'ff'], last: 'ffr' },
@@ -362,59 +357,55 @@ const some = (from: Unit[], many: number, random: () => number) =>
 
 const isNature = (role: Role): role is Nature => (natures as readonly Role[]).includes(role)
 
-/** Some of each role, so that any plan can be made up from them, and there is always someone who can
- * strike. */
-export function aspirants({ seed }: Trek) {
-  const random = draw(seed, 0, 0)
-  return roleIds.flatMap((role) =>
-    some(
-      recruitable.filter((unit) => unit.role === role),
-      isNature(role) ? FIGHTERS : HELPERS,
-      random
-    )
-  )
-}
+const strangersTo = (party: string[]) => recruitable.filter(({ id }) => !party.includes(id))
 
-export type Trio = { nature: Nature; party: string[] }
-
-/** Whether it is up to the battle what someone strikes with. */
-const adapts = ({ ops }: Unit) =>
-  ops.some((op) => op.do === 'hit' && (op.nature === 'last' || op.nature === 'weak'))
-
-/** Three at a time, for whoever would rather not compare everyone who asks to set out: a pair who
- * strike with what the trio goes by and a guard. Even picked without a thought they get nearly as
- * far as three picked with care, which cannot be said of any three. */
-export function trios(trek: Trek): Trio[] {
-  const pool = aspirants(trek).map(getUnit)
-  const guards = pool.filter(({ role }) => role === 'guard')
-  return natures.map((nature, i) => {
-    const pair = pool.filter((unit) => natureOf(unit) === nature && !adapts(unit)).slice(0, PAIR)
-    return { nature, party: [...pair, guards[i]].map(({ id }) => id) }
-  })
-}
-
-/** One who strikes with each nature, one more with that of someone in the party, so that it can
- * gather around one, and as many of each of the others. Left to chance, that hardly ever came
- * together. */
-export function recruits({ seed, party }: Trek) {
-  const random = draw(seed, 1, party.length)
-  const strangers = recruitable.filter(({ id }) => !party.includes(id))
-  // Drawn by ally: the more of them share a nature, the more often it is that one.
+/** What someone in the party strikes with, so that it can gather around one nature. Left to chance,
+ * that hardly ever came together. Drawn by ally: the more of them share a nature, the more often it
+ * is that one. */
+function sharedNature(party: string[], random: () => number): Role {
   const shared = party.flatMap((id) => natureOf(getUnit(id)) ?? [])
   const from = shared.length ? shared : natures
-  const more = from[Math.floor(random() * from.length)]
-  const helpers = (RECRUITS - natures.length - 1) / (roleIds.length - natures.length)
+  return from[Math.floor(random() * from.length)]
+}
+
+/** Those who set out whether they are wanted or not. One of them strikes at least, or the only one
+ * to be chosen would have to. */
+export function founders({ seed }: Trek) {
+  const random = draw(seed, 0, 0)
+  const fighters = recruitable.filter(({ role }) => isNature(role))
+  const first = some(fighters, 1, random)
+  return [...first, ...some(strangersTo(first), DRAWN - 1, random)]
+}
+
+/** Who asks to go with them, so that someone has whatever they lack: one who strikes with each
+ * nature, one more with that of someone among them, and two of every other role. */
+export function aspirants(trek: Trek) {
+  const party = founders(trek)
+  const random = draw(trek.seed, 1, party.length)
+  const more = sharedNature(party, random)
+  const strangers = strangersTo(party)
   return roleIds.flatMap((role) =>
-    some(
-      strangers.filter((unit) => unit.role === role),
-      isNature(role) ? (role === more ? 2 : 1) : helpers,
-      random
-    )
+    some(ofRole(role, strangers), isNature(role) && role !== more ? 1 : 2, random)
   )
 }
 
-/** They act in the order they were chosen until told otherwise. */
-export const muster = (trek: Trek, ids: string[]): Trek => ({ ...trek, party: ids, order: ids })
+/** Three of different roles, and one of them strikes as someone in the party does. */
+export function recruits({ seed, party }: Trek) {
+  const random = draw(seed, 1, party.length)
+  const more = sharedNature(party, random)
+  const others = roleIds.filter((role) => role !== more)
+  const here = [more, ...shuffled(others, RECRUITS - 1, random)]
+  const strangers = strangersTo(party)
+  return roleIds
+    .filter((role) => here.includes(role))
+    .flatMap((role) => some(ofRole(role, strangers), 1, random))
+}
+
+/** They act in the order they came until told otherwise. */
+export function muster(trek: Trek, id: string): Trek {
+  const party = [...founders(trek), id]
+  return { ...trek, party, order: party }
+}
 
 /** The HP that someone who joins brings along now. */
 export const welcomeHere = (trek: Trek) =>
