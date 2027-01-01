@@ -37,23 +37,27 @@ describe('buff-de-buff trek land', () => {
       for (const row of rows) {
         const spots = spotsOf(seed, row)
         for (const { along, across } of spots) {
-          expect(across).toBeGreaterThan(0.12)
-          expect(across).toBeLessThan(0.88)
+          expect(across).toBeGreaterThan(0.1)
+          expect(across).toBeLessThan(0.9)
           expect(along).toBeLessThan(1.01)
         }
-        spots.slice(1).forEach(({ across }, lane) => {
-          expect(across - spots[lane].across).toBeGreaterThan(0.28)
+        // On the smallest phone the map is 328 pixels wide, a spot 44 and its name 70. A name is 18
+        // high and lies below its spot, where it must not meet the one beside it.
+        spots.slice(1).forEach(({ along, across }, lane) => {
+          const beside = spots[lane]
+          expect((across - beside.across) * 328).toBeGreaterThan((44 + 70) / 2)
+          expect(Math.abs(along - beside.along) * STEPS * 124).toBeGreaterThan(11)
         })
         const end = row % LEGS === LEGS - 1
         if (end) expect(spots).toEqual([{ along: 1, across: 0.5 }])
-        // On the smallest phone a step is 140 pixels, a spot with its name 74 and a boss 90. Between
-        // them 40 are left for the road. Those who stand far enough to the side never meet.
+        // A step is 124 pixels there, a spot with its name 64 and a boss 77. Between them 40 are left
+        // for the road. Those who stand far enough to the side never meet.
         const before = row % LEGS ? spotsOf(seed, row - 1) : [CAMP]
-        const room = (row % LEGS ? (end ? 90 : 74) : 60) + 40
+        const taken = row % LEGS ? (end ? 77 : 64) : 50
         for (const { along, across } of spots)
           for (const other of before)
-            if (Math.abs(across - other.across) < 0.25)
-              expect((along - other.along) * STEPS * 140).toBeGreaterThan(room)
+            if (Math.abs(across - other.across) * 328 < (44 + 70) / 2)
+              expect((along - other.along) * STEPS * 124).toBeGreaterThan(taken + 40)
       }
     }
   })
@@ -67,7 +71,7 @@ describe('buff-de-buff trek land', () => {
         const from = (row: number, lane = 0) =>
           ways.filter((way) => way.row === row && way.lane === lane).map(({ to }) => to)
         // The camp of an act stands in for the boss of the one before.
-        expect(from(start - 1)).toEqual([0, 1, 2])
+        expect(from(start - 1)).toEqual([0, 1, 2, 3, 4])
         for (const row of rows.slice(start, bossRow(act)))
           map[row].forEach(({ exits }, lane) => {
             expect(from(row, lane)).toEqual(exits)
@@ -94,7 +98,7 @@ describe('buff-de-buff trek land', () => {
         bridges.forEach(({ along, across }, i) => {
           expect(along).toBe(RIVER)
           // From left to right, and none touches the one before.
-          if (i) expect(across - bridges[i - 1].across).toBeGreaterThan(0.1)
+          if (i) expect(across - bridges[i - 1].across).toBeGreaterThan(0.09)
         })
       }
   })

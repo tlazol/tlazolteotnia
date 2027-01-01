@@ -53,11 +53,13 @@ import { getUnit, type Role, roles } from '../src/lib/buff-de-buff/units.ts'
 import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
 
 // npm run buff-de-buff:trek --
-//   [--elites | --ways | --roles | --fit | --relics | --first=blanket,cup] [--times=4]
+//   [--elites | --ways | --paths | --roles | --fit | --relics | --first=blanket,cup] [--times=4]
 // Play whole runs of 出撃 with three imaginary players and report how far each gets.
 // --elites has the middle player shun the strongest, weigh them up or go after all of them.
 // --ways has the middle and the last player stay clear of every fight they can, or look for all of
 // them, to see that it takes fights to get through the last act.
+// --paths has the middle player leave the way to chance, look at the next spots only, or look further
+// ahead, to see that the map rewards who does.
 // --roles has the middle player choose the last to set out among those of each role, to see that no
 // choice is much better or worse than the others.
 // --fit prints the HP that beats the middle player as often as planned, to paste into trek-foes.ts.
@@ -77,6 +79,8 @@ type Player = {
   nerve?: number
   role?: Role
   way?: 'peace' | 'war'
+  /** How many rows ahead they look at on the map. With none, chance leads the way. */
+  sight?: number
 }
 const players: Player[] = [
   { name: 'せっかち', looks: 3, drafts: 0 },
@@ -94,6 +98,11 @@ const ways = [middle, careful].flatMap((player): Player[] => [
   { ...player, name: `${player.name}・様子を見る` },
   { ...player, name: `${player.name}・戦闘を選ぶ`, way: 'war' }
 ])
+const paths: Player[] = [
+  { ...middle, name: '道を見ない', sight: 0 },
+  { ...middle, name: '次のマスだけを見る', way: 'war', sight: 1 },
+  { ...middle, name: '章の終わりまで見る', way: 'war' }
+]
 const settled = (Object.keys(roles) as Role[]).map(
   (role): Player => ({ ...middle, name: `${roles[role].name}を選ぶ`, role })
 )
@@ -184,25 +193,35 @@ function appeal(spot: Spot, trek: Trek, nerve: number) {
 const borrowedWeakness = ({ foe }: Spot) =>
   borrowedFoe(foe ?? '', 0, 'fight', 1).forms[0].weak as [Nature]
 
-/** They look down the way as far as the map shows it, less and less closely. */
-function outlook(trek: Trek, row: number, lane: number, nerve: number, left = 3): number {
+/** How many rows of the map most of them look at. */
+const SIGHT = 4
+
+/** They look down the way for some rows, less and less closely. */
+function outlook(trek: Trek, row: number, lane: number, nerve: number, left: number): number {
   const spot = trekMap(trek.seed)[row][lane]
-  const next = left && spot.kind !== 'boss' ? spot.exits : []
+  const next = left > 1 && spot.kind !== 'boss' ? spot.exits : []
   const after = Math.max(0, ...next.map((exit) => outlook(trek, row + 1, exit, nerve, left - 1)))
   return appeal(spot, trek, nerve) + 0.7 * after
 }
 
 /** As few fights as there can be before the next boss, or as many. Even who looks for them goes after
  * the strongest only when ready. What they get elsewhere just settles a tie. */
-function tour(trek: Trek, row: number, lane: number, way: 'peace' | 'war', ready: boolean): number {
+function tour(
+  trek: Trek,
+  row: number,
+  lane: number,
+  way: 'peace' | 'war',
+  ready: boolean,
+  left: number
+): number {
   const { kind, exits } = trekMap(trek.seed)[row][lane]
-  if (kind === 'boss') return 0
+  if (!left || kind === 'boss') return 0
   const worths = {
     peace: { fight: -1, elite: -2 },
     war: { fight: 1, elite: ready ? 1.3 : 0.3 }
   }[way]
   const others = { rest: 0.3 * (trek.hurt / maxHp(trek)), scout: 0.15 }
-  const after = Math.max(...exits.map((exit) => tour(trek, row + 1, exit, way, ready)))
+  const after = Math.max(...exits.map((exit) => tour(trek, row + 1, exit, way, ready, left - 1)))
   return { ...worths, ...others }[kind] + after
 }
 
@@ -221,12 +240,14 @@ const ENOUGH = 0.45
 
 function choose(trek: Trek, player: Player, random: () => number) {
   const lanes = openLanes(trek)
-  if (!player.drafts || lanes.length < 2)
+  const { way, sight = way ? LEGS : SIGHT } = player
+  if (!player.drafts || !sight || lanes.length < 2)
     return headFor(trek, lanes[Math.floor(random() * lanes.length)])
-  const { way } = player
   const nerve = player.nerve ?? (way === 'peace' ? -1 : dare(trek, player, random))
   const values = lanes.map((lane) =>
-    way ? tour(trek, trek.row, lane, way, nerve > 0) : outlook(trek, trek.row, lane, nerve)
+    way
+      ? tour(trek, trek.row, lane, way, nerve > 0, sight)
+      : outlook(trek, trek.row, lane, nerve, sight)
   )
   return headFor(trek, lanes[values.indexOf(Math.max(...values))])
 }
@@ -412,7 +433,7 @@ function values(seed: number, player: Player) {
   return found
 }
 
-const mode = ['--elites', '--ways', '--roles', '--fit', '--relics'].find((flag) =>
+const mode = ['--elites', '--ways', '--paths', '--roles', '--fit', '--relics'].find((flag) =>
   process.argv.includes(flag)
 )
 const given = (flag: string) =>
@@ -423,7 +444,12 @@ const given = (flag: string) =>
 const firsts = given('--first')
 const times = Number(given('--times')?.[0] ?? 1)
 /** Who plays the runs. */
-const casts: Record<string, Player[]> = { '--elites': daring, '--ways': ways, '--roles': settled }
+const casts: Record<string, Player[]> = {
+  '--elites': daring,
+  '--ways': ways,
+  '--paths': paths,
+  '--roles': settled
+}
 const cast = casts[mode ?? ''] ?? players
 
 /** The same work on several threads, each with seeds of its own. */

@@ -329,13 +329,14 @@ describe('buff-de-buff trek', () => {
       // Those who set out cannot be left to fight on for long.
       expect(map[1].map(({ kind }) => kind)).toContain('scout')
     }
-    expect([...plans].sort()).toEqual(['0,14,1,5,3', '1,12,2,5,4', '2,13,2,4,4'])
+    expect([...plans].sort()).toEqual(['0,28,2,8,7', '1,25,3,9,8', '2,27,3,7,8'])
   })
 
-  it('sets out three ways into every act, which then fork, meet and run straight on', () => {
+  it('sets out five ways into every act, which then fork, meet and run straight on', () => {
+    const all = [0, 1, 2, 3, 4]
     for (const seed of seeds(200)) {
       const map = trekMap(seed)
-      expect(openLanes(newTrek(seed))).toEqual([0, 1, 2])
+      expect(openLanes(newTrek(seed))).toEqual(all)
       /** How long the ways to each spot have gone straight on. */
       let straight: number[] = []
       map.forEach((spots, row) => {
@@ -343,16 +344,15 @@ describe('buff-de-buff trek', () => {
         const next = map[row + 1] ?? []
         const ways = spots.flatMap(({ exits }) => exits)
         if (row === bossRow(act)) {
-          expect(ways).toEqual(row === ROWS - 1 ? [] : [0, 1, 2])
+          expect(ways).toEqual(row === ROWS - 1 ? [] : all)
           return
         }
         if (leg === 0) {
-          expect(spots).toHaveLength(3)
-          straight = [0, 0, 0]
+          straight = all.map(() => 0)
           const inner = map.slice(row, bossRow(act) - 1).flat()
           expect(new Set(inner.map(({ exits }) => exits.length))).toEqual(new Set([1, 2, 3]))
         }
-        expect([2, 3]).toContain(spots.length)
+        expect(spots).toHaveLength(5)
         for (const { exits } of spots) expect(exits.length).toBeGreaterThan(0)
         // Everyone can be reached, and no two ways cross.
         expect([...new Set(ways)]).toEqual(next.map((_, lane) => lane))
@@ -369,6 +369,31 @@ describe('buff-de-buff trek', () => {
     }
   })
 
+  it('makes it matter which way is taken', () => {
+    /** For how many rows two ways out of one spot lead to different ones. */
+    const apart: number[] = []
+    for (const seed of seeds(100)) {
+      const map = trekMap(seed)
+      const onwards = (row: number, lanes: number[]) =>
+        [...new Set(lanes.flatMap((lane) => map[row][lane].exits))].sort()
+      map.forEach((spots, row) => {
+        if (row % LEGS >= LEGS - 2) return
+        for (const { exits } of spots)
+          exits.slice(1).forEach((lane, i) => {
+            let [one, other, at] = [[exits[i]], [lane], row + 1]
+            while (one.join() !== other.join()) {
+              one = onwards(at, one)
+              other = onwards(at, other)
+              at++
+            }
+            apart.push(at - row - 1)
+          })
+      })
+    }
+    // With two or three spots in a row it was 2.1.
+    expect(apart.reduce((sum, rows) => sum + rows, 0) / apart.length).toBeGreaterThan(2.6)
+  })
+
   it('puts a few much stronger ones on the way, whom anyone who looks ahead can avoid', () => {
     for (const seed of seeds(200)) {
       const map = trekMap(seed)
@@ -376,8 +401,9 @@ describe('buff-de-buff trek', () => {
         spots.flatMap(({ kind }) => (kind === 'elite' ? row : []))
       )
       for (const row of elites) {
-        // Not before others had the time to join, and never right before the boss.
-        expect(row % LEGS).toBeGreaterThan(2)
+        // Not before others had the time to join, and never right behind or before a boss.
+        expect(row).toBeGreaterThan(2)
+        expect(row % LEGS).toBeGreaterThan(0)
         expect(row % LEGS).toBeLessThan(LEGS - 2)
         expect(elites).not.toContain(row + 1)
       }
@@ -473,7 +499,8 @@ describe('buff-de-buff trek', () => {
     // Two with the same status add up.
     expect(all.start?.strength).toBe(strengthOf('ring') + strengthOf('contract'))
     const line = ['warrior', 'priest', 'wizard'].map(getUnit)
-    const forms = plain.forms.map((form) => ({ ...form, hp: 9999 }))
+    // Whoever waits there, and whatever they fear.
+    const forms = plain.forms.map((form) => ({ ...form, hp: 9999, weak: undefined }))
     const { dealt } = simulate({ ...plain, forms, rounds: 1 }, line)
     const ring = { ...trekStage({ ...trek, relics: ['ring'] }).battle, forms, rounds: 1 }
     expect(simulate(ring, line).dealt - dealt).toBe(strengthOf('ring'))
@@ -489,7 +516,7 @@ describe('buff-de-buff trek', () => {
     }
     const seen = new Set<string>()
     for (const seed of seeds(20))
-      for (const { trek, step } of walk(seed, 'scout')) {
+      for (const { trek, step } of walk(seed)) {
         if (step !== 'fight' || !trek.row) continue
         for (const { kind } of trekMap(seed)[trek.row - 1]) {
           const there = carrying(after(trek, kind), 'regicide', 'flask', 'goblet')
@@ -833,22 +860,34 @@ describe('buff-de-buff trek', () => {
     expect(lose(paused).past).toEqual([])
   })
 
-  it('draws every enemy sooner or later, never the same one twice on a map', () => {
+  it('draws every enemy sooner or later, and nobody meets the same one twice', () => {
     const [seen, ends] = [new Set<string>(), new Set<string>()]
     for (const seed of seeds(300)) {
       const map = trekMap(seed)
-      const foes = map.flatMap((spots) => spots.flatMap(({ foe }) => foe ?? []))
-      expect(new Set(foes).size).toBe(foes.length)
+      /** Whoever can have been met on the way to each spot of a row. */
+      let met = map[0].map(() => new Set<string>())
       map.forEach((spots, row) => {
+        spots.forEach(({ foe = '' }, lane) => {
+          expect(met[lane].has(foe)).toBe(false)
+        })
+        met = (map[row + 1] ?? []).map((_, to) => {
+          const from = spots.flatMap(({ foe, exits }, lane) =>
+            exits.includes(to) ? [...met[lane], ...(foe ? [foe] : [])] : []
+          )
+          return new Set(from)
+        })
         const fights = spots.filter(({ kind }) => kind === 'fight' || kind === 'elite')
         for (const { foe = '' } of fights) {
           seen.add(foe)
           const pack = packs.find((item) => foe in item.foes)
           expect(pack && pack.from <= row && row <= pack.to).toBe(true)
         }
-        // Without a difference there would be nothing to choose by.
-        const fears = fights.map(({ foe = '' }) => weaknessOf(foe))
-        expect(new Set(fears).size).toBe(fears.length)
+        expect(new Set(fights.map(({ foe }) => foe)).size).toBe(fights.length)
+        // Without a difference there would be nothing to choose by where the way forks.
+        spots.forEach((_, lane) => {
+          const near = spots.slice(lane, lane + 3).flatMap(({ foe }) => foe ?? [])
+          expect(new Set(near.map(weaknessOf)).size).toBe(near.length)
+        })
         if (spots[0].kind === 'boss') ends.add(spots[0].foe)
       })
     }

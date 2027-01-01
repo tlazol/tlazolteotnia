@@ -99,7 +99,7 @@ export const packs: Pack[] = [
       '4-12': [552, 1288],
       '4-13': [1336, 4640],
       '4-14': [1512, 4408],
-      '4-15': [352, 908],
+      '4-15': [352, 772],
       '4-16': [336, 776]
     }
   }
@@ -154,7 +154,7 @@ const between = ([first, last]: [number, number], from: number, to: number, row:
 /** What the relics of a run add up to outgrows the HP above. So there is more of it from the second act
  * on: little at first, and this many times as much for the last boss. The way begins gently, and who
  * stayed clear of the fights gets stuck in the last act. */
-const BURDEN = 6
+const BURDEN = 6.5
 export const burden = (row: number) => {
   const [first, last] = BOSS_ROWS
   return BURDEN ** ((Math.max(0, row - first) / (last - first)) ** 2)

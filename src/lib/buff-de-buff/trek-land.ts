@@ -22,20 +22,22 @@ const stepsTo = (leg: number) => leg + 1 + (leg < BANK ? 0 : FORD) + (leg < LEGS
 /** How far along the way the river runs. */
 export const RIVER = (BANK + (1 + FORD) / 2) * STEP
 
-/** Where someone waits. The lanes of a row spread over the land, and all rows of an act wander and lean
- * alike, so that their names never meet. The boss stands where the ways end. */
+/** How far apart the lanes of a row lie, and how much further along the way each is than the one
+ * beside it, in steps. Without that, the names of two neighbours would meet on a phone. */
+const APART = 0.19
+const LEAN = 0.15
+
+/** Where someone waits. The lanes of a row spread over the land, and all rows of an act lean alike, so
+ * that their names never meet. The boss stands where the ways end. */
 export function spotAt(seed: number, row: number, lane: number): Point {
   const leg = row % LEGS
   if (leg === LEGS - 1) return { along: stepsTo(leg) * STEP, across: 0.5 }
-  const wide = trekMap(seed)[row].length > 2
-  const random = randomFrom(seed ^ 0x5bd1e995)
-  const [start, turn, lead] = [random() * 7, 0.75 + random() * 0.5, random() < 0.5 ? -1 : 1]
-  const own = randomFrom(seed ^ Math.imul(row * 3 + lane + 1, 0x9e3779b1))
-  const side = wide ? (lane - 1) * 0.33 : (lane - 0.5) * 0.38
-  const wander = Math.sin(start + row * turn) * (wide ? 0.02 : 0.1)
+  const side = lane - (trekMap(seed)[row].length - 1) / 2
+  const lead = randomFrom(seed ^ 0x5bd1e995)() < 0.5 ? -1 : 1
+  const own = randomFrom(seed ^ Math.imul(row * 5 + lane + 1, 0x9e3779b1))
   return {
-    along: (stepsTo(leg) + side * lead * 0.4 + (own() - 0.5) * 0.1) * STEP,
-    across: 0.5 + side + wander + (own() - 0.5) * 0.04
+    along: (stepsTo(leg) + side * lead * LEAN + (own() - 0.5) * 0.06) * STEP,
+    across: 0.5 + side * APART + (own() - 0.5) * 0.01
   }
 }
 
