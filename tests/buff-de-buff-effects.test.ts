@@ -44,9 +44,19 @@ describe('buff-de-buff action effects', () => {
     const actions = log.map((turn) => turn.effects[US])
     expect(actions[0].given[US]).toEqual({ might: 3 })
     expect(actions.map((action) => action.before[US].might ?? 0)).toEqual([0, 3, 2, 1, 0])
-    expect(actions[2].used[US]).toEqual({ arcana: 3 })
+    expect(actions[2].used[US]).toEqual({ might: 2, arcana: 3 })
     expect(actions[3].used[US]).toEqual({ might: 1, arcana: 2 })
-    expect(actions[4].used[US]).toEqual({})
+    // Lightning makes less of might than the sword of the skater does.
+    expect(actions[2].suited).toEqual([{ might: false, arcana: true }, {}])
+    expect(actions[3].suited).toEqual([{ might: true, arcana: true }, {}])
+    expect(actions[4].used[US]).toEqual({ arcana: 1 })
+  })
+
+  it('counts a boost as suited if any attack of the action is what it was made for', () => {
+    const battles = { ...battle, start: { arcana: 1, psyche: 1 } }
+    const order = [{ spell: false, ops: [hit(5), magic(5), hit(5)] }]
+    const [turn] = previewEffects(battles, order)
+    expect(turn.effects[US].suited).toEqual([{ arcana: true, psyche: false }, {}])
   })
 
   it('saves charge through support actions and spends it on one multi-hit attack', () => {
@@ -119,17 +129,13 @@ describe('effects on order cards', () => {
   }
 
   it('orders simultaneous grants by the glossary and puts applied marks first', () => {
-    const buffs = { spell: false, ops: [gain('strength', 1), gain('arcana', 1), gain('might', 1)] }
+    const buffs = { spell: false, ops: [gain('strength', 1), gain('mana', 1), gain('might', 1)] }
     const cards = lineupEffects(previewEffects(battle, [buffs, getUnit('warrior')]))
-    expect(cards[position(1, US)].grants.map(({ id }) => id)).toEqual([
-      'might',
-      'arcana',
-      'strength'
-    ])
+    expect(cards[position(1, US)].grants.map(({ id }) => id)).toEqual(['might', 'strength', 'mana'])
     expect(cards[position(2, US)].marks.map(({ id, used }) => [id, used])).toEqual([
       ['might', true],
       ['strength', true],
-      ['arcana', false]
+      ['mana', false]
     ])
   })
 
@@ -368,7 +374,8 @@ describe('effects on order cards', () => {
       team: FOE,
       id: 'wet',
       through: position(5, US),
-      targets: [position(3, US)]
+      targets: [position(3, US), position(4, US), position(5, US)],
+      lesser: [position(4, US), position(5, US)]
     })
     expect(card(2, FOE).marks).toEqual([
       { team: FOE, id: 'wet', n: 4, used: false },
@@ -376,9 +383,19 @@ describe('effects on order cards', () => {
     ])
     expect(card(3).marks).toEqual([])
     expect(card(3).usedFoeStatuses).toEqual([{ team: FOE, id: 'wet', n: 3, used: true }])
-    expect(card(5).usedFoeStatuses).toEqual([])
+    expect(card(5).usedFoeStatuses).toEqual([{ team: FOE, id: 'wet', n: 1, used: true }])
+    expect(card(6).usedFoeStatuses).toEqual([])
     expect(card(4, FOE).marks.map(({ id }) => id)).toEqual(['wet', 'guilt'])
     expect(card(6, FOE).marks.map(({ id }) => id)).toEqual(['guilt'])
+  })
+
+  it('gives whoever a boost was not made for a lesser star', () => {
+    const card = line(['sage', 'warrior', 'stormcaller'])
+    const star = (at: number) =>
+      trace(card(1), card(at)).match(/<span class="bdb-impact"[^>]*>/)?.[0]
+    expect(star(2)).toContain('data-lesser')
+    expect(star(3)).toBeTruthy()
+    expect(star(3)).not.toContain('data-lesser')
   })
 
   it('shows a remaining enemy buff under the next enemy card without changing grant flags', () => {

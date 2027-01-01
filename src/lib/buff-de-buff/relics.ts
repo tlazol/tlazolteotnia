@@ -18,7 +18,8 @@ import { getUnit, type Role, roles } from './units.ts'
 // whoever stands there makes of them: with each of them the best order is another. The others ask for
 // something else to make the most of them: a kind of ally, a way on the map, a long or a short battle.
 
-/** Someone a relic is of no use without, or something only allies and other relics can bring about. */
+/** Someone a relic is of little or no use without, or something only allies and other relics can bring
+ * about. */
 type Need = Nature | 'single' | 'multi' | 'heal' | { any: StatusId[] }
 /** What a relic can count over a run. */
 export type Tally = 'rest' | 'boss' | 'victory' | 'ally' | 'role' | 'vacancy'

@@ -34,18 +34,9 @@
   "3-3": ["wizard", "requiem", "bishop", "sunpriest", "warrior"],
   "3-4": ["warlock", "phoenix", "mentor", "gravekeeper", "twins", "gladiator"],
   "3-5": ["clockmaker", "priest", "beastmaster", "swordsman", "knight", "monk", "duelist"],
-  "3-6": ["thief", "elementalist", "spiritist", "stormcaller", "prismatist", "crusader"],
+  "3-6": ["thief", "spiritist", "elementalist", "warlock", "prismatist", "changeling"],
   "3-7": ["priest", "strategist", "monk", "mentor", "wizard"],
-  "3-8": [
-    "swordsman",
-    "mentor",
-    "stormcaller",
-    "twins",
-    "storyteller",
-    "bishop",
-    "lamplighter",
-    "frostknight"
-  ],
+  "3-8": ["swordsman", "stormcaller", "sage", "runeblade", "mentor", "bishop", "wizard", "twins"],
   "3-9": ["echoist", "maestro", "stonecutter", "musketeer", "falconknight", "trickshot", "piper"],
   "3-10": ["lender", "inquisitor", "plaguedoctor", "coroner", "rebel", "torturer", "chronoburner"],
   "3-11": [
@@ -71,25 +62,25 @@
   "4-1": [
     "mentor",
     "twins",
-    "sage",
+    "hydromancer",
     "wizard",
-    "priest",
+    "sage",
     "boltlancer",
-    "knight",
-    "ninja",
-    "shieldbearer",
-    "hydromancer"
+    "assassin",
+    "swordsman",
+    "poisoner",
+    "stormcaller"
   ],
   "4-2": [
     "bomber",
+    "plaguedoctor",
     "hypnotist",
+    "chaplain",
     "mentor",
-    "wizard",
-    "storyteller",
     "engraver",
+    "berserker",
     "bishop",
-    "blaster",
-    "swordsman",
+    "spiritist",
     "warrior"
   ],
   "4-3": [
@@ -107,14 +98,14 @@
   "4-4": [
     "dancer",
     "mentor",
+    "thundersmith",
     "sage",
-    "beastmaster",
-    "skater",
-    "glacialist",
+    "berserker",
     "tinker",
-    "tuner",
+    "glacialist",
     "contrarian",
-    "monk"
+    "fortuneteller",
+    "brawler"
   ],
   "4-5": [
     "thornknight",
@@ -188,16 +179,16 @@
     "strategist"
   ],
   "4-11": [
+    "stargazer",
     "judge",
     "herald",
     "spiritist",
     "storyteller",
     "requiem",
-    "stargazer",
     "batkeeper",
-    "valkyrie",
-    "ranger",
-    "necromancer"
+    "lamplighter",
+    "piper",
+    "tinker"
   ],
   "4-12": [
     "mentor",
@@ -260,15 +251,15 @@
     "brawler"
   ],
   "5-1": [
-    "coach",
-    "scolder",
-    "juggler",
-    "spellarcher",
-    "requiem",
-    "brawler",
-    "succubus",
     "elementalist",
-    "cryomancer",
-    "yogi"
+    "chainlighter",
+    "rimemaiden",
+    "trickshot",
+    "wrestler",
+    "yogi",
+    "contrarian",
+    "thief",
+    "windcaller",
+    "resonator"
   ]
 }

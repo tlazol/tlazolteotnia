@@ -99,11 +99,13 @@ function linkEffects(card: CardEffects, ranges: CardEffects['grants'], source: b
   const trails = (['buff', 'debuff'] as const).flatMap((kind) => {
     const same = ranges.filter(({ id }) => statuses[id].kind === kind)
     if (!same.length) return []
+    const applied = same.filter(({ targets }) => targets.includes(index))
     return [
       {
         kind,
         stop: same.every(({ through }) => through === index),
-        used: !source && same.some(({ targets }) => targets.includes(index))
+        used: !source && applied.length > 0,
+        lesser: applied.every(({ lesser }) => lesser?.includes(index))
       }
     ]
   })
@@ -169,12 +171,13 @@ export function CardContents({
       <span className="bdb-card__face">
         {children}
         {link?.trails.map(
-          ({ kind, used }) =>
+          ({ kind, used, lesser }) =>
             used && (
               <span
                 key={kind + link.start}
                 className="bdb-impact"
                 data-use={kind}
+                data-lesser={lesser || undefined}
                 aria-hidden="true"
               >
                 <span className="bdb-spark" />

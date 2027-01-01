@@ -62,35 +62,36 @@ describe('buff-de-buff attack bonuses', () => {
     expect(result.log[0].after.statuses[FOE]).toEqual({})
   })
 
-  // On our side, on the enemy, and what it makes of 8 damage.
-  const about: Record<Nature, [StatusAmounts, StatusAmounts, number][]> = {
+  // On our side, on the enemy, and what it makes of 8 damage. Last, what it makes of the other
+  // natures, where it does anything for them.
+  const about: Record<Nature, [StatusAmounts, StatusAmounts, number, number?][]> = {
     physical: [
-      [{ might: 1 }, {}, 16],
+      [{ might: 1 }, {}, 16, 12],
       [{}, { brittle: 1 }, 24],
       [{}, { guard: 1 }, 4]
     ],
     magic: [
-      [{ arcana: 1 }, {}, 16],
+      [{ arcana: 1 }, {}, 16, 12],
       [{ mana: 3 }, {}, 11],
-      [{}, { wet: 1 }, 16],
+      [{}, { wet: 1 }, 16, 12],
       [{}, { conductor: 1 }, 24],
       [{}, { ward: 1 }, 4]
     ],
     mind: [
-      [{ psyche: 1 }, {}, 16],
+      [{ psyche: 1 }, {}, 16, 12],
       [{ will: 3 }, {}, 11],
-      [{}, { shaken: 1 }, 16],
+      [{}, { shaken: 1 }, 16, 12],
       [{}, { guilt: 1 }, 24],
       [{}, { composure: 1 }, 4]
     ]
   }
 
-  it.each(natures)('changes nothing but %s attacks with what is about them', (nature) => {
+  it.each(natures)('does the most for %s attacks with what is about them', (nature) => {
     const all = natures.map((kind) => hit(8, { nature: kind }))
-    for (const [own, target, amount] of about[nature]) {
+    for (const [own, target, amount, other = 8] of about[nature]) {
       const [turn] = fight(own, target, all, []).log
       const amounts = turn.events.flatMap((e) => (e.type === 'hit' ? [e.amount] : []))
-      expect(amounts).toEqual(natures.map((kind) => (kind === nature ? amount : 8)))
+      expect(amounts).toEqual(natures.map((kind) => (kind === nature ? amount : other)))
     }
   })
 

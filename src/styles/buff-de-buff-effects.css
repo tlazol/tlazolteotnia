@@ -177,6 +177,13 @@
   background: radial-gradient(circle, var(--bone) 16%, var(--tint) 20%);
 }
 .bdb-impact + .bdb-impact .bdb-spark { left: auto; right: 13% }
+/* Made for another nature of attack, so it helps this one less. */
+.bdb-impact[data-lesser] .bdb-spark {
+  width: min(16%, calc(var(--card) * 0.19));
+  margin: 5%;
+}
+.bdb-impact[data-lesser] .bdb-spark::before { background: var(--tint) }
+.bdb-impact[data-lesser]::before, .bdb-impact[data-lesser]::after { content: none }
 /* Only an open card dims the rest. */
 .bdb-line:has([aria-expanded="true"] [data-link]) .bdb-card:not([aria-expanded="true"]) {
   .bdb-grant { opacity: 0.72 }

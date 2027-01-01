@@ -150,6 +150,13 @@ describe('the word after a move', () => {
     expect(note('priest')).toBe('剣士と戦士に「攻撃力アップ」！')
   })
 
+  it('names whom a boost was made for, and tells when it meets only others', () => {
+    const mixed = ['sage', 'warrior', 'stormcaller', 'swordsman']
+    expect(fight(mixed).note('sage')).toBe('雷術士に「魔力アップ」！')
+    expect(fight(['sage', 'warrior']).note('sage')).toBe('戦士に「魔力アップ」（1.5倍）！')
+    expect(fight(['warrior', 'sage']).note('sage')).toBe('「魔力アップ」を誰も使わない…')
+  })
+
   it('names the enemy for a debuff and the party for a defence', () => {
     const { note } = fight(['wizard', 'knight', 'warrior'])
     expect(note('wizard')).toBe('敵に「脆弱」！')

@@ -19,6 +19,8 @@ type Duration = { from: number; to: number }
 type EffectRange = Status & {
   through: number
   targets: number[]
+  /** Which of the targets it was not made for, so that it helps them less. */
+  lesser?: number[]
   /** Duration on the granting card, including later extensions even beyond the last card. */
   duration?: Duration
 }
@@ -147,6 +149,10 @@ function trace({ range, charges }: Active, { index, actor, action, after }: Step
   }
   range.through = index
   if (used) range.targets.push(index)
+  if (action.suited?.[team][id] === false) {
+    range.lesser ??= []
+    range.lesser.push(index)
+  }
   // A hit can defeat a form and the next operation can debuff its successor.
   if (team === FOE && after.form !== action.form) return false
   return !charges || charges.left > 0

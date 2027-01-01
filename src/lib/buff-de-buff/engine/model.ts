@@ -196,6 +196,8 @@ export type ActionEffects = {
   stacks?: Held['stacks']
   given: [StatusAmounts, StatusAmounts]
   used: [StatusAmounts, StatusAmounts]
+  /** Of what was used and made for one nature of attack: whether it met that one or only others. */
+  suited?: [Partial<Record<StatusId, boolean>>, Partial<Record<StatusId, boolean>>]
   /** What can decide the nature of an attack, before the action: what the last one of this side was,
    * and what the other side is weak to. */
   last?: Nature[]

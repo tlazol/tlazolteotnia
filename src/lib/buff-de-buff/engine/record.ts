@@ -65,6 +65,13 @@ export class TurnRecord {
     if (this.action) this.action.used[team][statusIds[i]] ??= n
   }
 
+  /** One attack it was made for outweighs all the others in the same action. */
+  suit(team: Team, i: number, suited: boolean) {
+    if (!this.action) return
+    this.action.suited ??= [{}, {}]
+    this.action.suited[team][statusIds[i]] ||= suited
+  }
+
   grant(team: Team, i: number, n: number) {
     if (this.action && i !== I.combo) this.action.given[team][statusIds[i]] = n
   }
