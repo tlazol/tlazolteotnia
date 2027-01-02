@@ -8,8 +8,8 @@ import {
   type Team,
   US
 } from './engine/model.ts'
-import { allyBuffTiming, type Grant, voices } from './status-text.ts'
-import { type StatusId, statuses } from './statuses.ts'
+import { allyBuffTiming, blades, type Grant, suited, toldByEffect, voices } from './status-text.ts'
+import { type StatusId, statuses, UNSUITED } from './statuses.ts'
 
 // What a skill does in full sentences, for wherever there is time to read: the details, the lists and
 // the flow. `operation-text.ts` says the same in as few words as a caption has room for.
@@ -30,12 +30,6 @@ function say(words: TemplateStringsArray, ...parts: Part[]): Piece[] {
 }
 const number = (n: number | string, unit = ''): Piece => ({ text: `${n}${unit}`, tone: 'number' })
 const named = (id: StatusId): Piece => ({ text: statuses[id].name, tone: 'status' })
-/** `statuses.ts` tells its numbers in plain text. */
-const withNumbers = (text: string) =>
-  text
-    .split(/(\d+(?:\.\d+)?倍?)/)
-    .map((part, i) => (i % 2 ? number(part) : { text: part }))
-    .filter((piece) => piece.text)
 const listed = (items: readonly Piece[][], mark: string) =>
   items.flatMap((item, i) => (i ? [{ text: mark }, ...item] : item))
 
@@ -136,12 +130,15 @@ const lasting = (id: StatusId) => (statuses[id].permanent ? '（永続）' : '')
 
 /** What boosts the attacks of whoever comes next. */
 function nextText({ status: id, n }: Grant) {
-  const { text } = statuses[id]
+  // One attack is spent on every blow of a skill.
+  if (id === 'charge')
+    return say`次に攻撃する味方は、すべての攻撃のダメージが${number(3, '倍')}になります。`
   const next = say`次の${number(n, '人')}`
-  if (id === 'might' || id === 'arcana' || id === 'psyche')
-    return say`${next}は${withNumbers(text)}になります。`
-  if (id === 'magicblade' || id === 'mindblade')
-    return say`${next}が使う${text.replace(/なる$/, 'なります')}。`
+  const nature = suited[id]
+  if (nature)
+    return say`${next}は攻撃のダメージが${number(UNSUITED, '倍')}、${natureNames[nature]}なら${number(2, '倍')}になります。`
+  const blade = blades[id]
+  if (blade) return say`${next}が使う物理攻撃が${natureNames[blade]}攻撃にもなります。`
   if (id === 'truesight' || id === 'pierce') return say`${next}の攻撃に${named(id)}を付けます。`
   return say`${next}に${named(id)}を付与します。`
 }
@@ -150,7 +147,7 @@ function nextText({ status: id, n }: Grant) {
 function grantKey(grant: Grant, actor: Team) {
   const { to, status: id, n } = grant
   const { kind, decay, permanent, fuse } = statuses[id]
-  if (fuse || (actor === US && to === 'own' && id === 'charge' && n === 1)) return
+  if (fuse || (actor === US && toldByEffect(grant))) return
   if (permanent || (decay === 'stack' && kind === 'buff')) return `${to} ${kind} ${!!permanent}`
   if (kind === 'debuff') return `${to} ailment`
   const span = spanOf(grant, actor)
@@ -164,7 +161,7 @@ const units = { turn: 'ターン', use: '回分', stack: '' }
 function grantsText(grants: readonly Grant[], actor: Team): Piece[] {
   const [first] = grants
   const { to, status: id, n } = first
-  const { kind, decay, permanent, fuse, text } = statuses[id]
+  const { kind, decay, permanent, fuse } = statuses[id]
   const who = voices[actor][to]
   if (id === 'bomb')
     return say`${number(n, 'ターン')}後に爆発する${named(id)}を${who}に仕掛けます。`
@@ -195,8 +192,7 @@ function grantsText(grants: readonly Grant[], actor: Team): Piece[] {
     )
     return say`${span}${number(n, 'ターン')}の間、${who}に${names}を付与します。`
   }
-  if (!grantKey(first, actor))
-    return id === 'charge' ? say`${withNumbers(text)}になります。` : nextText(first)
+  if (!grantKey(first, actor)) return nextText(first)
   return say`${who}に${amounts()}${give}。`
 }
 

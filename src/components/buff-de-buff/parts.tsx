@@ -9,8 +9,8 @@ import {
   natureDetails,
   type StatusValue,
   skillGlossary,
-  skillSummary,
-  statusText
+  statusText,
+  toldByEffect
 } from '#/lib/buff-de-buff/describe'
 import {
   type EnemyForm,
@@ -219,7 +219,8 @@ export function UnitDetail({
   // The lineup tells the nature itself, so there the statuses come before the rule.
   const following = note && <p className="bdb-detail__following bdb-note">{note}</p>
   const pairs = unit.ops.some((op) => op.do === 'flip') && <FlipPairs />
-  const explained = entries.length === 1 && skillSummary(unit.ops).includes(entries[0].text)
+  const explained =
+    entries.length === 1 && unit.ops.some((op) => op.do === 'give' && toldByEffect(op))
   return (
     <section
       className="bdb-detail"

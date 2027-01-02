@@ -91,7 +91,7 @@ const rules: { topic: string; text: ReactNode; cast: Cast }[] = [
   },
   {
     topic: '連続攻撃',
-    text: `剣士の技は${skillText(getUnit('swordsman').ops)}。「次の攻撃」のバフは3回すべてに効き、回避は1回ごとに減る。`,
+    text: `剣士の技は${skillText(getUnit('swordsman').ops)}。「ためる」や「会心」は3回すべてに効き、回避は1回ごとに減る。`,
     cast: { units: ['swordsman'], foes: ['wasp'] }
   },
   {

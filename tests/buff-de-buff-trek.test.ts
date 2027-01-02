@@ -703,19 +703,21 @@ describe('buff-de-buff trek', () => {
         if (statuses[status].kind !== (to === 'own' ? 'buff' : 'debuff')) priced.add(relic.id)
         if (to === 'foe') expect(statuses[status].family).not.toBe('行動')
       }
-      expect(relicText(relic, relic.per && 1)).not.toMatch(/undefined|NaN|。。|。$/)
+      expect(relicText(relic, relic.per && 1)).toMatch(/^(?!.*(undefined|NaN|。。)).+。$/)
     }
     expect([...priced]).toEqual(['gauntlet', 'pillow'])
     expect(new Set(relics.map(({ id }) => id)).size).toBe(relics.length)
     expect(new Set(relics.map(({ name }) => name)).size).toBe(relics.length)
     expect(new Set(relics.map(relicText)).size).toBe(relics.length)
     const told = (id: string) => relicText(getRelic(id))
-    expect(told('powder')).toMatch(/^毎周、4人目が動く前に「ためる」（1回）が付く。/)
-    expect(told('curtain')).toMatch(/^毎周、最後の味方が動く前に「ためる」（3回）が付く。/)
-    expect(told('fang')).toMatch(/^毎周の始めに敵に「毒」（14）が付く。/)
-    expect(told('ring')).toBe('開戦時に「力」（6、永続）が付く。攻撃1発ごとの威力に力の数を足す')
-    expect(told('blanket')).toBe('休息で回復するHPが、最大HPの30%増える')
-    expect(told('candle')).toBe('最大HPが120増える。休息で回復するHPが、最大HPの30%減る')
+    expect(told('powder')).toMatch(/^毎周、4人目が動く前に「ためる」（1回）が付きます。/)
+    expect(told('curtain')).toMatch(/^毎周、最後の味方が動く前に「ためる」（3回）が付きます。/)
+    expect(told('fang')).toMatch(/^毎周の始めに敵に「毒」（14）が付きます。/)
+    expect(told('ring')).toBe(
+      '開戦時に「力」（6、永続）が付きます。攻撃1発ごとの威力に力の数を足します。'
+    )
+    expect(told('blanket')).toBe('休息で回復するHPが、最大HPの30%増えます。')
+    expect(told('candle')).toBe('最大HPが120増えます。休息で回復するHPが、最大HPの30%減ります。')
     expect(told('door')).toMatch(/^1周目の始めに「障壁」/)
     expect(told('liquor')).toMatch(/^2周目からは毎周の始めに「ためる」/)
     expect(told('relay')).toMatch(/^毎周、偶数番目の味方が動く前に「残響」/)
@@ -728,11 +730,11 @@ describe('buff-de-buff trek', () => {
     expect(told('regicide')).toMatch(/^ボスとの戦いでは、開戦時に「力」/)
     // Neither when they come nor what they do is told twice.
     expect(told('chisel')).toMatch(
-      /^毎周の始めに「貫通」（8人分）が付く。.+。「必中」（8人分）も付く。/
+      /^毎周の始めに「貫通」（8人分）が付きます。.+。「必中」（8人分）も付きます。/
     )
-    expect(told('gauntlet')).toMatch(/敵に「力」（2、永続）も付く$/)
+    expect(told('gauntlet')).toMatch(/敵に「力」（2、永続）も付きます。$/)
     expect(relicText(getRelic('laurel'), 2)).toBe(
-      '倒したボス1体につき、最大HPが50増える（今は2体）'
+      '倒したボス1体につき、最大HPが50増えます（今は2体）。'
     )
   })
 

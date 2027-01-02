@@ -80,7 +80,7 @@ describe('buff-de-buff skill sentences', () => {
     )
     expect(skill('bannerman')).toBe('次のターンから5ターンの間、味方に高揚を付与します。')
     expect(skill('priest')).toBe('次の3人は攻撃のダメージが1.5倍、物理なら2倍になります。')
-    expect(skill('mentor')).toBe('次の攻撃のダメージが3倍になります。')
+    expect(skill('mentor')).toBe('次に攻撃する味方は、すべての攻撃のダメージが3倍になります。')
     expect(skill('reaper')).toBe('5ターン後に発動する死の宣告を敵に付与します。')
     expect(enemy([gain('guard', 2)])).toBe('自分に守備アップを2ターン付与します。')
   })

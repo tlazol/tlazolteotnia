@@ -19,7 +19,7 @@ import { durationUnit, isAilment, remainingText, statusText } from './status-tex
 import { amountText, opposites, type StatusId, statuses } from './statuses.ts'
 
 export { enemyActText, skillSummary } from './operation-text.ts'
-export { remainingText, type StatusValue, statusText } from './status-text.ts'
+export { remainingText, type StatusValue, statusText, toldByEffect } from './status-text.ts'
 
 function durationChange(team: Team, id: StatusId, { from, to }: { from: number; to: number }) {
   return `${from}→${to}${durationUnit(team, id)}`
@@ -87,8 +87,8 @@ const follows = (ops: Op[]) => ops.some((op) => op.do === 'if' && op.when.is ===
 /** What 前の味方 leaves out. */
 export function followingNote(ops: Op[]) {
   const before = '攻撃しない味方は飛ばして、その前の攻撃の種類'
-  if (adaptiveHit(ops)?.nature === 'last') return `${before}を引き継ぐ`
-  if (follows(ops)) return `${before}で決まる`
+  if (adaptiveHit(ops)?.nature === 'last') return `${before}を引き継ぎます。`
+  if (follows(ops)) return `${before}で決まります。`
 }
 
 const namesOf = (list: readonly Nature[]) => list.map((nature) => natureNames[nature]).join('・')
