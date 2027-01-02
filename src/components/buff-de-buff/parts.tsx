@@ -3,7 +3,6 @@ import {
   actionName,
   extensionDetails,
   flipDetails,
-  foeSkill,
   foeTiming,
   followingNote,
   type GlossaryEntry,
@@ -38,6 +37,7 @@ import {
 import { getUnit, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { StatusIcon } from './icon'
 import { markLabel } from './lineup-effects'
+import { FoeSkillText, SkillText } from './skill-text'
 import { FoeFace, Sprite } from './sprite'
 import { nameLength, UnitName } from './unit-name'
 
@@ -212,7 +212,6 @@ export function UnitDetail({
   icons?: ReactNode
   children?: ReactNode
 }) {
-  const skill = skillSummary(unit.ops)
   const entries = skillGlossary(unit.ops, US, effects)
   const extensions = extensionDetails(unit.ops, effects)
   const inOrder = [...flipDetails(unit.ops, effects), ...natureDetails(unit.ops, effects)]
@@ -220,7 +219,7 @@ export function UnitDetail({
   // The lineup tells the nature itself, so there the statuses come before the rule.
   const following = note && <p className="bdb-detail__following bdb-note">{note}</p>
   const pairs = unit.ops.some((op) => op.do === 'flip') && <FlipPairs />
-  const explained = entries.length === 1 && skill.includes(entries[0].text)
+  const explained = entries.length === 1 && skillSummary(unit.ops).includes(entries[0].text)
   return (
     <section
       className="bdb-detail"
@@ -245,11 +244,12 @@ export function UnitDetail({
       </div>
       <p className="bdb-detail__skill">
         {explained && <StatusName id={entries[0].id} amount={entries[0].amount} />}
-        {skill}
+        <SkillText ops={unit.ops} />
       </p>
       {isGrown(unit.id) && (
         <p className="bdb-detail__before bdb-note">
-          ひらめく前　{skillSummary(getUnit(rootOf(unit.id)).ops)}
+          ひらめく前　
+          <SkillText ops={getUnit(rootOf(unit.id)).ops} />
         </p>
       )}
       {inOrder.length > 0 && (
@@ -310,7 +310,9 @@ export function FoeTurnDetail({
           </span>
         </div>
       </div>
-      <p className="bdb-detail__skill">{foeSkill(move)}</p>
+      <p className="bdb-detail__skill">
+        <FoeSkillText move={move} />
+      </p>
       <Glossary entries={skillGlossary(move.act.ops, FOE)} />
     </section>
   )

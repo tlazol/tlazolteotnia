@@ -439,7 +439,14 @@
 .bdb-draft__toggle:disabled { opacity: 0.3 }
 .bdb-draft__list > [data-in] { color: var(--ink) }
 .bdb-draft__list > [data-in]::before { background: var(--bone) }
-.bdb-draft__list > [data-in] .bdb-draft__unit :is(span, b) { color: var(--ink) }
+.bdb-draft__list > [data-in] .bdb-draft__unit :is(span:not(.bdb-tone), b) { color: var(--ink) }
+.bdb-draft__list > [data-in] {
+  --tone-number: #9c4a00;
+  --tone-status: #0f6288;
+  --tone-physical: #b8321a;
+  --tone-magic: #3b46c4;
+  --tone-mind: #8427b8;
+}
 .bdb-draft__list > [data-in] .bdb-draft__toggle { color: var(--bone) }
 .bdb-draft__list > [data-in] .bdb-draft__toggle::before { background: var(--ash) }
 @media (hover: hover) {

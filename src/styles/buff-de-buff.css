@@ -249,6 +249,22 @@ html:has(.bdb) { font-size: max(62.5%, min(100svh / 81, 100vw / 120)) }
 .bdb :is(.bdb-tool, .bdb-button):disabled { opacity: 0.38 }
 .bdb-note { color: var(--dust); font-size: 1.3rem }
 
+/* What the words of a skill are about. The kinds of damage follow `roles` in units.ts, a little
+   lighter, as the words are small. */
+.bdb {
+  --tone-number: #ffa63d;
+  --tone-status: #8fd3f2;
+  --tone-physical: #ff8a6b;
+  --tone-magic: #93a1ff;
+  --tone-mind: #d18cff;
+}
+.bdb-tone { color: var(--tone-number) }
+.bdb-tone:is([data-tone="number"], [data-tone="status"]) { white-space: nowrap }
+.bdb-tone[data-tone="status"] { color: var(--tone-status) }
+.bdb-tone[data-tone="physical"] { color: var(--tone-physical) }
+.bdb-tone[data-tone="magic"] { color: var(--tone-magic) }
+.bdb-tone[data-tone="mind"] { color: var(--tone-mind) }
+
 .bdb-top {
   position: relative;
   z-index: 3;

@@ -40,7 +40,7 @@ export function statusText({ id, team }: Omit<StatusValue, 'n'>, actor: Team = U
 // Only count people when it helps to see whose attacks get the boost.
 // A new defence already works against a counterattack this turn, while periodic
 // effects first trigger at the end of the next turn.
-function allyBuffTiming(id: StatusId) {
+export function allyBuffTiming(id: StatusId) {
   const { kind, decay, family } = statuses[id]
   if (kind !== 'buff' || decay !== 'turn' || family === '仕掛け') return
   if (id === 'rampart' || id === 'regen' || id === 'momentum') return 'periodic'

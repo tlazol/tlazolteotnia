@@ -113,12 +113,12 @@ export function natureDetails(ops: Op[], card?: CardEffects) {
   return say(`${namesOf(own)}攻撃`)
 }
 
-/** The flow and card labels have no glossary beside the skill. Include the durations here. */
-export function skillText(ops: Op[], card?: CardEffects) {
-  const skill = skillSummary(ops)
+/** What the order of the lineup makes of a skill, for places without a glossary beside it.
+ * Include the durations here. */
+export function orderNotes(ops: Op[], card?: CardEffects) {
   const labelled = ({ label, text }: { label: string; text: string }) => `${label}　${text}`
   const changes = flipDetails(ops, card).map(labelled)
-  if (!card) return changes.length ? `${skill}（${changes[0]}）` : skill
+  if (!card) return changes.length ? `（${changes[0]}）` : ''
   changes.push(...extensionDetails(ops, card).map(({ text }) => text))
 
   if (!changes.length) {
@@ -128,7 +128,13 @@ export function skillText(ops: Op[], card?: CardEffects) {
     }
   }
   changes.unshift(...natureDetails(ops, card).map(labelled))
-  return changes.length ? `${skill}。${changes.join('、')}` : skill
+  return changes.join('、')
+}
+
+/** A skill in as few words as a caption has room for. `SkillText` tells it in full. */
+export function skillText(ops: Op[], card?: CardEffects) {
+  const notes = orderNotes(ops, card)
+  return `${skillSummary(ops)}${card && notes ? '。' : ''}${notes}`
 }
 
 // Only the party's cards are numbered, so the number needs no side.
