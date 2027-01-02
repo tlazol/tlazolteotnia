@@ -323,8 +323,8 @@ export function weighed({ start = {}, boons = [], hp = 0 }: Relic, times: number
 function granted(team: Team, id: StatusId, n: number, { also = false, known = false } = {}) {
   const { name, decay, permanent } = statuses[id]
   const amount = decay === 'turn' ? `${n}${durationUnit(team, id)}` : amountText(id, n)
-  const text = `「${name}」（${amount}${permanent ? '、永続' : ''}）${also ? 'も' : 'が'}付く。`
-  return known ? text : `${text}${statusText({ id, team }).replace(LASTING, '')}。`
+  const text = `「${name}」（${amount}${permanent ? '、永続' : ''}）${also ? 'も' : 'が'}付きます。`
+  return known ? text : `${text}${statusText({ id, team }).replace(LASTING, '')}`
 }
 function place(at: Place) {
   if (at === 'odd' || at === 'even') return `${at === 'odd' ? '奇' : '偶'}数番目の味方が動く前に`
@@ -374,21 +374,21 @@ export function relicText(relic: Relic, count?: number) {
   const text = [
     per && `${tallies[per].each}、`,
     only && grounds[only],
-    hp && `最大HPが${Math.abs(hp)}${hp < 0 ? '減る' : '増える'}。`,
+    hp && `最大HPが${Math.abs(hp)}${hp < 0 ? '減ります' : '増えます'}。`,
     ...(Object.entries(start) as [StatusId, number][]).map(
       ([id, n]) => `開戦時に${granted(US, id, n)}`
     ),
     ...boonTexts(boons),
-    camp && `休息で回復するHPが、${share(camp)}${camp < 0 ? '減る' : '増える'}。`,
-    haste && `1周で勝つと、${share(haste)}が回復する。`,
-    welcome && `仲間が加わると、${share(welcome)}が回復する。`,
-    choice && `形見を選ぶとき、候補が${choice}つ増える。`,
-    foresight && '次に進めるマスの敵が、着く前にわかる。'
+    camp && `休息で回復するHPが、${share(camp)}${camp < 0 ? '減ります' : '増えます'}。`,
+    haste && `1周で勝つと、${share(haste)}が回復します。`,
+    welcome && `仲間が加わると、${share(welcome)}が回復します。`,
+    choice && `形見を選ぶとき、候補が${choice}つ増えます。`,
+    foresight && '次に進めるマスの敵が、着く前にわかります。'
   ]
     .filter((part) => typeof part === 'string')
     .join('')
-    .replace(/。$/, '')
-  return per && count !== undefined ? `${text}（今は${count}${tallies[per].unit}）` : text
+  if (!per || count === undefined) return text
+  return text.replace(/。$/, `（今は${count}${tallies[per].unit}）。`)
 }
 
 const branches = (op: Op) => (op.do === 'if' ? [...op.then, ...op.else] : undefined)

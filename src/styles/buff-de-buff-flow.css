@@ -52,16 +52,25 @@
   gap: 1.4rem;
   width: 100%;
   min-height: 6.6rem;
-  padding-left: 10.6rem;
+  /* A row of many lines leans its slab further over the text. */
+  padding-left: 11.4rem;
   text-align: left;
 }
 .bdb-row .bdb-bust { width: 9.2rem }
 .bdb-row .bdb-sprite { width: 7.8rem }
 .bdb-row > span:not(.bdb-grant, .bdb-bust) { flex: 1; min-width: 0; padding: 0.9rem 0 1.1rem; font-size: 1.3rem; line-height: 1.5; color: #d3cdc6; text-wrap: pretty }
 .bdb-row b { display: block; font: 2rem/1.35 var(--display); color: var(--bone) }
+.bdb-row__notes { display: block; margin-top: 0.3rem; color: var(--dust) }
 .bdb-row__damage { display: block; margin-top: 0.5rem; color: var(--bone); font-weight: 700 }
 .bdb-row__turn { margin-right: 0.25em; font: 1.25em/1 var(--number); color: var(--role) }
 .bdb-flow .is-foe .bdb-row > span:not(.bdb-grant, .bdb-bust) { color: #ffd9cf }
+.bdb-flow .is-foe {
+  --tone-number: #ffc266;
+  --tone-status: #a8def7;
+  --tone-physical: #ffb09c;
+  --tone-magic: #c3cbff;
+  --tone-mind: #e8bdff;
+}
 .bdb-flow [data-blocked] b { text-decoration: line-through }
 .bdb-flow .bdb-grant {
   --badge: 2.8rem;
@@ -79,7 +88,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem 1rem;
-  margin: -2px 0 0 10.6rem;
+  margin: -2px 0 0 11.4rem;
   padding-bottom: 1.1rem;
 }
 .bdb-flow__effects .bdb-note { font-size: 1.2rem; font-weight: 700 }
@@ -110,10 +119,10 @@
   .bdb-flow > .is-foe { grid-column: 1; margin: 0 0 0 9cqw }
   .bdb-flow > li:not(.bdb-flow__mark)::after { display: none }
   .bdb-flow > .bdb-flow__mark { margin: 1.2rem 0 0.8rem; font-size: 2.1rem }
-  .bdb-row { gap: 1rem; min-height: 5.8rem; padding-left: 8.6rem }
-  .bdb-row .bdb-bust { width: 7.6rem }
+  .bdb-row { gap: 1rem; min-height: 5.8rem; padding-left: 9.6rem }
+  .bdb-row .bdb-bust { width: 7.4rem }
   .bdb-row .bdb-sprite { width: 6.5rem }
   .bdb-row b { font-size: 1.8rem }
   .bdb-row > span:not(.bdb-grant, .bdb-bust) { font-size: 1.25rem }
-  .bdb-flow__effects { margin-left: 8.6rem }
+  .bdb-flow__effects { margin-left: 9.6rem }
 }

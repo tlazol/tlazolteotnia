@@ -24,7 +24,7 @@ import {
 } from '#/lib/buff-de-buff/engine'
 import { lineupEffects, position } from '#/lib/buff-de-buff/lineup-effects'
 import { stages } from '#/lib/buff-de-buff/stages'
-import { opposites, statuses } from '#/lib/buff-de-buff/statuses'
+import { opposites, statuses, statusIds } from '#/lib/buff-de-buff/statuses'
 import { gain, getUnit, heal, hit, inflict, magic, mind, units } from '#/lib/buff-de-buff/units'
 
 describe('buff-de-buff descriptions', () => {
@@ -64,22 +64,22 @@ describe('buff-de-buff descriptions', () => {
 
   it('explains when an ailment triggers and how its amount changes', () => {
     const glossary = (id: string) => skillGlossary(getUnit(id).ops, US).map((entry) => entry.text)
-    const poison = '毎ターン、毒の数のダメージを受け、毒の数が1減る'
-    const venom = '毎ターン、猛毒の数のダメージを受け、猛毒の数が1増える'
-    const bleed = '攻撃を1発受けるたびに、出血の数のダメージも受け、出血の数が1減る'
+    const poison = '毎ターン、毒の数のダメージを受け、毒の数が1減ります。'
+    const venom = '毎ターン、猛毒の数のダメージを受け、猛毒の数が1増えます。'
+    const bleed = '攻撃を1発受ける度に、出血の数のダメージも受け、出血の数が1減ります。'
     expect(glossary('beekeeper')).toEqual([poison, bleed])
     expect(glossary('snaker')).toEqual([venom])
     expect(glossary('pharmacist')).toEqual([poison, venom, bleed])
     expect(glossary('gasman')).toEqual([poison])
     expect(skillGlossary([inflict('poison', 6)], FOE)).toEqual([{ id: 'poison', text: poison }])
     expect(glossary('armorsmith')).toEqual([
-      '受ける攻撃1発ごとの威力が、鎧くだきの数だけ上がる。解除されるまで続く'
+      '受ける攻撃1発ごとの威力が、鎧くだきの数だけ上がります。解除されるまで続きます。'
     ])
     expect(glossary('bailiff')).toEqual([
-      '攻撃1発ごとの威力が、消耗の数だけ下がる。解除されるまで続く'
+      '攻撃1発ごとの威力が、消耗の数だけ下がります。解除されるまで続きます。'
     ])
     expect(glossary('lender')).toEqual([
-      '毎ターン、血の契約の数のダメージを受ける。HPが回復すると解除される'
+      '毎ターン、血の契約の数のダメージを受けます。HPが回復すると解除されます。'
     ])
   })
 
@@ -100,34 +100,54 @@ describe('buff-de-buff descriptions', () => {
       '味方の力を5増やす（永続）。味方の障壁を5増やす'
     )
     expect(statusText({ id: 'strength', team: US })).toBe(
-      '攻撃1発ごとの威力に力の数を足す。解除されるまで続く'
+      '攻撃1発ごとの威力に力の数を足します。解除されるまで続きます。'
     )
+  })
+
+  it('explains every status in whole sentences, whoever has it and whoever tells it', () => {
+    const teams = [US, FOE] as const
+    const texts = statusIds.flatMap((id) => [
+      statuses[id].text,
+      ...teams.flatMap((team) => teams.map((actor) => statusText({ id, team }, actor)))
+    ])
+    const sentence = /^(?:[^。]+(?:ます|です|ません)(?:（[^）]+）)?。)+$/
+    expect(texts.filter((text) => !sentence.test(text))).toEqual([])
+  })
+
+  it('leaves out the status of a boost that the skill already explains', () => {
+    const detail = (id: string) =>
+      renderToStaticMarkup(createElement(UnitDetail, { unit: getUnit(id) }))
+    // 戦神の恩寵 stands beside the skill, but what it does is told once.
+    expect(detail('priest')).toContain(statuses.might.name)
+    expect(detail('priest')).not.toContain(statuses.might.text)
+    expect(detail('mentor')).not.toContain(statuses.charge.text)
+    expect(detail('bannerman')).toContain(statuses.momentum.text)
   })
 
   it('explains doom and stop only for the side that has them', () => {
     expect(skillGlossary(getUnit('reaper').ops, US)[0].text).toBe(
-      '残りターン数が0になると、残りHPの半分を失う。重ねると残りターン数はそのままで、失うHPが1.2倍になる。延長はできない'
+      '残りターン数が0になると、残りHPの半分を失います。重ねると残りターン数はそのままで、失うHPが1.2倍になります。延長はできません。'
     )
     expect(statusText({ id: 'doom', team: US })).toContain(
-      '残りターン数が0になると、HPをすべて失う。'
+      '残りターン数が0になると、HPをすべて失います。'
     )
-    expect(statusText({ id: 'stop', team: FOE })).toContain('次の行動までのカウントも止まる')
+    expect(statusText({ id: 'stop', team: FOE })).toContain('次の行動までのカウントも止まります。')
     expect(statusText({ id: 'stop', team: US })).not.toContain('次の行動')
   })
 
   it('names the other side in a status the way the skill above it does', () => {
     const glossary = (id: string) => skillGlossary(getUnit(id).ops, US)[0].text
-    expect(glossary('toxicologist')).toBe('攻撃が1発当たるたびに敵の毒が2増える')
-    expect(glossary('gardener')).toBe('毎ターン、6ダメージを受け、味方のHPが6回復する')
+    expect(glossary('toxicologist')).toBe('攻撃が1発当たる度に敵の毒が2増えます。')
+    expect(glossary('gardener')).toBe('毎ターン、6ダメージを受け、味方のHPが6回復します。')
     expect(skillGlossary([gain('thorns', 3)], FOE)[0].text).toBe(
-      '物理攻撃を1発受けるたび、相手にとげの数と同じダメージ。解除されるまで続く'
+      '物理攻撃を1発受ける度に、相手にとげの数と同じダメージを与えます。解除されるまで続きます。'
     )
     expect(skillGlossary([inflict('leech', 3)], FOE)[0].text).toBe(
-      '毎ターン、6ダメージを受け、技の使い手のHPが6回復する'
+      '毎ターン、6ダメージを受け、技の使い手のHPが6回復します。'
     )
     // A status opened from the field is titled 敵 or 味方, so its text uses the same names.
     expect(statusText({ id: 'thorns', team: FOE })).toBe(
-      '物理攻撃を1発受けるたび、味方にとげの数と同じダメージ。解除されるまで続く'
+      '物理攻撃を1発受ける度に、味方にとげの数と同じダメージを与えます。解除されるまで続きます。'
     )
   })
 
@@ -256,7 +276,7 @@ describe('buff-de-buff descriptions', () => {
     expect(mentioned(ops)).toEqual(['leech', 'poison', 'sleep'])
     expect(skillGlossary(ops, US)[0]).toEqual({
       id: 'leech',
-      text: '毎ターン、6ダメージを受け、味方のHPが6回復する',
+      text: '毎ターン、6ダメージを受け、味方のHPが6回復します。',
       amount: '3ターン'
     })
   })

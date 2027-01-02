@@ -1,5 +1,5 @@
-import { FOE, type Op, type Team, US } from './engine/model.ts'
-import { amountText, fuseText, type StatusId, stackText, statuses } from './statuses.ts'
+import { FOE, type Nature, natureNames, type Op, type Team, US } from './engine/model.ts'
+import { amountText, fuseText, type StatusId, stackText, statuses, UNSUITED } from './statuses.ts'
 
 // A skill is told by whoever uses it: on an enemy's page, 敵 would read as the enemy's own foe.
 // The party shares its HP and statuses, so an ally says 味方 where an enemy says 自分.
@@ -15,17 +15,17 @@ export type StatusValue = { id: StatusId; team: Team; n: number; grants?: number
 // These work differently on each side. The codex covers both, but a known side needs only its own.
 const textBySide: Partial<Record<StatusId, Partial<Record<Team, string>>>> = {
   doom: {
-    [US]: '残りターン数が0になると、HPをすべて失う。重ねても延長しても残りターン数は変わらない',
-    [FOE]: fuseText('残りターン数が0になると、残りHPの半分を失う', '失うHP')
+    [US]: '残りターン数が0になると、HPをすべて失います。重ねても延長しても残りターン数は変わりません。',
+    [FOE]: fuseText('残りターン数が0になると、残りHPの半分を失います。', '失うHP')
   },
   stop: {
-    [US]: 'かかったターンから、他のバフ・デバフの残りターン数が減らず、毎ターンの効果も止まる',
+    [US]: 'かかったターンから、他のバフ・デバフの残りターン数が減らず、毎ターンの効果も止まります。',
     [FOE]:
-      'かかったターンから、他のバフ・デバフの残りターン数が減らず、毎ターンの効果と次の行動までのカウントも止まる'
+      'かかったターンから、他のバフ・デバフの残りターン数が減らず、毎ターンの効果と次の行動までのカウントも止まります。'
   },
   // An enemy that steals these has no allies to follow.
-  resonance: { [FOE]: '前の攻撃と同じ種類の攻撃なら、ダメージが2倍' },
-  prism: { [FOE]: '前の攻撃と違う種類の攻撃なら、ダメージが2倍' }
+  resonance: { [FOE]: '前の攻撃と同じ種類の攻撃なら、ダメージが2倍になります。' },
+  prism: { [FOE]: '前の攻撃と違う種類の攻撃なら、ダメージが2倍になります。' }
 }
 
 /** The amount already appears beside the name or in the skill, so the text only explains it.
@@ -40,7 +40,7 @@ export function statusText({ id, team }: Omit<StatusValue, 'n'>, actor: Team = U
 // Only count people when it helps to see whose attacks get the boost.
 // A new defence already works against a counterattack this turn, while periodic
 // effects first trigger at the end of the next turn.
-function allyBuffTiming(id: StatusId) {
+export function allyBuffTiming(id: StatusId) {
   const { kind, decay, family } = statuses[id]
   if (kind !== 'buff' || decay !== 'turn' || family === '仕掛け') return
   if (id === 'rampart' || id === 'regen' || id === 'momentum') return 'periodic'
@@ -74,16 +74,29 @@ const spans = {
 
 export type Grant = Extract<Op, { do: 'give' }>
 
+/** Boosts that a skill tells by what they do, not by name: what doubles the damage of one nature, and
+ * what turns a weapon to it. */
+export const suited: Partial<Record<StatusId, Nature>> = {
+  might: 'physical',
+  arcana: 'magic',
+  psyche: 'mind'
+}
+export const blades: Partial<Record<StatusId, Nature>> = { magicblade: 'magic', mindblade: 'mind' }
+export const toldByEffect = ({ to, status: id, n }: Grant) =>
+  to === 'own' && (id in suited || id in blades || (id === 'charge' && n === 1))
+
 function allyGrant(id: StatusId, n: number) {
   const status = statuses[id]
-  if (id === 'charge' && n === 1) return `${status.text}になる`
+  if (id === 'charge' && n === 1) return '次の攻撃のダメージが3倍になる'
   const timing = allyBuffTiming(id)
   if (timing === 'periodic' || timing === 'immediate')
     return `味方に「${status.name}」をかける（${spans[timing](n)}）`
   if (timing === 'nextAllies') {
     const next = `次の${n}人`
-    if (id === 'might' || id === 'arcana' || id === 'psyche') return `${next}は${status.text}になる`
-    if (id === 'magicblade' || id === 'mindblade') return `${next}が使う${status.text}`
+    const nature = suited[id]
+    if (nature) return `${next}は攻撃のダメージが${UNSUITED}倍、${natureNames[nature]}なら2倍になる`
+    const blade = blades[id]
+    if (blade) return `${next}が使う物理攻撃が${natureNames[blade]}攻撃にもなる`
     if (id === 'truesight' || id === 'pierce') return `${next}の攻撃に「${status.name}」を付ける`
     return `${next}に「${status.name}」をかける`
   }

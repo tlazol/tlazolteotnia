@@ -1,8 +1,9 @@
 import { memo, type ReactNode, useMemo, useRef, useState } from 'react'
-import { skillText } from '#/lib/buff-de-buff/describe'
+import { orderNotes } from '#/lib/buff-de-buff/describe'
 import { getUnit, ofRole, type Role, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { Icon } from './icon'
 import { UnitDetail } from './parts'
+import { SkillText } from './skill-text'
 import { Sprite } from './sprite'
 import { UnitName } from './unit-name'
 import { Sheet, Window } from './windows'
@@ -203,7 +204,8 @@ export const Candidate = memo(function Candidate({
         <b>
           <UnitName unit={unit} whole />
         </b>
-        {skillText(unit.ops)}
+        <SkillText ops={unit.ops} />
+        {orderNotes(unit.ops)}
       </span>
     </button>
   )

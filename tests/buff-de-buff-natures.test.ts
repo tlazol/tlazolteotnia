@@ -206,10 +206,10 @@ describe('allies who aim for whatever the enemy is weak to', () => {
 describe('resonance and prism', () => {
   it('tells an ally about the ally before, and an enemy about its own attacks', () => {
     expect(statusText({ id: 'resonance', team: US })).toBe(
-      '前の味方と同じ種類の攻撃なら、ダメージが2倍'
+      '前の味方と同じ種類の攻撃なら、ダメージが2倍になります。'
     )
     expect(statusText({ id: 'prism', team: FOE })).toBe(
-      '前の攻撃と違う種類の攻撃なら、ダメージが2倍'
+      '前の攻撃と違う種類の攻撃なら、ダメージが2倍になります。'
     )
   })
 

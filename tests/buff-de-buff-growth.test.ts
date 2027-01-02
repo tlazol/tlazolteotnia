@@ -20,6 +20,9 @@ describe('buff-de-buff growth', () => {
     expect(better('berserker')).toBe('42ダメージ（物理）')
     // No need to wait for the chance.
     expect(better('samurai')).toBe('26ダメージ（物理）')
+    // Where the chance only added something, the attack that comes in any case gets better too.
+    expect(better('beartamer')).toBe('味方の装甲を3増やす（永続）。10ダメージ×2回（物理・魔法）')
+    expect(better('pilgrim')).toBe('味方のHPを14回復。4ダメージ×3回（精神）')
     // Help comes with haste, and protection with a barrier.
     const extra = (id: string) => better(id).replace(skillText(getUnit(id).ops), '')
     expect(extra('sage')).toBe('。味方に「加速」を1回分付与')

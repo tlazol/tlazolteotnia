@@ -1,11 +1,12 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { actionName, foeSkill, type StatusValue, skillText } from '#/lib/buff-de-buff/describe'
+import { actionName, orderNotes, type StatusValue } from '#/lib/buff-de-buff/describe'
 import { US } from '#/lib/buff-de-buff/engine'
 import type { CardEffects } from '#/lib/buff-de-buff/lineup-effects'
 import type { ActionCard, AllyCard, FoeCard, Timeline } from '#/lib/buff-de-buff/timeline'
 import { roles } from '#/lib/buff-de-buff/units'
 import { StatusIcon } from './icon'
 import { activeStatuses, FoeTurnDetail, StatusChips, UnitDetail } from './parts'
+import { FoeSkillText, SkillText } from './skill-text'
 import { FoeFace, Sprite } from './sprite'
 import { UnitName } from './unit-name'
 import { Sheet, Window } from './windows'
@@ -62,7 +63,7 @@ export function Flow({
               <span className="sr-only">{move.form.name}の</span>
               {actionName(move.act)}
             </b>
-            {foeSkill(move)}
+            <FoeSkillText move={move} />
           </span>
           <Grants card={card} />
         </button>
@@ -73,6 +74,7 @@ export function Flow({
 
   function allyRow(ally: AllyCard) {
     const { turn: at, unit, effects: card, turnDamage, planned } = ally
+    const notes = orderNotes(unit.ops, card)
     return (
       <li
         key={at}
@@ -88,7 +90,8 @@ export function Flow({
               <span className="bdb-row__turn">{at}. </span>
               <UnitName unit={unit} whole />
             </b>
-            {skillText(unit.ops, card)}
+            <SkillText ops={unit.ops} />
+            {notes && <span className="bdb-row__notes">{notes}</span>}
             {turnDamage && (
               <span className="bdb-row__damage">
                 {planned && '前回、'}このターンの敵へのダメージ　{turnDamage}
