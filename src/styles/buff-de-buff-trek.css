@@ -197,11 +197,12 @@
 }
 .bdb-map__token > .bdb-icon { width: 52%; height: 52% }
 [data-kind="boss"] > .bdb-map__token { width: calc(var(--token) * 1.3); height: calc(var(--token) * 1.3) }
-/* Where nobody has to be fought. */
-:is([data-kind="rest"], [data-kind="scout"]) > .bdb-map__token { background: var(--bone); color: var(--ink) }
-:is([data-kind="rest"], [data-kind="scout"])[data-state="taken"] > .bdb-map__token { background: #8c8784 }
+/* Where nobody has to be fought. Those who can join give it their color. */
+:is([data-kind="rest"], [data-kind="scout"]) > .bdb-map__token,
+.bdb-map__token:is([data-kind="rest"], [data-kind="scout"]) { background: var(--paint, var(--bone)); color: var(--ink) }
+:is([data-kind="rest"], [data-kind="scout"])[data-state="taken"] > .bdb-map__token { background: linear-gradient(#08070b80 0 0), var(--paint, var(--bone)) }
 /* Much stronger than the others, and gold is what is to be had for it: a crown of spikes sticks out
-   behind the token, and behind the name of whoever is next to it. */
+   behind the token, and behind whoever is next to it. */
 .bdb-map__plot button[data-kind="elite"] { --rare: #ffc34d; z-index: 0 }
 .bdb-map [data-kind="elite"]::before {
   content: "";
@@ -213,32 +214,12 @@
 }
 [data-kind="elite"] > .bdb-map__token,
 .bdb-map__token[data-kind="elite"] { color: #ffc34d }
-.bdb-map__name {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  left: 50%;
-  translate: -50% 0;
-  display: grid;
-  justify-items: center;
-  gap: 0.3rem;
-  padding: 0 0.6rem 0.1rem;
-  font: clamp(1.2rem, min(2.1cqh, 1.1cqw), 1.7rem)/1.25 var(--display);
-  text-shadow: 0 0 2px #08070b, 0 0 0.3rem #08070b, 0 0 0.8rem #08070b;
-  white-space: nowrap;
-}
-/* What hurts someone unknown is all there is to tell. */
-.bdb-map .bdb-natures { font-size: 1.1rem }
-.bdb-map [data-state="taken"] .bdb-natures { display: none }
 .bdb-map [data-state="shut"]:not([aria-pressed="true"]) > .bdb-map__token { filter: grayscale(1) brightness(0.45) }
-.bdb-map [data-state="shut"]:not([aria-pressed="true"]) > .bdb-map__name { opacity: 0.45 }
 .bdb-map [data-state="taken"]:not([aria-pressed="true"]) .bdb-map__token > * { filter: brightness(0.5) saturate(0.6) }
 .bdb-map [data-state="taken"] > .bdb-map__token { box-shadow: 0 0 0 0.3rem var(--bone), 0 0 0 0.6rem #08070bb3 }
 .bdb-map [data-state="open"] > .bdb-map__token { box-shadow: 0 0 0 0.3rem var(--ink), 0 0 0 0.6rem var(--bone), 0 0 2rem 0.6rem #f4f0e680 }
 /* Nothing but the choice is as red as the main command, whatever color the land has. */
 .bdb-map button[aria-pressed="true"] > .bdb-map__token { background: var(--fire); color: var(--ink); box-shadow: 0 0 0 0.4rem var(--fire), 0 0 2.4rem 0.6rem var(--fire) }
-.bdb-map button[aria-pressed="true"] > .bdb-map__name { color: var(--ink); text-shadow: none; background: var(--fire) }
-.bdb-map button[aria-pressed="true"] .bdb-natures > span::before { background: none }
-.bdb-map [data-kind="elite"]:not([aria-pressed="true"]) .bdb-natures > span::before { background: var(--rare) }
 .bdb-map__plot button[data-kind="elite"][aria-pressed="true"] { --rare: var(--fire) }
 .bdb-map__plot button[data-kind="elite"]:is([data-state="shut"], [data-state="taken"]):not([aria-pressed="true"]) { --rare: #6b5a3c }
 /* The party has just been here, or has yet to leave the camp. */
@@ -246,13 +227,15 @@
 .bdb-map__party .bdb-sprite { flex: none; width: 5.2rem }
 .bdb-map__party .bdb-sprite + .bdb-sprite { margin-left: -2.8rem }
 @media (hover: hover) {
-  .bdb-map button:not([aria-pressed="true"]):hover .bdb-map__name { text-decoration: underline 2px; text-underline-offset: 0.4rem }
+  .bdb-map button:not([aria-pressed="true"]):hover > .bdb-map__token { scale: 1.12 }
 }
 
 /* Whoever is picked shows up at the foot of the map, and only then. */
 .bdb-route > .bdb-map { position: absolute; inset: 0; --foot: calc(var(--below) + var(--go-h) + 1.6rem) }
+.bdb-atlas > .bdb-map { --foot: calc(var(--below) + var(--go-h) + 1.6rem) }
 .bdb-route::before,
-.bdb-route::after {
+.bdb-route::after,
+.bdb-atlas:has(> .bdb-route__spot)::after {
   content: "";
   position: absolute;
   z-index: 1;
@@ -261,7 +244,8 @@
   background: linear-gradient(#08070bf2 4rem, transparent);
   pointer-events: none;
 }
-.bdb-route::after {
+.bdb-route::after,
+.bdb-atlas:has(> .bdb-route__spot)::after {
   inset: auto 0 0;
   height: calc(var(--below) + var(--go-h) + 4rem);
   background: linear-gradient(transparent, #08070beb 6rem, #08070b 9rem);
@@ -347,14 +331,12 @@
     min-height: 100%;
     padding: calc(var(--head) + 9rem) var(--gutter) calc(var(--foot) + 4rem);
   }
-  /* A name lies on the road below it, so a step leaves room for more than the two. */
   .bdb-map__plot { --upright: 1; min-width: 0; min-height: calc(11 * 12.4rem) }
   .bdb-map__plot > svg g { transform: matrix(1, 0, 0, -1, 0, 1) }
   .bdb-map__plot :is(button, .bdb-map__party) {
     left: calc(var(--across) * 100%);
     top: calc((1 - var(--along)) * 100%);
   }
-  .bdb-map__name { top: calc(100% + 0.3rem); font-size: 1.2rem }
   .bdb-route > .bdb-map { --foot: calc(var(--below) + var(--go-h) + 11rem) }
   .bdb-route::after { height: calc(var(--below) + var(--go-h) + 8rem) }
   .bdb-route:has(> .bdb-route__spot)::after { height: calc(var(--below) + var(--go-h) + 15rem) }
@@ -366,6 +348,10 @@
     gap: 1.4rem;
   }
   .bdb-route__spot > span { font-size: 2.2rem }
+  /* There is no main command below it. */
+  .bdb-atlas > .bdb-map { --foot: calc(var(--below) + 11rem) }
+  .bdb-atlas:has(> .bdb-route__spot)::after { height: calc(var(--below) + 15rem) }
+  .bdb-atlas > .bdb-route__spot { bottom: var(--below) }
   .bdb-choice > .bdb-trek__party {
     grid-area: foot;
     place-self: start;
@@ -375,15 +361,14 @@
   .bdb-choice > .bdb-trek__party .bdb-sprite { width: 4.4rem }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  /* Five of them lie above each other here, so what someone is weak to covers the edge of the spot. */
+  /* Five of them lie above each other here. */
   .bdb-map { --token: 3.4rem; --head: 3.2rem }
-  .bdb-route > .bdb-map { --foot: calc(var(--below) + var(--go-h)) }
+  :is(.bdb-route, .bdb-atlas) > .bdb-map { --foot: calc(var(--below) + var(--go-h)) }
+  /* The header lies above it, not on it. */
+  .bdb-atlas > .bdb-map { --head: 1rem }
   .bdb-route::before { height: 6rem; background: linear-gradient(#08070bf2 2rem, transparent) }
   /* Too small for a finger, were it not for the room around it. */
   .bdb-map button::after { content: ""; position: absolute; inset: -0.7rem }
-  .bdb-map__name { top: calc(100% + 0.2rem); font-size: 1.1rem; line-height: 1.1 }
-  .bdb-map button:not([data-state="taken"]) > .bdb-map__name:has(> .bdb-natures) { top: calc(100% - 0.5rem) }
-  .bdb-map .bdb-natures { font-size: 1rem }
   /* Here they scroll beside the button. */
   .bdb-trek__gate {
     inset: 14cqh auto 0 0;

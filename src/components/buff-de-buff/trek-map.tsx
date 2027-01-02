@@ -14,6 +14,7 @@ import {
 } from '#/lib/buff-de-buff/trek'
 import { weaknessOf } from '#/lib/buff-de-buff/trek-foes'
 import { CAMP, type Point, paintLand, roads, spotAt } from '#/lib/buff-de-buff/trek-land'
+import { roles } from '#/lib/buff-de-buff/units'
 import { Natures } from './battle-field'
 import { Icon } from './icon'
 import { FoeFace, Sprite } from './sprite'
@@ -45,6 +46,10 @@ export function Sign({ spot }: { spot: Spot }) {
   )
 }
 
+/** The color of those who can join: words would hide the map. The first of their roles lends it. */
+export const paintOf = ({ part }: Spot) =>
+  part && ({ '--paint': roles[parts[part].roles[0]].color } as React.CSSProperties)
+
 /** A spot in the middle of a text. */
 export function SpotMark({ kind, spot }: { kind: Spot['kind']; spot?: Spot }) {
   const { name, icon } = spotKinds[kind]
@@ -69,17 +74,15 @@ const pathOf = (curves: ReturnType<typeof roads>[number]['curves']) =>
     .join('')
 
 /** The act the party is in, from the camp to its boss. Any spot can be looked at, even where no way
- * leads any more, unless only those with someone to show are asked for. */
+ * leads any more. Only then is it told in words what is there. */
 export function TrekMap({
   trek,
   picked,
-  pick,
-  onlyKnown
+  pick
 }: {
   trek: Trek
   picked?: Place
   pick: (place: Place) => void
-  onlyKnown?: boolean
 }) {
   const { seed, row: here, path } = trek
   const act = actOf(here)
@@ -138,11 +141,9 @@ export function TrekMap({
                 {spots.map((spot, lane) => {
                   const row = start + leg
                   const place = { row, lane }
-                  const known = isKnown(trek, row, lane)
-                  const form = known ? foeAt(trek, row, lane).forms[0] : undefined
-                  // Of someone foreseen the face is enough: below the name, the party would be covered.
-                  const been = path[row] === lane
-                  const named = been ? form : undefined
+                  const form = isKnown(trek, row, lane)
+                    ? foeAt(trek, row, lane).forms[0]
+                    : undefined
                   const { name, icon } = spotKinds[spot.kind]
                   const reachable = open.includes(lane) && row === here
                   return (
@@ -159,7 +160,6 @@ export function TrekMap({
                         .filter(Boolean)
                         .join('、')}
                       aria-pressed={samePlace(picked, place)}
-                      disabled={onlyKnown && !known}
                       data-kind={spot.kind}
                       data-state={state(row, lane)}
                       style={at(spotAt(seed, row, lane))}
@@ -168,12 +168,8 @@ export function TrekMap({
                         currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
                       }}
                     >
-                      <span className="bdb-map__token">
+                      <span className="bdb-map__token" style={paintOf(spot)}>
                         {form ? <FoeFace art={form.art} /> : <Icon name={icon} />}
-                      </span>
-                      <span className="bdb-map__name">
-                        {named ? named.name : (been || spot.kind === 'rest') && name}
-                        {named ? <Natures form={named} /> : !been && <Sign spot={spot} />}
                       </span>
                     </button>
                   )
