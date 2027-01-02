@@ -52,7 +52,16 @@ import { UnitDetail } from './parts'
 import { CarriedRelics, RelicCard } from './relic'
 import { Candidate } from './roster'
 import { FoePortrait, Sprite } from './sprite'
-import { type Place, paintOf, Sign, SpotMark, samePlace, spotKinds, TrekMap } from './trek-map'
+import {
+  type Place,
+  paintOf,
+  Sign,
+  SpotMark,
+  samePlace,
+  spotKinds,
+  TrekMap,
+  WALK
+} from './trek-map'
 import { UnitName } from './unit-name'
 import type { TrekBattle } from './use-battle'
 import { FoeInfo, Sheet, Window } from './windows'
@@ -63,7 +72,10 @@ export function TrekScreen({
   update,
   leave,
   cross
-}: SavedGame & { leave: () => void; cross: (swap: () => void) => void }) {
+}: SavedGame & {
+  leave: () => void
+  cross: (swap: () => void, options?: { wait: number }) => void
+}) {
   const [paused] = useState(readTrek)
   /** The step on the screen. The record runs ahead of it while a battle is being played. */
   const [trek, setTrek] = useState<Trek>()
@@ -72,9 +84,10 @@ export function TrekScreen({
     latest.current = next
     writeTrek(next)
   }
-  function advance(next: Trek) {
+  /** What was decided stands at once, even if the screen takes its time to follow. */
+  function advance(next: Trek, wait = 0) {
     commit(next)
-    cross(() => setTrek(next))
+    cross(() => setTrek(next), { wait })
   }
   const depart = () => advance(newTrek(Math.floor(Math.random() * 2 ** 32)))
 
@@ -351,14 +364,14 @@ function Picked({ trek, place, open }: { trek: Trek; place: Place; open: () => v
 }
 
 /** The way on, over the whole screen. With more than one to choose from nothing is chosen yet: a tap
- * too many would decide it. */
+ * too many would decide it. Once it is decided, the party walks there and nothing else can be done. */
 function Route({
   trek,
   advance,
   leave
 }: {
   trek: Trek
-  advance: (next: Trek) => void
+  advance: (next: Trek, wait: number) => void
   leave: () => void
 }) {
   const lanes = openLanes(trek)
@@ -366,14 +379,23 @@ function Route({
   const [picked, setPicked] = useState<Place | undefined>(
     lanes.length > 1 ? undefined : { row, lane: lanes[0] }
   )
+  const [walking, setWalking] = useState(false)
   const [sheet, setSheet] = useState<'foe' | 'party'>()
   const [detail, setDetail] = useState<Unit>()
   const way = lanes.find((lane) => samePlace(picked, { row, lane }))
   const resting = way !== undefined && trekMap(trek.seed)[row][way].kind === 'rest'
+
+  function go() {
+    // Enter still gets through to an inert button.
+    if (way === undefined || walking) return
+    setWalking(true)
+    advance(headFor(trek, way), WALK)
+  }
+
   return (
-    <main className="bdb-trek bdb-route" data-chapter={landOf(row) + 1}>
+    <main className="bdb-trek bdb-route" data-chapter={landOf(row) + 1} inert={walking}>
       <h1 className="sr-only">次の行き先を選ぶ</h1>
-      <TrekMap trek={trek} picked={picked} pick={setPicked} />
+      <TrekMap trek={trek} picked={picked} pick={setPicked} walking={walking} />
       <TrekTop trek={trek} underway leave={leave} />
       {picked && (
         <Picked
@@ -388,12 +410,7 @@ function Route({
           <Icon name="party" /> 仲間と形見
         </button>
       </div>
-      <button
-        type="button"
-        className="bdb-button bdb-go"
-        disabled={way === undefined}
-        onClick={() => way !== undefined && advance(headFor(trek, way))}
-      >
+      <button type="button" className="bdb-button bdb-go" disabled={way === undefined} onClick={go}>
         {resting ? '休む' : '進む'}
       </button>
       {sheet === 'foe' && picked && (

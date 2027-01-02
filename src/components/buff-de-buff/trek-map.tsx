@@ -13,7 +13,7 @@ import {
   wayAhead
 } from '#/lib/buff-de-buff/trek'
 import { weaknessOf } from '#/lib/buff-de-buff/trek-foes'
-import { CAMP, type Point, paintLand, roads, spotAt } from '#/lib/buff-de-buff/trek-land'
+import { CAMP, type Point, paintLand, pointOn, roads, spotAt } from '#/lib/buff-de-buff/trek-land'
 import { roles } from '#/lib/buff-de-buff/units'
 import { Natures } from './battle-field'
 import { Icon } from './icon'
@@ -64,8 +64,10 @@ export function SpotMark({ kind, spot }: { kind: Spot['kind']; spot?: Spot }) {
 const at = ({ along, across }: Point) =>
   ({ '--along': along, '--across': across }) as React.CSSProperties
 
+type Curves = ReturnType<typeof roads>[number]['curves']
+
 /** Which way the map lies is up to the stylesheet, so a road is drawn across and along the way. */
-const pathOf = (curves: ReturnType<typeof roads>[number]['curves']) =>
+const pathOf = (curves: Curves) =>
   curves
     .map(([from, ...rest]) => {
       const [start, ...turns] = [from, ...rest].map(({ across, along }) => `${across} ${along}`)
@@ -73,16 +75,27 @@ const pathOf = (curves: ReturnType<typeof roads>[number]['curves']) =>
     })
     .join('')
 
+/** How long the party is on its way to the next spot, in ms. */
+export const WALK = 800
+/** How closely it keeps to the turns of the road. */
+const TURNS = 16
+
+/** Whether a road leads to the left of an upright map. Everyone is painted looking to the right. */
+const leadsBack = (road: Curves) => pointOn(road, 1).across < pointOn(road, 0).across - 0.05
+
 /** The act the party is in, from the camp to its boss. Any spot can be looked at, even where no way
  * leads any more. Only then is it told in words what is there. */
 export function TrekMap({
   trek,
   picked,
-  pick
+  pick,
+  walking
 }: {
   trek: Trek
   picked?: Place
   pick: (place: Place) => void
+  /** The party is on its way to the spot picked. */
+  walking?: boolean
 }) {
   const { seed, row: here, path } = trek
   const act = actOf(here)
@@ -93,10 +106,29 @@ export function TrekMap({
   const open = path.length > here ? [] : openLanes(trek)
   const plot = useRef<HTMLDivElement>(null)
   const next = useRef<HTMLButtonElement>(null)
+  const party = useRef<HTMLSpanElement>(null)
   // The map is larger than most screens.
   useLayoutEffect(() => {
     next.current?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
   }, [])
+  const road = walking
+    ? ways.find(
+        ({ row, lane, to }) =>
+          row === here - 1 && (here === start || lane === path[row]) && to === picked?.lane
+      )?.curves
+    : undefined
+  useLayoutEffect(() => {
+    if (!road) return
+    // Whoever looked further ahead has scrolled away from it.
+    plot.current
+      ?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView({ block: 'center', inline: 'center' })
+    const walk = party.current?.animate(
+      Array.from({ length: TURNS + 1 }, (_, i) => at(pointOn(road, i / TURNS)) as Keyframe),
+      { duration: WALK, easing: 'ease-in-out', fill: 'forwards' }
+    )
+    return () => walk?.cancel()
+  }, [road])
 
   function state(row: number, lane: number) {
     if (row < path.length) return row < 0 || path[row] === lane ? 'taken' : 'shut'
@@ -179,7 +211,9 @@ export function TrekMap({
           </ol>
           {trek.party.length > 0 && (
             <span
+              ref={party}
               className="bdb-map__party"
+              data-walking={road && (leadsBack(road) ? 'back' : 'on')}
               style={at(here > start ? spotAt(seed, here - 1, path[here - 1]) : CAMP)}
             >
               {trek.order.slice(0, 3).map((id) => (

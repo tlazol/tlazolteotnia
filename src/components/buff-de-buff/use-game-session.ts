@@ -48,22 +48,27 @@ export function useGameSession() {
     setView(next)
   }
 
-  /** Change the screen behind the curtain. A newer request replaces one still waiting. */
-  function cross(swapScreen: () => void, back = false) {
+  /** Change the screen behind the curtain, which can wait for something on the old one to end. A
+   * newer request replaces one still waiting. */
+  function cross(swapScreen: () => void, { back = false, wait = 0 } = {}) {
     clearTimeout(change.current)
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setCurtain(null)
       return swapScreen()
     }
-    playTap('cross')
-    setCurtain({ step: 'shut', back })
-    change.current = setTimeout(() => {
-      swapScreen()
-      setCurtain({ step: 'open', back })
-    }, COVER)
+    function shut() {
+      playTap('cross')
+      setCurtain({ step: 'shut', back })
+      change.current = setTimeout(() => {
+        swapScreen()
+        setCurtain({ step: 'open', back })
+      }, COVER)
+    }
+    if (wait) change.current = setTimeout(shut, wait)
+    else shut()
   }
   const show = (next: GameView) =>
-    cross(() => swap(next), depths[next.at] < depths[shown.current.at])
+    cross(() => swap(next), { back: depths[next.at] < depths[shown.current.at] })
 
   // Hydrate the same lobby as the server before following a shared link.
   const follow = useEffectEvent(() =>

@@ -174,7 +174,7 @@ export function BattleField({
         {fallback && (
           <div
             className="bdb-fallback"
-            style={{ '--across': Math.ceil(Math.sqrt(order.length * 1.6)) } as React.CSSProperties}
+            style={{ '--per-row': Math.ceil(Math.sqrt(order.length * 1.6)) } as React.CSSProperties}
           >
             {order.map((id) => (
               <Sprite key={id} id={id} />

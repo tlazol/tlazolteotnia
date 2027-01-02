@@ -3,6 +3,7 @@ import { ACTS, BANK, bossRow, LEGS, ROWS, trekMap } from '#/lib/buff-de-buff/tre
 import {
   CAMP,
   paintLand,
+  pointOn,
   RIVER,
   roads,
   type Sheet,
@@ -84,6 +85,21 @@ describe('buff-de-buff trek land', () => {
         }
       }
     }
+  })
+
+  it('lets the party walk every road from end to end, always onwards', () => {
+    for (const seed of seeds.slice(0, 40))
+      for (const act of acts)
+        for (const { curves } of roads(seed, act)) {
+          const walk = Array.from({ length: 17 }, (_, i) => pointOn(curves, i / 16))
+          expect(walk[0]).toEqual(curves[0][0])
+          expect(walk[16]).toEqual(curves[curves.length - 1][3])
+          walk.slice(1).forEach(({ along }, i) => {
+            expect(along).toBeGreaterThan(walk[i].along)
+          })
+          // Over the river, they are on the bridge halfway.
+          if (curves.length > 1) expect(walk[8]).toEqual(curves[1][0])
+        }
   })
 
   it('puts a river into the middle of every act, with a bridge for every road', () => {
