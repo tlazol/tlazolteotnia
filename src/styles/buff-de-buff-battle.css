@@ -97,7 +97,7 @@
 }
 .bdb-fallback {
   display: grid;
-  grid-template-columns: repeat(var(--across), 1fr);
+  grid-template-columns: repeat(var(--per-row), 1fr);
   position: absolute;
   bottom: 16%;
   left: 25%;
@@ -634,7 +634,7 @@
     height: clamp(2.4rem, var(--room) - var(--dip, 0px), 27cqw);
     bottom: clamp(var(--dip, 0px), var(--room) - 27cqw, 22%);
     aspect-ratio: 1.5;
-    grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--per-row), minmax(0, 1fr));
     align-items: center;
   }
   .bdb-line { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) }

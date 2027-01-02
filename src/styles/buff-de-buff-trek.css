@@ -143,6 +143,10 @@
   white-space: nowrap;
 }
 
+/* Registered, so that the party can walk from one point to another. */
+@property --along { syntax: "<number>"; inherits: false; initial-value: 0 }
+@property --across { syntax: "<number>"; inherits: false; initial-value: 0 }
+
 /* One act is one piece of land, larger than most screens. It leads to the right, or climbs when held
    upright. The spots, the roads and the painted land all share its plot. */
 .bdb-map {
@@ -344,6 +348,7 @@
     left: calc(var(--across) * 100%);
     top: calc((1 - var(--along)) * 100%);
   }
+  .bdb-map__party[data-walking="back"] .bdb-sprite { scale: -1 1 }
   .bdb-route > .bdb-map { --foot: calc(var(--below) + var(--go-h) + 11rem) }
   .bdb-route::after { height: calc(var(--below) + var(--go-h) + 8rem) }
   .bdb-route:has(> .bdb-route__spot)::after { height: calc(var(--below) + var(--go-h) + 15rem) }
@@ -406,6 +411,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .bdb-map { scroll-behavior: smooth }
   .bdb-map [data-state="open"] > .bdb-map__token { animation: bdb-ready 1.6s ease-in-out infinite }
+  .bdb-map__party[data-walking] .bdb-sprite { animation: bdb-hop 0.2s ease-out infinite alternate }
+  .bdb-map__party[data-walking] .bdb-sprite:nth-child(2) { animation-delay: -0.13s }
+  .bdb-map__party[data-walking] .bdb-sprite:nth-child(3) { animation-delay: -0.26s }
+  @keyframes bdb-hop { to { translate: 0 -0.8rem } }
   .bdb-route__spot { animation: bdb-from-left 0.3s var(--swift) backwards }
   .bdb-choice > .bdb-draft__list > li { animation: bdb-from-left 0.3s var(--swift) backwards }
   .bdb-choice > .bdb-draft__list > :nth-child(2) { animation-delay: 0.04s }

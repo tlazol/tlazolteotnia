@@ -54,6 +54,20 @@ function bend(from: Point, to: Point): Curve {
   ]
 }
 
+/** Where someone is who has gone a share of a road, from 0 to 1. */
+export function pointOn(curves: readonly Curve[], share: number): Point {
+  const gone = share * curves.length
+  const turn = Math.min(Math.floor(gone), curves.length - 1)
+  const [a, b, c, d] = curves[turn]
+  const t = gone - turn
+  const s = 1 - t
+  const [e, f, g, h] = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t]
+  return {
+    along: a.along * e + b.along * f + c.along * g + d.along * h,
+    across: a.across * e + b.across * f + c.across * g + d.across * h
+  }
+}
+
 /** The river is crossed straight, on a bridge for every road. */
 function road(seed: number, row: number, lane: number, to: number): Curve[] {
   const [from, end] = [spotAt(seed, row, lane), spotAt(seed, row + 1, to)]
@@ -361,16 +375,11 @@ export function paintLand(seed: number, act: number, sheet: Sheet) {
   }
 
   function trace(curve: Curve) {
-    const [a, b, c, d] = curve.map(place)
-    const steps = Math.ceil(Math.hypot(d.x - a.x, d.y - a.y) * 1.5)
+    const [from, to] = [place(curve[0]), place(curve[3])]
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) * 1.5)
     return Array.from({ length: steps + 1 }, (_, i) => {
-      const t = i / steps
-      const s = 1 - t
-      const [e, f, g, h] = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t]
-      return {
-        x: Math.round(a.x * e + b.x * f + c.x * g + d.x * h),
-        y: Math.round(a.y * e + b.y * f + c.y * g + d.y * h)
-      }
+      const { x, y } = place(pointOn([curve], i / steps))
+      return { x: Math.round(x), y: Math.round(y) }
     })
   }
 
