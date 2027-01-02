@@ -32,7 +32,7 @@ describe('buff-de-buff growth', () => {
     for (const unit of units) {
       const { id, name, role, look, ops, spell } = unit
       const better = grown(id)
-      expect(better).toMatchObject({ id: `${id}+`, name: `${name}＋`, role, look, spell })
+      expect(better).toMatchObject({ id: `${id}+`, name, role, look, spell })
       expect(better.ops, name).not.toEqual(ops)
       expect(getUnit(id)).toBe(unit)
       // Lists tell people apart by identity.
@@ -108,7 +108,7 @@ describe('buff-de-buff insight', () => {
     const earlier = past.map((line) => line.map(getUnit))
     const result = simulate(endless, order.map(getUnit), true, earlier)
     const { rounds, actors } = battleTimeline(endless, order, result, false, past)
-    expect(actors.map(({ name }) => name)).toEqual(['戦士', '剣士', '戦士＋', '剣士'])
+    expect(actors.map(({ id }) => id)).toEqual([...past[0], ...order])
     expect(rounds[1].map(({ ally }) => ally.damage)).toEqual([12 + 24, 15 + 15])
   })
 
@@ -118,6 +118,6 @@ describe('buff-de-buff insight', () => {
     const { rounds } = battleTimeline(endless, ['poisoner+', 'warrior'], undefined, false, past)
     const { foe } = rounds[1][1]
     const givers = foe?.helpers.filter(({ given }) => given.includes('poison'))
-    expect(givers?.map(({ giver }) => giver.name)).toEqual(['毒使い＋'])
+    expect(givers?.map(({ giver }) => giver)).toEqual([getUnit('poisoner+')])
   })
 })

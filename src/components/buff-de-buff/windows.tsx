@@ -5,6 +5,7 @@ import { roles, type Unit } from '#/lib/buff-de-buff/units'
 import { Icon } from './icon'
 import { FormInfo } from './parts'
 import { FoeFace, FoePortrait, Sprite } from './sprite'
+import { UnitName } from './unit-name'
 
 /** For this long a new window ignores taps: they were meant for what was there before. */
 const SETTLE = 350
@@ -201,7 +202,7 @@ export function RecordBook({
           <small>
             <b>{index + 1}</b>ターン目
           </small>
-          {unit.name}
+          <UnitName unit={unit} />
         </h3>
         <ul>
           {turnLines(item.events, names).map(({ text, count }, i) => (

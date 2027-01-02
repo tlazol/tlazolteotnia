@@ -39,6 +39,7 @@ import { getUnit, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { StatusIcon } from './icon'
 import { markLabel } from './lineup-effects'
 import { FoeFace, Sprite } from './sprite'
+import { nameLength, UnitName } from './unit-name'
 
 export function activeStatuses(
   team: Team,
@@ -225,7 +226,7 @@ export function UnitDetail({
       className="bdb-detail"
       aria-live="polite"
       style={
-        { '--role': roles[unit.role].color, '--length': unit.name.length } as React.CSSProperties
+        { '--role': roles[unit.role].color, '--length': nameLength(unit) } as React.CSSProperties
       }
     >
       <div className="bdb-detail__head">
@@ -234,7 +235,9 @@ export function UnitDetail({
         </div>
         <div>
           <div className="bdb-detail__name">
-            <h3>{unit.name}</h3>
+            <h3>
+              <UnitName unit={unit} />
+            </h3>
             {icons}
           </div>
           <RoleTag unit={unit} />

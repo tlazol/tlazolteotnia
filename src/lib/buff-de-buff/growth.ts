@@ -64,6 +64,5 @@ function grownOps({ role, ops }: Unit): Op[] {
 export const grow = (unit: Unit): Unit => ({
   ...unit,
   id: grownId(unit.id),
-  name: `${unit.name}＋`,
   ops: grownOps(unit)
 })

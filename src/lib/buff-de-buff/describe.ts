@@ -140,9 +140,8 @@ export function foeSkill({ act, blocked }: FoeTurn) {
 }
 
 // Silence checks the whole skill, not the nature of its attack.
-export function actionName({ name, spell }: { name: string; spell: boolean }) {
-  return spell ? `${name}（呪文）` : name
-}
+export const spelled = ({ spell }: { spell: boolean }) => (spell ? '（呪文）' : '')
+export const actionName = (skill: { name: string; spell: boolean }) => skill.name + spelled(skill)
 
 /** The statuses a skill mentions, for the glossary under it. */
 export function mentioned(ops: Op[]): StatusId[] {

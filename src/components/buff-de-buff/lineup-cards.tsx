@@ -9,6 +9,7 @@ import type { Panel } from './battle'
 import { Icon } from './icon'
 import { CardContents, type CardLink, effectsText, traceEffects } from './lineup-effects'
 import { FoeFace, Sprite } from './sprite'
+import { nameLength, UnitName } from './unit-name'
 
 type Controls = {
   phase: BattleSession['phase']
@@ -115,7 +116,8 @@ function allyLabel(
   const when = restarted ? '前回、' : ''
   const total = damage ? `。${when}直接攻撃で敵に合計${damage}ダメージ` : ''
   const detail = turnDamage ? `。${when}このターンの内訳は${turnDamage}` : ''
-  return `${turn}番目 ${actionName(unit)}。${skill}${effectsText(effects, helpers)}${total}${detail}`
+  const wiser = isGrown(unit.id) ? '（ひらめき済み）' : ''
+  return `${turn}番目 ${actionName(unit)}${wiser}。${skill}${effectsText(effects, helpers)}${total}${detail}`
 }
 
 type ButtonProps = Controls & {
@@ -201,10 +203,10 @@ const ActionButton = memo(function ActionButton({
         <Sprite id={unit.id} />
         <span
           className="bdb-card__name"
-          data-long={unit.name.length > 4 ? unit.name.length : undefined}
+          data-long={nameLength(unit) > 4 ? nameLength(unit) : undefined}
           data-grown={isGrown(unit.id) || undefined}
         >
-          {unit.name}
+          <UnitName unit={unit} />
         </span>
         {damage ? <span className="bdb-card__dealt">{damage}</span> : null}
       </CardContents>

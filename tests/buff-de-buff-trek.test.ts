@@ -1132,9 +1132,8 @@ describe('buff-de-buff insights', () => {
 
   it('stay with whoever had one, and only with them', () => {
     const trek = bright(1, 4)
-    const [{ name }] = ideas(trek)
     const ids = inspired(trek, fought(trek))
-    expect(ids.map((id) => `${getUnit(id).name}＋`)).toEqual([name])
+    expect(ids.map((id) => getUnit(`${id}+`))).toEqual(ideas(trek))
     const wiser = hold(learn(trek, ids))
     const at = trek.order.indexOf(ids[0])
     expect(wiser.order).toEqual(trek.order.map((id, i) => (i === at ? `${id}+` : id)))

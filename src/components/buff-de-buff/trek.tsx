@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { GROWS_EVERY } from '#/lib/buff-de-buff/engine'
 import { isGrown } from '#/lib/buff-de-buff/growth'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
@@ -53,6 +53,7 @@ import { CarriedRelics, RelicCard } from './relic'
 import { Candidate } from './roster'
 import { FoePortrait, Sprite } from './sprite'
 import { type Place, Sign, SpotMark, samePlace, spotKinds, TrekMap } from './trek-map'
+import { UnitName } from './unit-name'
 import type { TrekBattle } from './use-battle'
 import { FoeInfo, Sheet, Window } from './windows'
 
@@ -149,8 +150,15 @@ function TrekFight({
 
 /** Who had a flash of insight since the battle began. */
 function insights(before: Trek, { party }: Trek) {
-  const names = party.filter((id) => isGrown(id) && !before.party.includes(id))
-  return names.length ? [`ひらめいた仲間　${names.map((id) => getUnit(id).name).join('、')}`] : []
+  const wiser = party.filter((id) => isGrown(id) && !before.party.includes(id))
+  if (!wiser.length) return []
+  const names = wiser.map((id, i) => (
+    <Fragment key={id}>
+      {i > 0 && '、'}
+      <UnitName unit={getUnit(id)} />
+    </Fragment>
+  ))
+  return [['ひらめいた仲間　', ...names]]
 }
 
 /** Beating the last enemy brings nothing more than the end. */

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { defeatCause } from '#/lib/buff-de-buff/defeat'
 import type { Result } from '#/lib/buff-de-buff/engine'
 import { encodeLine, stageProgress } from '#/lib/buff-de-buff/save'
@@ -109,7 +109,7 @@ export function TrekVictory({
 }: {
   result: Result
   maxHp: number
-  spoils: (hp: number) => string[]
+  spoils: (hp: number) => ReactNode[]
   close: () => void
   next: () => void
 }) {
@@ -121,9 +121,9 @@ export function TrekVictory({
           <b>{turns}</b>ターン
         </p>
         <Health hp={hp} max={maxHp} />
-        {spoils(hp).map((text) => (
-          <p key={text} className="bdb-result__spoils">
-            {text}
+        {spoils(hp).map((spoil, i) => (
+          <p key={i} className="bdb-result__spoils">
+            {spoil}
           </p>
         ))}
       </div>

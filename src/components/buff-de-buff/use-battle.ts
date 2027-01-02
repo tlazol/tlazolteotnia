@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -31,7 +32,7 @@ export type TrekBattle = {
   /** The orders of the rounds fought before the player walked out. */
   past: string[][]
   /** What a victory brings that leaves this much HP. */
-  spoils: (hp: number) => string[]
+  spoils: (hp: number) => ReactNode[]
   /** What to press once this battle is over. It is fought only once. */
   command?: string
   arrange: (order: string[]) => void

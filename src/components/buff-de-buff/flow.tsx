@@ -7,6 +7,7 @@ import { roles } from '#/lib/buff-de-buff/units'
 import { StatusIcon } from './icon'
 import { activeStatuses, FoeTurnDetail, StatusChips, UnitDetail } from './parts'
 import { FoeFace, Sprite } from './sprite'
+import { UnitName } from './unit-name'
 import { Sheet, Window } from './windows'
 
 /** Every action of the battle from top to bottom, with the effects at work in each. */
@@ -85,7 +86,7 @@ export function Flow({
           <span>
             <b>
               <span className="bdb-row__turn">{at}. </span>
-              {actionName(unit)}
+              <UnitName unit={unit} whole />
             </b>
             {skillText(unit.ops, card)}
             {turnDamage && (

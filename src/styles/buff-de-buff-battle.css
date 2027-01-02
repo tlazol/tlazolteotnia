@@ -260,7 +260,9 @@
 /* As wide as the name, which never wraps, but no narrower than a comfortable line. */
 .bdb-cutin p { align-self: center; width: min-content; min-width: min(24rem, 17.5cqw); padding: 1rem 0 1.2rem; font-size: 1.4rem; font-weight: 700; line-height: 1.5; color: var(--dust); text-wrap: pretty }
 .bdb-cutin b { display: block; font: min(3.1rem, 2.6cqw)/1.25 var(--display); color: var(--bone); white-space: nowrap }
-/* Whoever has had a flash of insight. */
+/* Whoever has had a flash of insight. The bulb is drawn in pixels, and never stands on a line alone. */
+.bdb-wiser { white-space: nowrap }
+.bdb-wiser svg { display: inline-block; width: 0.9em; height: 1.2em; margin: -0.15em 0 -0.15em 0.1em; vertical-align: -0.05em }
 .bdb-cutin b[data-grown] { color: var(--insight) }
 .bdb-cutin__turn { margin-right: 0.28em; font: 1.3em/0.8 var(--number); color: var(--role) }
 [data-side="foe"] .bdb-cutin { padding-right: calc(var(--gutter) - 0.4rem) }
