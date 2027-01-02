@@ -4,10 +4,12 @@ import {
   natures,
   type Op,
   type Result,
+  type Skill,
   type StatusAmounts,
   simulate,
   type Target
 } from './engine.ts'
+import { grownId, inspire, isGrown, rootOf } from './growth.ts'
 import { randomFrom, shuffled } from './random.ts'
 import { getRelic, isRelic, type Relic, relics, suits, type Tally, weighed } from './relics.ts'
 import type { Stage } from './stages.ts'
@@ -21,7 +23,7 @@ import {
   type Rank,
   weaknessOf
 } from './trek-foes.ts'
-import { getUnit, natureOf, ofRole, type Role, roles, type Unit, units } from './units.ts'
+import { getUnit, isUnit, natureOf, ofRole, type Role, roles, type Unit, units } from './units.ts'
 
 // 出撃: a long way through three acts of ten rows, each with a boss at its end. Whoever waits on the
 // way, the bosses too, stays unknown until the party gets there, but for what it is weak to. Beating
@@ -32,8 +34,9 @@ import { getUnit, natureOf, ofRole, type Role, roles, type Unit, units } from '.
 // once no HP is left. An enemy still standing once everyone has acted strikes hard. Then the battle
 // waits for the order of the next round, so that a plan can follow what has become of the last one.
 // There is no last round, but the attacks of the enemy land more often the longer it takes.
-// Skills never grow. Whatever a player learned about someone on the stages stays true here, so
-// the party grows as a whole instead: in number, in HP with every level, and through what it carries.
+// The party grows in number, in HP with every level, and through what it carries. Whoever acts may also
+// have a flash of insight, and is better at the same skill from then on: whatever a player learned
+// about someone on the stages stays true here.
 
 export const ACTS = 3
 /** The rows of one act. Its boss stands alone in the last. */
@@ -67,6 +70,10 @@ export const FOUNDERS = Object.keys(parts).length + 1
 export const RECRUITS = 3
 /** How many relics there are to choose from after a victory. */
 const OFFERS = 3
+/** How likely someone who acts has a flash of insight, and how many can have one in a battle. Without
+ * a limit, it would seem worthwhile to drag battles out. */
+const INSIGHT = 0.05
+export const INSIGHTS = 2
 
 /** Everything else about a run follows from these, so a reload never rolls again. */
 export type Trek = {
@@ -75,7 +82,7 @@ export type Trek = {
   row: number
   /** Which spot was chosen in each row, up to the one the party stands at. */
   path: number[]
-  /** In the order they joined. */
+  /** In the order they joined. Whoever has had a flash of insight goes by another id from then on. */
   party: string[]
   /** HP lost so far. As a loss it stays right when the most HP grows. All of it is the end. */
   hurt: number
@@ -83,12 +90,14 @@ export type Trek = {
   order: string[]
   /** The orders of the rounds already fought against the enemy ahead. */
   past: string[][]
+  /** How many have had a flash of insight against the enemy ahead. */
+  sparks: number
   /** In the order they were found. */
   relics: string[]
 }
 
 export function newTrek(seed: number): Trek {
-  return { seed, row: 0, path: [], party: [], hurt: 0, order: [], past: [], relics: [] }
+  return { seed, row: 0, path: [], party: [], hurt: 0, order: [], past: [], sparks: 0, relics: [] }
 }
 
 /** Each kind of choice draws from its own numbers. */
@@ -462,7 +471,10 @@ const some = (from: Unit[], many: number, random: () => number) =>
 
 const isNature = (role: Role): role is Nature => (natures as readonly Role[]).includes(role)
 
-const strangersTo = (party: string[]) => recruitable.filter(({ id }) => !party.includes(id))
+function strangersTo(party: string[]) {
+  const here = new Set(party.map(rootOf))
+  return recruitable.filter(({ id }) => !here.has(id))
+}
 
 /** What someone in the party strikes with, so that it can gather around one nature. Left to chance,
  * that hardly ever came together. Drawn by ally: the more of them share a nature, the more often it
@@ -593,6 +605,36 @@ export const maxHp = (trek: Trek) =>
   GROWTH * (levelOf(trek) - 1) +
   relicsOf(trek).reduce((sum, relic) => sum + weighed(relic, times(trek, relic)).hp, 0)
 
+/** Who acts in the round ahead. Some may have a flash of insight as they do, and they use the better
+ * skill at once. Only the battle tells. */
+export function lineAhead({ seed, row, past, order, sparks }: Trek): Skill[] {
+  const random = draw(seed, 5 + row, past.length)
+  let left = INSIGHTS - sparks
+  return order.map((id) => {
+    const unit = getUnit(id)
+    // Everyone draws, so that nobody's luck depends on what others already know.
+    if (random() >= INSIGHT || left <= 0 || isGrown(id)) return unit
+    left--
+    return { ...unit, becomes: getUnit(grownId(id)) }
+  })
+}
+
+/** Who had a flash of insight in the round just fought. Whoever did not get to act did not. */
+export function inspired({ past, order }: Trek, { log }: Pick<Result, 'log'>) {
+  return log
+    .slice(past.flat().length)
+    .filter(({ events }) => events.some(({ type }) => type === 'spark'))
+    .map(({ slot }) => order[slot])
+}
+
+/** They stay that much better until the run ends. */
+export const learn = (trek: Trek, ids: string[]): Trek => ({
+  ...trek,
+  party: inspire(trek.party, ids),
+  order: inspire(trek.order, ids),
+  sparks: trek.sparks + ids.length
+})
+
 /** A round is over and the enemy still stands. */
 export const hold = (trek: Trek): Trek => ({ ...trek, past: [...trek.past, trek.order] })
 
@@ -607,8 +649,8 @@ export function healing(trek: Trek, hp: number) {
 export function settle(trek: Trek, { won, hp }: Pick<Result, 'won' | 'hp'>): Trek {
   const hurt = maxHp(trek) - hp
   return won
-    ? { ...trek, row: trek.row + 1, hurt: hurt - healing(trek, hp), past: [] }
-    : { ...trek, hurt, past: [] }
+    ? { ...trek, row: trek.row + 1, hurt: hurt - healing(trek, hp), past: [], sparks: 0 }
+    : { ...trek, hurt, past: [], sparks: 0 }
 }
 
 /** Whoever waits on the map, as strong as when the party gets there. */
@@ -691,9 +733,8 @@ function onTheMap(seed: number, path: unknown): path is number[] {
 export function readTrek(): Trek | undefined {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    const known = new Set(units.map((unit) => unit.id))
     const { seed, row, path } = stored
-    const party = strings(stored.party).filter((id) => known.has(id))
+    const party = strings(stored.party).filter(isUnit)
     const relics = strings(stored.relics).filter(isRelic)
     const inParty = (value: unknown) => strings(value).filter((id) => party.includes(id))
     const order = inParty(stored.order)
@@ -702,7 +743,7 @@ export function readTrek(): Trek | undefined {
     // Until there is a bench, everyone has to be in line.
     const benched = party.length > LINE
     const line = benched || order.length === party.length ? order.slice(0, LINE) : party
-    const trek = { seed, row, path, party, hurt: 0, order: line, past: [], relics }
+    const trek: Trek = { ...newTrek(seed), row, path, party, order: line, relics }
     if (relics.length > victories(trek)) return
     // Nobody has been chosen yet, or everyone who was promised has joined.
     const joined = passed(trek).filter(({ kind }) => kind === 'scout').length
@@ -713,8 +754,14 @@ export function readTrek(): Trek | undefined {
     if (![hurt, most].every(Number.isSafeInteger) || hurt < 0 || most <= 0) return
     trek.hurt = Math.floor((hurt * now) / most)
     if (['cleared', 'lost'].includes(trekStep(trek))) return
-    const past = Array.isArray(stored.past) ? stored.past.map(inParty) : []
-    return stillFighting(trek, past) ? { ...trek, past } : trek
+    // Who has had a flash of insight since was still as before in the rounds until then.
+    const roots = new Set(party.map(rootOf))
+    const wasHere = (value: unknown) =>
+      strings(value).filter((id) => isUnit(id) && roots.has(rootOf(id)))
+    const past = Array.isArray(stored.past) ? stored.past.map(wasHere) : []
+    if (!stillFighting(trek, past)) return trek
+    const sparks = Number.isSafeInteger(stored.sparks) ? Math.max(0, stored.sparks) : 0
+    return { ...trek, past, sparks }
   } catch {
     return
   }

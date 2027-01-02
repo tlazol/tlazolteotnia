@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { rootOf } from '#/lib/buff-de-buff/growth'
 import type { ActionCard, LineupCard, Timeline } from '#/lib/buff-de-buff/timeline'
 import type { Panel } from './battle'
 import { Icon } from './icon'
@@ -107,7 +108,7 @@ export function Inspector({
           )}
           {result?.log.map(
             (_, i) =>
-              actors[i] === card.unit && (
+              rootOf(actors[i].id) === rootOf(card.unit.id) && (
                 <button
                   type="button"
                   key={i}

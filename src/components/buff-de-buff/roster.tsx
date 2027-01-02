@@ -1,9 +1,10 @@
 import { memo, type ReactNode, useMemo, useRef, useState } from 'react'
-import { actionName, skillText } from '#/lib/buff-de-buff/describe'
+import { skillText } from '#/lib/buff-de-buff/describe'
 import { getUnit, ofRole, type Role, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { Icon } from './icon'
 import { UnitDetail } from './parts'
 import { Sprite } from './sprite'
+import { UnitName } from './unit-name'
 import { Sheet, Window } from './windows'
 
 /** So many fit on a wide screen at once, in three columns. */
@@ -199,7 +200,9 @@ export const Candidate = memo(function Candidate({
         <Sprite id={id} />
       </span>
       <span>
-        <b>{actionName(unit)}</b>
+        <b>
+          <UnitName unit={unit} whole />
+        </b>
         {skillText(unit.ops)}
       </span>
     </button>

@@ -1,6 +1,17 @@
 import { Vector3 } from 'three'
-import { ease, finale, inks, PIXELS, prepare, recovery, sparks, statusInk } from './battle-art.ts'
+import {
+  bulb,
+  ease,
+  finale,
+  inks,
+  PIXELS,
+  prepare,
+  recovery,
+  sparks,
+  statusInk
+} from './battle-art.ts'
 import { type Battle, type BattleEvent, FOE, type Snapshot, type Team, US } from './engine.ts'
+import { rootOf } from './growth.ts'
 import { type Actor, clearLook } from './scene-actor.client.ts'
 import type { SceneClock } from './scene-clock.ts'
 import { createSceneDamage } from './scene-damage.client.ts'
@@ -11,6 +22,13 @@ import { statusLook } from './status-effects.ts'
 import { statuses } from './statuses.ts'
 
 type EventOf<T extends BattleEvent['type']> = Extract<BattleEvent, { type: T }>
+
+/** How long a flash of insight is on the screen, in real seconds. */
+const INSIGHT = 1
+
+/** Whoever acts does not get to use their skill. */
+const interrupts = (event?: BattleEvent) =>
+  event?.type === 'blocked' || (event?.type === 'note' && event.by === 'frog')
 
 /** Directs one event at a time. Only the contact callback advances the HUD and sound. */
 export function createSceneEvents(
@@ -120,7 +138,6 @@ export function createSceneEvents(
     shots = chain = 0
     const actor = actorOf(event.team)
     if (!actor) return
-    const scale = actor.effectScale
     const enemy = event.team === FOE
     if (enemy) effects.restTally()
     else actor.active = true
@@ -128,31 +145,54 @@ export function createSceneEvents(
     const from = actor.group.position.clone()
     const to = enemy ? actor.home.clone().add(new Vector3(0, 0, 1.1)) : new Vector3(-1.55, 0, -0.85)
     stand = to
-    const interrupted =
-      following?.type === 'blocked' || (following?.type === 'note' && following.by === 'frog')
+    const interrupted = interrupts(following)
     const move = tween(enemy ? 0.25 : 0.2, (t) => {
       actor.group.position.lerpVectors(from, to, calm ? 1 : ease(t))
       if (!calm && !interrupted)
         actor.group.position.y = Math.sin(t * Math.PI) * (enemy ? 0.32 : 0.95)
     })
-    if (!interrupted) {
-      const skill = enemy ? event.name : stage.party[acting].id
-      const floor = (actor.torso * PIXELS) / scale
-      if (skill)
-        void paint(
-          () => middle(actor),
-          enemy ? 0.55 : 0.45,
-          (c, t) => skillArt(c, t, skill, enemy, floor),
-          scale
-        )
-    }
+    // First the idea, then the skill.
+    if (!interrupted && following?.type !== 'spark') cast(actor, event.name)
     await move
     if (signal.aborted) return
     if (enemy && !interrupted) flash(actor, inks.foe, 0.24)
-    const pause = enemy ? 0.18 : 0.1
-    return following?.type === 'hit'
-      ? damage.windUp(following, aimAt(following), pause)
-      : wait(pause)
+    return prepareFor(following, enemy ? 0.18 : 0.1)
+  }
+
+  const prepareFor = (following: BattleEvent | undefined, pause: number) =>
+    following?.type === 'hit' ? damage.windUp(following, aimAt(following), pause) : wait(pause)
+
+  /** The enemy is told by the name of its move. */
+  function cast(actor: Actor, move?: string) {
+    const enemy = side === FOE
+    const skill = enemy ? move : rootOf(stage.party[acting].id)
+    if (!skill) return
+    const scale = actor.effectScale
+    const floor = (actor.torso * PIXELS) / scale
+    void paint(
+      () => middle(actor),
+      enemy ? 0.55 : 0.45,
+      (c, t) => skillArt(c, t, skill, enemy, floor),
+      scale
+    )
+  }
+
+  /** A flash of insight, and then the better skill. */
+  async function inspire(actor: Actor, signal: AbortSignal, following?: BattleEvent) {
+    clock.linger(INSIGHT)
+    const scale = actor.effectScale
+    const top = ((actor.height * actor.look.scale - actor.torso) * PIXELS) / scale
+    void paint(
+      () => middle(actor),
+      INSIGHT,
+      (c, t) => bulb(c, t, top),
+      scale
+    )
+    effects.enchant(actor, inks.holy, false)
+    await wait(INSIGHT * 0.9)
+    if (signal.aborted || interrupts(following)) return
+    cast(actor)
+    return prepareFor(following, 0.1)
   }
 
   function restoreOrMark(event: EventOf<'heal' | 'status'>, actor: Actor) {
@@ -215,7 +255,8 @@ export function createSceneEvents(
     if (event.type === 'form') return changeForm(event, art, signal)
     if (event.type === 'act') return act(event, signal, following)
     const actor = actorOf(event.team)
-    if (actor) return react(event, actor)
+    if (!actor) return
+    return event.type === 'spark' ? inspire(actor, signal, following) : react(event, actor)
   }
 
   function react(

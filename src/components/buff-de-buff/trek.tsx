@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { GROWS_EVERY } from '#/lib/buff-de-buff/engine'
+import { isGrown } from '#/lib/buff-de-buff/growth'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import {
   aspirants,
@@ -8,11 +9,14 @@ import {
   GROWTH,
   headFor,
   hold,
+  inspired,
   isKnown,
   isPrize,
   LEGS,
   landOf,
+  learn,
   levelOf,
+  lineAhead,
   maxHp,
   muster,
   newTrek,
@@ -49,6 +53,7 @@ import { CarriedRelics, RelicCard } from './relic'
 import { Candidate } from './roster'
 import { FoePortrait, Sprite } from './sprite'
 import { type Place, Sign, SpotMark, samePlace, spotKinds, TrekMap } from './trek-map'
+import { UnitName } from './unit-name'
 import type { TrekBattle } from './use-battle'
 import { FoeInfo, Sheet, Window } from './windows'
 
@@ -117,11 +122,16 @@ function TrekFight({
   const battle: TrekBattle = {
     run: trek,
     past: trek.past,
-    spoils: (hp) => spoils(trek, maxHp(trek) - hp - shown.hurt),
+    spoils: (hp) => [...insights(trek, shown), ...spoils(trek, maxHp(trek) - hp - shown.hurt)],
     command: won ? '進む' : trekStep(shown) === 'lost' ? '結果へ' : undefined,
     arrange: (order) => commit({ ...latest(), order }),
-    hold: () => commit(hold(latest())),
-    settle: (result) => commit(settle(latest(), result)),
+    line: () => lineAhead(latest()),
+    keep: (result) => {
+      const ids = inspired(latest(), result)
+      const wiser = learn(latest(), ids)
+      commit(result.end === 'paused' ? hold(wiser) : settle(wiser, result))
+      return ids
+    },
     reveal: () => setShown(latest()),
     next: () => advance(latest())
   }
@@ -136,6 +146,19 @@ function TrekFight({
       trek={battle}
     />
   )
+}
+
+/** Who had a flash of insight since the battle began. */
+function insights(before: Trek, { party }: Trek) {
+  const wiser = party.filter((id) => isGrown(id) && !before.party.includes(id))
+  if (!wiser.length) return []
+  const names = wiser.map((id, i) => (
+    <Fragment key={id}>
+      {i > 0 && '、'}
+      <UnitName unit={getUnit(id)} />
+    </Fragment>
+  ))
+  return [['ひらめいた仲間　', ...names]]
 }
 
 /** Beating the last enemy brings nothing more than the end. */
@@ -193,6 +216,7 @@ function Gate({
             敵を倒しきれないと「重い一撃」を受け、編成と行動順を変えて次の周へ進む。{GROWS_EVERY}
             周ごとに敵の攻撃が1発ずつ増える。
           </li>
+          <li>行動した仲間はまれにひらめき、出撃が終わるまで技が強くなる。</li>
         </ul>
       </section>
       {paused && (

@@ -127,13 +127,18 @@ function cue(ctx: AudioContext, bus: GainNode, hiss: AudioBuffer, speed: number)
  */
 export function playEvent(event: BattleEvent, speed = 1, chain = 0, attack?: AttackSound) {
   if (!context || !noise || !output) return
-  const { sound, notes, play } = cue(context, output, noise, speed)
+  // The scene takes its time for a flash of insight, whatever the speed.
+  const pace = event.type === 'spark' ? 1 : speed
+  const { sound, notes, play } = cue(context, output, noise, pace)
   switch (event.type) {
     case 'act':
       if (event.team === 0) return sound('triangle', 340, 620, 0.09, 0.026)
       sound('noise', 450, 2200, 0.3, 0.07)
       sound('sawtooth', 98, 196, 0.25, 0.04)
       return sound('square', 147, 110, 0.14, 0.029, 0.1)
+    case 'spark':
+      sound('sine', 1047, 2093, 0.1, 0.05)
+      return notes([1319, 2093, 2637], 0.075, 0.55, 0.06)
     case 'hit': {
       if (event.result === 'miss') return sound('noise', 3200, 340, 0.2, 0.09)
       if (event.result === 'reflected') notes([1568, 2093], 0.036)

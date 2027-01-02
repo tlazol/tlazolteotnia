@@ -1,4 +1,5 @@
 import type { Result } from './engine.ts'
+import { inspire } from './growth.ts'
 import type { Frame } from './playback.ts'
 
 /** The displayed round is selectable before and after a fight. During playback
@@ -15,6 +16,8 @@ type Action =
   | { type: 'edit'; order: string[] }
   | { type: 'round'; round: number }
   | { type: 'display'; frame: Frame }
+  /** Who had a flash of insight, by the ids of before. */
+  | { type: 'inspire'; ids: string[] }
   | { type: 'pause' }
   | { type: 'finish'; result: Result; previousBest?: number }
   | { type: 'restart' }
@@ -48,6 +51,8 @@ export function battleSession(state: BattleSession, action: Action): BattleSessi
         round: roundOf(action.frame.turn),
         frame: action.frame
       }
+    case 'inspire':
+      return state.phase === 'play' ? { ...state, order: inspire(order, action.ids) } : state
     case 'pause':
       return state.phase === 'play' ? planRound([...past, order], order) : state
     case 'finish': {

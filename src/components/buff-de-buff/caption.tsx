@@ -1,14 +1,15 @@
-import { actionName, foeSkill, foeTiming, skillText } from '#/lib/buff-de-buff/describe'
+import { actionName, foeSkill, foeTiming, skillText, spelled } from '#/lib/buff-de-buff/describe'
+import { isGrown } from '#/lib/buff-de-buff/growth'
 import type { ActionCard } from '#/lib/buff-de-buff/timeline'
 import { roles } from '#/lib/buff-de-buff/units'
 import { FoeFace, Sprite } from './sprite'
+import { nameLength, UnitName } from './unit-name'
 
 /** Texts longer than this have to shrink, in two steps, to fit the three lines a phone has. */
 const LONG = [30, 42]
 
 /** Whoever acts cuts in from their own side of the screen: the party from the left. */
 export function Caption({ active }: { active?: ActionCard }) {
-  const name = active && actionName(active.kind === 'foe' ? active.move.act : active.unit)
   const text = active?.kind === 'foe' ? foeSkill(active.move) : active && skillText(active.unit.ops)
   const long = LONG.filter((limit) => (text?.length ?? 0) > limit).length || undefined
   return (
@@ -16,10 +17,14 @@ export function Caption({ active }: { active?: ActionCard }) {
       {active && (
         <div
           className="bdb-cutin"
-          key={`${active.kind}-${active.kind === 'foe' ? active.at : active.turn}`}
+          // A flash of insight brings the better skill in anew.
+          key={active.kind === 'foe' ? `foe-${active.at}` : `${active.turn}-${active.unit.id}`}
           style={
             {
-              '--length': name?.length,
+              '--length':
+                active.kind === 'foe'
+                  ? actionName(active.move.act).length
+                  : nameLength(active.unit) + spelled(active.unit).length,
               '--role': active.kind === 'ally' ? roles[active.unit.role].color : undefined
             } as React.CSSProperties
           }
@@ -33,7 +38,7 @@ export function Caption({ active }: { active?: ActionCard }) {
                 <span className="sr-only">
                   {foeTiming(active.at)}　{active.move.form.name}
                 </span>
-                <b>{name}</b>
+                <b>{actionName(active.move.act)}</b>
                 {text}
               </p>
             </>
@@ -43,12 +48,12 @@ export function Caption({ active }: { active?: ActionCard }) {
                 <Sprite id={active.unit.id} />
               </span>
               <p data-long={long}>
-                <b>
+                <b data-grown={isGrown(active.unit.id) || undefined}>
                   <span className="bdb-cutin__turn">
                     {active.turn}
                     <span className="sr-only">番目</span>
                   </span>
-                  {name}
+                  <UnitName unit={active.unit} whole />
                 </b>
                 {text}
               </p>

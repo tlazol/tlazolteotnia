@@ -23,6 +23,7 @@ import {
 } from '#/lib/buff-de-buff/engine'
 import { foeLore } from '#/lib/buff-de-buff/foe-lore'
 import type { FoeTiming, FoeTurn } from '#/lib/buff-de-buff/foe-turns'
+import { isGrown, rootOf } from '#/lib/buff-de-buff/growth'
 import type { CardEffects } from '#/lib/buff-de-buff/lineup-effects'
 import {
   amountText,
@@ -34,10 +35,11 @@ import {
   statusFamilies,
   statusIds
 } from '#/lib/buff-de-buff/statuses'
-import { roles, type Unit } from '#/lib/buff-de-buff/units'
+import { getUnit, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { StatusIcon } from './icon'
 import { markLabel } from './lineup-effects'
 import { FoeFace, Sprite } from './sprite'
+import { nameLength, UnitName } from './unit-name'
 
 export function activeStatuses(
   team: Team,
@@ -224,7 +226,7 @@ export function UnitDetail({
       className="bdb-detail"
       aria-live="polite"
       style={
-        { '--role': roles[unit.role].color, '--length': unit.name.length } as React.CSSProperties
+        { '--role': roles[unit.role].color, '--length': nameLength(unit) } as React.CSSProperties
       }
     >
       <div className="bdb-detail__head">
@@ -233,7 +235,9 @@ export function UnitDetail({
         </div>
         <div>
           <div className="bdb-detail__name">
-            <h3>{unit.name}</h3>
+            <h3>
+              <UnitName unit={unit} />
+            </h3>
             {icons}
           </div>
           <RoleTag unit={unit} />
@@ -243,6 +247,11 @@ export function UnitDetail({
         {explained && <StatusName id={entries[0].id} amount={entries[0].amount} />}
         {skill}
       </p>
+      {isGrown(unit.id) && (
+        <p className="bdb-detail__before bdb-note">
+          ひらめく前　{skillSummary(getUnit(rootOf(unit.id)).ops)}
+        </p>
+      )}
       {inOrder.length > 0 && (
         <div className="bdb-detail__order">
           {inOrder.map(({ label, text }) => (

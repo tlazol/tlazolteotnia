@@ -309,7 +309,10 @@
     overscroll-behavior: contain;
   }
   .bdb-trek__gate h1 { font-size: min(22cqw, 13cqh) }
-  .bdb-trek__gate > :is(p, ul:not(.bdb-trek__party)) { font-size: clamp(1.5rem, 2.1cqh, 2.4rem) }
+  .bdb-trek__gate > :is(p, ul:not(.bdb-trek__party)) { font-size: clamp(1.5rem, 2.1cqh, 2.4rem); line-height: 1.64 }
+  .bdb-trek__gate > ul:not(.bdb-trek__party) > li { margin-bottom: 0.4em }
+  /* Clear of the button beside it. */
+  .bdb-trek__gate > ul:not(.bdb-trek__party) > li:last-child { text-wrap: balance }
   .bdb-choice {
     /* The last row is for the commands. Padding would shrink the unit they are measured in. */
     grid-template:
