@@ -52,10 +52,10 @@ function grownOps({ role, ops }: Unit): Op[] {
     return ops
       .filter((op) => !isPrice(op))
       .map((op) => (op.do === 'hit' ? { ...op, power: Math.round(op.power * HARDER) } : op))
-  // They no longer have to wait for their chance.
-  if (ops.some((op) => op.do === 'if'))
-    return ops.flatMap((op) => (op.do === 'if' ? op.then : [op]))
-  return ops.map((op) => {
+  return ops.flatMap((op) => {
+    // They no longer have to wait for their chance. Where it only ever added to an attack, that
+    // attack gets better as well, or those who already had their chance would gain nothing.
+    if (op.do === 'if') return op.then
     if (op.do === 'hit') return { ...op, times: op.times ? Math.round(op.times * LONGER) : 2 }
     return op.do === 'burst' ? { ...op, power: op.power * 2 } : op
   })
