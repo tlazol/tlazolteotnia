@@ -2,6 +2,7 @@ import { OrthographicCamera, Scene, Vector3 } from 'three'
 import { ease } from './battle-art.ts'
 import { enemyUrl } from './enemy-art.ts'
 import { type Team, US } from './engine.ts'
+import { rootOf } from './growth.ts'
 import { textureOf } from './pixel-texture.client.ts'
 import { Actor, createShadowTexture, TEXELS, textureOfImage } from './scene-actor.client.ts'
 import type { SceneClock } from './scene-clock.ts'
@@ -103,11 +104,13 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
     return (pixels < 1 ? pixels : Math.ceil(pixels - 0.25)) / texelOnDevice / UNIT_PIXEL
   }
 
-  /** Keep whoever stays; the rest walk on or leave. */
+  /** Keep whoever stays; the rest walk on or leave. A flash of insight moves nobody. */
   function setLine(next: readonly Unit[]) {
-    if (party.length === next.length && party.every((unit, i) => unit.id === next[i].id)) return
+    const ids = next.map(({ id }) => rootOf(id))
+    const before = party.map(({ id }) => rootOf(id))
     party = next
-    const wanted = new Set(next.map((unit) => unit.id))
+    if (ids.join() === before.join()) return
+    const wanted = new Set(ids)
     for (const [id, actor] of actors) {
       if (!wanted.has(id)) {
         actor.dispose()
@@ -117,7 +120,7 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
     const size = allySize()
     line = next.map((unit, i) => {
       const [x, z] = slotPosition(i, next.length)
-      const actor = actors.get(unit.id)
+      const actor = actors.get(ids[i])
       if (!actor) {
         const entrant = new Actor(
           textureOf(paintUnit(unit)),
@@ -126,7 +129,7 @@ export function createSceneStage(parts: SceneParts, clock: SceneClock) {
           UNIT_PIXEL,
           0.5
         )
-        actors.set(unit.id, entrant)
+        actors.set(ids[i], entrant)
         scene.add(entrant.group)
         entrant.place(x, z)
         entrant.size = size

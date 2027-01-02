@@ -88,7 +88,7 @@ export const packs: Pack[] = [
       '4-1': [2164, 6500],
       '4-2': [144, 304],
       '4-3': [1016, 1980],
-      '4-4': [1332, 3008],
+      '4-4': [1332, 2700],
       '4-5': [1080, 2692],
       '4-6': [472, 808],
       '4-7': [1672, 4268],
@@ -99,7 +99,7 @@ export const packs: Pack[] = [
       '4-12': [552, 1288],
       '4-13': [1336, 4640],
       '4-14': [1512, 4408],
-      '4-15': [352, 772],
+      '4-15': [352, 640],
       '4-16': [336, 776]
     }
   }
@@ -122,7 +122,7 @@ export const bosses: Record<string, [number, number]> = {
   '4-12': [324, 2760],
   '4-13': [580, 13736],
   '4-14': [520, 9324],
-  '4-15': [148, 2032],
+  '4-15': [148, 1480],
   '4-16': [164, 1464]
 }
 /** The rows they can hold. */
@@ -151,13 +151,16 @@ export function weaknessOf(id: string) {
 const between = ([first, last]: [number, number], from: number, to: number, row: number) =>
   Math.round(first * (last / first) ** ((row - from) / Math.max(1, to - from)))
 
-/** What the relics of a run add up to outgrows the HP above. So there is more of it from the second act
- * on: little at first, and this many times as much for the last boss. The way begins gently, and who
- * stayed clear of the fights gets stuck in the last act. */
-const BURDEN = 6.5
+/** What the relics of a run add up to outgrows the HP above, and so do the flashes of insight. So there
+ * is more of it from the second act on: little at first, and this many times as much for the last boss.
+ * The way begins gently, and who stayed clear of the fights gets stuck. Insights come one by one all
+ * along the way, so the HP grows nearly as evenly. With a steeper curve, hardly anyone would be hurt in
+ * the second act. */
+const BURDEN = 12
+const CURVE = 1.3
 export const burden = (row: number) => {
   const [first, last] = BOSS_ROWS
-  return BURDEN ** ((Math.max(0, row - first) / (last - first)) ** 2)
+  return BURDEN ** ((Math.max(0, row - first) / (last - first)) ** CURVE)
 }
 
 export type Rank = 'fight' | 'elite' | 'boss'

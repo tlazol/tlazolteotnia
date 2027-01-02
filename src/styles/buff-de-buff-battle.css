@@ -260,6 +260,8 @@
 /* As wide as the name, which never wraps, but no narrower than a comfortable line. */
 .bdb-cutin p { align-self: center; width: min-content; min-width: min(24rem, 17.5cqw); padding: 1rem 0 1.2rem; font-size: 1.4rem; font-weight: 700; line-height: 1.5; color: var(--dust); text-wrap: pretty }
 .bdb-cutin b { display: block; font: min(3.1rem, 2.6cqw)/1.25 var(--display); color: var(--bone); white-space: nowrap }
+/* Whoever has had a flash of insight. */
+.bdb-cutin b[data-grown] { color: var(--insight) }
 .bdb-cutin__turn { margin-right: 0.28em; font: 1.3em/0.8 var(--number); color: var(--role) }
 [data-side="foe"] .bdb-cutin { padding-right: calc(var(--gutter) - 0.4rem) }
 [data-side="foe"] .bdb-cutin::before { inset: 0 -8rem 0 0; background: #98170cf0 }
@@ -432,6 +434,7 @@
   white-space: nowrap;
   text-shadow: 0 0 2px var(--ink), 0 0 2px var(--ink), 0 0 0.3rem var(--ink), 0 1px 2px var(--ink);
 }
+.bdb-card__name[data-grown] { color: var(--insight) }
 .bdb-card__name[data-long] { --fit: 16.5cqw; letter-spacing: -0.06em }
 .bdb-card__name[data-long="6"] { --fit: 15cqw; letter-spacing: -0.09em }
 .bdb-card__dealt {
@@ -851,3 +854,4 @@
 .bdb-pop.is-mark.is-buff { --slab: var(--buff) }
 .bdb-pop.is-mark.is-debuff { --slab: var(--debuff) }
 .bdb-pop.is-mark { padding-left: 0.9rem }
+.bdb-pop.is-spark { --slab: var(--insight); font: clamp(1.7rem, 2.7dvh, 3.2rem)/1.2 var(--display) }

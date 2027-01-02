@@ -1,6 +1,7 @@
 import { type ButtonHTMLAttributes, memo, type RefObject, useEffect, useMemo } from 'react'
 import type { BattleSession } from '#/lib/buff-de-buff/battle-session'
 import { actionName, foeSkill, foeTiming, skillText } from '#/lib/buff-de-buff/describe'
+import { isGrown, rootOf } from '#/lib/buff-de-buff/growth'
 import type { DropTarget } from '#/lib/buff-de-buff/lineup'
 import type { ActionCard, AllyCard, LineupCard } from '#/lib/buff-de-buff/timeline'
 import { roles } from '#/lib/buff-de-buff/units'
@@ -84,7 +85,7 @@ export const LineupCards = memo(function LineupCards({
         const moving = ally && dragging === card.unit.id
         return (
           <li
-            key={ally ? card.unit.id : card.at}
+            key={ally ? rootOf(card.unit.id) : card.at}
             data-slot={ally || undefined}
             data-compact={(!ally && i >= compactFrom) || undefined}
             data-drop={ally && card.slot === targetSlot ? targetKind : undefined}
@@ -198,7 +199,11 @@ const ActionButton = memo(function ActionButton({
       >
         <span className="bdb-card__number">{turn}</span>
         <Sprite id={unit.id} />
-        <span className="bdb-card__name" data-long={unit.name.length > 4 || undefined}>
+        <span
+          className="bdb-card__name"
+          data-long={unit.name.length > 4 ? unit.name.length : undefined}
+          data-grown={isGrown(unit.id) || undefined}
+        >
           {unit.name}
         </span>
         {damage ? <span className="bdb-card__dealt">{damage}</span> : null}

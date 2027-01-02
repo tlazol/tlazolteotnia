@@ -98,9 +98,15 @@ export function createBattleLayer(
     overlay.appendChild(label)
     const { x, y } = at.clone().project(camera)
     const edge = (label.offsetWidth / 2) * (1 + force * 0.6) + 6
-    const left = ((x + 1) * width) / 2 + (foe ? 1 : -1) * (tile * 2.77 + edge * 0.82)
+    // A flash of insight is told beside the bulb, or on a wide screen, where the caption is there,
+    // under the feet.
+    const spark = label.classList.contains('is-spark')
+    const under = spark && width > height
+    const aside = under ? 0 : (foe ? 1 : -1) * (tile * 2.77 + edge * 0.82)
+    const down = under ? 1.8 * tile : 0.12 * tile - (spark ? 0.8 * label.offsetHeight : 0)
+    const left = ((x + 1) * width) / 2 + aside
     label.style.left = `${Math.min(width - edge, Math.max(edge, left))}px`
-    const start = Math.max(30, ((1 - y) * height) / 2 - headroom + 0.12 * tile)
+    const start = Math.max(30, ((1 - y) * height) / 2 - headroom + down)
     label.style.top = `${start}px`
     const entry = { node: label, foe, lift: 0 }
     for (const other of labels) {
@@ -108,7 +114,7 @@ export function createBattleLayer(
     }
     labels.push(entry)
     const big = label.classList.contains('is-big')
-    const duration = big ? 0.9 + force * 0.4 : 0.66
+    const duration = big ? 0.9 + force * 0.4 : spark ? 1 : 0.66
     const tilt = calm ? 0 : (Math.random() - 0.5) * 14 * force
     let rise = 0
     void tween(duration, (t) => {

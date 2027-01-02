@@ -69,6 +69,21 @@ describe('battle session', () => {
     expect(battleSession(done, { type: 'edit', order })).toEqual(planBattle(order))
   })
 
+  it('keeps whoever has a flash of insight, in the rounds from then on', () => {
+    const playing = battleSession(planRound([order], order), {
+      type: 'display',
+      frame: { ...frame, turn: 3 }
+    })
+    const wiser = battleSession(playing, { type: 'inspire', ids: ['swordsman'] })
+    const next = ['warrior', 'swordsman+']
+    expect(wiser).toEqual({ ...playing, order: next })
+    // A skip tells everyone again.
+    expect(battleSession(wiser, { type: 'inspire', ids: ['swordsman'] })).toEqual(wiser)
+    const paused = battleSession(wiser, { type: 'pause' })
+    expect(paused).toEqual(planRound([order, next], next))
+    expect(battleSession(paused, { type: 'inspire', ids: ['warrior'] })).toBe(paused)
+  })
+
   it('announces a personal best only when an earlier win was slower', () => {
     expect(result.won).toBe(true)
     const loss = simulate(battle, [getUnit('priest')], true)

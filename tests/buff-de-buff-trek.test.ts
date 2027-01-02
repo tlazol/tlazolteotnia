@@ -14,6 +14,7 @@ import {
   US
 } from '#/lib/buff-de-buff/engine'
 import { foeFaces } from '#/lib/buff-de-buff/foe-faces'
+import { isGrown, rootOf } from '#/lib/buff-de-buff/growth'
 import { viewForHash } from '#/lib/buff-de-buff/navigation'
 import { randomFrom, shuffled } from '#/lib/buff-de-buff/random'
 import { getRelic, relics, relicText, suits } from '#/lib/buff-de-buff/relics'
@@ -33,13 +34,17 @@ import {
   GROWTH,
   headFor,
   hold,
+  INSIGHTS,
+  inspired,
   isKnown,
   isPrize,
   isUseful,
   LEGS,
   LINE,
   landOf,
+  learn,
   levelOf,
+  lineAhead,
   maxHp,
   muster,
   newTrek,
@@ -110,10 +115,21 @@ function toFight(start: Trek, kind?: Spot['kind']) {
 }
 
 /** At the first fight from a row on. */
-function runTo(row: number, seed = 1, kind?: Spot['kind']) {
+function runTo(row: number, seed = 1, kind?: Spot['kind'], fight = win) {
   let trek = toFight(newTrek(seed), kind)
-  while (trek.row < row) trek = toFight(win(trek), kind)
+  while (trek.row < row) trek = toFight(fight(trek), kind)
   return trek
+}
+
+/** Every battle won in two rounds, which is about what it takes, with the flashes of insight in them. */
+function winWiser(start: Trek) {
+  let trek = start
+  for (let round = 0; round < 2; round++) {
+    const line = lineAhead(trek)
+    const ids = trek.order.filter((_, i) => line[i].becomes)
+    trek = hold(learn(trek, ids))
+  }
+  return win(trek)
 }
 
 /** Every step of a run that is won, one after another. */
@@ -134,7 +150,7 @@ function runToStep(wanted: ReturnType<typeof trekStep>, row = 0, seed = 1, kind?
 /** The same parties for every enemy that can be met in a row. */
 const strolled = new Map<number, Trek[]>()
 function strollers(row: number) {
-  const known = strolled.get(row) ?? seeds(60).map((seed) => runTo(row, seed, 'scout'))
+  const known = strolled.get(row) ?? seeds(60).map((seed) => runTo(row, seed, 'scout', winWiser))
   strolled.set(row, known)
   return known
 }
@@ -989,7 +1005,7 @@ describe('buff-de-buff trek', () => {
         expect(acts.some(({ ops }) => attacks(ops))).toBe(true)
   })
 
-  it('begins gently and adds most of the HP in the last act', () => {
+  it('begins gently and adds more of the HP in every act', () => {
     for (let row = 0; row <= bossRow(0); row++) expect(burden(row)).toBe(1)
     // Row by row, and by more each time. There is no step that a party could not see coming.
     const grown = Array.from({ length: ROWS - LEGS }, (_, i) => bossRow(0) + i).map(
@@ -997,7 +1013,7 @@ describe('buff-de-buff trek', () => {
     )
     expect(grown[0]).toBeGreaterThan(1)
     expect(grown).toEqual([...grown].sort((a, b) => a - b))
-    expect(burden(bossRow(2)) / burden(bossRow(1))).toBeGreaterThan(2 * burden(bossRow(1)))
+    expect(burden(bossRow(2)) / burden(bossRow(1))).toBeGreaterThan(burden(bossRow(1)))
   })
 
   it('makes a boss of someone stronger than the others around', () => {
@@ -1064,6 +1080,85 @@ describe('buff-de-buff trek', () => {
   it('has a face for every enemy', () => {
     for (const { id, row, rank } of meetings)
       for (const { art } of borrowedFoe(id, row, rank).forms) expect(foeFaces[art]).toBeDefined()
+  })
+})
+
+describe('buff-de-buff insights', () => {
+  const ideas = (trek: Trek) => lineAhead(trek).flatMap(({ becomes }) => (becomes ? [becomes] : []))
+  /** At a battle with someone about to have a flash of insight. */
+  const bright = (many: number, row = 0) => {
+    for (let seed = 0; ; seed++) {
+      const trek = runTo(row, seed, 'scout')
+      if (ideas(trek).length === many) return trek
+    }
+  }
+  const fought = (trek: Trek) =>
+    simulate(
+      trekStage(trek).battle,
+      lineAhead(trek),
+      true,
+      trek.past.map((line) => line.map(getUnit))
+    )
+
+  it('come to one of twenty who act, and to two in a battle at most', () => {
+    let acted = 0
+    let sparked = 0
+    const inBattle = new Set<number>()
+    for (const seed of seeds(300)) {
+      let trek = runTo(3, seed)
+      for (let round = 0; round < 6; round++) {
+        const before = trek.party.filter(isGrown)
+        const line = lineAhead(trek)
+        // Another look at the same round never rolls again.
+        expect(lineAhead(trek)).toEqual(line)
+        const ids = trek.order.filter((_, i) => line[i].becomes)
+        expect(ids.some(isGrown)).toBe(false)
+        if (trek.sparks < INSIGHTS) {
+          acted += trek.order.length - before.length
+          sparked += ids.length
+        } else expect(ids).toEqual([])
+        trek = hold(learn(trek, ids))
+      }
+      inBattle.add(trek.sparks)
+      expect(trek.party.filter(isGrown)).toHaveLength(trek.sparks)
+      // The next battle brings new chances.
+      expect(win(trek).sparks).toBe(0)
+      expect(win(trek).party).toEqual(trek.party)
+    }
+    expect(sparked / acted).toBeGreaterThan(0.04)
+    expect(sparked / acted).toBeLessThan(0.06)
+    expect([...inBattle].sort()).toEqual([0, 1, INSIGHTS])
+  })
+
+  it('stay with whoever had one, and only with them', () => {
+    const trek = bright(1, 4)
+    const [{ name }] = ideas(trek)
+    const ids = inspired(trek, fought(trek))
+    expect(ids.map((id) => `${getUnit(id).name}＋`)).toEqual([name])
+    const wiser = hold(learn(trek, ids))
+    const at = trek.order.indexOf(ids[0])
+    expect(wiser.order).toEqual(trek.order.map((id, i) => (i === at ? `${id}+` : id)))
+    expect(wiser.party.filter(isGrown)).toEqual([`${ids[0]}+`])
+    // The round is fought anew before the next one, and has to come out the same.
+    const again = simulate(
+      trekStage(trek).battle,
+      wiser.order.map(getUnit),
+      true,
+      wiser.past.map((line) => line.map(getUnit))
+    )
+    const [then, now] = [fought(trek), again].map(({ log }) => log[trek.order.length - 1].after)
+    expect(now).toEqual(then)
+    // Nobody they know asks to join them.
+    for (const id of recruits({ ...runToStep('recruit', 2, 1, 'scout'), party: wiser.party }))
+      expect(wiser.party.map(rootOf)).not.toContain(id)
+  })
+
+  it('pass by whoever the battle does not wait for', () => {
+    const trek = bright(1)
+    const result = fought(trek)
+    const spark = result.log.findIndex(({ events }) => events.some(({ type }) => type === 'spark'))
+    expect(spark).toBeGreaterThanOrEqual(0)
+    expect(inspired(trek, { log: result.log.slice(0, spark) })).toEqual([])
   })
 })
 
@@ -1394,6 +1489,41 @@ describe('buff-de-buff trek save', () => {
     // Everyone has passed out by now.
     writeTrek({ ...next, hurt: maxHp(next) - 1 })
     expect(readTrek()?.past).toEqual([])
+  })
+
+  it('resumes with every flash of insight, but not with more of them', () => {
+    const store = stubStorage()
+    const start = pausedTrek()
+    const lastRound = (trek: Trek) => {
+      const past = trek.past.map((line) => line.map(getUnit))
+      return simulate(trekStage(trek).battle, trek.order.map(getUnit), false, past)
+    }
+    // One in the first round and one in the second.
+    const [once, twice] = seeds(99)
+      .map((seed) => runTo(17, seed, 'scout'))
+      .map((trek) => {
+        const [first, second] = trek.order
+        const once = learn(trek, [first])
+        return [once, learn(hold(once), [second])]
+      })
+      .filter((rounds) => rounds.every((trek) => lastRound(trek).end === 'paused'))[0]
+      .map(hold)
+    const [first, second] = once.order.map(rootOf)
+    expect(twice.past.map((line) => line.slice(0, 2))).toEqual([
+      [`${first}+`, second],
+      [`${first}+`, `${second}+`]
+    ])
+    for (const trek of [once, twice]) {
+      writeTrek(trek)
+      expect(readTrek()).toEqual(trek)
+    }
+    // From before there were any.
+    store.set('buff-de-buff-trek', JSON.stringify({ ...stored(start), sparks: undefined }))
+    expect(readTrek()).toEqual(start)
+    for (const sparks of ['x', -1, 0.5, null]) {
+      store.set('buff-de-buff-trek', JSON.stringify({ ...stored(start), sparks }))
+      expect(readTrek()?.sparks).toBe(0)
+    }
   })
 
   it('does not resume a run that has ended', () => {

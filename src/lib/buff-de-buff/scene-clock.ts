@@ -26,6 +26,7 @@ export function createSceneClock() {
   let hold = 0
   let slow = 0
   let closing = false
+  let lull = 0
 
   function tween(span: number, run: Tween['run'], time: Tween['time'] = 'battle') {
     return new Promise<void>((done) => tweens.push({ elapsed: 0, span, run, done, time }))
@@ -34,7 +35,8 @@ export function createSceneClock() {
   /** A freeze frame stops the fighters but lets the ground, camera and particles move. */
   function tick(real: number, speed: number): FrameTime {
     elapsed += real
-    const scaled = real * (closing ? Math.min(2, speed) : speed)
+    const scaled = real * Math.min(lull ? 1 : closing ? 2 : speed, speed)
+    lull = Math.max(0, lull - real)
     hold = Math.max(0, hold - scaled)
     slow = Math.max(0, slow - scaled * 0.35)
     const pace = hold ? 0.03 : slow ? 0.3 : 1
@@ -70,10 +72,15 @@ export function createSceneClock() {
     closing = true
   }
 
+  /** Whatever the speed, take the time for what hardly ever happens. In seconds. */
+  function linger(span: number) {
+    lull = span
+  }
+
   function reset() {
     for (const item of tweens) item.done()
     tweens = []
-    hold = slow = 0
+    hold = slow = lull = 0
     closing = false
     // Keep real time and the flash gate continuous across skips and replays.
   }
@@ -85,6 +92,7 @@ export function createSceneClock() {
     animate,
     freeze,
     slowFinale,
+    linger,
     reset,
     allowFlash: () => flashes(elapsed, closing),
     get elapsed() {

@@ -5,12 +5,14 @@ import {
   useLayoutEffect,
   useMemo,
   useReducer,
-  useRef
+  useRef,
+  useState
 } from 'react'
 import { sendEvent } from '#/lib/analytics'
 import { enemySound, weaponSound } from '#/lib/buff-de-buff/attack-style'
 import { type BattleSession, battleSession, planRound } from '#/lib/buff-de-buff/battle-session'
-import { type Result, simulate } from '#/lib/buff-de-buff/engine'
+import { type Result, type Skill, simulate } from '#/lib/buff-de-buff/engine'
+import { inspire } from '#/lib/buff-de-buff/growth'
 import { opening, playBattle } from '#/lib/buff-de-buff/playback'
 import type { SavedGame } from '#/lib/buff-de-buff/save'
 import { muteSound, playEnd, playEvent, wakeSound } from '#/lib/buff-de-buff/sound'
@@ -33,10 +35,11 @@ export type TrekBattle = {
   /** What to press once this battle is over. It is fought only once. */
   command?: string
   arrange: (order: string[]) => void
-  /** Like `settle`, for a round that leaves both sides standing. */
-  hold: () => void
-  /** Called before the playback starts, so that walking out of a lost battle does not undo it. */
-  settle: (result: Result) => void
+  /** Who acts in the round ahead. Some of them may have a flash of insight as they do. */
+  line: () => readonly Skill[]
+  /** Called before the playback starts, so that walking out does not undo the round. Returns who had
+   * a flash of insight in it. */
+  keep: (result: Result) => string[]
   /** Called once the screen may give the result away. */
   reveal: () => void
   next: () => void
@@ -73,11 +76,30 @@ function useBattleView({ battle, pick }: Stage, state: BattleSession) {
   return { units, actors, timeline, cards, hud, active }
 }
 
+/** Whoever has had a flash of insight takes their own place on the stage. */
+function useInsights(stage: Stage) {
+  const [ids, setIds] = useState<string[]>([])
+  const current = useMemo(
+    () =>
+      ids.length
+        ? { ...stage, pool: inspire(stage.pool, ids), first: inspire(stage.first, ids) }
+        : stage,
+    [stage, ids]
+  )
+  return {
+    current,
+    remember: useCallback((more: string[]) => setIds((known) => [...known, ...more]), []),
+    /** An order from before may still tell them by their old ids. */
+    now: useCallback((order: string[]) => inspire(order, ids), [ids])
+  }
+}
+
 export function useBattle(
   { stage, initial, save, update, trek }: BattleProps,
   onResult: () => void
 ) {
   const { battle } = stage
+  const { current, remember, now } = useInsights(stage)
   const [state, dispatch] = useReducer(battleSession, initial, (order) =>
     planRound(trek?.past ?? [], order)
   )
@@ -114,14 +136,15 @@ export function useBattle(
   }, [scene, battle])
 
   const change = useCallback(
-    (next: string[]) => {
+    (wanted: string[]) => {
       if (playback.current || phase === 'play') return
+      const next = now(wanted)
       if (phase === 'done') resetScene()
       dispatch({ type: 'edit', order: next })
       if (trek) trek.arrange(next)
       else update({ stage: stage.id, order: next })
     },
-    [phase, resetScene, stage.id, update, trek]
+    [phase, resetScene, stage.id, update, trek, now]
   )
 
   /** Back to the plan with the same order. It would only lose again, so no fight starts by itself. */
@@ -135,12 +158,11 @@ export function useBattle(
     if (!order.length || mode === 'loading' || playback.current) return
     if (sound.current) wakeSound()
     const earlier = past.map((line) => line.map(getUnit))
-    const result = simulate(battle, units, true, earlier)
+    const result = simulate(battle, trek?.line() ?? units, true, earlier)
+    const inspired = trek?.keep(result) ?? []
     const best = save.best[stage.id]
     const held = earlier.flat().length
     const pausing = result.end === 'paused'
-    if (pausing) trek?.hold()
-    else trek?.settle(result)
 
     playback.current = playBattle(battle, result, {
       scene,
@@ -150,6 +172,8 @@ export function useBattle(
         dispatch({ type: 'display', frame })
       },
       cue(event, chain, { actor, turn, hud }) {
+        // The cards then tell what comes of it.
+        if (event.type === 'spark') dispatch({ type: 'inspire', ids: [actors[turn - 1].id] })
         if (!sound.current) return
         const attack =
           actor === 'ally'
@@ -170,6 +194,9 @@ export function useBattle(
       },
       done() {
         playback.current = null
+        // A skip passes over them.
+        dispatch({ type: 'inspire', ids: inspired })
+        remember(inspired)
         if (pausing) {
           dispatch({ type: 'pause' })
           return
@@ -200,7 +227,7 @@ export function useBattle(
     [phase, past, round, order, mode, cards, active]
   )
 
-  return { state, hud, refs, timeline, lineup, change, restart, fight }
+  return { state, hud, refs, stage: current, timeline, lineup, change, restart, fight }
 }
 
 export type LineupModel = ReturnType<typeof useBattle>['lineup']

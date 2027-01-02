@@ -25,7 +25,7 @@ export type Panel =
   | { kind: 'record'; index: number }
 
 export function BattleScreen(props: BattleProps) {
-  const { stage, save, update, leave, go, trek } = props
+  const { save, update, leave, go, trek } = props
   const [panel, setPanel] = useState<Panel>(null)
   // The ally just moved. Its reach shows on the cards without opening the details.
   const [placed, setPlaced] = useState<string>()
@@ -42,7 +42,7 @@ export function BattleScreen(props: BattleProps) {
     setStatusList(null)
     setPanel({ kind: 'result' })
   })
-  const { state, hud, refs, timeline, lineup, change: changeOrder } = model
+  const { state, hud, refs, stage, timeline, lineup, change: changeOrder } = model
   const { phase, round, order } = state
   const { step, held, finish } = useTutorial(stage.id, !!save.best[stage.id], order)
   const { result } = timeline

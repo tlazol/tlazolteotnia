@@ -5,9 +5,9 @@ import {
   type Nature,
   type Past,
   type Result,
-  type Skill,
   simulate
 } from '../src/lib/buff-de-buff/engine.ts'
+import { isGrown, rootOf } from '../src/lib/buff-de-buff/growth.ts'
 import { getRelic, relics, suits } from '../src/lib/buff-de-buff/relics.ts'
 import {
   ACTS,
@@ -16,10 +16,14 @@ import {
   battleAgainst,
   bossRow,
   headFor,
+  hold,
+  inspired,
   isAtWork,
   isUseful,
   LEGS,
   LINE,
+  learn,
+  lineAhead,
   maxHp,
   muster,
   newTrek,
@@ -49,8 +53,8 @@ import {
   type Rank,
   weaknessOf
 } from '../src/lib/buff-de-buff/trek-foes.ts'
-import { getUnit, type Role, roles } from '../src/lib/buff-de-buff/units.ts'
-import { randomFrom, shuffled, skills } from './buff-de-buff-lab.ts'
+import { getUnit, type Role, roles, type Unit } from '../src/lib/buff-de-buff/units.ts'
+import { randomFrom, shuffled } from './buff-de-buff-lab.ts'
 
 // npm run buff-de-buff:trek --
 //   [--elites | --ways | --paths | --roles | --fit | --relics | --first=blanket,cup] [--times=4]
@@ -120,7 +124,7 @@ const mean = (values: number[]) =>
 const worth = ({ won, hp, progress }: Result) => (won ? 1 + hp : progress)
 
 /** The best of some orders for the next round, as if it were kept to the end. */
-function plan(battle: Battle, lines: Skill[][], past: Past = []) {
+function plan(battle: Battle, lines: Unit[][], past: Past = []) {
   let best = { line: lines[0], result: simulate(battle, lines[0], false, past) }
   for (const line of lines.slice(1)) {
     const result = simulate(battle, line, false, past)
@@ -129,9 +133,10 @@ function plan(battle: Battle, lines: Skill[][], past: Past = []) {
   return best
 }
 
-/** Round by round, looking again before each. Whoever has a plan that works out stays with it. */
-function fight(battle: Battle, look: () => Skill[][], first: Skill[][] = []) {
-  const past: Skill[][] = []
+/** Round by round, looking again before each. Whoever has a plan that works out stays with it. Nobody
+ * has a flash of insight here, as it is only to try things out. */
+function fight(battle: Battle, look: () => Unit[][], first: Unit[][] = []) {
+  const past: Unit[][] = []
   for (;;) {
     const kept = past.length ? past.slice(-1) : first
     const { line, result } = plan(battle, [...kept, ...look()], past)
@@ -141,7 +146,31 @@ function fight(battle: Battle, look: () => Skill[][], first: Skill[][] = []) {
 }
 
 const orders = (party: string[], looks: number, random: () => number) =>
-  Array.from({ length: looks }, () => skills(shuffled(party, Math.min(LINE, party.length), random)))
+  Array.from({ length: looks }, () =>
+    shuffled(party, Math.min(LINE, party.length), random).map(getUnit)
+  )
+
+/** The battle ahead, as it is fought on the screen: every round can turn out other than planned. */
+function battleOn(start: Trek, { looks }: Player, random: () => number) {
+  const { battle } = trekStage(start)
+  const planned = { ...battle, rounds: HORIZON }
+  let trek = start
+  for (;;) {
+    const past = trek.past.map((line) => line.map(getUnit))
+    const kept = (past.at(-1) ?? trek.order.map(getUnit)).map(({ id }) => better(trek, id))
+    const { line } = plan(planned, [kept, ...orders(trek.party, looks, random)], past)
+    trek = { ...trek, order: line.map(({ id }) => id) }
+    const result = simulate(battle, lineAhead(trek), true, past)
+    trek = learn(trek, inspired(trek, result))
+    const rounds = trek.past.length + 1
+    if (result.end !== 'paused') return { trek, result, rounds }
+    if (rounds === HORIZON) return { trek, result: { ...result, hp: 0 }, rounds }
+    trek = hold(trek)
+  }
+}
+/** The same one, as they are by now. */
+const better = ({ party }: Trek, id: string) =>
+  getUnit(party.find((one) => rootOf(one) === rootOf(id)) ?? id)
 const roll = (random: () => number) => Math.floor(random() * 2 ** 32)
 
 /** Someone who might wait in this row. They only know it from other runs. */
@@ -302,37 +331,35 @@ type Fought = {
   won: boolean
   /** Whether the last order of the battle before would have won it at once, with little lost. */
   stale?: boolean
+  /** How many had a flash of insight. */
+  sparks: number
 }
 const LITTLE = 0.2
 
 function play(seed: number, player: Player, first?: string) {
   const random = randomFrom(seed ^ 0x5bd1e995)
   const fought: Fought[] = []
-  let last: Skill[] | undefined
   let trek = newTrek(seed)
   for (;;) {
     trek = prepare(trek, player, random, first)
     if (trekStep(trek) !== 'fight') {
       const { row, party, relics, path } = trek
       const rests = path.filter((lane, i) => trekMap(seed)[i][lane].kind === 'rest').length
-      return { row, fought, party: party.length, relics, rests }
+      const grown = party.filter(isGrown).length
+      return { row, fought, party: party.length, relics, rests, grown }
     }
     const battle = { ...trekStage(trek).battle, rounds: HORIZON }
     const before = battle.hp - trek.hurt
-    const again = last && simulate(battle, last)
+    const again = fought.length ? simulate(battle, trek.order.map(getUnit)) : undefined
     const stale = again?.won && before - again.hp <= LITTLE * battle.hp
-    const { result, line, rounds } = fight(
-      battle,
-      () => orders(trek.party, player.looks, random),
-      last && [last]
-    )
+    const { trek: after, result, rounds } = battleOn(trek, player, random)
     const cost = (before - result.hp) / battle.hp
     const { row } = trek
     const elite = spotOf(trek)?.kind === 'elite'
-    fought.push({ row, elite, rounds, fit: before / battle.hp, cost, won: result.won, stale })
-    last = line
-    // The rounds are known here, not their orders: only their number matters.
-    trek = settle({ ...trek, past: Array(rounds - 1).fill([]) }, result)
+    const { won } = result
+    const { sparks } = after
+    fought.push({ row, elite, rounds, fit: before / battle.hp, cost, won, stale, sparks })
+    trek = settle(after, result)
   }
 }
 
@@ -344,6 +371,12 @@ function* stroll(seed: number, player: Player) {
     trek = prepare({ ...trek, hurt: 0 }, player, random)
     if (trekStep(trek) !== 'fight') return
     yield { trek, random }
+    // As many flashes of insight as in a battle that takes as long as it should.
+    for (let round = 0; round < PACE; round++) {
+      const line = lineAhead(trek)
+      const ids = trek.order.filter((_, i) => line[i].becomes)
+      trek = hold(learn(trek, ids))
+    }
     trek = settle(trek, { won: true, hp: maxHp(trek) })
   }
 }
@@ -497,6 +530,10 @@ async function reportRuns() {
       byAct((act) => percent(mean(inAct(act).map(tell))))
     console.log(
       `  章ごと%　開戦時のHP ${average(({ fit }) => fit)}｜1戦で失うHP ${average(({ cost }) => cost)}｜前の並びのままで楽に勝てる ${average(({ stale }) => Number(!!stale))}`
+    )
+    const bright = runs.flatMap(({ fought }) => fought).filter(({ sparks }) => sparks)
+    console.log(
+      `  ひらめき　達成した人の平均${count(({ grown }) => grown)}人｜ひらめいた戦闘のうち2人${percent(mean(bright.map(({ sparks }) => Number(sparks > 1))))}%`
     )
     const elites = (act: number) => inAct(act).filter(({ elite }) => elite)
     console.log(

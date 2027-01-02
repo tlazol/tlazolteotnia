@@ -191,6 +191,8 @@ export function eventText(event: BattleEvent, formNames: string[]): string {
       return event.team === US ? '' : `敵の技「${event.name}」`
     case 'blocked':
       return `${sideNames[event.team]}は${statuses[event.by].name}で行動できない`
+    case 'spark':
+      return 'ひらめいて技が強化された'
     case 'hit': {
       const target = sideNames[event.team]
       if (event.result === 'miss') {

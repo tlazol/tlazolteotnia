@@ -92,7 +92,7 @@
   inset: 0;
   z-index: -1;
   transform: skewX(var(--slant));
-  background: #ffc93c;
+  background: var(--insight);
 }
 .bdb-result .bdb-commands { text-shadow: var(--shade) }
 .is-lost .bdb-result__score { width: 36cqw; justify-items: stretch }

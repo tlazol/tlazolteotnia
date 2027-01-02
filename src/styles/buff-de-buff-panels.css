@@ -296,6 +296,7 @@
 .bdb-detail__damage { margin-top: 1rem; font-size: 1.4rem; font-weight: 700; line-height: 1.6 }
 .bdb-detail__order { margin-top: 0.8rem; font-weight: 700; line-height: 1.6 }
 .bdb-detail__order .bdb-note { margin-right: 0.8em }
+.bdb-detail__before { margin-top: 0.6rem; line-height: 1.6 }
 .bdb-detail__following { margin-top: 0.6rem; line-height: 1.6 }
 .bdb-flip-pairs {
   display: grid;

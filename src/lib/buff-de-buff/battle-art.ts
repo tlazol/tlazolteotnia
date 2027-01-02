@@ -91,6 +91,43 @@ export function sparks(c: Pen, t: number, ink: Ink, count = 22, radius = 110) {
   }
 }
 
+/** A light bulb over the head. `top` is how far that is above the middle of the body. */
+export function bulb(c: Pen, t: number, top: number) {
+  const size = t < 0.1 ? 1.3 * ease(t / 0.1) : 1 + 0.3 * (1 - ease(Math.min(1, (t - 0.1) / 0.12)))
+  c.save()
+  c.translate(0, -top - 24)
+  c.scale(size, size)
+  glow(c, '#ffcd3d', 54)
+  for (let i = -3; i <= 3; i++) {
+    const angle = i * 0.62
+    const from = 22 + 5 * pulse(Math.min(1, t * 2))
+    c.save()
+    c.rotate(angle)
+    polygon(c, inks.holy[2], -2, -from, 0, -from - 13, 2, -from, 0, -from + 3)
+    c.restore()
+  }
+  c.beginPath()
+  c.arc(0, -3, 15, 0, tau)
+  c.fillStyle = inks.holy[0]
+  c.fill()
+  polygon(c, inks.holy[0], -9, 7, 9, 7, 7, 14, -7, 14)
+  c.beginPath()
+  c.arc(0, -3, 13, 0, tau)
+  c.fillStyle = '#ffe438'
+  c.fill()
+  polygon(c, '#ffe438', -7, 7, 7, 7, 5, 13, -5, 13)
+  c.beginPath()
+  c.arc(-4, -7, 5, 0, tau)
+  c.fillStyle = white
+  c.fill()
+  c.fillStyle = inks.steel[0]
+  c.fillRect(-7, 13, 14, 9)
+  c.fillStyle = inks.steel[2]
+  c.fillRect(-6, 14, 12, 2)
+  c.fillRect(-6, 18, 12, 2)
+  c.restore()
+}
+
 // An eight-point star drawn on the ground, with a rotating band of notches.
 function seal(c: Pen, t: number, ink: Ink, radius: number) {
   c.save()

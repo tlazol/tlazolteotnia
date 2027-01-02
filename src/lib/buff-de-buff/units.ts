@@ -9,10 +9,12 @@ import {
   type Skill,
   type Target
 } from './engine.ts'
+import { grow, isGrown, rootOf } from './growth.ts'
 import { type StatusId, statusKindNames } from './statuses.ts'
 
 // Each ally has exactly one skill, and it never changes between stages,
 // so whatever a player learns about someone stays true all the way to the last boss.
+// Only on a 出撃 can it get better, as `growth.ts` tells.
 // Each nature of attack has a role of its own, and everyone with it attacks. Whoever only helps others
 // to strike has the role of what they bring: `boost` or `trick`.
 
@@ -870,8 +872,16 @@ export const natureOf = ({ role }: Unit) => natures.find((nature) => nature === 
 export const ofRole = (role: Role, from: readonly Unit[] = units) =>
   from.filter((unit) => unit.role === role)
 export const unitById = new Map(units.map((unit) => [unit.id, unit]))
+/** Those who have had a flash of insight on a 出撃, by an id of their own. Always the same object for
+ * the same one, as for everyone else. */
+const grown = new Map<string, Unit>()
+export const isUnit = (id: string) => unitById.has(rootOf(id))
 export function getUnit(id: string) {
-  const unit = unitById.get(id)
-  if (!unit) throw new Error(`Unknown unit: ${id}`)
-  return unit
+  const unit = unitById.get(id) ?? grown.get(id)
+  if (unit) return unit
+  const root = isGrown(id) && unitById.get(rootOf(id))
+  if (!root) throw new Error(`Unknown unit: ${id}`)
+  const better = grow(root)
+  grown.set(id, better)
+  return better
 }

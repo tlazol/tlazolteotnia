@@ -10,8 +10,9 @@ const BLOCKERS = (['stun', 'freeze', 'sleep', 'paralyze', 'petrify'] as const).m
 }))
 const FROG: Op[] = [{ do: 'hit', power: FROG_DAMAGE }]
 
-/** A blocked turn never spends haste. Frog, silence and charm are checked on each attempt. */
-export function act(state: BattleState, team: Team, skill: Skill) {
+/** A blocked turn never spends haste, and brings no insight. Frog, silence and charm are checked on
+ * each attempt. */
+export function act(state: BattleState, team: Team, known: Skill) {
   for (const { id, index, spend } of BLOCKERS) {
     const blocked = spend ? state.spend(team, index) : state.use(team, index)
     if (!blocked) continue
@@ -19,6 +20,8 @@ export function act(state: BattleState, team: Team, skill: Skill) {
     return
   }
 
+  const { becomes: skill = known } = known
+  if (skill !== known) state.record?.say({ type: 'spark', team })
   const form = state.form
   const repeat = state.spend(team, I.haste)
   attempt(state, team, skill)
@@ -66,7 +69,7 @@ function attempt(state: BattleState, team: Team, skill: Skill) {
 }
 
 function isMimic(ops: Op[]) {
-  return ops.length === 1 && ops[0].do === 'mimic'
+  return ops.some((op) => op.do === 'mimic')
 }
 
 export function attacks(ops: Op[]): boolean {

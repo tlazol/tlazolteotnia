@@ -4,7 +4,7 @@ import { createSceneClock } from '#/lib/buff-de-buff/scene-clock'
 import type { SceneEffects } from '#/lib/buff-de-buff/scene-effects.client'
 import { createSceneEvents } from '#/lib/buff-de-buff/scene-events.client'
 import { createSceneStage, type SceneParts } from '#/lib/buff-de-buff/scene-stage.client'
-import { units } from '#/lib/buff-de-buff/units'
+import { getUnit, units } from '#/lib/buff-de-buff/units'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -39,6 +39,17 @@ describe('buff-de-buff scene clock', () => {
     const last = clock.tick(0.025, 4)
     expect(last.scaled).toBe(0.05)
     expect(last.battle).toBeLessThan(last.scaled)
+    clock.reset()
+    expect(clock.tick(0.025, 4).battle).toBe(0.1)
+  })
+
+  it('slows down for a moment that must not be missed, but never speeds up for it', () => {
+    const clock = createSceneClock()
+    clock.linger(0.05)
+    expect(clock.tick(0.025, 4).battle).toBe(0.025)
+    expect(clock.tick(0.025, 0.5).battle).toBe(0.0125)
+    expect(clock.tick(0.025, 4).battle).toBe(0.1)
+    clock.linger(1)
     clock.reset()
     expect(clock.tick(0.025, 4).battle).toBe(0.1)
   })
@@ -205,6 +216,40 @@ describe('buff-de-buff scene contact', () => {
       stage.dispose()
     }
   )
+})
+
+describe('buff-de-buff scene insights', () => {
+  const held = { statuses: [{}, {}] } satisfies Partial<BattleEvent>
+  const spark = { type: 'spark', team: US, ...held } as const
+
+  it('shows the idea before the skill, unless someone else has a say in it', async () => {
+    for (const [following, paintings] of [
+      [undefined, 2],
+      [{ type: 'blocked', team: US, by: 'silence', ...held } as const, 1]
+    ] as const) {
+      const { effects, clock, contact, show } = await createFight()
+      Object.assign(effects, { enchant: vi.fn() })
+      const linger = vi.spyOn(clock, 'linger')
+      const acted = vi.fn()
+      void show({ type: 'act', team: US, slot: 0, ...held }, spark).then(acted)
+      // The stage has to be ready before the tween starts, and the clock only moves by hand.
+      await vi.waitFor(() => {
+        clock.animate(clock.tick(0.1, 1))
+        expect(acted).toHaveBeenCalledOnce()
+      })
+      // The skill is not cast yet.
+      expect(effects.paint).not.toHaveBeenCalled()
+      await show(spark, following)
+      expect(contact).toHaveBeenCalledTimes(2)
+      expect(linger).toHaveBeenCalledOnce()
+      expect(effects.pop).toHaveBeenCalledWith(
+        expect.anything(),
+        'ひらめいた！',
+        expect.stringContaining('is-spark')
+      )
+      expect(effects.paint).toHaveBeenCalledTimes(paintings)
+    }
+  })
 })
 
 describe('buff-de-buff scene charges', () => {
@@ -445,6 +490,18 @@ describe('buff-de-buff scene actors', () => {
     stage.dispose()
     await pending
     expect(stage.scene.children).toHaveLength(0)
+  })
+
+  it('leaves everyone where they are when one has a flash of insight', () => {
+    const { stage, clock } = createStage()
+    stage.setLine(units.slice(0, 3))
+    const before = [...stage.line]
+    const move = vi.spyOn(clock, 'tween')
+    const line = units.slice(0, 3).map(({ id }, i) => getUnit(i === 1 ? `${id}+` : id))
+    stage.setLine(line)
+    expect(stage.party).toBe(line)
+    expect(stage.line).toEqual(before)
+    expect(move).not.toHaveBeenCalled()
   })
 
   it('reuses sprites across reordering, releases only departing allies and resets a move in flight', () => {

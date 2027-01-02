@@ -1,4 +1,5 @@
 import { actionName, foeSkill, foeTiming, skillText } from '#/lib/buff-de-buff/describe'
+import { isGrown } from '#/lib/buff-de-buff/growth'
 import type { ActionCard } from '#/lib/buff-de-buff/timeline'
 import { roles } from '#/lib/buff-de-buff/units'
 import { FoeFace, Sprite } from './sprite'
@@ -16,7 +17,8 @@ export function Caption({ active }: { active?: ActionCard }) {
       {active && (
         <div
           className="bdb-cutin"
-          key={`${active.kind}-${active.kind === 'foe' ? active.at : active.turn}`}
+          // A flash of insight brings the better skill in anew.
+          key={active.kind === 'foe' ? `foe-${active.at}` : `${active.turn}-${active.unit.id}`}
           style={
             {
               '--length': name?.length,
@@ -43,7 +45,7 @@ export function Caption({ active }: { active?: ActionCard }) {
                 <Sprite id={active.unit.id} />
               </span>
               <p data-long={long}>
-                <b>
+                <b data-grown={isGrown(active.unit.id) || undefined}>
                   <span className="bdb-cutin__turn">
                     {active.turn}
                     <span className="sr-only">番目</span>

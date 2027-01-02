@@ -84,6 +84,8 @@ export type Skill = {
   name?: string
   /** What an ally does for the party. Nothing but a boon asks for it. */
   role?: string
+  /** What it turns into as soon as they get to act. Nobody is told before: no plan shows it. */
+  becomes?: Skill
 }
 export type EnemyAct = Skill & { name: string; wait: number }
 export const finalStrike: EnemyAct = {
@@ -170,6 +172,8 @@ export type ResolvedHit = {
 export type Outcome =
   | { type: 'act'; team: Team; slot: number; name?: string; final?: boolean }
   | { type: 'blocked'; team: Team; by: StatusId }
+  /** A flash of insight: from here on, whoever acts uses a better skill. */
+  | { type: 'spark'; team: Team }
   | ({
       type: 'hit'
       team: Team

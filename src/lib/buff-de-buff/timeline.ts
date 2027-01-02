@@ -10,6 +10,7 @@ import {
   US
 } from './engine.ts'
 import { type FoeTiming, type FoeTurn, foeTurns } from './foe-turns.ts'
+import { rootOf } from './growth.ts'
 import { type Helper, helpersOf } from './helpers.ts'
 import { type CardEffects, lineupEffects, position } from './lineup-effects.ts'
 import { statuses } from './statuses.ts'
@@ -99,10 +100,13 @@ export function battleTimeline(
   const moves = foeTurns(battle, log.length, log, ends)
   const acted = foeTurns(battle, played, result?.log ?? log.slice(0, held), ends)
   const effects = lineupEffects(log)
-  const damage = new Map<Unit, number>()
+  // A flash of insight between two rounds does not make someone else of them.
+  const now = new Map(units.map((unit) => [rootOf(unit.id), unit]))
+  const damage = new Map<string, number>()
   const breakdown = (fought?.log ?? log.slice(0, held)).map((turn, i) => {
     const { direct, detail } = enemyDamage(turn)
-    damage.set(actors[i], (damage.get(actors[i]) ?? 0) + direct)
+    const id = rootOf(actors[i].id)
+    damage.set(id, (damage.get(id) ?? 0) + direct)
     return detail
   })
 
@@ -111,7 +115,8 @@ export function battleTimeline(
     if (!card) return []
     return helpersOf(card, actor, (index) => {
       const turn = Math.floor(index / 2)
-      return index % 2 === US ? actors[turn] : battle.forms[log[turn].effects[FOE]?.form ?? 0]
+      if (index % 2 === FOE) return battle.forms[log[turn].effects[FOE]?.form ?? 0]
+      return now.get(rootOf(actors[turn].id)) ?? actors[turn]
     })
   }
 
@@ -146,7 +151,7 @@ export function battleTimeline(
           planned: turn > played,
           effects: card,
           helpers: helpers(US, card),
-          damage: (fought && damage.get(unit)) ?? 0,
+          damage: (fought && damage.get(rootOf(unit.id))) ?? 0,
           turnDamage: breakdown[turn - 1]
         },
         foe: enemy(turn),
