@@ -32,7 +32,7 @@ const lying: Sheet = {
 }
 
 describe('buff-de-buff trek land', () => {
-  it('leads onwards from row to row and leaves room for the names, on every map', () => {
+  it('leads onwards from row to row and leaves room for the roads, on every map', () => {
     for (const seed of seeds) {
       for (const row of rows) {
         const spots = spotsOf(seed, row)
@@ -41,23 +41,24 @@ describe('buff-de-buff trek land', () => {
           expect(across).toBeLessThan(0.9)
           expect(along).toBeLessThan(1.01)
         }
-        // On the smallest phone the map is 328 pixels wide, a spot 44 and its name 70. A name is 18
-        // high and lies below its spot, where it must not meet the one beside it.
+        // On the smallest phone the map is 328 pixels wide, a step 124 high and a spot 44 wide, or
+        // 68 with the spikes of someone strong. It must not touch the one beside it.
         spots.slice(1).forEach(({ along, across }, lane) => {
           const beside = spots[lane]
-          expect((across - beside.across) * 328).toBeGreaterThan((44 + 70) / 2)
-          expect(Math.abs(along - beside.along) * STEPS * 124).toBeGreaterThan(11)
+          const [x, y] = [(across - beside.across) * 328, (along - beside.along) * STEPS * 124]
+          expect(Math.hypot(x, y)).toBeGreaterThan((44 + 68) / 2)
+          expect(Math.abs(y)).toBeGreaterThan(11)
         })
         const end = row % LEGS === LEGS - 1
         if (end) expect(spots).toEqual([{ along: 1, across: 0.5 }])
-        // A step is 124 pixels there, a spot with its name 64 and a boss 77. Between them 40 are left
+        // A boss is 57 wide there, and the party takes 50 at the camp. Between two rows 60 are left
         // for the road. Those who stand far enough to the side never meet.
         const before = row % LEGS ? spotsOf(seed, row - 1) : [CAMP]
-        const taken = row % LEGS ? (end ? 77 : 64) : 50
+        const taken = row % LEGS ? (end ? (44 + 57) / 2 : 44) : 50
         for (const { along, across } of spots)
           for (const other of before)
-            if (Math.abs(across - other.across) * 328 < (44 + 70) / 2)
-              expect((along - other.along) * STEPS * 124).toBeGreaterThan(taken + 40)
+            if (Math.abs(across - other.across) * 328 < (44 + 68) / 2)
+              expect((along - other.along) * STEPS * 124).toBeGreaterThan(taken + 60)
       }
     }
   })

@@ -23,12 +23,12 @@ const stepsTo = (leg: number) => leg + 1 + (leg < BANK ? 0 : FORD) + (leg < LEGS
 export const RIVER = (BANK + (1 + FORD) / 2) * STEP
 
 /** How far apart the lanes of a row lie, and how much further along the way each is than the one
- * beside it, in steps. Without that, the names of two neighbours would meet on a phone. */
+ * beside it, in steps. Without that, the map would look like a table. */
 const APART = 0.19
 const LEAN = 0.15
 
 /** Where someone waits. The lanes of a row spread over the land, and all rows of an act lean alike, so
- * that their names never meet. The boss stands where the ways end. */
+ * that they never meet. The boss stands where the ways end. */
 export function spotAt(seed: number, row: number, lane: number): Point {
   const leg = row % LEGS
   if (leg === LEGS - 1) return { along: stepsTo(leg) * STEP, across: 0.5 }
@@ -374,7 +374,7 @@ export function paintLand(seed: number, act: number, sheet: Sheet) {
     })
   }
 
-  // What has to stay open: the roads, the spots with their names, the camp and the fortress.
+  // What has to stay open: the roads, the spots with their spikes, the camp and the fortress.
   const open = new Uint8Array(width * height)
   const clear = (left: number, top: number, right: number, bottom: number) => {
     for (let y = Math.max(0, Math.floor(top)); y <= Math.min(height - 1, bottom); y++)
@@ -389,7 +389,7 @@ export function paintLand(seed: number, act: number, sheet: Sheet) {
     clear(x - 3, y - 2, x + 3, y + 3)
   for (const { to, row } of ways) {
     const { x, y } = place(spotAt(seed, row + 1, to))
-    clear(x - token * 0.9, y - token * 0.6, x + token * 0.9, y + token)
+    clear(x - token * 0.8, y - token * 0.8, x + token * 0.8, y + token * 0.8)
   }
 
   const bed = RIVER * length

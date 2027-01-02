@@ -52,7 +52,7 @@ import { UnitDetail } from './parts'
 import { CarriedRelics, RelicCard } from './relic'
 import { Candidate } from './roster'
 import { FoePortrait, Sprite } from './sprite'
-import { type Place, Sign, SpotMark, samePlace, spotKinds, TrekMap } from './trek-map'
+import { type Place, paintOf, Sign, SpotMark, samePlace, spotKinds, TrekMap } from './trek-map'
 import { UnitName } from './unit-name'
 import type { TrekBattle } from './use-battle'
 import { FoeInfo, Sheet, Window } from './windows'
@@ -209,7 +209,7 @@ function Gate({
             <SpotMark kind="rest" />
             では最大HPの{percent(REST)}が回復し、
             <SpotMark kind="scout" />
-            では1人が加わる。どの役割の仲間に会えるかは、地図に出る。
+            では1人が加わる。どの役割の仲間に会えるかは、地図の色でわかる。
           </li>
           <li>減ったHPは次の戦いに持ち越す。なくなると、そこで終わり。</li>
           <li>
@@ -281,8 +281,8 @@ function Ahead({ trek, row }: { trek: Trek; row: number }) {
   )
 }
 
-/** The roles of those who ask to join, as the map has room for only one word. Beside them there can be
- * someone who strikes. */
+/** The roles of those who ask to join, in the order of their colors on the map. Beside them there can
+ * be someone who strikes. */
 function Asking({ part }: { part: Part }) {
   const names = parts[part].roles.map((role) => roles[role].name)
   return (
@@ -335,7 +335,7 @@ function Picked({ trek, place, open }: { trek: Trek; place: Place; open: () => v
   const { name, icon } = spotKinds[spot.kind]
   return (
     <div className="bdb-route__spot" role="status">
-      <i className="bdb-map__token" data-kind={spot.kind}>
+      <i className="bdb-map__token" data-kind={spot.kind} style={paintOf(spot)}>
         <Icon name={icon} />
       </i>
       <span>
@@ -436,8 +436,6 @@ function Choice({
   const [picked, setPicked] = useState<string>()
   const [detail, setDetail] = useState<Unit>()
   const [sheet, setSheet] = useState<'party' | 'map'>()
-  /** The enemy being looked at on the map. */
-  const [place, setPlace] = useState<Place>()
   const { title, decide } = choices[step === 'relic' && isPrize(trek) ? 'prize' : step]
   const founding = step === 'muster'
   /** Someone joins where the party stands, but a relic is taken along from the row before. */
@@ -515,30 +513,42 @@ function Choice({
       {sheet === 'party' && (
         <Company trek={trek} inspect={setDetail} close={() => setSheet(undefined)} />
       )}
-      {sheet === 'map' && (
-        <Sheet
-          title="地図"
-          back="戻る"
-          close={() => setSheet(undefined)}
-          className="bdb-draft bdb-atlas"
-        >
-          <TrekMap trek={trek} picked={place} pick={setPlace} onlyKnown />
-        </Sheet>
-      )}
-      {place && (
-        <FoeInfo
-          stage={{ battle: foeAt(trek, place.row, place.lane) }}
-          initial={0}
-          back="戻る"
-          close={() => setPlace(undefined)}
-        />
-      )}
+      {sheet === 'map' && <Atlas trek={trek} close={() => setSheet(undefined)} />}
       {detail && (
         <Window title="技の詳細" close={() => setDetail(undefined)}>
           <UnitDetail unit={detail} />
         </Window>
       )}
     </main>
+  )
+}
+
+/** The map while there is something else to choose: to look at, not to go on. */
+function Atlas({ trek, close }: { trek: Trek; close: () => void }) {
+  const [picked, setPicked] = useState<Place>()
+  const [meeting, setMeeting] = useState(false)
+  return (
+    <>
+      <Sheet title="地図" back="戻る" close={close} className="bdb-draft bdb-atlas">
+        <TrekMap trek={trek} picked={picked} pick={setPicked} />
+        {picked && (
+          <Picked
+            key={`${picked.row}${picked.lane}`}
+            trek={trek}
+            place={picked}
+            open={() => setMeeting(true)}
+          />
+        )}
+      </Sheet>
+      {meeting && picked && (
+        <FoeInfo
+          stage={{ battle: foeAt(trek, picked.row, picked.lane) }}
+          initial={0}
+          back="戻る"
+          close={() => setMeeting(false)}
+        />
+      )}
+    </>
   )
 }
 
