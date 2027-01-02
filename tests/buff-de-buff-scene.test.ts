@@ -242,10 +242,11 @@ describe('buff-de-buff scene insights', () => {
       await show(spark, following)
       expect(contact).toHaveBeenCalledTimes(2)
       expect(linger).toHaveBeenCalledOnce()
-      expect(effects.pop).toHaveBeenCalledWith(
+      // The bulb says it all.
+      expect(effects.pop).not.toHaveBeenCalledWith(
         expect.anything(),
-        'ひらめいた！',
-        expect.stringContaining('is-spark')
+        expect.stringContaining('ひらめ'),
+        expect.anything()
       )
       expect(effects.paint).toHaveBeenCalledTimes(paintings)
     }

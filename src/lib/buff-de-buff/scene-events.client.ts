@@ -189,7 +189,6 @@ export function createSceneEvents(
       scale
     )
     effects.enchant(actor, inks.holy, false)
-    pop(actor, 'ひらめいた！', 'is-word is-spark')
     await wait(INSIGHT * 0.9)
     if (signal.aborted || interrupts(following)) return
     cast(actor)

@@ -854,4 +854,3 @@
 .bdb-pop.is-mark.is-buff { --slab: var(--buff) }
 .bdb-pop.is-mark.is-debuff { --slab: var(--debuff) }
 .bdb-pop.is-mark { padding-left: 0.9rem }
-.bdb-pop.is-spark { --slab: var(--insight); font: clamp(1.7rem, 2.7dvh, 3.2rem)/1.2 var(--display) }
