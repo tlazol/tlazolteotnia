@@ -23,6 +23,13 @@
   font-weight: 700;
 }
 .bdb-result__spoils + .bdb-result__spoils { margin-top: 0.6rem }
+/* The level reached is as large as the HP it raises. Its light shines behind the words. */
+.bdb-result__spoils { isolation: isolate }
+.bdb-result__spoils > .bdb-level { margin-right: 0.3rem; font-size: 2rem }
+.bdb-result__spoils > .bdb-level b { font-size: 4.4rem }
+.bdb-climb { position: relative; display: inline-grid; justify-items: center }
+.bdb-climb > b { grid-area: 1 / 1 }
+.bdb-climb > :is(b:first-child, i) { display: none }
 
 .bdb-trek { overflow: clip }
 .bdb-trek > .bdb-scenery { filter: brightness(0.5) saturate(0.85) }
@@ -406,4 +413,44 @@
   .bdb-choice > .bdb-draft__list > :nth-child(4) { animation-delay: 0.12s }
   .bdb-choice > .bdb-draft__list > :nth-child(n + 5) { animation-delay: 0.16s }
   .bdb-trek__gate > * { animation: bdb-from-left 0.4s var(--swift) backwards }
+
+  /* Once everything is in place, a streak runs through the line and a star flares where the number
+     goes up by one. The sound starts with the new number, and so do the words about it. */
+  .bdb-result__spoils { --gleam: 1s }
+  .bdb-result__spoils > .bdb-level + span { display: inline-block; animation: bdb-from-left 0.3s calc(var(--gleam) + 0.1s) var(--swift) backwards }
+  .bdb-climb > :is(b:first-child, i) { display: block }
+  .bdb-climb > b { animation: bdb-level-in 0.9s var(--gleam) backwards }
+  .bdb-climb > b:first-child { animation: bdb-level-out 0.16s var(--gleam) ease-in both }
+  .bdb-climb > i { position: absolute; z-index: -1; inset: 50% auto auto 50% }
+  .bdb-climb > i::before,
+  .bdb-climb > i::after { content: ""; position: absolute; translate: -50% -50%; opacity: 0 }
+  .bdb-climb > i::before {
+    width: 64rem;
+    height: 0.5rem;
+    background: radial-gradient(closest-side, #fff 20%, var(--corona) 60%, transparent);
+    animation: bdb-streak 0.5s calc(var(--gleam) - 0.06s) var(--swift);
+  }
+  .bdb-climb > i::after {
+    width: 18rem;
+    height: 18rem;
+    clip-path: polygon(50% 0, 53.5% 46.5%, 100% 50%, 53.5% 53.5%, 50% 100%, 46.5% 53.5%, 0 50%, 46.5% 46.5%);
+    background: radial-gradient(closest-side, #fff 30%, var(--corona));
+    animation: bdb-star 0.7s var(--gleam) ease-out;
+  }
+  @keyframes bdb-level-out { to { opacity: 0; translate: 0 -0.5em } }
+  @keyframes bdb-level-in {
+    from { opacity: 0; translate: 0 0.6em; scale: 1 }
+    18% { opacity: 1; translate: 0 -0.08em; scale: 1.7; color: #fff; text-shadow: 0 0 0.3em #fff, 0 0 0.6em var(--corona) }
+    45% { translate: none; scale: 1; color: #fff; text-shadow: 0 0 0.2em #fff, 0 0 0.5em var(--corona) }
+  }
+  @keyframes bdb-streak {
+    from { opacity: 1; scale: 0 1 }
+    45% { opacity: 1; scale: 1 1 }
+    to { opacity: 0; scale: 1 0 }
+  }
+  @keyframes bdb-star {
+    from { opacity: 1; scale: 0; rotate: -45deg }
+    30% { opacity: 1; scale: 1; rotate: 0deg }
+    to { opacity: 0; scale: 0.5; rotate: 20deg }
+  }
 }

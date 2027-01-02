@@ -117,6 +117,7 @@
   .bdb-result__score > * { animation: bdb-from-far-right 0.36s 0.34s var(--swift) backwards }
   .bdb-result__score > :nth-child(2) { animation-delay: 0.42s }
   .bdb-result__score > :nth-child(3) { animation-delay: 0.5s }
+  .bdb-result__score > :nth-child(n + 4) { animation-delay: 0.58s }
   .bdb-result .bdb-commands { animation-delay: 0.56s; animation-fill-mode: backwards }
   .bdb-result .bdb-go { animation: bdb-from-far-right 0.3s 0.6s var(--swift) backwards }
 }
