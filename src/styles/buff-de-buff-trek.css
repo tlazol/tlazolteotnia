@@ -197,7 +197,7 @@
 }
 .bdb-map__token > .bdb-icon { width: 52%; height: 52% }
 [data-kind="boss"] > .bdb-map__token { width: calc(var(--token) * 1.3); height: calc(var(--token) * 1.3) }
-/* Where nobody has to be fought. Those who can join give it their colors. */
+/* Where nobody has to be fought. Those who can join give it their color. */
 :is([data-kind="rest"], [data-kind="scout"]) > .bdb-map__token,
 .bdb-map__token:is([data-kind="rest"], [data-kind="scout"]) { background: var(--paint, var(--bone)); color: var(--ink) }
 :is([data-kind="rest"], [data-kind="scout"])[data-state="taken"] > .bdb-map__token { background: linear-gradient(#08070b80 0 0), var(--paint, var(--bone)) }

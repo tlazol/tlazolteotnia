@@ -46,16 +46,9 @@ export function Sign({ spot }: { spot: Spot }) {
   )
 }
 
-/** The colors of those who can join, side by side: words would hide the map. */
-export function paintOf({ part }: Spot) {
-  if (!part) return
-  const colors = parts[part].roles.map((role) => roles[role].color)
-  const share = 100 / colors.length
-  const bands = colors.map((color, i) => `${color} ${i * share}% ${(i + 1) * share}%`)
-  return {
-    '--paint': `linear-gradient(calc(90deg - var(--slant)), ${bands.join(', ')})`
-  } as React.CSSProperties
-}
+/** The color of those who can join: words would hide the map. The first of their roles lends it. */
+export const paintOf = ({ part }: Spot) =>
+  part && ({ '--paint': roles[parts[part].roles[0]].color } as React.CSSProperties)
 
 /** A spot in the middle of a text. */
 export function SpotMark({ kind, spot }: { kind: Spot['kind']; spot?: Spot }) {

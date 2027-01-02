@@ -281,8 +281,8 @@ function Ahead({ trek, row }: { trek: Trek; row: number }) {
   )
 }
 
-/** The roles of those who ask to join, in the order of their colors on the map. Beside them there can
- * be someone who strikes. */
+/** The roles of those who ask to join, as the color on the map tells no more than the first. Beside
+ * them there can be someone who strikes. */
 function Asking({ part }: { part: Part }) {
   const names = parts[part].roles.map((role) => roles[role].name)
   return (
