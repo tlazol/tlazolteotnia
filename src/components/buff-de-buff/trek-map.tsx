@@ -6,6 +6,7 @@ import {
   isKnown,
   LEGS,
   openLanes,
+  parts,
   type Spot,
   type Trek,
   trekMap,
@@ -30,9 +31,19 @@ export const spotKinds = {
   scout: { name: '仲間', icon: 'party' }
 } as const
 
-/** What someone unknown fears is all there is to tell. */
-export const Weakness = ({ spot }: { spot: Spot }) =>
-  spot.foe && <Natures form={{ weak: [weaknessOf(spot.foe)] }} />
+/** What someone unknown fears is all there is to tell, or for which part others can join. */
+export function Sign({ spot }: { spot: Spot }) {
+  if (spot.foe) return <Natures form={{ weak: [weaknessOf(spot.foe)] }} />
+  if (!spot.part) return null
+  return (
+    <span className="bdb-natures">
+      <span>
+        {spotKinds.scout.name}
+        <b>{parts[spot.part].name}</b>
+      </span>
+    </span>
+  )
+}
 
 /** A spot in the middle of a text. */
 export function SpotMark({ kind, spot }: { kind: Spot['kind']; spot?: Spot }) {
@@ -40,7 +51,7 @@ export function SpotMark({ kind, spot }: { kind: Spot['kind']; spot?: Spot }) {
   return (
     <span className="bdb-mark">
       <Icon name={icon} />
-      {spot?.foe ? <Weakness spot={spot} /> : name}
+      {spot?.foe || spot?.part ? <Sign spot={spot} /> : name}
     </span>
   )
 }
@@ -130,7 +141,8 @@ export function TrekMap({
                   const known = isKnown(trek, row, lane)
                   const form = known ? foeAt(trek, row, lane).forms[0] : undefined
                   // Of someone foreseen the face is enough: below the name, the party would be covered.
-                  const named = path[row] === lane ? form : undefined
+                  const been = path[row] === lane
+                  const named = been ? form : undefined
                   const { name, icon } = spotKinds[spot.kind]
                   const reachable = open.includes(lane) && row === here
                   return (
@@ -141,6 +153,7 @@ export function TrekMap({
                       aria-label={[
                         `${row + 1}段目 ${form ? `${name} ${form.name}` : name}`,
                         spot.foe && `弱点は${natureNames[weaknessOf(spot.foe)]}`,
+                        spot.part && `役割は${parts[spot.part].name}`,
                         reachable && '次に進める'
                       ]
                         .filter(Boolean)
@@ -159,8 +172,8 @@ export function TrekMap({
                         {form ? <FoeFace art={form.art} /> : <Icon name={icon} />}
                       </span>
                       <span className="bdb-map__name">
-                        {named ? named.name : !spot.foe && name}
-                        {named ? <Natures form={named} /> : <Weakness spot={spot} />}
+                        {named ? named.name : (been || spot.kind === 'rest') && name}
+                        {named ? <Natures form={named} /> : !been && <Sign spot={spot} />}
                       </span>
                     </button>
                   )

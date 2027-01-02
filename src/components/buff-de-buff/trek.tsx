@@ -17,6 +17,8 @@ import {
   muster,
   newTrek,
   openLanes,
+  type Part,
+  parts,
   RECRUITS,
   REST,
   ROWS,
@@ -46,7 +48,7 @@ import { UnitDetail } from './parts'
 import { CarriedRelics, RelicCard } from './relic'
 import { Candidate } from './roster'
 import { FoePortrait, Sprite } from './sprite'
-import { type Place, SpotMark, samePlace, spotKinds, TrekMap, Weakness } from './trek-map'
+import { type Place, Sign, SpotMark, samePlace, spotKinds, TrekMap } from './trek-map'
 import type { TrekBattle } from './use-battle'
 import { FoeInfo, Sheet, Window } from './windows'
 
@@ -184,7 +186,7 @@ function Gate({
             <SpotMark kind="rest" />
             では最大HPの{percent(REST)}が回復し、
             <SpotMark kind="scout" />
-            では1人が加わる。
+            では1人が加わる。どの役割の仲間に会えるかは、地図に出る。
           </li>
           <li>減ったHPは次の戦いに持ち越す。なくなると、そこで終わり。</li>
           <li>
@@ -255,6 +257,20 @@ function Ahead({ trek, row }: { trek: Trek; row: number }) {
   )
 }
 
+/** The roles of those who ask to join, as the map has room for only one word. Beside them there can be
+ * someone who strikes. */
+function Asking({ part }: { part: Part }) {
+  const names = parts[part].roles.map((role) => roles[role].name)
+  return (
+    <span className="bdb-natures">
+      <span>
+        {names.join('・')}
+        {names.length < RECRUITS && 'など'}
+      </span>
+    </span>
+  )
+}
+
 /** What there is to gain at a spot. Only where the party can go next is it known how much. */
 function gain(trek: Trek, { row, lane }: Place) {
   if (row < trek.row) return
@@ -262,7 +278,7 @@ function gain(trek: Trek, { row, lane }: Place) {
   if (kind === 'scout') {
     // Of no use to know further ahead: more may be lost by then.
     const healed = row > trek.row ? 0 : welcomeHere(trek)
-    return `${RECRUITS}人から1人を選んで加える${healed ? `＋HP${healed}回復` : ''}`
+    return `${RECRUITS}人から1人を加える${healed ? `＋HP${healed}回復` : ''}`
   }
   // The line is short on a phone, and the screen of a victory tells what a level is worth.
   if (kind === 'fight') return 'Lv＋1、形見を1つ'
@@ -300,7 +316,7 @@ function Picked({ trek, place, open }: { trek: Trek; place: Place; open: () => v
       </i>
       <span>
         {name}
-        <Weakness spot={spot} />
+        {spot.part ? <Asking part={spot.part} /> : <Sign spot={spot} />}
         {note}
       </span>
     </div>

@@ -44,6 +44,8 @@ import {
   muster,
   newTrek,
   openLanes,
+  type Part,
+  parts,
   REST,
   ROWS,
   readTrek,
@@ -190,22 +192,35 @@ describe('buff-de-buff trek', () => {
   /** What those in the party strike with, though some of them have another role. */
   const shared = (party: string[]) => party.flatMap((id) => natureOf(getUnit(id)) ?? [])
 
-  it('offers three strangers of different roles, one of whom strikes as the party does', () => {
+  it('offers three strangers, most of the part on the map and one who strikes as the party does', () => {
+    const asked = new Set<string>()
     for (const seed of seeds(50))
       for (const { trek, step } of walk(seed, 'scout')) {
         if (step !== 'recruit') continue
         const offered = recruits(trek)
         expect(recruits({ ...trek })).toEqual(offered)
         expect(new Set([...offered, ...trek.party]).size).toBe(3 + trek.party.length)
-        expect(Math.max(...Object.values(castOf(offered)))).toBe(1)
+        const part = spotOf(trek)?.part ?? 'strike'
+        const cast = castOf(offered)
+        const many = parts[part].roles.map((role) => cast[role])
+        expect(many).toEqual({ strike: [1, 1, 1], guard: [2], boost: [2], weaken: [1, 1] }[part])
+        expect(fighters(offered)).toHaveLength(part === 'strike' ? 3 : 1)
         expect(fighters(offered).some((nature) => shared(trek.party).includes(nature))).toBe(true)
+        asked.add(offered.join())
       }
-    expect(recruits(runTo(0, 1))).not.toEqual(recruits(runTo(0, 2)))
+    expect(asked.size).toBeGreaterThan(300)
+    // Nobody asks where nobody can join.
+    expect(recruits(newTrek(1))).toEqual([])
+    expect(recruits(runTo(0, 1))).toEqual([])
   })
 
   it('has more often someone to strike as most of the party does', () => {
+    const askings = seeds(500)
+      .map((seed) => runToStep('recruit', 0, seed, 'scout'))
+      .filter((trek) => spotOf(trek)?.part !== 'strike')
+      .slice(0, 300)
     const met = (party: string[]) => {
-      const all = seeds(300).flatMap((seed) => fighters(recruits({ ...newTrek(seed), party })))
+      const all = askings.flatMap((trek) => fighters(recruits({ ...trek, party })))
       return Object.fromEntries(
         natures.map((nature) => [nature, all.filter((one) => one === nature).length])
       )
@@ -220,9 +235,12 @@ describe('buff-de-buff trek', () => {
     const mixed = met(['pyromancer', 'comet', 'salamander', 'warrior'])
     expect(mixed.magic).toBeLessThan(300)
     expect(mixed.magic).toBeGreaterThan(1.3 * mixed.physical)
-    expect(mixed.physical).toBeGreaterThan(1.1 * mixed.mind)
+    expect(mixed.physical).toBeGreaterThan(0)
+    expect(mixed.mind).toBe(0)
     // With none to go by, it can be any of them, but there is always one.
-    for (const many of Object.values(met(['cook', 'priest']))) expect(many).toBeGreaterThan(100)
+    const any = met(['cook', 'priest'])
+    expect(any.physical + any.magic + any.mind).toBe(300)
+    for (const many of Object.values(any)) expect(many).toBeGreaterThan(80)
   })
 
   it('carries wounds to the next battle', () => {
@@ -338,6 +356,30 @@ describe('buff-de-buff trek', () => {
     // No act always begins alike.
     for (const start of starts) expect(start.size).toBe(3)
     expect([...plans].sort()).toEqual(['0,28,2,8,7', '1,25,3,9,8', '2,27,3,7,8'])
+  })
+
+  it('tells for which part others can join, and has few who keep the party alive', () => {
+    const firsts = new Set<string>()
+    for (const seed of seeds(200)) {
+      const map = trekMap(seed)
+      const told = map.map((spots) => spots.flatMap(({ part }) => part ?? []))
+      map.forEach((spots, row) => {
+        for (const { kind, part } of spots) expect(!!part).toBe(kind === 'scout')
+        // Where two of them lie ahead, there is something to choose by.
+        expect(new Set(told[row]).size).toBe(told[row].length)
+      })
+      for (let act = 0; act < ACTS; act++) {
+        const here = told.slice(act * LEGS, bossRow(act)).flat()
+        const many = (Object.keys(parts) as Part[]).map(
+          (part) => here.filter((one) => one === part).length
+        )
+        expect(many[1]).toBe(1)
+        for (const few of many) expect(few).toBeLessThanOrEqual(3)
+        expect(Math.min(many[0], many[2], many[3])).toBeGreaterThan(1)
+      }
+      firsts.add(told.flat()[0])
+    }
+    expect(firsts.size).toBe(4)
   })
 
   it('sets out five ways into every act, which then fork, meet and run straight on', () => {
@@ -661,7 +703,7 @@ describe('buff-de-buff trek', () => {
     expect(told('door')).toMatch(/^1周目の始めに「障壁」/)
     expect(told('liquor')).toMatch(/^2周目からは毎周の始めに「ためる」/)
     expect(told('relay')).toMatch(/^毎周、偶数番目の味方が動く前に「残響」/)
-    expect(told('strap')).toMatch(/^毎周、「守り」の役割の味方が動く前に「障壁」/)
+    expect(told('strap')).toMatch(/^毎周、「耐久」の役割の味方が動く前に「障壁」/)
     expect(told('fetter')).toMatch(/^毎周、3人目が動く前に、味方のHPが50%以下なら「加速」/)
     expect(told('report')).toMatch(
       /^毎周、最後から3人目が動く前に、敵に毒か猛毒か出血があれば「ためる」/

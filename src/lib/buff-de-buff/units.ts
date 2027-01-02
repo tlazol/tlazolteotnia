@@ -22,7 +22,7 @@ export const roles = {
   mind: { name: natureNames.mind, color: '#cf7bff' },
   venom: { name: '仕込み', color: '#7ed957' },
   boost: { name: statusKindNames.buff, color: '#ffc93c' },
-  guard: { name: '守り', color: '#4cc3ff' },
+  guard: { name: '耐久', color: '#4cc3ff' },
   trick: { name: statusKindNames.debuff, color: '#ff6fb5' }
 } as const
 export type Role = keyof typeof roles

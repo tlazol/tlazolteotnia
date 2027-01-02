@@ -51,11 +51,18 @@ const STAMINA = 280
 export const GROWTH = 18
 /** The share of the most HP that a rest gives back, or the end of an act. */
 export const REST = 0.3
-/** What those who set out in any case are there for: one strikes, one defends, one helps the party,
- * and one weakens the enemy or harms it over time. */
-const parts: readonly (readonly Role[])[] = [natures, ['guard'], ['boost'], ['trick', 'venom']]
+export type Part = 'strike' | 'guard' | 'boost' | 'weaken'
+/** What someone in the party is there for: to strike, to keep it alive, to help it, or to weaken the
+ * enemy and harm it over time. One for each sets out in any case, and the map tells for which of them
+ * others can be met. */
+export const parts: Record<Part, { name: string; roles: readonly Role[] }> = {
+  strike: { name: '攻撃', roles: natures },
+  guard: { name: roles.guard.name, roles: ['guard'] },
+  boost: { name: roles.boost.name, roles: ['boost'] },
+  weaken: { name: '弱体', roles: ['trick', 'venom'] }
+}
 /** How many set out, with the one who is chosen. */
-export const FOUNDERS = parts.length + 1
+export const FOUNDERS = Object.keys(parts).length + 1
 /** How many ask to join at a spot for it. */
 export const RECRUITS = 3
 /** How many relics there are to choose from after a victory. */
@@ -88,29 +95,39 @@ export function newTrek(seed: number): Trek {
 const draw = (seed: number, kind: number, count: number) =>
   randomFrom(seed ^ Math.imul(kind * 100 + count + 1, 0x9e3779b1))
 
-/** One place on the map. Whoever waits there is known by the stage they are from. */
+/** One place on the map. Whoever waits there is known by the stage they are from, and whoever can join
+ * by the part they would have. */
 export type Spot = {
   /** Which spots of the next row can be reached from here. */
   exits: number[]
-} & ({ kind: Rank; foe: string } | { kind: 'rest' | 'scout'; foe?: undefined })
+} & (
+  | { kind: Rank; foe: string; part?: undefined }
+  | { kind: 'scout'; foe?: undefined; part: Part }
+  | { kind: 'rest'; foe?: undefined; part?: undefined }
+)
 type Kind = Spot['kind']
 
 /** What waits in the rows of each act, by the first letters of its kinds: most of them in any order,
  * then the one before the boss, where there is a rest. Someone can be fought in every row. All rows
  * are five wide: with fewer, the ways meet again so soon that it hardly matters which of them is
- * taken. Several rows of each act are without a rest, so that it does not always begin alike. */
+ * taken. Several rows of each act are without a rest, so that it does not always begin alike. Those
+ * who can join have parts with first letters of their own. Most parties are best off with someone to
+ * keep them alive, so there is only one such spot, to go out of the way for. */
 const plans = [
   {
     mixed: ['fffff', 'ffffs', 'fffss', 'effss', 'ffrss', 'fffrs', 'effrr', 'ffffr'],
-    last: 'fffrr'
+    last: 'fffrr',
+    scouts: 'sssbbwwg'
   },
   {
     mixed: ['efffs', 'efffr', 'effrs', 'ffffs', 'fffss', 'ffrss', 'fffrs', 'ffrrs'],
-    last: 'fffrr'
+    last: 'fffrr',
+    scouts: 'sssbbwwwg'
   },
   {
     mixed: ['efffs', 'efffr', 'effrs', 'ffffs', 'fffss', 'ffffr', 'fffrs', 'ffrrs'],
-    last: 'fffrr'
+    last: 'fffrr',
+    scouts: 'ssbbwwg'
   }
 ]
 type Plan = (typeof plans)[number]
@@ -120,6 +137,7 @@ const kinds: Record<string, Exclude<Kind, 'boss'>> = {
   r: 'rest',
   s: 'scout'
 }
+const partIds = Object.keys(parts) as Part[]
 /** The first row with someone much stronger. By then others have had the time to join. */
 const ELITES_FROM = 3
 
@@ -146,6 +164,25 @@ function drawRows({ mixed, last }: Plan, act: number, random: () => number) {
       return rows.map((letters) =>
         shuffled([...letters], letters.length, random).map((letter) => kinds[letter])
       )
+  }
+}
+
+/** Whom there is to meet wherever someone can join. In one row they always differ, or it would not
+ * matter which of them the way leads to. */
+function drawParts({ scouts }: Plan, rows: Kind[][], random: () => number) {
+  for (;;) {
+    const left = shuffled([...scouts], scouts.length, random)
+    const dealt = rows.map((row) =>
+      row.map((kind) => {
+        const letter = kind === 'scout' && left.pop()
+        return partIds.find((part) => part[0] === letter)
+      })
+    )
+    const differ = (row: (Part | undefined)[]) => {
+      const here = row.filter(Boolean)
+      return new Set(here).size === here.length
+    }
+    if (dealt.every(differ)) return dealt
   }
 }
 
@@ -243,7 +280,7 @@ function drawFoes(
 }
 
 /** Nothing if the enemies ran out. */
-function tryMap(random: () => number): Spot[][] | undefined {
+function tryMap(seed: number, random: () => number): Spot[][] | undefined {
   const ends = shuffled(Object.keys(bosses), ACTS, random)
   const known = new Set<string>()
   const map: Spot[][] = []
@@ -252,6 +289,7 @@ function tryMap(random: () => number): Spot[][] | undefined {
   for (const [act, plan] of plans.entries()) {
     const rows = drawRows(plan, act, random)
     const ways = drawAct(rows, random)
+    const joining = drawParts(plan, rows, draw(seed, 3, act))
     // Everyone comes here from the boss before, and every way led there.
     met = rows[0].map(() => met[0])
     for (const [leg, row] of rows.entries()) {
@@ -260,8 +298,10 @@ function tryMap(random: () => number): Spot[][] | undefined {
       const spots = row.map((kind, lane): Spot => {
         const exits = ways[leg]?.[lane] ?? [0]
         const foe = foes[lane]
+        const part = joining[leg][lane]
         if (foe) known.add(foe)
-        return isRank(kind) ? { kind, foe: foe ?? '', exits } : { kind, exits }
+        if (part) return { kind: 'scout', part, exits }
+        return isRank(kind) ? { kind, foe: foe ?? '', exits } : { kind: 'rest', exits }
       })
       map.push(spots)
       const before = met
@@ -282,7 +322,7 @@ function tryMap(random: () => number): Spot[][] | undefined {
 function drawMap(seed: number) {
   const luck = draw(seed, 4, 0)
   for (;;) {
-    const map = tryMap(luck)
+    const map = tryMap(seed, luck)
     if (map) return map
   }
 }
@@ -436,8 +476,8 @@ function sharedNature(party: string[], random: () => number): Role {
 /** Those who set out whether they are wanted or not: one for every part. */
 export function founders({ seed }: Trek) {
   const random = draw(seed, 0, 0)
-  return parts.flatMap((part) => {
-    const fit = recruitable.filter(({ role }) => part.includes(role))
+  return Object.values(parts).flatMap((part) => {
+    const fit = recruitable.filter(({ role }) => part.roles.includes(role))
     return some(fit, 1, random)
   })
 }
@@ -454,16 +494,20 @@ export function aspirants(trek: Trek) {
   )
 }
 
-/** Three of different roles, and one of them strikes as someone in the party does. */
-export function recruits({ seed, party }: Trek) {
+/** Most have the part that the map told of, in all of its roles. But one always strikes as someone in
+ * the party does, so that there is someone of use to any party. */
+export function recruits(trek: Trek) {
+  const { seed, party } = trek
+  const part = spotOf(trek)?.part
+  if (!part) return []
   const random = draw(seed, 1, party.length)
   const more = sharedNature(party, random)
-  const others = roleIds.filter((role) => role !== more)
-  const here = [more, ...shuffled(others, RECRUITS - 1, random)]
+  const others = parts[part].roles.filter((role) => role !== more)
+  const here = [more, ...Array.from({ length: RECRUITS - 1 }, (_, i) => others[i % others.length])]
   const strangers = strangersTo(party)
-  return roleIds
-    .filter((role) => here.includes(role))
-    .flatMap((role) => some(ofRole(role, strangers), 1, random))
+  return roleIds.flatMap((role) =>
+    some(ofRole(role, strangers), here.filter((one) => one === role).length, random)
+  )
 }
 
 /** They act in the order they came until told otherwise. */
