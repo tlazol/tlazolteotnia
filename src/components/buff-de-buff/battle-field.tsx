@@ -2,7 +2,7 @@ import type { StatusValue } from '#/lib/buff-de-buff/describe'
 import { type Battle, type EnemyForm, FOE, natureNames, US } from '#/lib/buff-de-buff/engine'
 import type { Hud } from '#/lib/buff-de-buff/playback'
 import type { Save, SavedGame } from '#/lib/buff-de-buff/save'
-import { muteSound, playTap, wakeSound } from '#/lib/buff-de-buff/sound'
+import { muteSound, playLevelUp, playTap, wakeSound } from '#/lib/buff-de-buff/sound'
 import { Icon } from './icon'
 import { activeStatuses, HealthBar, StatusChips } from './parts'
 import { FoeSprite, Sprite } from './sprite'
@@ -34,6 +34,18 @@ export function SoundToggle({ save, update }: SavedGame) {
 export const Level = ({ level }: { level: number }) => (
   <span className="bdb-level">
     Lv<b>{level}</b>
+  </span>
+)
+
+/** The level just reached. A gleam carries the number up from the one before. */
+export const LevelUp = ({ level }: { level: number }) => (
+  <span className="bdb-level">
+    Lv
+    <span className="bdb-climb">
+      <b aria-hidden="true">{level - 1}</b>
+      <b onAnimationStart={playLevelUp}>{level}</b>
+      <i aria-hidden="true" />
+    </span>
   </span>
 )
 

@@ -46,7 +46,7 @@ import {
 } from '#/lib/buff-de-buff/trek'
 import { getUnit, roles, type Unit } from '#/lib/buff-de-buff/units'
 import { BattleScreen } from './battle'
-import { Health, Level, Natures } from './battle-field'
+import { Health, Level, LevelUp, Natures } from './battle-field'
 import { Icon } from './icon'
 import { UnitDetail } from './parts'
 import { CarriedRelics, RelicCard } from './relic'
@@ -165,7 +165,10 @@ function insights(before: Trek, { party }: Trek) {
 const spoils = (trek: Trek, healed: number) =>
   trek.row < ROWS - 1
     ? [
-        `Lv${levelOf(trek) + 1}に上がった（最大HP＋${GROWTH}）`,
+        <>
+          <LevelUp level={levelOf(trek) + 1} />
+          <span>に上がった（最大HP＋{GROWTH}）</span>
+        </>,
         ...(healed > 0 ? [`HPが${healed}回復した`] : []),
         `${spotOf(trek)?.kind === 'elite' ? 'レアな' : ''}形見を1つ選べる`
       ]

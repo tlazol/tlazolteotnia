@@ -239,6 +239,17 @@ export function playTap(kind: 'pick' | 'go' | 'back' | 'lift' | 'drop' | 'cross'
   }
 }
 
+/** A level gained: a gleam that shoots up, and the ring it leaves behind. */
+export function playLevelUp() {
+  if (!context || !noise || !output) return
+  const { sound } = cue(context, output, noise, 1)
+  sound('square', 2093, 2093, 0.045, 0.016)
+  sound('sine', 1047, 4186, 0.34, 0.07, 0.05)
+  sound('noise', 2400, 9000, 0.3, 0.05, 0.05)
+  sound('triangle', 3136, 3136, 0.8, 0.04, 0.16)
+  sound('sine', 4186, 4186, 0.95, 0.026, 0.2)
+}
+
 export function playEnd(won: boolean, speed = 1) {
   if (!context || !noise || !output) return
   const { sound, notes } = cue(context, output, noise, Math.min(2, speed))
